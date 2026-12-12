@@ -10,6 +10,8 @@ import {
 import { identityEnv } from "next-vibe/identity/env";
 import { z } from "zod";
 
+import { parseBillPdf } from "./pdf-text-worker";
+
 export const maxMessageBytes = 7 * 1024 * 1024;
 const maxEvidenceBytes = 4 * 1024 * 1024;
 const maxTextLength = 95000;
@@ -166,19 +168,8 @@ export async function readPdfText(
   if (content.subarray(0, 5).toString("ascii") !== "%PDF-") {
     return null;
   }
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: new Uint8Array(content) });
-  try {
-    const parsed = await parser.getText({ first: 5 });
-    return {
-      text: cleanPdfText(parsed.text).slice(0, maxTextLength),
-      incomplete: parsed.total > 5 || parsed.text.length > maxTextLength,
-    };
-  } catch {
-    return null;
-  } finally {
-    await parser.destroy().catch(() => undefined);
-  }
+  const parsed = await parseBillPdf(content, maxTextLength);
+  return parsed && { ...parsed, text: cleanPdfText(parsed.text) };
 }
 
 export async function readSupplierMail(

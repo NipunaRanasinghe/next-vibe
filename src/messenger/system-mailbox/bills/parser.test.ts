@@ -4,9 +4,11 @@ import {
   cleanPdfText,
   decryptEvidence,
   encryptEvidence,
+  readPdfText,
   readSupplierMail,
 } from "./attachments";
 import { extractSupplierDocument } from "./parser";
+import { parseBillPdf } from "./pdf-text-worker";
 
 const supplierReceipt = [
   "Invoice number: OR-DEMO-42",
@@ -91,18 +93,23 @@ test("recognizes a synthetic HTML attachment without loading its remote content"
   );
 });
 
-function syntheticPdf(lines: readonly string[]): Buffer {
-  const body = [
-    "BT /F1 12 Tf 50 750 Td 18 TL",
-    ...lines.map((line) => `(${line}) Tj T*`),
-    "ET",
-  ].join("\n");
+function syntheticPdf(pages: readonly (readonly string[])[]): Buffer {
+  const kids = pages.map((_, index) => `${4 + index * 2} 0 R`).join(" ");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-    `<< /Length ${Buffer.byteLength(body)} >>\nstream\n${body}\nendstream`,
+    `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...pages.flatMap((lines, index) => {
+      const body = [
+        "BT /F1 12 Tf 50 750 Td 18 TL",
+        ...lines.map((line) => `(${line}) Tj T*`),
+        "ET",
+      ].join("\n");
+      return [
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + index * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+        `<< /Length ${Buffer.byteLength(body)} >>\nstream\n${body}\nendstream`,
+      ];
+    }),
   ];
   let pdf = "%PDF-1.4\n";
   const offsets = objects.map((value, index) => {
@@ -127,7 +134,7 @@ function syntheticPdf(lines: readonly string[]): Buffer {
 }
 
 test("reads native amounts from a bounded synthetic PDF attachment", async () => {
-  const pdf = syntheticPdf(supplierReceipt.split("\n"));
+  const pdf = syntheticPdf([supplierReceipt.split("\n")]);
   const message = [
     "From: Receipts <receipts@example.com>",
     "To: accounts@example.com",
@@ -147,13 +154,41 @@ test("reads native amounts from a bounded synthetic PDF attachment", async () =>
   );
 });
 
+test("reuses a worker and applies page and text limits to queued PDF reads", async () => {
+  const pdf = syntheticPdf(
+    Array.from({ length: 6 }, (_, index) => [`Fixture page ${index + 1}`]),
+  );
+  const original = Buffer.from(pdf);
+  const partial = await readPdfText(pdf);
+  expect(partial?.incomplete).toBe(true);
+  expect(partial?.text).toContain("Fixture page 5");
+  expect(partial?.text).not.toContain("Fixture page 6");
+  const worker = globalThis.__vibeBillPdfWorker?.worker;
+  expect(worker?.threadId).toBeGreaterThan(0);
+
+  const [unreadable, capped, readable] = await Promise.all([
+    readPdfText(Buffer.from("%PDF-1.4\nbroken")),
+    parseBillPdf(syntheticPdf([["Fixture text limit"]]), 12),
+    readPdfText(syntheticPdf([["Second valid document"]])),
+  ]);
+  expect(unreadable).toBeNull();
+  expect(capped).toEqual({ text: "Fixture text", incomplete: true });
+  expect(readable).toMatchObject({
+    text: expect.stringContaining("Second valid document"),
+    incomplete: false,
+  });
+  expect(globalThis.__vibeBillPdfWorker?.worker).toBe(worker);
+  expect(pdf.equals(original)).toBe(true);
+});
+
 test("reads an invoice number whose dash the PDF draws as an unmapped glyph", () => {
   const text = cleanPdfText("Invoice number RRBMDEMO\u00000047\nTotal\t$11.45");
   expect(text).not.toContain("\u0000");
   expect(
-    extractSupplierDocument([
-      `${text}\nDate of issue December 1, 2026\nTax\t$0.00`,
-    ], "USD").document?.reference,
+    extractSupplierDocument(
+      [`${text}\nDate of issue December 1, 2026\nTax\t$0.00`],
+      "USD",
+    ).document?.reference,
   ).toBe("RRBMDEMO-0047");
 });
 
@@ -385,7 +420,12 @@ test("flags a Stripe receipt whose single summary item is the amount paid and sh
   expect(extraction.document).toBeNull();
   expect(extraction.document === null && extraction.noTaxShown).toBe(true);
   const twoItems = extractSupplierDocument(
-    [stripeReceipt.replace("- Amount paid : $10.00", "-   - Fee : $1.00\n- Amount paid : $10.00")],
+    [
+      stripeReceipt.replace(
+        "- Amount paid : $10.00",
+        "-   - Fee : $1.00\n- Amount paid : $10.00",
+      ),
+    ],
     "USD",
   );
   expect(twoItems.document === null && twoItems.noTaxShown).toBeFalsy();
@@ -398,7 +438,12 @@ const renewal = [
 ].join("\n");
 
 test("builds a stable identity for a renewal mail without an invoice number", () => {
-  const first = extractSupplierDocument([renewal], "USD", undefined, "2026-11-16");
+  const first = extractSupplierDocument(
+    [renewal],
+    "USD",
+    undefined,
+    "2026-11-16",
+  );
   expect(first).toEqual({
     issue: "missingFields",
     document: null,
@@ -410,7 +455,12 @@ test("builds a stable identity for a renewal mail without an invoice number", ()
       grossAmount: "10.0000",
     },
   });
-  const next = extractSupplierDocument([renewal], "USD", undefined, "2026-12-16");
+  const next = extractSupplierDocument(
+    [renewal],
+    "USD",
+    undefined,
+    "2026-12-16",
+  );
   expect(next.document === null && next.receipt?.reference).toBe(
     "CHG-20261216-USD1000",
   );
