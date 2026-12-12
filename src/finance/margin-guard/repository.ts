@@ -3,14 +3,24 @@
  * UTC day, the ledger rows and the absorbed generation attempts of the same
  * day, evaluates them (logic.ts) and mails hi@ with thea@ in copy when a
  * provider or model is below 30% net. Every provider gets a reconcile line
- * (wallet = ledger + absorbed + unexplained) over the ledger hours its wallet
- * buckets with spend evidence cover. Read-only on finance, ledger and
- * attempt data; three aggregate queries per run, grouped by UTC hour.
+ * over the actual wallet intervals with spend evidence. The model check
+ * keeps its UTC-day window. Read-only on finance, ledger and attempt data.
  */
 
 import "server-only";
 
-import { and, gt, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
+import {
+  and,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
   ErrorResponseTypes,
@@ -30,6 +40,7 @@ import {
   sendViaPlatformMailer,
 } from "@/messenger/system-mailbox/platform-send";
 import { absorbedCostGroups } from "@/vibe/agent/ai-stream/provider-costs/absorbed";
+import { providerGenerationAttempts } from "@/vibe/agent/ai-stream/provider-costs/db";
 import { imageGenModelDefinitions } from "@/vibe/agent/image-generation/models";
 import {
   ApiProvider,
@@ -55,7 +66,8 @@ import {
   type ModelWindowTotals,
   type ProviderWindowTotals,
   reconcileProvider,
-  walletCoveredHours,
+  type WalletSpendPeriod,
+  walletSpendPeriods,
 } from "./logic";
 
 const OPS_CC = "thea@unbottled.ai";
@@ -79,7 +91,7 @@ function walletCashFactor(apiProviders: readonly string[]): number {
 }
 
 interface LedgerGroup {
-  /** UTC hour of the rows, e.g. "2026-12-08T13" (utcHourKey). */
+  /** UTC hour of the rows, e.g. "2026-12-08T13". */
   hour: string;
   apiProvider: string;
   modelId: string | null;
@@ -102,13 +114,13 @@ interface AbsorbedGroup {
   attempts: number;
 }
 
+interface WalletCoverage {
+  apiProviders: readonly string[];
+  periods: readonly WalletSpendPeriod[];
+}
+
 export class FinanceMarginGuardRepository {
-  /**
-   * Window: the last closed UTC day (reconciled per model per UTC day, never
-   * one job against an aggregate). Wallet bucket H holds the debits of
-   * [H-1h, H), so the ledger window is [from, to) for buckets (from, to].
-   * At the 07:37 run every attempt of that day is past its settle delay.
-   */
+  /** Model costs are grouped by model for the last closed UTC day. */
   static window(now: Date): { from: Date; to: Date } {
     const to = startOfUtcDay(now);
     return {
@@ -137,6 +149,7 @@ export class FinanceMarginGuardRepository {
   private static async ledgerGroups(
     from: Date,
     to: Date,
+    coverage?: readonly WalletCoverage[],
   ): Promise<LedgerGroup[]> {
     const apiProvider = sql<string>`${creditTransactions.metadata}->>'apiProvider'`;
     const upstream = sql`(${creditTransactions.metadata}->>'upstreamCostUsd')::numeric`;
@@ -160,8 +173,16 @@ export class FinanceMarginGuardRepository {
       .where(
         and(
           sql`${creditTransactions.type} = ${CreditTransactionType.USAGE}`,
-          gte(creditTransactions.createdAt, from),
-          lt(creditTransactions.createdAt, to),
+          coverage
+            ? this.walletWindowCondition(
+                apiProvider,
+                sql`${creditTransactions.createdAt}`,
+                coverage,
+              )
+            : and(
+                gte(creditTransactions.createdAt, from),
+                lt(creditTransactions.createdAt, to),
+              ),
           lt(creditTransactions.amount, 0),
           notSignupCarryover,
           sql`${apiProvider} is not null`,
@@ -176,6 +197,66 @@ export class FinanceMarginGuardRepository {
       costUsd: Number(row.costUsd),
       jobs: Number(row.jobs),
     }));
+  }
+
+  private static walletWindowCondition(
+    apiProvider: SQL,
+    timestamp: SQL,
+    coverage: readonly WalletCoverage[],
+  ): SQL {
+    return (
+      or(
+        ...coverage
+          .filter(
+            ({ apiProviders, periods }) =>
+              apiProviders.length > 0 && periods.length > 0,
+          )
+          .map(({ apiProviders, periods }) =>
+            and(
+              inArray(apiProvider, apiProviders),
+              or(
+                ...periods.map(
+                  ({ from, to }) =>
+                    sql`${timestamp} >= ${from.toISOString()} and ${timestamp} < ${to.toISOString()}`,
+                ),
+              ),
+            ),
+          ),
+      ) ?? sql`false`
+    );
+  }
+
+  /** Wallet counters see a charge when the provider completes the attempt. */
+  private static async walletAttemptCosts(
+    coverage: readonly WalletCoverage[],
+  ): Promise<Map<string, { absorbed: number; reported: number }>> {
+    const attempts = providerGenerationAttempts;
+    const rows = await db
+      .select({
+        provider: attempts.apiProvider,
+        absorbed:
+          sql`coalesce(sum(${attempts.providerCostUsd}) filter (where ${attempts.ledgered} = false), 0)`.mapWith(
+            Number,
+          ),
+        reported:
+          sql`coalesce(sum(${attempts.providerCostUsd}) filter (where ${attempts.costSource} in ('stream-usage', 'generation-lookup')), 0)`.mapWith(
+            Number,
+          ),
+      })
+      .from(attempts)
+      .where(
+        and(
+          isNotNull(attempts.ledgered),
+          isNotNull(attempts.providerCostUsd),
+          this.walletWindowCondition(
+            sql`${attempts.apiProvider}`,
+            sql`coalesce(${attempts.endedAt}, ${attempts.startedAt})`,
+            coverage,
+          ),
+        ),
+      )
+      .groupBy(attempts.apiProvider);
+    return new Map(rows.map((row) => [row.provider, row]));
   }
 
   /**
@@ -235,20 +316,19 @@ export class FinanceMarginGuardRepository {
   }
 
   /**
-   * Wallet debits per provider over the buckets with spend evidence, and the
-   * ledger hours those buckets cover (top-up hours carry a ledger estimate,
-   * not a debit, and are left out on both sides).
+   * Choose the buckets closing on the named day. Retain the actual captures
+   * so credit and attempt timestamps are compared over the measured debits.
    */
   private static async walletTotals(
     from: Date,
     to: Date,
   ): Promise<
-    Map<string, { usd: number; hours: number; coveredHours: Set<string> }>
+    Map<string, { usd: number; hours: number; periods: WalletSpendPeriod[] }>
   > {
     const rows = await db
       .select({
         provider: financeProviderSnapshots.provider,
-        bucketAt: financeProviderSnapshots.bucketAt,
+        capturedAt: financeProviderSnapshots.capturedAt,
         elapsedHours: financeProviderSnapshots.elapsedHours,
         usd: financeProviderSnapshots.spendUsd,
       })
@@ -268,14 +348,14 @@ export class FinanceMarginGuardRepository {
       string,
       {
         usd: number;
-        buckets: { bucketAt: Date; elapsedHours: number | null }[];
+        buckets: { capturedAt: Date; elapsedHours: number | null }[];
       }
     >();
     for (const row of rows) {
       const entry = byProvider.get(row.provider) ?? { usd: 0, buckets: [] };
       entry.usd += row.usd ?? 0;
       entry.buckets.push({
-        bucketAt: row.bucketAt,
+        capturedAt: row.capturedAt,
         elapsedHours: row.elapsedHours,
       });
       byProvider.set(row.provider, entry);
@@ -286,7 +366,7 @@ export class FinanceMarginGuardRepository {
         {
           usd: entry.usd,
           hours: entry.buckets.length,
-          coveredHours: walletCoveredHours(entry.buckets),
+          periods: walletSpendPeriods(entry.buckets),
         },
       ]),
     );
@@ -300,22 +380,33 @@ export class FinanceMarginGuardRepository {
   ): Promise<ResponseType<FinanceMarginGuardResponse>> {
     try {
       const { from, to } = this.window(now);
-      const [ledger, wallets, absorbed] = await Promise.all([
+      const wallets = await this.walletTotals(from, to);
+      const adapters = PROVIDER_ADAPTERS.flatMap((adapter) => {
+        const wallet = wallets.get(adapter.source);
+        return adapter.spendBasis === "provider-api" && wallet
+          ? [{ adapter, wallet }]
+          : [];
+      });
+      const coverage = adapters.map(({ adapter, wallet }) => ({
+        apiProviders: adapter.apiProviders,
+        periods: wallet.periods,
+      }));
+      const [ledger, absorbed, walletLedger, attemptCosts] = await Promise.all([
         this.ledgerGroups(from, to),
-        this.walletTotals(from, to),
         this.absorbedGroups(from, to),
+        this.ledgerGroups(from, to, coverage),
+        this.walletAttemptCosts(coverage),
       ]);
 
       const providers: ProviderWindowTotals[] = [];
-      for (const adapter of PROVIDER_ADAPTERS) {
-        const wallet = wallets.get(adapter.source);
-        if (adapter.spendBasis !== "provider-api" || !wallet) {
-          continue;
-        }
-        const rows = ledger.filter(
-          (row) =>
-            adapter.apiProviders.includes(row.apiProvider) &&
-            wallet.coveredHours.has(row.hour),
+      for (const { adapter, wallet } of adapters) {
+        const rows = walletLedger.filter((row) =>
+          adapter.apiProviders.includes(row.apiProvider),
+        );
+        const costs = adapter.apiProviders.map((api) => attemptCosts.get(api));
+        const absorbedCostUsd = costs.reduce(
+          (sum, cost) => sum + (cost?.absorbed ?? 0),
+          0,
         );
         providers.push({
           label: adapter.label,
@@ -323,13 +414,11 @@ export class FinanceMarginGuardRepository {
           walletHours: wallet.hours,
           walletCashFactor: walletCashFactor(adapter.apiProviders),
           ledgerCostUsd: rows.reduce((sum, row) => sum + row.costUsd, 0),
-          absorbedCostUsd: absorbed
-            .filter(
-              (row) =>
-                adapter.apiProviders.includes(row.apiProvider) &&
-                wallet.coveredHours.has(row.hour),
-            )
-            .reduce((sum, row) => sum + row.absorbedUsd, 0),
+          absorbedCostUsd,
+          reportedAttemptCostUsd: costs.reduce(
+            (sum, cost) => sum + (cost?.reported ?? 0),
+            0,
+          ),
           credits: rows.reduce((sum, row) => sum + row.credits, 0),
         });
       }
@@ -365,7 +454,7 @@ export class FinanceMarginGuardRepository {
               ...reconcile,
               ...absorbedLines,
               "",
-              "Provider lines set the wallet debits of the UTC day against the net cash of the credits charged in the hours those debits cover (top-up hours have no debit to compare and stay out of both sides); model lines set each job's recorded provider cost plus the model's absorbed attempts against its credits. Absorbed = attempts the provider billed that no ledger row charged (stops before the first chunk, guard resends, failed jobs, uncharged embeddings).",
+              "Provider lines compare wallet debits with credits charged between the same balance readings. Top-up intervals without measured debits are excluded from both sides. Model lines compare costs and credits per model for the UTC day. Absorbed attempts are provider charges with no corresponding debit in the credit ledger.",
               "Before repricing, rule out a provider refund or top-up inside the window and failed jobs the provider billed (error log). Price fixes go into the provider's factor in src/vibe/agent/models/models.ts, evidence into provider-margin.ts.",
             ].join("\n"),
           },

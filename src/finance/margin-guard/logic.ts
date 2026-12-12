@@ -14,9 +14,8 @@
  *    always checked; any other model once it has absorbed attempts.
  * Every provider also gets a reconcile line: wallet debits = ledger cost +
  * absorbed attempt cost + unexplained rest. Provider lines and reconciles
- * count only the ledger hours a wallet bucket with spend evidence covers: a
- * top-up hour has no wallet debit to compare (its spend is estimated from
- * this same ledger), so its ledger cost stays out of both sides.
+ * use the actual capture intervals with measured spend. A top-up interval
+ * only has a ledger estimate and stays out of both sides.
  * Net cash per paid credit and the target come from provider-margin.ts.
  */
 
@@ -33,28 +32,33 @@ export const MARGIN_GUARD_MIN_WALLET_HOURS = 20;
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Key of the UTC hour a timestamp falls in, e.g. "2026-12-08T13". */
-export function utcHourKey(at: Date): string {
-  return at.toISOString().slice(0, 13);
+export interface WalletSpendPeriod {
+  from: Date;
+  to: Date;
 }
 
 /**
- * Ledger hours the wallet buckets with spend evidence cover. Bucket B holds
- * the debits of the `elapsedHours` before B (one hour when unknown), so its
- * ledger hours are B-1h, B-2h, ... A bucket after a missed snapshot covers
- * more than one hour.
+ * Wallet buckets label the closing hour. Their debits cover the elapsed time
+ * between actual captures, which can run minutes after the hour. Merge
+ * adjacent measured intervals without spanning an estimated top-up.
  */
-export function walletCoveredHours(
-  buckets: readonly { bucketAt: Date; elapsedHours: number | null }[],
-): Set<string> {
-  const hours = new Set<string>();
-  for (const bucket of buckets) {
-    const span = Math.max(1, Math.round(bucket.elapsedHours ?? 1));
-    for (let back = 1; back <= span; back += 1) {
-      hours.add(utcHourKey(new Date(bucket.bucketAt.getTime() - back * HOUR_MS)));
+export function walletSpendPeriods(
+  buckets: readonly { capturedAt: Date; elapsedHours: number | null }[],
+): WalletSpendPeriod[] {
+  const periods: WalletSpendPeriod[] = [];
+  for (const { capturedAt, elapsedHours } of buckets.toSorted(
+    (a, b) => a.capturedAt.getTime() - b.capturedAt.getTime(),
+  )) {
+    const elapsedMs = Math.round((elapsedHours ?? 1) * HOUR_MS);
+    const from = new Date(capturedAt.getTime() - elapsedMs);
+    const previous = periods.at(-1);
+    if (previous && from <= previous.to) {
+      previous.to = capturedAt;
+    } else {
+      periods.push({ from, to: capturedAt });
     }
   }
-  return hours;
+  return periods;
 }
 
 export interface ProviderWindowTotals {
@@ -70,6 +74,8 @@ export interface ProviderWindowTotals {
   ledgerCostUsd: number;
   /** Recorded attempts the provider billed that no ledger row charged, same hours. */
   absorbedCostUsd: number;
+  /** Supplier-reported spend from tracked attempts, including the ledgered ones. */
+  reportedAttemptCostUsd?: number;
   /** Credits charged in the wallet-covered hours. */
   credits: number;
 }
@@ -105,7 +111,9 @@ export interface ProviderReconcile {
   walletHours: number;
   ledgerCostUsd: number;
   absorbedCostUsd: number;
-  /** walletUsd - ledger - absorbed; negative = records above the wallet. */
+  /** Observed attempt cost in excess of the ledger and absorbed amounts. */
+  additionalAttemptCostUsd: number;
+  /** Wallet debits less accounted costs. Negative when records exceed the wallet. */
   unexplainedUsd: number;
 }
 
@@ -181,26 +189,35 @@ export function formatFinding(finding: MarginFinding): string {
   return `${finding.scope === "provider" ? "Provider" : "Model"} ${finding.key}: ${(finding.netMargin * 100).toFixed(1)}% net (cash $${finding.cashUsd.toFixed(2)}${absorbed} vs net revenue $${finding.revenueUsd.toFixed(2)}${jobs})`;
 }
 
-/** Wallet debits = ledger + absorbed + unexplained, per provider. */
+/** Use tracked costs as additional evidence when they exceed ledger plus absorbed. */
 export function reconcileProvider(
   provider: ProviderWindowTotals,
 ): ProviderReconcile {
+  const recorded = provider.ledgerCostUsd + provider.absorbedCostUsd;
+  const additionalAttemptCostUsd = Math.max(
+    0,
+    (provider.reportedAttemptCostUsd ?? 0) - recorded,
+  );
   return {
     label: provider.label,
     walletUsd: provider.walletUsd,
     walletHours: provider.walletHours,
     ledgerCostUsd: provider.ledgerCostUsd,
     absorbedCostUsd: provider.absorbedCostUsd,
-    unexplainedUsd:
-      provider.walletUsd - provider.ledgerCostUsd - provider.absorbedCostUsd,
+    additionalAttemptCostUsd,
+    unexplainedUsd: provider.walletUsd - recorded - additionalAttemptCostUsd,
   };
 }
 
 /** One plain-text reconcile line (provider USD, before the funding fee). */
 export function formatReconcile(reconcile: ProviderReconcile): string {
+  const attemptVariance =
+    reconcile.additionalAttemptCostUsd >= 0.005
+      ? ` + tracked attempts above ledger $${reconcile.additionalAttemptCostUsd.toFixed(2)}`
+      : "";
   const share =
     reconcile.walletUsd > 0
       ? ` (${((reconcile.unexplainedUsd / reconcile.walletUsd) * 100).toFixed(1)}% of wallet)`
       : "";
-  return `Reconcile ${reconcile.label} (${reconcile.walletHours} wallet hours): wallet $${reconcile.walletUsd.toFixed(2)} = ledger $${reconcile.ledgerCostUsd.toFixed(2)} + absorbed $${reconcile.absorbedCostUsd.toFixed(2)} + unexplained $${reconcile.unexplainedUsd.toFixed(2)}${share}`;
+  return `Reconcile ${reconcile.label} (${reconcile.walletHours} wallet hours): wallet $${reconcile.walletUsd.toFixed(2)} = ledger $${reconcile.ledgerCostUsd.toFixed(2)} + absorbed $${reconcile.absorbedCostUsd.toFixed(2)}${attemptVariance} + unexplained $${reconcile.unexplainedUsd.toFixed(2)}${share}`;
 }

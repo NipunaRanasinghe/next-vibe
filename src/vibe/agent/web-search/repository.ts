@@ -65,7 +65,7 @@ export class WebSearchRepository {
         .where(eq(chatSettings.userId, user.id))
         .limit(1);
 
-      return (result[0]?.searchProvider as SearchProviderValue | null) ?? null;
+      return result[0]?.searchProvider ?? null;
     } catch (error) {
       logger.warn("Failed to fetch user search provider preference", {
         userId: user.id,
@@ -114,7 +114,7 @@ export class WebSearchRepository {
     const selection = selectSearchEngine({
       requested: data.provider ?? null,
       saved,
-      diverse: data.diverse === true,
+      diverse: data.diverse,
       agent: platform !== undefined && isAgentPlatform(platform),
     });
     const explicitProvider = selection.provider;
@@ -264,7 +264,7 @@ export class WebSearchRepository {
       }
     }
 
-    if (lastResult?.success && resultCount > 0) {
+    if (lastResult?.success && (resultCount > 0 || hasAnswer)) {
       await this.settleCharge(
         user,
         [lastResult.data.usedProvider],

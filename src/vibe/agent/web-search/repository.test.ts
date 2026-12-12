@@ -316,7 +316,7 @@ describe("web search settlement", () => {
     );
   });
 
-  it("recognizes a fallback answer without search links", async () => {
+  it("settles a fallback answer without search links", async () => {
     stubEngine(SearchProvider.BRAVE, []);
     disableEngine(SearchProvider.MOJEEK);
     disableEngine(SearchProvider.YEP);
@@ -330,9 +330,12 @@ describe("web search settlement", () => {
     );
     const info = spyOn(logger, "info").mockImplementation(() => undefined);
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const deduct = spyOn(CreditRepository, "deductCreditsForFeature")
+      .mockResolvedValue(success({}));
     restores.push(
       () => info.mockRestore(),
       () => error.mockRestore(),
+      () => deduct.mockRestore(),
     );
 
     expect(await run({}, Platform.AI)).toMatchObject({
@@ -340,6 +343,12 @@ describe("web search settlement", () => {
       data: { output: "Fixture answer" },
     });
     expect(error).not.toHaveBeenCalled();
+    expect(deduct.mock.calls.map((call) => [call[1], call[6]])).toEqual([
+      [
+        Math.round((FEATURE_COSTS.KAGI_SEARCH - FEATURE_COSTS.BRAVE_SEARCH) * 100) / 100,
+        TOOL_COST_PROVIDERS.KAGI,
+      ],
+    ]);
     expect(info).toHaveBeenCalledWith(
       "Web search recovered through provider fallback",
       expect.objectContaining({

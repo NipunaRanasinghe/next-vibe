@@ -8,7 +8,7 @@ import {
   formatReconcile,
   netMargin,
   reconcileProvider,
-  walletCoveredHours,
+  walletSpendPeriods,
 } from "./logic";
 
 const provider = {
@@ -154,21 +154,30 @@ describe("margin guard evaluation", () => {
     );
   });
 
-  it("covers only the ledger hours of wallet buckets with spend evidence", () => {
-    // NanoGPT 2026-12-08: 21 balance-delta hours ($6.69) and 3 top-up hours
-    // whose spend was estimated from the ledger. Counting the whole day's
-    // ledger ($29.69) against the 21 hours read as -$23 unexplained.
-    const hours = walletCoveredHours([
-      { bucketAt: new Date("2026-12-08T01:00:00.000Z"), elapsedHours: 1.02 },
-      // Bucket after a missed snapshot: holds two ledger hours.
-      { bucketAt: new Date("2026-12-08T04:00:00.000Z"), elapsedHours: 1.98 },
-      { bucketAt: new Date("2026-12-08T05:00:00.000Z"), elapsedHours: null },
+  it("merges actual capture intervals and leaves the top-up interval out", () => {
+    const periods = walletSpendPeriods([
+      { capturedAt: new Date("2026-12-11T04:11:00.000Z"), elapsedHours: null },
+      { capturedAt: new Date("2026-12-11T03:11:00.000Z"), elapsedHours: 61 / 60 },
+      { capturedAt: new Date("2026-12-11T01:12:00.000Z"), elapsedHours: 58 / 60 },
     ]);
-    expect([...hours].toSorted()).toEqual([
-      "2026-12-08T00",
-      "2026-12-08T02",
-      "2026-12-08T03",
-      "2026-12-08T04",
+    expect(periods).toEqual([
+      { from: new Date("2026-12-11T00:14:00.000Z"), to: new Date("2026-12-11T01:12:00.000Z") },
+      { from: new Date("2026-12-11T02:10:00.000Z"), to: new Date("2026-12-11T04:11:00.000Z") },
     ]);
+  });
+
+  it("explains provider charges seen in attempts but missing from the ledger", () => {
+    const reconcile = reconcileProvider({
+      ...provider,
+      label: "OpenRouter",
+      walletUsd: 4.726404,
+      ledgerCostUsd: 4.290713,
+      absorbedCostUsd: 0.066796,
+      reportedAttemptCostUsd: 4.726403,
+      credits: 867.88,
+    });
+    expect(reconcile.unexplainedUsd).toBeCloseTo(0, 5);
+    expect(reconcile.additionalAttemptCostUsd).toBeCloseTo(0.368894, 6);
+    expect(formatReconcile(reconcile)).toContain("tracked attempts above ledger $0.37");
   });
 });
