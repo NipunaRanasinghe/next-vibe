@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Credits, die unser Team vergibt, etwa Tester-Credits.",
     never:
       "Gratis-Credits schalten nie frei: weder das Monatskontingent noch Anmelde- und Newsletter-Boni oder Empfehlungsprovisionen.",
-    withoutTitle: "Ohne Kauf",
+    withoutTitle: "Ohne API-Zugang",
     locked:
-      "Konten ohne Kauf können keine Schlüssel erstellen, und jeder Aufruf an `/v1` antwortet mit HTTP 402 `paid_plan_required`.",
+      "Schlüssel lassen sich erst mit freigeschaltetem API-Zugang erstellen. Ist der Schlüssel gültig, aber der Zugang noch gesperrt, meldet `/v1` HTTP 402 `paid_plan_required`.",
     topup:
       "Mehr nötig? Abonnenten legen Credit-Pakete ab {{packPrice}} nach. Paket-Credits verfallen nie.",
     ctaUnlock: "Tarife ansehen",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Bis zu {{maxKeys}} aktive Schlüssel pro Konto. Jeden Schlüssel kannst du jederzeit widerrufen: Er stoppt sofort.",
       missing:
-        "Fehlender oder widerrufener Schlüssel liefert 401. Ein Schlüssel auf einem Konto ohne Kauf liefert 402.",
+        "Fehlt der Schlüssel oder wurde er widerrufen, kommt 401 zurück. Ist der Schlüssel gültig und der API-Zugang gesperrt, kommt 402 zurück.",
     },
   },
   models: {
@@ -266,7 +266,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Kein Schlüssel gesendet. Sende `Authorization: Bearer sk-unb-...` oder `x-api-key`.",
       invalidKey: "Schlüssel ist falsch oder widerrufen.",
-      paid: "Auf dem Konto gibt es noch keinen Kauf. Jeder Tarif schaltet die API frei.",
+      paid: "Ein Kauf oder Guthaben von unserem Team schaltet den API-Zugang frei.",
       credits: "Guthaben reicht für diesen Aufruf nicht. Auffüllen.",
       cap: "Bezahltes Guthaben leer und Tageslimit für Gratis-Credits erreicht. Auffüllen.",
       keyCap:

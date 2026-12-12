@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Créditos concedidos pela nossa equipe, como créditos de testador.",
     never:
       "Créditos grátis nunca liberam o acesso: a cota mensal, bônus de cadastro e de newsletter, ganhos de indicação.",
-    withoutTitle: "Sem compra",
+    withoutTitle: "Sem acesso à API",
     locked:
-      "Contas sem compra não podem criar chaves, e toda chamada `/v1` responde HTTP 402 `paid_plan_required`.",
+      "Para criar chaves, a conta precisa ter acesso à API. Se a chave for válida e a conta ainda estiver sem acesso, `/v1` retorna HTTP 402 `paid_plan_required`.",
     topup:
       "Precisa de mais? Assinantes recarregam com pacotes de créditos a partir de {{packPrice}}. Créditos de pacote nunca expiram.",
     ctaUnlock: "Ver planos",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Até {{maxKeys}} chaves ativas por conta. Revogue qualquer chave quando quiser: ela para de funcionar na hora.",
       missing:
-        "Sem chave ou com chave revogada, a resposta é 401. Uma chave em conta sem compra retorna 402.",
+        "Se a chave estiver ausente ou tiver sido revogada, a resposta é 401. Se for válida, mas a conta não tiver acesso à API, a resposta é 402.",
     },
   },
   models: {
@@ -266,7 +266,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Nenhuma chave enviada. Envie `Authorization: Bearer sk-unb-...` ou `x-api-key`.",
       invalidKey: "Chave errada ou revogada.",
-      paid: "Ainda não há compra na conta. Qualquer plano libera o acesso.",
+      paid: "Uma compra ou créditos concedidos pela nossa equipe liberam o acesso à API.",
       credits: "Saldo baixo demais para esta chamada. Recarregue.",
       cap: "O saldo pago acabou e o limite diário de créditos grátis foi atingido. Recarregue.",
       keyCap:

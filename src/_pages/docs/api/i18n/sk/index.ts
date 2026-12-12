@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Kredity, ktoré ti pridelí náš tím, napríklad na testovanie.",
     never:
       "Bezplatné kredity prístup neodomknú. Platí to pre mesačný limit, bonusy za registráciu a odber newslettera aj odmeny za odporúčania.",
-    withoutTitle: "Bez oprávnenia na API",
+    withoutTitle: "Bez prístupu k API",
     locked:
-      "Účet bez oprávnenia na API nemôže vytvoriť kľúč. Jeho volania `/v1` vrátia HTTP 402 `paid_plan_required`.",
+      "Kľúče môžeš vytvoriť, keď má účet prístup k API. Ak je kľúč platný, ale účet ešte nemá prístup, `/v1` vráti HTTP 402 `paid_plan_required`.",
     topup:
       "Potrebuješ viac? Ak máš predplatné, môžeš si dokúpiť balík kreditov od {{packPrice}}. Kredity z balíkov neprepadnú.",
     ctaUnlock: "Zobraziť plány",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Na jeden účet môžeš mať najviac {{maxKeys}} aktívnych kľúčov. Kľúč môžeš kedykoľvek zrušiť a okamžite prestane fungovať.",
       missing:
-        "Bez kľúča alebo so zrušeným kľúčom dostaneš stav 401. S kľúčom k účtu bez oprávnenia na API dostaneš stav 402.",
+        "Ak kľúč chýba alebo bol zrušený, odpoveď má kód 401. Ak je kľúč platný, ale účet nemá prístup k API, odpoveď má kód 402.",
     },
   },
   models: {
@@ -268,7 +268,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Chýba kľúč. Odošli `Authorization: Bearer sk-unb-...` alebo `x-api-key`.",
       invalidKey: "Kľúč je neplatný alebo zrušený.",
-      paid: "Účet ešte nemá oprávnenie na API. Získaš ho napríklad s ľubovoľným plateným predplatným.",
+      paid: "Prístup k API získaš nákupom alebo kreditmi od nášho tímu.",
       credits: "Zostatok na toto volanie nestačí. Dobi si kredity.",
       cap: "Zostatok zakúpených kreditov je vyčerpaný a dosiahol si denný limit bezplatných kreditov. Dobi si kredity.",
       keyCap:

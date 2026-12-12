@@ -109,9 +109,9 @@ export const translations: typeof enTranslations = {
       "Créditos otorgados por nuestro equipo, como créditos de los testers.",
     never:
       "Los créditos gratuitos nunca lo desbloquean: el subsidio mensual, la suscripción y bonificaciones de boletines informativos, los ingresos de remisión.",
-    withoutTitle: "Sin compra",
+    withoutTitle: "Sin acceso a la API",
     locked:
-      "Las cuentas sin una compra no pueden crear claves, y cada llamada `/v1` responde HTTP 402 `paid_plan_required`.",
+      "Para crear claves, activa primero el acceso a la API. Si la clave es válida pero la cuenta aún no tiene acceso, `/v1` devuelve HTTP 402 `paid_plan_required`.",
     topup:
       "¿Necesitas más créditos? Con una suscripción puedes recargar con paquetes desde {{packPrice}}. Los créditos de los paquetes nunca vencen.",
     ctaUnlock: "Ver planes",
@@ -132,7 +132,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Hasta las teclas activas {{maxKeys}} por cuenta. Revoque cualquier clave en cualquier momento: deja de funcionar de inmediato.",
       missing:
-        "Ninguna clave o una llave revocada devuelve 401. Una clave en una cuenta sin una compra devuelve 402.",
+        "Si falta la clave o se revocó, la respuesta es 401. Si la clave es válida pero la cuenta no tiene acceso a la API, es 402.",
     },
   },
   models: {
@@ -266,7 +266,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "No hay llave enviada. Enviar `Authorization: Bearer sk-unb-...`, o `x-api-key`.",
       invalidKey: "La llave está equivocada o revocada.",
-      paid: "Todavía no hay compra en la cuenta. Cualquier plan lo desbloquea.",
+      paid: "Puedes activar la API con una compra o con créditos que te conceda nuestro equipo.",
       credits: "Saldo insuficiente para esta llamada. Recarga tus créditos.",
       cap: "Agotaste los créditos de pago y alcanzaste el límite diario de créditos gratis. Recarga tus créditos.",
       keyCap:

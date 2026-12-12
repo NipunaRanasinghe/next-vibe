@@ -86,6 +86,16 @@ export const translations: typeof enTranslations = {
         "{{author}} zaradil {{appName}} do svojho prehľadu poskytovateľov AI. Porovnáva v ňom, ako sa dá dostať k modelom jednotlivých služieb.",
       link: "Pozrieť prehľad poskytovateľov AI",
     },
+    benchmark: {
+      description:
+        "{{author}} otestoval Qwen4 na vlastnom počítači. Čitateľom, ktorí si chcú vyskúšať otvorené a necenzurované modely bez vlastnej inštalácie, odporúča {{appName}}.",
+      link: "Prečítať test Qwen4",
+    },
+    weeklyLaunch: {
+      description:
+        "V hlasovaní čitateľov {{publisher}} sa {{appName}} umiestnila na druhom mieste medzi novinkami týždňa.",
+      link: "Pozrieť ocenenie",
+    },
   },
   contact: {
     title: "Máš otázky? Ozvi sa.",

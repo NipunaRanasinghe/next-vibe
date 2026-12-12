@@ -84,6 +84,16 @@ export const translations = {
         "{{author}} includes {{appName}} in his directory of AI model providers and compares how readers can access each service.",
       link: "Read the AI provider directory",
     },
+    benchmark: {
+      description:
+        "In his Qwen4 benchmark, {{author}} points readers to {{appName}} to try open and uncensored models without running them at home.",
+      link: "Read the Qwen4 benchmark",
+    },
+    weeklyLaunch: {
+      description:
+        "{{publisher}} readers voted {{appName}} into second place in its weekly launch ranking.",
+      link: "See the launch award",
+    },
   },
   contact: {
     title: "Questions? Talk to us.",

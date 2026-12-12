@@ -86,6 +86,16 @@ export const translations: typeof enTranslations = {
         "{{author}} memasukkan {{appName}} dalam direktori penyedia AI dan membandingkan cara mengakses model dari tiap penyedia.",
       link: "Lihat direktori penyedia AI",
     },
+    benchmark: {
+      description:
+        "Dalam uji Qwen4, {{author}} menyebut {{appName}} sebagai cara mencoba model terbuka dan tanpa sensor tanpa harus menjalankannya di komputer sendiri.",
+      link: "Baca hasil uji Qwen4",
+    },
+    weeklyLaunch: {
+      description:
+        "Lewat pemungutan suara pembaca {{publisher}}, {{appName}} meraih peringkat kedua untuk peluncuran minggu itu.",
+      link: "Lihat penghargaan peluncuran",
+    },
   },
   contact: {
     title: "Ada pertanyaan? Hubungi kami.",

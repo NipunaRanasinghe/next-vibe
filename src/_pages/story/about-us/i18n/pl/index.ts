@@ -86,6 +86,16 @@ export const translations: typeof enTranslations = {
         "{{author}} uwzględnia {{appName}} w swoim katalogu dostawców AI. Porównuje w nim sposoby korzystania z modeli poszczególnych dostawców.",
       link: "Zobacz katalog dostawców AI",
     },
+    benchmark: {
+      description:
+        "{{author}} przetestował Qwen4 na własnym komputerze. Czytelnikom, którzy chcą wypróbować otwarte i niecenzurowane modele bez własnej instalacji, poleca {{appName}}.",
+      link: "Przeczytaj test Qwen4",
+    },
+    weeklyLaunch: {
+      description:
+        "W głosowaniu czytelników {{publisher}} {{appName}} zajęło drugie miejsce wśród premier tygodnia.",
+      link: "Zobacz wyróżnienie",
+    },
   },
   contact: {
     title: "Pytania? Napisz do nas.",

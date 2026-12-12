@@ -88,6 +88,16 @@ export const translations: typeof enTranslations = {
         "Dans son annuaire des fournisseurs d’IA, {{author}} présente {{appName}} et compare les modes d’accès aux modèles.",
       link: "Consulter l’annuaire des fournisseurs d’IA",
     },
+    benchmark: {
+      description:
+        "Dans son banc d’essai de Qwen4, {{author}} cite {{appName}} pour essayer des modèles ouverts et non censurés sans les faire tourner chez soi.",
+      link: "Lire le banc d’essai de Qwen4",
+    },
+    weeklyLaunch: {
+      description:
+        "Les lecteurs de {{publisher}} ont placé {{appName}} en deuxième position de leur classement des lancements de la semaine.",
+      link: "Voir la distinction",
+    },
   },
   contact: {
     title: "Des questions ? Parlez-nous.",

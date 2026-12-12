@@ -86,6 +86,16 @@ export const translations: typeof enTranslations = {
         "{{author}} incluye a {{appName}} en su directorio de proveedores de IA y compara las opciones para acceder a los modelos de cada uno.",
       link: "Consultar el directorio de proveedores",
     },
+    benchmark: {
+      description:
+        "En su prueba de Qwen4, {{author}} recomienda {{appName}} para probar modelos abiertos y sin censura sin instalarlos en tu equipo.",
+      link: "Leer la prueba de Qwen4",
+    },
+    weeklyLaunch: {
+      description:
+        "Los lectores de {{publisher}} votaron a {{appName}} como segundo mejor lanzamiento de la semana.",
+      link: "Ver el premio",
+    },
   },
   contact: {
     title: "¿Preguntas? Habla con nosotros.",

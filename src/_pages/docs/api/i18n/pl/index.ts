@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Kredyty przyznane przez nasz zespół, np. kredyty testerskie.",
     never:
       "Darmowe kredyty nigdy go nie odblokowują: miesięczny przydział, bonus za rejestrację i newsletter, zarobki z poleceń.",
-    withoutTitle: "Bez zakupu",
+    withoutTitle: "Bez dostępu do API",
     locked:
-      "Konto bez zakupu nie utworzy klucza, a każde wywołanie `/v1` zwraca HTTP 402 `paid_plan_required`.",
+      "Klucze możesz tworzyć po włączeniu dostępu do API. Jeśli klucz jest ważny, ale konto wciąż nie ma dostępu, `/v1` zwraca HTTP 402 `paid_plan_required`.",
     topup:
       "Potrzebujesz więcej? Subskrybenci dokupują pakiety kredytów od {{packPrice}}. Kredyty z pakietów nigdy nie wygasają.",
     ctaUnlock: "Zobacz plany",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Do {{maxKeys}} aktywnych kluczy na konto. Każdy klucz możesz unieważnić w dowolnej chwili: przestaje działać natychmiast.",
       missing:
-        "Brak klucza albo klucz unieważniony zwraca 401. Klucz konta bez żadnego zakupu zwraca 402.",
+        "Gdy brakuje klucza lub został on unieważniony, odpowiedź ma kod 401. Ważny klucz konta bez dostępu do API daje kod 402.",
     },
   },
   models: {
@@ -267,7 +267,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Nie wysłano klucza. Wyślij `Authorization: Bearer sk-unb-...` albo `x-api-key`.",
       invalidKey: "Klucz jest błędny albo unieważniony.",
-      paid: "Na koncie nie ma jeszcze żadnego zakupu. Odblokuje je dowolny plan.",
+      paid: "Dostęp do API odblokowuje zakup lub kredyty przyznane przez nasz zespół.",
       credits: "Saldo za niskie na to wywołanie. Doładuj.",
       cap: "Płatne saldo puste i dzienny limit darmowych kredytów osiągnięty. Doładuj.",
       keyCap:

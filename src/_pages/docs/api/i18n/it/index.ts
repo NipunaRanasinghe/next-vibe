@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Crediti concessi dal nostro team, come i crediti del tester.",
     never:
       "I crediti gratuiti non lo sbloccano mai: l'indennità mensile, la registrazione e i bonus di newsletter, i guadagni di riferimento.",
-    withoutTitle: "Senza un acquisto",
+    withoutTitle: "Senza accesso all’API",
     locked:
-      "I conti senza acquisto non possono creare le chiavi e ogni chiamata `/v1` risponde a HTTP 402 `paid_plan_required`.",
+      "Per creare le chiavi serve un account abilitato all’API. Se la chiave è valida ma l’account non ha ancora accesso, `/v1` restituisce HTTP 402 `paid_plan_required`.",
     topup:
       "Ti servono altri crediti? Con un abbonamento puoi ricaricare con pacchetti a partire da {{packPrice}}. I crediti dei pacchetti non scadono mai.",
     ctaUnlock: "Vedi i piani",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Fino a {{maxKeys}} chiavi attive per conto. Rivolgere qualsiasi chiave in qualsiasi momento: smette di lavorare subito.",
       missing:
-        "Nessuna chiave o una chiave revocata restituisce 401. Una chiave su un conto senza un acquisto restituisce 402.",
+        "Se la chiave manca o è stata revocata, la risposta è 401. Se è valida ma l’account non ha accesso all’API, la risposta è 402.",
     },
   },
   models: {
@@ -269,7 +269,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Nessuna chiave inviata. Inviare `Authorization: Bearer sk-unb-...`, o `x-api-key`.",
       invalidKey: "La chiave è sbagliata o revocata.",
-      paid: "Nessun acquisto sul conto ancora. Qualsiasi piano lo sblocca.",
+      paid: "Un acquisto o i crediti assegnati dal nostro team attivano l’accesso all’API.",
       credits: "Saldo insufficiente per questa chiamata. Ricarica i crediti.",
       cap: "Hai esaurito i crediti a pagamento e raggiunto il limite giornaliero di crediti gratuiti. Ricarica i crediti.",
       keyCap:

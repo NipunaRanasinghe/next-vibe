@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Les crédits attribués par notre équipe, comme les crédits de test.",
     never:
       "Les crédits gratuits ne la débloquent jamais : allocation mensuelle, bonus d'inscription et de newsletter, gains de parrainage.",
-    withoutTitle: "Sans achat",
+    withoutTitle: "Sans accès à l’API",
     locked:
-      "Un compte sans achat ne peut pas créer de clé, et chaque appel `/v1` renvoie HTTP 402 `paid_plan_required`.",
+      "Il faut avoir accès à l’API pour créer des clés. Avec une clé valide sur un compte dont l’accès reste bloqué, `/v1` renvoie HTTP 402 `paid_plan_required`.",
     topup:
       "Besoin de plus ? Les abonnés rechargent avec des packs de crédits dès {{packPrice}}. Les crédits des packs n'expirent jamais.",
     ctaUnlock: "Voir les formules",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Jusqu'à {{maxKeys}} clés actives par compte. Révoquez une clé à tout moment : elle cesse aussitôt de fonctionner.",
       missing:
-        "Sans clé ou avec une clé révoquée, la réponse est 401. Une clé sur un compte sans aucun achat renvoie 402.",
+        "Une clé absente ou révoquée donne une réponse 401. Une clé valide sur un compte sans accès à l’API donne une réponse 402.",
     },
   },
   models: {
@@ -266,7 +266,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Aucune clé envoyée. Envoyez `Authorization: Bearer sk-unb-...`, ou `x-api-key`.",
       invalidKey: "Clé erronée ou révoquée.",
-      paid: "Aucun achat sur le compte pour l'instant. N'importe quelle formule débloque l'accès.",
+      paid: "Un achat ou des crédits accordés par notre équipe donnent accès à l’API.",
       credits: "Solde insuffisant pour cet appel. Rechargez.",
       cap: "Le solde payant est vide et le plafond quotidien de crédits gratuits est atteint. Rechargez.",
       keyCap:

@@ -17,6 +17,7 @@ import { Shield } from "next-vibe/ui/components/icons/Shield";
 import { Sliders } from "next-vibe/ui/components/icons/Sliders";
 import { Users } from "next-vibe/ui/components/icons/Users";
 import { Zap } from "next-vibe/ui/components/icons/Zap";
+import { P } from "next-vibe/ui/components/typography";
 import type { JSX } from "react";
 
 import { FOUNDED_YEAR } from "@/env/constants";
@@ -149,6 +150,33 @@ export function TanstackPage({
     },
   ];
 
+  const mentions = [
+    {
+      href: "https://essamamdani.com/directories/ai-provider-policies",
+      description: t("mentions.directory.description", {
+        appName,
+        author: "Essa Mamdani",
+      }),
+      label: t("mentions.directory.link"),
+    },
+    {
+      href: "https://grigio.org/qwen4-35b-a3b-is-like-having-agi-at-home-real-world-benchmarks/",
+      description: t("mentions.benchmark.description", {
+        appName,
+        author: "Luigi",
+      }),
+      label: t("mentions.benchmark.link"),
+    },
+    {
+      href: "https://startupbiztoday.com/launch/unbottledai/awards/lotw2-2026-11-30",
+      description: t("mentions.weeklyLaunch.description", {
+        appName,
+        publisher: "Startup Biz Today",
+      }),
+      label: t("mentions.weeklyLaunch.link"),
+    },
+  ];
+
   return (
     <Div className="min-h-screen bg-background">
       <PageHero
@@ -217,19 +245,17 @@ export function TanstackPage({
         </FeatureGrid>
       </PageSection>
 
-      <PageSection
-        title={t("mentions.title")}
-        intro={t("mentions.directory.description", {
-          appName,
-          author: "Essa Mamdani",
-        })}
-      >
-        <Cta
-          href="https://essamamdani.com/directories/ai-provider-policies"
-          label={t("mentions.directory.link")}
-          variant="secondary"
-          external
-        />
+      <PageSection title={t("mentions.title")}>
+        <FeatureGrid columns={3}>
+          {mentions.map(({ href, description, label }) => (
+            <Div key={href} className="flex flex-col items-start gap-4">
+              <P className="m-0 grow leading-relaxed text-muted-foreground">
+                {description}
+              </P>
+              <Cta href={href} label={label} variant="secondary" external />
+            </Div>
+          ))}
+        </FeatureGrid>
       </PageSection>
 
       <CtaBand

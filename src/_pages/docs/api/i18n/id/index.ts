@@ -108,9 +108,9 @@ export const translations: typeof enTranslations = {
     grant: "Kredit yang diberikan tim kami, misalnya kredit penguji.",
     never:
       "Kredit gratis tidak pernah membukanya: jatah bulanan, bonus pendaftaran dan newsletter, pendapatan referral.",
-    withoutTitle: "Tanpa pembelian",
+    withoutTitle: "Tanpa akses API",
     locked:
-      "Akun tanpa pembelian tidak bisa membuat key, dan setiap panggilan `/v1` dijawab dengan HTTP 402 `paid_plan_required`.",
+      "Akun harus punya akses API untuk membuat key. Jika key valid tetapi akun belum punya akses, `/v1` mengembalikan HTTP 402 `paid_plan_required`.",
     topup:
       "Butuh lebih? Pelanggan bisa isi ulang dengan paket kredit mulai {{packPrice}}. Kredit paket tidak pernah kedaluwarsa.",
     ctaUnlock: "Lihat langganan",
@@ -131,7 +131,7 @@ export const translations: typeof enTranslations = {
       limit:
         "Hingga {{maxKeys}} key aktif per akun. Cabut key kapan saja: key langsung berhenti bekerja.",
       missing:
-        "Tanpa key atau dengan key yang sudah dicabut, hasilnya 401. Key di akun tanpa pembelian menghasilkan 402.",
+        "Jika key tidak ada atau sudah dicabut, responsnya 401. Jika key valid tetapi akun tidak punya akses API, responsnya 402.",
     },
   },
   models: {
@@ -265,7 +265,7 @@ export const translations: typeof enTranslations = {
       missingKey:
         "Tidak ada key yang dikirim. Kirim `Authorization: Bearer sk-unb-...` atau `x-api-key`.",
       invalidKey: "Key salah atau sudah dicabut.",
-      paid: "Belum ada pembelian di akun ini. Paket apa pun membukanya.",
+      paid: "Pembelian atau kredit dari tim kami membuka akses API.",
       credits: "Saldo tidak cukup untuk panggilan ini. Isi ulang.",
       cap: "Saldo berbayar kosong dan batas kredit gratis hari ini sudah tercapai. Isi ulang.",
       keyCap:

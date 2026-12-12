@@ -87,6 +87,16 @@ export const translations: typeof enTranslations = {
         "Im Verzeichnis von {{author}} steht {{appName}} neben anderen KI-Anbietern. Der Vergleich zeigt, wie man auf die jeweiligen Modelle zugreift.",
       link: "Verzeichnis der KI-Anbieter öffnen",
     },
+    benchmark: {
+      description:
+        "{{author}} hat Qwen4 auf dem eigenen Rechner getestet. Wer offene und unzensierte Modelle ohne eigenes Setup ausprobieren will, findet in seinem Test einen Link zu {{appName}}.",
+      link: "Zum Qwen4-Praxistest",
+    },
+    weeklyLaunch: {
+      description:
+        "Bei der Wochenwahl von {{publisher}} stimmten die Leserinnen und Leser {{appName}} auf Platz zwei.",
+      link: "Zur Auszeichnung",
+    },
   },
   contact: {
     title: "Fragen? Schreib uns.",

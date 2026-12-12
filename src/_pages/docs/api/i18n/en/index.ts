@@ -106,9 +106,9 @@ export const translations = {
     grant: "Credits granted by our team, such as tester credits.",
     never:
       "Free credits never unlock it: the monthly allowance, signup and newsletter bonuses, referral earnings.",
-    withoutTitle: "Without a purchase",
+    withoutTitle: "Without API access",
     locked:
-      "Accounts without a purchase cannot create keys, and every `/v1` call answers HTTP 402 `paid_plan_required`.",
+      "The account needs API access to create keys. With a valid key on an account that has yet to unlock the API, `/v1` returns HTTP 402 `paid_plan_required`.",
     topup:
       "Need more? Subscribers top up with credit packs from {{packPrice}}. Pack credits never expire.",
     ctaUnlock: "See plans",
@@ -129,7 +129,7 @@ export const translations = {
       limit:
         "Up to {{maxKeys}} active keys per account. Revoke any key at any time: it stops working at once.",
       missing:
-        "No key or a revoked key returns 401. A key on an account without a purchase returns 402.",
+        "A missing or revoked key returns 401. A valid key on an account without API access returns 402.",
     },
   },
   models: {
@@ -262,7 +262,7 @@ export const translations = {
       missingKey:
         "No key sent. Send `Authorization: Bearer sk-unb-...`, or `x-api-key`.",
       invalidKey: "Key is wrong or revoked.",
-      paid: "No purchase on the account yet. Any plan unlocks it.",
+      paid: "A purchase or credits granted by our team unlock API access.",
       credits: "Balance too low for this call. Top up.",
       cap: "Paid balance is empty and today's free-credit cap is hit. Top up.",
       keyCap:
