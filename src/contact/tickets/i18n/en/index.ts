@@ -189,6 +189,7 @@ export const translations = {
       "No account on this ticket, so the 800 feedback credits were not granted. Ask for the account email and grant them by hand.",
   },
   mailSync: {
+    reviewedMatches: "Reviewed matches (one ticket and Message-ID per line)",
     title: "File mailbox replies on tickets",
     titleShort: "Ticket mail sync",
     description:

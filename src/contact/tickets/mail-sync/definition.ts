@@ -73,6 +73,20 @@ const { POST } = createEndpoint({
           .optional()
           .default(TICKET_MAIL_SYNC_DEFAULT_DAYS),
       }),
+      reviewedMatches: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.TEXTAREA,
+        label: "mailSync.reviewedMatches",
+        columns: 12,
+        schema: z
+          .string()
+          .trim()
+          .max(50000)
+          .regex(
+            /^T-[1-9]\d{0,8} <[^<>\s]+>(?:\r?\nT-[1-9]\d{0,8} <[^<>\s]+>)*$/u,
+          )
+          .optional(),
+      }),
       mailboxes: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
         label: "mailSync.mailboxes",

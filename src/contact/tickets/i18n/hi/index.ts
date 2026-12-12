@@ -191,6 +191,7 @@ export const translations: typeof enTranslations = {
       "इस टिकट से कोई अकाउंट जुड़ा नहीं है, इसलिए 800 फ़ीडबैक क्रेडिट नहीं दिए गए। अकाउंट ईमेल पूछें और क्रेडिट खुद दें।",
   },
   mailSync: {
+    reviewedMatches: "जाँचे गए मिलान (हर पंक्ति में एक टिकट और Message-ID)",
     title: "मेलबॉक्स के जवाब टिकट में जोड़ें",
     titleShort: "टिकट मेल सिंक",
     description:

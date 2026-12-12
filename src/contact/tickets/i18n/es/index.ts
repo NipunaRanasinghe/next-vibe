@@ -193,6 +193,8 @@ export const translations: typeof enTranslations = {
       "Este ticket no tiene cuenta, así que no se concedieron los 800 créditos por comentarios. Pide el correo de la cuenta y concédelos a mano.",
   },
   mailSync: {
+    reviewedMatches:
+      "Coincidencias revisadas (un ticket y un Message-ID por línea)",
     title: "Guardar en los tickets las respuestas del buzón",
     titleShort: "Sincronizar correo de tickets",
     description:

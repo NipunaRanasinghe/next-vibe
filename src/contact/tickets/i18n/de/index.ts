@@ -193,6 +193,7 @@ export const translations: typeof enTranslations = {
       "Kein Konto am Ticket, daher keine 800 Feedback-Credits. Nach der Konto-E-Mail fragen und die Credits von Hand gutschreiben.",
   },
   mailSync: {
+    reviewedMatches: "Geprüfte Zuordnungen (Ticket und Message-ID je Zeile)",
     title: "Antworten aus dem Postfach in Tickets ablegen",
     titleShort: "Ticket-Mailabgleich",
     description:

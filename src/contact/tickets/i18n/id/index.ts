@@ -194,6 +194,8 @@ export const translations: typeof enTranslations = {
       "Tiket ini tidak punya akun, jadi 800 kredit masukan tidak diberikan. Minta email akunnya lalu berikan kreditnya secara manual.",
   },
   mailSync: {
+    reviewedMatches:
+      "Kecocokan yang sudah diperiksa (satu tiket dan Message-ID per baris)",
     title: "Masukkan balasan dari kotak surat ke tiket",
     titleShort: "Sinkron email tiket",
     description:

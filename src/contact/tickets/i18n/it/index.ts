@@ -193,6 +193,8 @@ export const translations: typeof enTranslations = {
       "Nessun account su questo ticket, quindi gli 800 crediti feedback non sono stati assegnati. Chiedi l'email dell'account e assegnali a mano.",
   },
   mailSync: {
+    reviewedMatches:
+      "Corrispondenze verificate (un ticket e un Message-ID per riga)",
     title: "Archivia nei ticket le risposte dalle caselle",
     titleShort: "Sync mail dei ticket",
     description:

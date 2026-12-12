@@ -193,6 +193,8 @@ export const translations: typeof enTranslations = {
       "Zgłoszenie nie ma konta, więc 800 kredytów za opinię nie zostało przyznanych. Poproś o e-mail konta i przyznaj je ręcznie.",
   },
   mailSync: {
+    reviewedMatches:
+      "Sprawdzone powiązania (numer zgłoszenia i Message-ID w każdym wierszu)",
     title: "Dopisz do zgłoszeń odpowiedzi ze skrzynek",
     titleShort: "Synchronizacja maili zgłoszeń",
     description:

@@ -191,6 +191,8 @@ export const translations: typeof enTranslations = {
       "Tiket nemá účet, preto sa 800 kreditov za spätnú väzbu nepridelilo. Vypýtajte si e-mail účtu a pridelte ich ručne.",
   },
   mailSync: {
+    reviewedMatches:
+      "Overené zhody (číslo požiadavky a Message-ID na každom riadku)",
     title: "Priradiť odpovede zo schránok k tiketom",
     titleShort: "Synchronizácia mailov tiketov",
     description:

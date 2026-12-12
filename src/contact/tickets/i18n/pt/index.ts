@@ -193,6 +193,8 @@ export const translations: typeof enTranslations = {
       "Este chamado não tem conta, então os 800 créditos de feedback não foram concedidos. Peça o e-mail da conta e conceda-os manualmente.",
   },
   mailSync: {
+    reviewedMatches:
+      "Correspondências revisadas (um chamado e um Message-ID por linha)",
     title: "Registrar nos chamados as respostas das caixas de e-mail",
     titleShort: "Sincronizar e-mails dos chamados",
     description:

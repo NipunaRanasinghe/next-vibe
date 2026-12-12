@@ -194,6 +194,8 @@ export const translations: typeof enTranslations = {
       "Aucun compte sur ce ticket : les 800 crédits de retour n'ont pas été accordés. Demandez l'e-mail du compte et accordez-les à la main.",
   },
   mailSync: {
+    reviewedMatches:
+      "Correspondances vérifiées (un ticket et un Message-ID par ligne)",
     title: "Classer dans les tickets les réponses des boîtes mail",
     titleShort: "Synchro e-mails des tickets",
     description:

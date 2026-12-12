@@ -347,6 +347,9 @@ export class SupportTicketMailSyncRepository {
     }
     const now = deps.now();
     const since = new Date(now.getTime() - data.days * DAY_MS);
+    const reviewedMatches = data.reviewedMatches
+      ? new Set(data.reviewedMatches.split(/\r?\n/u))
+      : null;
     const ownAddresses = new Set(mailboxes.map((m) => m.address));
     const counts = {
       listed: 0,
@@ -413,7 +416,13 @@ export class SupportTicketMailSyncRepository {
               threads,
               ownAddresses,
             );
-            if (contact) {
+            if (
+              contact &&
+              (!reviewedMatches ||
+                reviewedMatches.has(
+                  `${formatTicketRef(contact.ticketNumber)} ${header.messageId}`,
+                ))
+            ) {
               picked.set(header.uid, contact);
             }
           }

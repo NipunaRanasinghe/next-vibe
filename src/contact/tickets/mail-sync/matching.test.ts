@@ -133,7 +133,11 @@ async function linkThread(contactId: string, id: string): Promise<void> {
   });
 }
 
-async function sync(sent: MailFixture[], inbox: MailFixture[] = []) {
+async function sync(
+  sent: MailFixture[],
+  inbox: MailFixture[] = [],
+  reviewedMatches?: string,
+) {
   const imap = {
     host: "imap.example.com",
     port: 993,
@@ -181,7 +185,7 @@ async function sync(sent: MailFixture[], inbox: MailFixture[] = []) {
     },
   };
   const result = await SupportTicketMailSyncRepository.run(
-    { dryRun: false, days: 2 },
+    { dryRun: false, days: 2, reviewedMatches },
     call,
     logger,
     t,
@@ -197,6 +201,27 @@ async function filedOn(id: string) {
     .where(eq(contactTicketMessages.sourceMessageId, messageId(id)));
   return row?.contactId;
 }
+
+it("files only reviewed message and ticket pairs in a backfill", async () => {
+  const issue = await ticket("Payment question");
+  const ref = formatTicketRef(issue.ticketNumber);
+  const reviewedMatches = [
+    `${ref} ${messageId("reviewed")}`,
+    `T-${issue.ticketNumber + 1} ${messageId("changed-match")}`,
+  ].join("\n");
+
+  const result = await sync([
+    { id: "reviewed", subject: "Re: Payment question" },
+    { id: "changed-match", subject: "Re: Payment question" },
+    { id: "unreviewed", subject: "Unrelated product update" },
+  ], [], reviewedMatches);
+
+  expect(result.data).toMatchObject({ listed: 3, repliesFiled: 1 });
+  expect(result.downloaded).toEqual([messageId("reviewed")]);
+  expect(await filedOn("reviewed")).toBe(issue.id);
+  expect(await filedOn("changed-match")).toBeUndefined();
+  expect(await filedOn("unreviewed")).toBeUndefined();
+});
 
 it("matches an older open ticket by normalized title when the mail thread is unknown", async () => {
   const issue = await ticket("\n  Missing   invoice download\nMore detail.");
