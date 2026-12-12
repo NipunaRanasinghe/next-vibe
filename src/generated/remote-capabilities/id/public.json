@@ -3034,20 +3034,144 @@
               "type": "optional",
               "innerType": {
                 "def": {
-                  "type": "enum",
-                  "entries": {
-                    "IN": "enums.historyDirection.in",
-                    "OUT": "enums.historyDirection.out"
-                  }
+                  "type": "union",
+                  "options": [
+                    {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "IN": "enums.historyDirection.in",
+                          "OUT": "enums.historyDirection.out"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "IN": "enums.historyDirection.in",
+                        "OUT": "enums.historyDirection.out"
+                      },
+                      "options": [
+                        "enums.historyDirection.in",
+                        "enums.historyDirection.out"
+                      ]
+                    },
+                    {
+                      "def": {
+                        "type": "pipe",
+                        "in": {
+                          "def": {
+                            "type": "enum",
+                            "entries": {
+                              "in": "in",
+                              "out": "out"
+                            }
+                          },
+                          "type": "enum",
+                          "enum": {
+                            "in": "in",
+                            "out": "out"
+                          },
+                          "options": ["in", "out"]
+                        },
+                        "out": {
+                          "def": {
+                            "type": "transform"
+                          },
+                          "type": "transform"
+                        }
+                      },
+                      "type": "pipe",
+                      "in": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "in": "in",
+                            "out": "out"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "in": "in",
+                          "out": "out"
+                        },
+                        "options": ["in", "out"]
+                      },
+                      "out": {
+                        "def": {
+                          "type": "transform"
+                        },
+                        "type": "transform"
+                      }
+                    }
+                  ]
                 },
-                "type": "enum",
-                "enum": {
-                  "IN": "enums.historyDirection.in",
-                  "OUT": "enums.historyDirection.out"
-                },
+                "type": "union",
                 "options": [
-                  "enums.historyDirection.in",
-                  "enums.historyDirection.out"
+                  {
+                    "def": {
+                      "type": "enum",
+                      "entries": {
+                        "IN": "enums.historyDirection.in",
+                        "OUT": "enums.historyDirection.out"
+                      }
+                    },
+                    "type": "enum",
+                    "enum": {
+                      "IN": "enums.historyDirection.in",
+                      "OUT": "enums.historyDirection.out"
+                    },
+                    "options": [
+                      "enums.historyDirection.in",
+                      "enums.historyDirection.out"
+                    ]
+                  },
+                  {
+                    "def": {
+                      "type": "pipe",
+                      "in": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "in": "in",
+                            "out": "out"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "in": "in",
+                          "out": "out"
+                        },
+                        "options": ["in", "out"]
+                      },
+                      "out": {
+                        "def": {
+                          "type": "transform"
+                        },
+                        "type": "transform"
+                      }
+                    },
+                    "type": "pipe",
+                    "in": {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "in": "in",
+                          "out": "out"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "in": "in",
+                        "out": "out"
+                      },
+                      "options": ["in", "out"]
+                    },
+                    "out": {
+                      "def": {
+                        "type": "transform"
+                      },
+                      "type": "transform"
+                    }
+                  }
                 ]
               }
             },
@@ -3091,29 +3215,204 @@
               "type": "optional",
               "innerType": {
                 "def": {
-                  "type": "enum",
-                  "entries": {
-                    "MESSAGE": "enums.historyUsageKind.message",
-                    "IMAGE": "enums.historyUsageKind.image",
-                    "VIDEO": "enums.historyUsageKind.video",
-                    "AUDIO": "enums.historyUsageKind.audio",
-                    "TOOLS": "enums.historyUsageKind.tools"
-                  }
+                  "type": "union",
+                  "options": [
+                    {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "MESSAGE": "enums.historyUsageKind.message",
+                          "IMAGE": "enums.historyUsageKind.image",
+                          "VIDEO": "enums.historyUsageKind.video",
+                          "AUDIO": "enums.historyUsageKind.audio",
+                          "TOOLS": "enums.historyUsageKind.tools"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "MESSAGE": "enums.historyUsageKind.message",
+                        "IMAGE": "enums.historyUsageKind.image",
+                        "VIDEO": "enums.historyUsageKind.video",
+                        "AUDIO": "enums.historyUsageKind.audio",
+                        "TOOLS": "enums.historyUsageKind.tools"
+                      },
+                      "options": [
+                        "enums.historyUsageKind.message",
+                        "enums.historyUsageKind.image",
+                        "enums.historyUsageKind.video",
+                        "enums.historyUsageKind.audio",
+                        "enums.historyUsageKind.tools"
+                      ]
+                    },
+                    {
+                      "def": {
+                        "type": "pipe",
+                        "in": {
+                          "def": {
+                            "type": "enum",
+                            "entries": {
+                              "message": "message",
+                              "image": "image",
+                              "video": "video",
+                              "audio": "audio",
+                              "tools": "tools"
+                            }
+                          },
+                          "type": "enum",
+                          "enum": {
+                            "message": "message",
+                            "image": "image",
+                            "video": "video",
+                            "audio": "audio",
+                            "tools": "tools"
+                          },
+                          "options": [
+                            "message",
+                            "image",
+                            "video",
+                            "audio",
+                            "tools"
+                          ]
+                        },
+                        "out": {
+                          "def": {
+                            "type": "transform"
+                          },
+                          "type": "transform"
+                        }
+                      },
+                      "type": "pipe",
+                      "in": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "message": "message",
+                            "image": "image",
+                            "video": "video",
+                            "audio": "audio",
+                            "tools": "tools"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "message": "message",
+                          "image": "image",
+                          "video": "video",
+                          "audio": "audio",
+                          "tools": "tools"
+                        },
+                        "options": [
+                          "message",
+                          "image",
+                          "video",
+                          "audio",
+                          "tools"
+                        ]
+                      },
+                      "out": {
+                        "def": {
+                          "type": "transform"
+                        },
+                        "type": "transform"
+                      }
+                    }
+                  ]
                 },
-                "type": "enum",
-                "enum": {
-                  "MESSAGE": "enums.historyUsageKind.message",
-                  "IMAGE": "enums.historyUsageKind.image",
-                  "VIDEO": "enums.historyUsageKind.video",
-                  "AUDIO": "enums.historyUsageKind.audio",
-                  "TOOLS": "enums.historyUsageKind.tools"
-                },
+                "type": "union",
                 "options": [
-                  "enums.historyUsageKind.message",
-                  "enums.historyUsageKind.image",
-                  "enums.historyUsageKind.video",
-                  "enums.historyUsageKind.audio",
-                  "enums.historyUsageKind.tools"
+                  {
+                    "def": {
+                      "type": "enum",
+                      "entries": {
+                        "MESSAGE": "enums.historyUsageKind.message",
+                        "IMAGE": "enums.historyUsageKind.image",
+                        "VIDEO": "enums.historyUsageKind.video",
+                        "AUDIO": "enums.historyUsageKind.audio",
+                        "TOOLS": "enums.historyUsageKind.tools"
+                      }
+                    },
+                    "type": "enum",
+                    "enum": {
+                      "MESSAGE": "enums.historyUsageKind.message",
+                      "IMAGE": "enums.historyUsageKind.image",
+                      "VIDEO": "enums.historyUsageKind.video",
+                      "AUDIO": "enums.historyUsageKind.audio",
+                      "TOOLS": "enums.historyUsageKind.tools"
+                    },
+                    "options": [
+                      "enums.historyUsageKind.message",
+                      "enums.historyUsageKind.image",
+                      "enums.historyUsageKind.video",
+                      "enums.historyUsageKind.audio",
+                      "enums.historyUsageKind.tools"
+                    ]
+                  },
+                  {
+                    "def": {
+                      "type": "pipe",
+                      "in": {
+                        "def": {
+                          "type": "enum",
+                          "entries": {
+                            "message": "message",
+                            "image": "image",
+                            "video": "video",
+                            "audio": "audio",
+                            "tools": "tools"
+                          }
+                        },
+                        "type": "enum",
+                        "enum": {
+                          "message": "message",
+                          "image": "image",
+                          "video": "video",
+                          "audio": "audio",
+                          "tools": "tools"
+                        },
+                        "options": [
+                          "message",
+                          "image",
+                          "video",
+                          "audio",
+                          "tools"
+                        ]
+                      },
+                      "out": {
+                        "def": {
+                          "type": "transform"
+                        },
+                        "type": "transform"
+                      }
+                    },
+                    "type": "pipe",
+                    "in": {
+                      "def": {
+                        "type": "enum",
+                        "entries": {
+                          "message": "message",
+                          "image": "image",
+                          "video": "video",
+                          "audio": "audio",
+                          "tools": "tools"
+                        }
+                      },
+                      "type": "enum",
+                      "enum": {
+                        "message": "message",
+                        "image": "image",
+                        "video": "video",
+                        "audio": "audio",
+                        "tools": "tools"
+                      },
+                      "options": ["message", "image", "video", "audio", "tools"]
+                    },
+                    "out": {
+                      "def": {
+                        "type": "transform"
+                      },
+                      "type": "transform"
+                    }
+                  }
                 ]
               }
             },
@@ -3188,7 +3487,9 @@
               "innerType": {
                 "def": {
                   "type": "string",
-                  "checks": [{}]
+                  "format": "date",
+                  "check": "string_format",
+                  "pattern": {}
                 },
                 "type": "string"
               }
@@ -3212,7 +3513,9 @@
               "innerType": {
                 "def": {
                   "type": "string",
-                  "checks": [{}]
+                  "format": "date",
+                  "check": "string_format",
+                  "pattern": {}
                 },
                 "type": "string"
               }
