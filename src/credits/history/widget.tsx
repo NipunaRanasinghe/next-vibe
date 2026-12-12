@@ -89,7 +89,10 @@ const FILTER_TYPES = [
   CreditTransactionType.REFERRAL_PAYOUT,
 ] as const;
 
-const DIRECTIONS = [CreditHistoryDirection.OUT, CreditHistoryDirection.IN] as const;
+const DIRECTIONS = [
+  CreditHistoryDirection.OUT,
+  CreditHistoryDirection.IN,
+] as const;
 const USAGE_KINDS = [
   CreditHistoryUsageKind.MESSAGE,
   CreditHistoryUsageKind.IMAGE,
@@ -137,8 +140,8 @@ export function CreditHistoryContainer({
     isAdmin && interactive && !responseOnly && Boolean(onSubmit);
   const typeFilter = isAdmin ? form?.watch("typeFilter") : undefined;
   const packId = isAdmin ? form?.watch("packId") : undefined;
-  const from = isAdmin ? form?.watch("from") : undefined;
-  const to = isAdmin ? form?.watch("to") : undefined;
+  const from = form?.watch("from");
+  const to = form?.watch("to");
   const direction = form?.watch("direction");
   const usageKind = form?.watch("usageKind");
   const source = form?.watch("source");
@@ -255,6 +258,24 @@ export function CreditHistoryContainer({
       onRemove: () => setSource(undefined),
     });
   }
+  const dayChips: FilterChip[] = [];
+  if (from) {
+    dayChips.push({
+      key: "from",
+      label: t("history.get.from"),
+      value: formatDate(new Date(`${from}T00:00:00Z`), locale, "PP"),
+      onRemove: () => setDays({ from: "" }),
+    });
+  }
+  if (to) {
+    dayChips.push({
+      key: "to",
+      label: t("history.get.to"),
+      value: formatDate(new Date(`${to}T00:00:00Z`), locale, "PP"),
+      onRemove: () => setDays({ to: "" }),
+    });
+  }
+  ownChips.push(...dayChips);
   const chips: FilterChip[] = [];
   if (packId) {
     chips.push({
@@ -275,23 +296,7 @@ export function CreditHistoryContainer({
       onRemove: () => setType(undefined),
     });
   }
-  if (from) {
-    chips.push({
-      key: "from",
-      label: t("history.get.from"),
-      value: formatDate(new Date(`${from}T00:00:00Z`), locale, "PP"),
-      onRemove: () => setDays({ from: "" }),
-    });
-  }
-  if (to) {
-    chips.push({
-      key: "to",
-      label: t("history.get.to"),
-      value: formatDate(new Date(`${to}T00:00:00Z`), locale, "PP"),
-      onRemove: () => setDays({ to: "" }),
-    });
-  }
-
+  chips.push(...dayChips);
   const pager = interactive &&
     !responseOnly &&
     pagination &&
@@ -883,15 +888,35 @@ export function CreditHistoryContainer({
               />
             )}
           </Div>
+          <DayRangeInputs
+            fromLabel={t("history.get.from")}
+            toLabel={t("history.get.to")}
+            from={from}
+            to={to}
+            disabled={isFetching}
+            onChange={setDays}
+          />
           <FilterChips
             title={t("history.get.filteredBy")}
             chips={ownChips}
             clearLabel={t("history.get.clearFilters")}
             removeLabel={t("history.get.removeFilter")}
             disabled={isFetching}
-            onClear={() => setDirection(undefined)}
+            onClear={() => {
+              form.setValue("from", undefined, { shouldDirty: true });
+              form.setValue("to", undefined, { shouldDirty: true });
+              setDirection(undefined);
+            }}
           />
         </Div>
+      )}
+      {value?.totals && (ownChips.length > 0 || isText) && (
+        <Span className="text-sm tabular-nums text-muted-foreground">
+          {[
+            `${t("history.get.spent")} ${numbers.format(value.totals.spent)}`,
+            `${t("history.get.granted")} ${numbers.format(value.totals.granted)}`,
+          ].join(" · ")}
+        </Span>
       )}
       <FormAlertWidget field={{}} />
       {!value && !response && (

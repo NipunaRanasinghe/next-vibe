@@ -3,7 +3,7 @@
  * vs usage), what usage paid for (message / image / video / audio / tools)
  * and where incoming credits came from (plans and packs / free and bonus /
  * referrals). Rows are written straight into a disposable account's wallet,
- * then read back through getTransactionHistory with each filter.
+ * then read back through the endpoint with each filter.
  * Requires the dev DB, like the other credits repository tests.
  */
 
@@ -19,6 +19,7 @@ import { WEB_SEARCH_ALIAS } from "next-vibe/agent/web-search/constants";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-test-request";
 import {
   createTestUser,
   deleteTestUser,
@@ -36,11 +37,12 @@ import {
 } from "../enum";
 import { scopedTranslation } from "../i18n";
 import { CreditRepository } from "../repository";
-import type { CreditsHistoryGetRequestOutput } from "./definition";
+import definitions, { type CreditsHistoryGetRequestOutput } from "./definition";
 
 const logger = createEndpointLogger(false, defaultLocale);
 const { t } = scopedTranslation.scopedT(defaultLocale);
 const stamp = Date.now();
+const DAY = "2025-11-18";
 
 describe("credit history filters", () => {
   let owner: TestUser;
@@ -131,6 +133,12 @@ describe("credit history filters", () => {
         feature: null,
       },
     };
+    const dates: Record<string, Date> = {
+      message: new Date(`${DAY}T00:00:00.000Z`),
+      audio: new Date(`${DAY}T23:59:59.999Z`),
+      tools: new Date("2025-11-17T23:59:59.999Z"),
+      referral: new Date("2025-11-19T00:00:00.000Z"),
+    };
     for (const [name, row] of Object.entries(rows)) {
       const [inserted] = await db
         .insert(creditTransactions)
@@ -142,6 +150,8 @@ describe("credit history filters", () => {
           modelId: row.modelId,
           feature: row.feature,
           metadata: "metadata" in row ? row.metadata : {},
+          createdAt:
+            dates[name] ?? new Date(`${DAY}T12:00:00Z`),
         })
         .returning({ id: creditTransactions.id });
       if (inserted) {
@@ -152,19 +162,23 @@ describe("credit history filters", () => {
 
   afterAll(async () => {
     // Deleting the user cascades to its wallet and ledger rows.
-    await deleteTestUser(owner.user.id);
+    if (owner) {
+      await deleteTestUser(owner.user.id);
+    }
   });
+
+  const request = (filter: Partial<CreditsHistoryGetRequestOutput>) =>
+    sendTestRequest({
+      endpoint: definitions.GET,
+      data: { paginationInfo: { page: 1, limit: 100 }, ...filter },
+      user: owner.user,
+      toolExecutionContext: undefined,
+    });
 
   async function shown(
     filter: Partial<CreditsHistoryGetRequestOutput>,
   ): Promise<string[]> {
-    const history = await CreditRepository.getTransactionHistory(
-      { paginationInfo: { page: 1, limit: 100 }, ...filter },
-      owner.user,
-      logger,
-      t,
-      defaultLocale,
-    );
+    const history = await request(filter);
     expect(history.success, JSON.stringify(history)).toBe(true);
     if (!history.success) {
       return [];
@@ -176,6 +190,23 @@ describe("credit history filters", () => {
         return name ? [name] : [];
       })
       .toSorted();
+  }
+
+  async function expectFilteredHistory(
+    filter: Partial<CreditsHistoryGetRequestOutput>,
+    names: string[],
+    totals: { spent: number; granted: number },
+    totalCount = names.length,
+  ): Promise<void> {
+    const history = await request(filter);
+    expect(history.success, JSON.stringify(history)).toBe(true);
+    if (history.success) {
+      expect(history.data.transactions.map((row) => row.id).toSorted()).toEqual(
+        names.map((name) => ids[name]).toSorted(),
+      );
+      expect(history.data.totals).toEqual(totals);
+      expect(history.data.paginationInfo.totalCount).toBe(totalCount);
+    }
   }
 
   it("no filter: every row", async () => {
@@ -203,6 +234,59 @@ describe("credit history filters", () => {
       [CreditHistoryUsageKind.TOOLS, ["tools"]],
     ] as const) {
       expect(await shown({ usageKind: kind }), kind).toEqual(expected);
+    }
+  });
+
+  it("includes the full UTC day and returns totals across pages", async () => {
+    const range = { from: DAY, to: DAY };
+    const totals = { spent: 10, granted: 170 };
+    await expectFilteredHistory(
+      range,
+      ["message", "image", "video", "audio", "subscription", "bonus", "freeGrant"],
+      totals,
+    );
+    await expectFilteredHistory(
+      { ...range, paginationInfo: { page: 1, limit: 1 } },
+      ["audio"],
+      totals,
+      7,
+    );
+    await expectFilteredHistory(
+      { ...range, paginationInfo: { page: 8, limit: 1 } },
+      [],
+      totals,
+      7,
+    );
+    await expectFilteredHistory(
+      { from: "2025-11-16", to: "2025-11-16" },
+      [],
+      { spent: 0, granted: 0 },
+    );
+  });
+
+  it("intersects dates, direction and usage kind for rows and totals", async () => {
+    const range = { from: DAY, to: DAY };
+    await expectFilteredHistory(
+      { ...range, direction: CreditHistoryDirection.IN },
+      ["subscription", "bonus", "freeGrant"],
+      { spent: 0, granted: 170 },
+    );
+    await expectFilteredHistory(
+      { ...range, direction: CreditHistoryDirection.OUT },
+      ["message", "image", "video", "audio"],
+      { spent: 10, granted: 0 },
+    );
+    for (const [usageKind, name, spent] of [
+      [CreditHistoryUsageKind.MESSAGE, "message", 1],
+      [CreditHistoryUsageKind.IMAGE, "image", 2],
+      [CreditHistoryUsageKind.VIDEO, "video", 3],
+      [CreditHistoryUsageKind.AUDIO, "audio", 4],
+    ] as const) {
+      await expectFilteredHistory(
+        { ...range, direction: CreditHistoryDirection.OUT, usageKind },
+        [name],
+        { spent, granted: 0 },
+      );
     }
   });
 

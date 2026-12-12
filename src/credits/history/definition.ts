@@ -39,6 +39,18 @@ import {
 import { scopedTranslation } from "../i18n";
 import { CREDITS_HISTORY_ALIAS } from "./constants";
 
+const directionAliases = {
+  in: CreditHistoryDirection.IN,
+  out: CreditHistoryDirection.OUT,
+};
+const usageKindAliases = {
+  message: CreditHistoryUsageKind.MESSAGE,
+  image: CreditHistoryUsageKind.IMAGE,
+  video: CreditHistoryUsageKind.VIDEO,
+  audio: CreditHistoryUsageKind.AUDIO,
+  tools: CreditHistoryUsageKind.TOOLS,
+};
+
 const CreditHistoryContainer = lazyWidget(() =>
   import("./widget").then((m) => ({ default: m.CreditHistoryContainer })),
 );
@@ -127,7 +139,12 @@ const { GET } = createEndpoint({
         label: "history.get.direction.label" as const,
         options: CreditHistoryDirectionOptions,
         hidden: true,
-        schema: z.enum(CreditHistoryDirection).optional(),
+        schema: z
+          .union([
+            z.enum(CreditHistoryDirection),
+            z.enum(["in", "out"]).transform((value) => directionAliases[value]),
+          ])
+          .optional(),
         includeInCacheKey: true,
       }),
       usageKind: requestField(scopedTranslation, {
@@ -136,7 +153,14 @@ const { GET } = createEndpoint({
         label: "history.get.usageKind.label" as const,
         options: CreditHistoryUsageKindOptions,
         hidden: true,
-        schema: z.enum(CreditHistoryUsageKind).optional(),
+        schema: z
+          .union([
+            z.enum(CreditHistoryUsageKind),
+            z
+              .enum(["message", "image", "video", "audio", "tools"])
+              .transform((value) => usageKindAliases[value]),
+          ])
+          .optional(),
         includeInCacheKey: true,
       }),
       source: requestField(scopedTranslation, {
@@ -153,10 +177,7 @@ const { GET } = createEndpoint({
         fieldType: FieldDataType.TEXT,
         label: "history.get.from" as const,
         hidden: true,
-        schema: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/)
-          .optional(),
+        schema: z.iso.date().optional(),
         includeInCacheKey: true,
       }),
       to: requestField(scopedTranslation, {
@@ -164,10 +185,7 @@ const { GET } = createEndpoint({
         fieldType: FieldDataType.TEXT,
         label: "history.get.to" as const,
         hidden: true,
-        schema: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/)
-          .optional(),
+        schema: z.iso.date().optional(),
         includeInCacheKey: true,
       }),
 
@@ -201,7 +219,7 @@ const { GET } = createEndpoint({
           .optional(),
       }),
 
-      // === PERIOD TOTALS (admin targeted views, same filters as the list) ===
+      // === LEDGER TOTALS (same filters as the list, across all pages) ===
       totals: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
         label: "history.get.totals" as const,

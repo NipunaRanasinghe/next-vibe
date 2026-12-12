@@ -42,6 +42,7 @@ import creditsHistoryEndpoints from "./definition";
 const endpoint = creditsHistoryEndpoints.GET;
 const HISTORY_PAGE = "/subscription/history";
 const GRANT = 37;
+const FILTER_DAY = "2025-11-18";
 const { t } = scopedTranslation.scopedT(defaultLocale);
 
 /**
@@ -199,6 +200,7 @@ describe("E2E: credit history", () => {
           modelId: ImageGenModelId.FLUX_PRO,
           feature: IMAGE_GEN_ALIAS,
           metadata: {},
+          createdAt: new Date(`${FILTER_DAY}T23:59:59.999Z`),
         },
       ]);
       await loginAs(user);
@@ -217,6 +219,7 @@ describe("E2E: credit history", () => {
       expect(
         usage.response.data.transactions.map((tx) => tx.amount).toSorted(),
       ).toEqual([-1.5, -6].toSorted());
+      expect(usage.response.data.totals).toEqual({ spent: 7.5, granted: 0 });
 
       const images = await capture(endpoint, () =>
         page
@@ -236,10 +239,27 @@ describe("E2E: credit history", () => {
         [-6],
       );
       await page.getByText(t("history.get.filteredBy")).first().waitFor();
-      await page.screenshot({
-        path: ".tmp/hist-verify/filters-images.png",
-        fullPage: true,
+
+      const { response: beginning } = await capture(endpoint, () =>
+        page.getByLabel(t("history.get.from"), { exact: true }).fill(FILTER_DAY),
+      );
+      expect(beginning.success).toBe(true);
+      const ranged = await capture(endpoint, () =>
+        page.getByLabel(t("history.get.to"), { exact: true }).fill(FILTER_DAY),
+      );
+      expect(ranged.requestBody).toMatchObject({
+        from: FILTER_DAY,
+        to: FILTER_DAY,
       });
+      expect(ranged.response.success).toBe(true);
+      if (!ranged.response.success) {return;}
+      expect(ranged.response.data.transactions.map((tx) => tx.amount)).toEqual([-6]);
+      expect(ranged.response.data.totals).toEqual({ spent: 6, granted: 0 });
+      await page.getByText(`${t("history.get.spent")} 6`, { exact: false }).waitFor();
+
+      await capture(endpoint, () =>
+        page.getByRole("button", { name: t("history.get.clearFilters") }).click(),
+      );
 
       // Credits in: the grant, never the usage rows
       const credited = await capture(endpoint, () =>
@@ -253,6 +273,27 @@ describe("E2E: credit history", () => {
       expect(
         credited.response.data.transactions.every((tx) => tx.amount > 0),
       ).toBe(true);
+
+      const query = new URLSearchParams({
+        from: FILTER_DAY,
+        to: FILTER_DAY,
+        direction: "out",
+        usageKind: "image",
+        "paginationInfo.page": "1",
+        "paginationInfo.limit": "1",
+      });
+      const http = await page.goto(
+        `/api/${E2E_LOCALE}/${endpoint.path.join("/")}?${query.toString()}`,
+      );
+      expect(http?.ok()).toBe(true);
+      expect(await http?.json()).toMatchObject({
+        success: true,
+        data: {
+          transactions: [{ amount: -6 }],
+          paginationInfo: { totalCount: 1, pageCount: 1 },
+          totals: { spent: 6, granted: 0 },
+        },
+      });
     },
   );
 });

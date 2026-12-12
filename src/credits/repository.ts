@@ -314,8 +314,7 @@ export interface CreditTransactionOutput {
 }
 
 /**
- * History filters. direction / usageKind / source apply to every viewer;
- * type, day range and pack are admin ledger filters.
+ * History filters for every viewer. Transaction type and pack are admin-only.
  */
 interface LedgerFilter {
   type?: typeof CreditTransactionTypeValue;
@@ -4389,7 +4388,7 @@ export class CreditRepository {
     ResponseType<{
       transactions: CreditTransactionOutput[];
       totalCount: number;
-      totals?: { spent: number; granted: number };
+      totals: { spent: number; granted: number };
     }>
   > {
     try {
@@ -4640,7 +4639,7 @@ export class CreditRepository {
   }): Promise<{
     transactions: CreditTransactionOutput[];
     totalCount: number;
-    totals?: { spent: number; granted: number };
+    totals: { spent: number; granted: number };
   }> {
     const now = new Date();
     const periodId = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -4649,6 +4648,15 @@ export class CreditRepository {
       ...(pool.userWallet ? [pool.userWallet.id] : []),
       ...poolLeadWalletIds,
     ];
+    const isFiltered = Boolean(
+      filter?.type ||
+      filter?.from ||
+      filter?.to ||
+      filter?.packId ||
+      filter?.direction ||
+      filter?.usageKind ||
+      filter?.source,
+    );
 
     // Free credits are drawn from whichever pool wallet holds them, so a usage
     // row belongs to the device that spent it (actorLeadId), not its wallet.
@@ -4675,7 +4683,7 @@ export class CreditRepository {
 
     // This month's free-credit usage across the pool, split own / other devices
     const periodUsage =
-      poolLeadWalletIds.length > 0
+      !isFiltered && poolLeadWalletIds.length > 0
         ? await db
             .select({
               amount: creditTransactions.amount,
@@ -4706,7 +4714,7 @@ export class CreditRepository {
     // monthly cap: what was granted above it this month is not spendable.
     let overCap = 0;
     let lastGrantAt: Date | null = null;
-    if (cap !== null && poolLeadWalletIds.length > 0) {
+    if (!isFiltered && cap !== null && poolLeadWalletIds.length > 0) {
       const grants = await db
         .select({
           amount: creditTransactions.amount,
@@ -4742,15 +4750,6 @@ export class CreditRepository {
       null,
     );
 
-    const isFiltered = Boolean(
-      filter?.type ||
-        filter?.from ||
-        filter?.to ||
-        filter?.packId ||
-        filter?.direction ||
-        filter?.usageKind ||
-        filter?.source,
-    );
     const syntheticCount = isFiltered
       ? 0
       : (otherSpending > 0 ? 1 : 0) + (overCap > 0 ? 1 : 0);
@@ -5163,22 +5162,15 @@ export class CreditRepository {
     // When admin views a specific user, use the target lead if provided,
     // otherwise undefined means show all leads in the user's pool
     const effectiveLeadId = isAdmin ? data.targetLeadId : user.leadId;
-    const viewerFilter: LedgerFilter = {
+    const ledgerFilter: LedgerFilter = {
       direction: data.direction,
       usageKind: data.usageKind,
       source: data.source,
+      from: data.from,
+      to: data.to,
+      type: isAdmin ? data.typeFilter : undefined,
+      packId: isAdmin ? data.packId : undefined,
     };
-    const ledgerFilter: LedgerFilter | undefined = isAdmin
-      ? {
-          ...viewerFilter,
-          type: data.typeFilter,
-          from: data.from,
-          to: data.to,
-          packId: data.packId,
-        }
-      : data.direction || data.usageKind || data.source
-        ? viewerFilter
-        : undefined;
     const effectiveUserId =
       (isAdmin ? data.targetUserId : user.id) || undefined;
 
@@ -5253,7 +5245,7 @@ export class CreditRepository {
       data: {
         resolvedTarget,
         currentBalance,
-        totals: isAdmin ? (result.data.totals ?? null) : null,
+        totals: result.data.totals,
         transactions: result.data.transactions,
         paginationInfo: {
           totalCount: result.data.totalCount,
@@ -5285,7 +5277,7 @@ export class CreditRepository {
     ResponseType<{
       transactions: CreditTransactionOutput[];
       totalCount: number;
-      totals?: { spent: number; granted: number };
+      totals: { spent: number; granted: number };
     }>
   > {
     try {
@@ -5319,7 +5311,11 @@ export class CreditRepository {
 
       const currentWallet = pool.leadWallets.find((w) => w.leadId === leadId);
       if (!currentWallet) {
-        return success({ transactions: [], totalCount: 0 });
+        return success({
+          transactions: [],
+          totalCount: 0,
+          totals: { spent: 0, granted: 0 },
+        });
       }
 
       return success(
