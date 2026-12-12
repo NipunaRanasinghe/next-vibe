@@ -273,6 +273,8 @@ const PAGE_RENDER_TIMEOUT_MS = 30_000;
 const COLD_DEV_PAGE_RENDER_TIMEOUT_MS = 60_000;
 // Long-running endpoint calls retain the app's own deadline.
 const PROXY_REQUEST_TIMEOUT_MS = 600_000;
+const V1_INFERENCE_PATH =
+  /^\/(?:api\/[^/]+\/)?v1\/(?:chat\/completions|responses|messages)\/?$/;
 const NON_PAGE_PATH =
   /^\/(?:api|_next|_ha|(?:(?:[a-z]{2}-[a-z]+)\/)?(?:media|uploads?|streams?|streaming|ws|static|images))(?:\/|$)/i;
 const ASSET_EXTENSION =
@@ -318,11 +320,8 @@ interface HttpProxyContext {
   /** True once the server is stopping — suppresses retries and expected errors. */
   isShuttingDown: () => boolean;
   /**
-   * Turn the listener's per-request idle timer off while the request body is
-   * read; the returned function turns it back on. Bun's idle timer does not
-   * see inbound body bytes: it cut a phone upload that was still arriving at
-   * 255 s and the read then looked like a client disconnect (prod 12-06
-   * IAO0_m 1.1 MB, 12-08 zcPRNO 15.7 MB, both 503 after 256-262 s).
+   * Turn the listener's per-request idle timer off. Uploads restore it after
+   * the body is read. Inference waits for its provider or the client closing.
    */
   suspendIdleTimeout?: () => () => void;
 }
@@ -1131,6 +1130,14 @@ async function forwardHttpRequest(
   // proxy connection. Safe for non-idempotent POSTs (no retry).
   let bufferedBody: Buffer | null = null;
   const contentType = req.headers.get("content-type") ?? "";
+  const isV1Inference =
+    req.method === "POST" && V1_INFERENCE_PATH.test(url.pathname);
+  // Non-streaming inference can be silent until the provider finishes.
+  // Bun's idle timer otherwise closes this request before the renderer answers.
+  // The client abort and renderer connection still control its lifetime.
+  if (isV1Inference) {
+    ctx.suspendIdleTimeout?.();
+  }
   const shouldBufferBody =
     contentType.includes("multipart/form-data") ||
     contentType.includes("application/json");
@@ -1160,7 +1167,9 @@ async function forwardHttpRequest(
     );
     // The browser (behind the edge) is still sending: no idle deadline while
     // bytes arrive. A browser that leaves aborts req.signal via the edge.
-    const resumeIdleTimeout = ctx.suspendIdleTimeout?.();
+    const resumeIdleTimeout = isV1Inference
+      ? undefined
+      : ctx.suspendIdleTimeout?.();
     try {
       bufferedBody = Buffer.from(await new Response(countedBody).arrayBuffer());
     } catch (error) {
@@ -1296,15 +1305,19 @@ async function forwardHttpRequest(
               // oxlint-disable-next-line promise/no-multiple-resolved -- `settled` guard prevents double-resolve; static analysis can't track it
               resolve(result);
             };
-            const timeoutHandle = setTimeout(
-              () => {
-                settle(
-                  upstreamTimeout(connected ? "response-headers" : "connect"),
+            const timeoutHandle = isV1Inference
+              ? undefined
+              : setTimeout(
+                  () => {
+                    settle(
+                      upstreamTimeout(
+                        connected ? "response-headers" : "connect",
+                      ),
+                    );
+                    proxyReq.destroy();
+                  },
+                  Math.min(Math.ceil(remainingMs), PROXY_REQUEST_TIMEOUT_MS),
                 );
-                proxyReq.destroy();
-              },
-              Math.min(Math.ceil(remainingMs), PROXY_REQUEST_TIMEOUT_MS),
-            );
             const proxyReq = http.request(
               {
                 hostname: "127.0.0.1",

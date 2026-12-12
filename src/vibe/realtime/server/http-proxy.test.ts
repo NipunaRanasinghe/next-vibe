@@ -5,6 +5,7 @@
  * http:// even though the TLS edge (Caddy) had sent X-Forwarded-Proto: https.
  */
 
+import { request as requestHttp } from "node:http";
 import { createServer, type Socket } from "node:net";
 
 import {
@@ -615,6 +616,82 @@ it("suspends the listener idle timer only while a request body is read", async (
   );
   expect(events).toEqual([]);
 });
+
+it("keeps all v1 inference formats open for a silent provider without replaying the POST", async () => {
+  const requests: string[] = [];
+  const renderer = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      const body = await request.text();
+      requests.push(path);
+      await Bun.sleep(6200);
+      return new Response(body);
+    },
+  });
+  const proxy = Bun.serve({
+    port: 0,
+    idleTimeout: 1,
+    fetch(request, server) {
+      return handleHttpProxy(request, {
+        nextPort: renderer.port ?? 0,
+        logger,
+        isShuttingDown: () => false,
+        suspendIdleTimeout: () => {
+          server.timeout(request, 0);
+          return (): void => {
+            server.timeout(request, 1);
+          };
+        },
+      });
+    },
+  });
+  const paths = [
+    "/api/en-GLOBAL/v1/chat/completions",
+    "/api/de-DE/v1/messages",
+    "/api/en-US/v1/responses",
+  ];
+  const body = JSON.stringify({ fixture: "single POST" });
+  const send = (path: string): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const request = requestHttp(
+        new URL(path, proxy.url),
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "content-length": Buffer.byteLength(body),
+          },
+        },
+        (response) => {
+          response.setEncoding("utf8");
+          let output = "";
+          response.on("data", (chunk: string) => {
+            output += chunk;
+          });
+          response.once("end", () => resolve(output));
+          response.once("error", reject);
+        },
+      );
+      request.once("error", reject);
+      request.end(body);
+    });
+
+  try {
+    const replies = await Promise.allSettled([
+      ...paths.map(send),
+      send("/api/en-US/upload"),
+    ]);
+    expect(replies.slice(0, paths.length)).toEqual(
+      paths.map(() => ({ status: "fulfilled", value: body })),
+    );
+    expect(replies[paths.length]?.status).toBe("rejected");
+    expect(requests.toSorted()).toEqual([...paths, "/api/en-US/upload"].sort());
+  } finally {
+    await proxy.stop(true);
+    await renderer.stop(true);
+  }
+}, 10_000);
 
 it("reports truncated buffered requests before opening the upstream connection", async () => {
   const error = mock<EndpointLogger["error"]>();
