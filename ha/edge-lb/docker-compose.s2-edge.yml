@@ -82,7 +82,7 @@ services:
       caddy_internal_10.tls.issuer: "acme"
       caddy_internal_10.tls.issuer.disable_tlsalpn_challenge: ""
       caddy_internal_10.handle_errors: "502 503 504"
-      caddy_internal_10.handle_errors.import: "/data/ha-routing/unavailable.caddy"
+      caddy_internal_10.handle_errors.import: "/data/ha-routing/fresh-admission.caddy"
       caddy_internal_10.handle_errors.0_log_append: "edge_error_status {err.status_code}"
       caddy_internal_10.handle_errors.1_log_append: "edge_error_class {http.vars.edge_error_class}"
       caddy_internal_10.handle_errors.2_log_append: "edge_error_id {http.error.id}"

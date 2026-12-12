@@ -1,5 +1,6 @@
 # Only the admission GET is load-balanced/retried for every method. It carries
 # no body, cookie or authorization. The original request is still untouched.
+vars edge_selection_pending 1
 reverse_proxy {args[0]} {args[1]} {
 	method GET
 	rewrite /_ha/admit?
@@ -27,22 +28,26 @@ reverse_proxy {args[0]} {args[1]} {
 		status 200
 	}
 	handle_response @own {
+		vars edge_selection_pending 0
 		import /data/ha-routing/attempt.caddy 127.0.0.1:19381 127.0.0.1:19382
 	}
 	@other status 200
 	handle_response @other {
+		vars edge_selection_pending 0
 		import /data/ha-routing/attempt.caddy 127.0.0.1:19382 127.0.0.1:19381
 	}
 	# An origin failed since the most recent active check. Dispatch to the
 	# opposite origin, which checks readiness before accepting the request.
 	@own_failed header X-HA-Upstream {args[2]}
 	handle_response @own_failed {
+		vars edge_selection_pending 0
 		vars edge_admission_rejected {rp.status_code}
 		reverse_proxy 127.0.0.1:19382 {
 			stream_close_delay 10m
 		}
 	}
 	handle_response {
+		vars edge_selection_pending 0
 		vars edge_admission_rejected {rp.status_code}
 		reverse_proxy 127.0.0.1:19381 {
 			stream_close_delay 10m

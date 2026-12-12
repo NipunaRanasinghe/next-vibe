@@ -51,7 +51,7 @@ http://@@HA_DOMAIN@@, http://www.@@HA_DOMAIN@@ {
 		log_append edge_error_class {http.vars.edge_error_class}
 		log_append edge_error_id {http.error.id}
 		log_append edge_error_elapsed_ms {http.request.duration_ms}
-		import /data/ha-routing/unavailable.caddy
+		import /data/ha-routing/fresh-admission.caddy
 	}
 	# Mark responses that reached this edge, including errors generated here.
 	header +Server-Timing "vibe-edge;desc=\"s1\", vibe-edge-request;desc=\"{http.request.uuid}\""
@@ -131,7 +131,7 @@ www.bucksflux.com {
 
 bucksflux.com {
 	handle_errors 502 503 504 {
-		import /data/ha-routing/unavailable.caddy
+		import /data/ha-routing/fresh-admission.caddy
 	}
 	@keep path_regexp ^(/[^/]+/track|/[^/]+/story/newsletter/unsubscribe|/api/|/_next/)
 	handle @keep {

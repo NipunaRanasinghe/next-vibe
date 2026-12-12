@@ -50,13 +50,20 @@ class App(BaseHTTPRequestHandler):
             return
         probe = self.path in ("/_ha/ready", "/_ha/admit")
         if probe:
+            server.probes.append((
+                self.command, self.headers.get("Content-Length"),
+                self.headers.get("Cookie"), self.headers.get("Authorization"),
+            ))
+            ready = server.ready or (
+                server.steal_check_ready and self.headers.get("X-HA-Steal-Check") == "1"
+            )
             if server.probe_delay:
                 time.sleep(server.probe_delay)
             if server.probe_disconnect:
                 self.close_connection = True
                 return
-            body = b"ready" if server.ready else b"unavailable"
-            status = 200 if server.ready else server.failure_status
+            body = b"ready" if ready else b"unavailable"
+            status = 200 if ready else server.failure_status
         else:
             payload = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             body = json.dumps([self.command, self.path, payload.decode(), self.headers.get("Cookie")]).encode()
@@ -81,7 +88,7 @@ class App(BaseHTTPRequestHandler):
         if not probe and status == 503 and server.pre_dispatch:
             self.send_header("X-HA-Request-Outcome", "pre-dispatch")
         if probe and server.reason:
-            self.send_header("X-HA-Readiness", "v1-ready" if server.ready else server.reason)
+            self.send_header("X-HA-Readiness", "v1-ready" if ready else server.reason)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
@@ -100,10 +107,12 @@ def backend(name):
     server.reason = "v1-db-unavailable"
     server.probe_disconnect = False
     server.probe_delay = 0
+    server.steal_check_ready = False
     server.page_status = 200
     server.page_failures = 0
     server.pre_dispatch = False
     server.calls = []
+    server.probes = []
     server.stream_started = threading.Event()
     server.stream_release = threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -225,12 +234,15 @@ http://:{ingress} {{
         log_append edge_error_class {{http.vars.edge_error_class}}
         log_append edge_error_id {{http.error.id}}
         log_append edge_error_elapsed_ms {{http.request.duration_ms}}
-        import {work}/unavailable.caddy
+        import {work}/fresh-admission.caddy
     }}
     import {work}/ingress.caddy {local_app} 192.0.2.1 s2
 }}
 http://:{s1_ingress} {{
     bind 127.0.0.1
+    handle_errors 502 503 504 {{
+        import {work}/fresh-admission.caddy
+    }}
     import {work}/ingress.caddy {local_app} 192.0.2.1 s1
 }}
 http://:{peer_ingress} {{
@@ -378,6 +390,61 @@ https://:{h2_ingress} {{
             peer.calls.clear()
             # Allow the active health check to clear the deliberate rejection.
             time.sleep(2.2)
+            # The two readiness samples overlap: the local origin's nested
+            # peer check still sees 200, but both selectors see CPU-steal 503s.
+            own.ready = peer.ready = False
+            own.reason = peer.reason = "v1-renderer-cpu-steal"
+            peer.steal_check_ready = True
+            time.sleep(2.2)
+            peer.steal_check_ready = False
+            own.reason = peer.reason = "v1-db-unavailable"
+            own.calls.clear()
+            peer.calls.clear()
+            own.probes.clear()
+            peer.probes.clear()
+            refused, _ = request("/api/en-US/cooldown", "POST", "database-closed")
+            assert refused.status == 503 and not own.calls and not peer.calls
+            peer.ready = True
+            response, _ = request("/en-US/cooldown")
+            assert response.status == 200 and response.getheader("X-HA-Upstream") == "peer", (
+                response.status, response.getheaders(), own.calls, peer.calls,
+            )
+            response, body = request("/api/en-US/cooldown", "POST", "signed-once", headers={
+                "Authorization": "Bearer fixture-user",
+            })
+            assert response.status == 200 and json.loads(body) == [
+                "POST", "/api/en-US/cooldown", "signed-once", "fixture=1",
+            ], (response.status, body, own.calls, peer.calls)
+            assert not own.calls and peer.calls == [("GET", "/en-US/cooldown"), ("POST", "/api/en-US/cooldown")]
+            peer.ready = False
+            own.ready = True
+            preference.touch()
+            response, body = request("/api/en-US/cooldown", "POST", "local-once", port=s1_ingress)
+            assert response.status == 200 and json.loads(body)[2] == "local-once"
+            assert own.calls == [("POST", "/api/en-US/cooldown")]
+            own.page_status = 503
+            response, body = request("/api/en-US/cooldown", "POST", "do-not-replay", port=s1_ingress)
+            assert response.status == 503 and json.loads(body)[2] == "do-not-replay"
+            assert own.calls == [("POST", "/api/en-US/cooldown")] * 2
+            assert peer.calls == [("GET", "/en-US/cooldown"), ("POST", "/api/en-US/cooldown")]
+            assert refused.getheader("X-HA-Request-Outcome") == "pre-dispatch"
+            assert refused.getheader("X-HA-Readiness") == "v1-db-unavailable"
+            assert own.probes and peer.probes and all(
+                method == "GET" and length in (None, "0") and cookie is None and auth is None
+                for method, length, cookie, auth in own.probes + peer.probes
+            )
+            own.page_status = 200
+            preference.rename(work / "disabled-prefer-peer.s1")
+            peer.ready = True
+            time.sleep(2.2)
+            assert any(
+                '"edge_selection_rechecked":"true"' in line
+                and '"/api/en-US/cooldown"' in line and '"status":200' in line
+                for line in (work / "caddy.log").read_text().splitlines()
+            ), "write must pass fresh admission while both cached upstreams are unavailable"
+            print("PASS: after simultaneous CPU-steal refusals, both preferences recheck readiness before dispatching a write once.")
+            own.calls.clear()
+            peer.calls.clear()
             for status, reason, disconnected in [
                 (404, None, False), (503, None, False),
                 (503, "v1-renderer-unavailable", False), (503, "v1-unknown", False),

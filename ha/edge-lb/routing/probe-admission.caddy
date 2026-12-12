@@ -1,0 +1,19 @@
+# No upstream health or cooldown here. The origin still runs its own
+# admission, including strict DB readiness, before dispatching data.
+reverse_proxy {args[0]} {
+	method GET
+	rewrite /_ha/admit?
+	header_up -*
+	transport http {
+		dial_timeout 500ms
+		response_header_timeout 2s
+	}
+	@admitted status 200
+	handle_response @admitted {
+		import /data/ha-routing/attempt.caddy {args[0]} {args[1]}
+	}
+	handle_response {
+		vars edge_admission_rejected {rp.status_code}
+		vars edge_fresh_readiness {rp.header.X-Ha-Readiness}
+	}
+}
