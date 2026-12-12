@@ -187,6 +187,67 @@ class Evidence(unittest.TestCase):
             self.assertEqual(report["metadata"][0]["occurrences"], 2)
             self.assertEqual(report["level"], "error")
 
+    def test_app_log_failures_record_deploy_gaps_and_keep_other_errors(self):
+        cases = [
+            ("Error: No such container: app", False, False, "app container"),
+            ("Error: container is being removed", True, False, "drain is active"),
+            ("Error: container is being removed", False, True, "was recreated"),
+            ("Error: container is being removed", False, False, None),
+            ("Error: client does not have permission", True, True, None),
+            ("Error: dial unix: no such file or directory", True, True, None),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {
+                "node": "s1",
+                "domain": "example.test",
+                "zone_dir": tmp,
+                "drain_dir": tmp,
+            }
+            old = {"status": "running", "id": "old"}
+            new = {
+                "status": "running",
+                "id": "new",
+                "started": "1970-01-01T00:01:15Z",
+            }
+            marker = Path(tmp, "s1")
+            for error, drain, recreated, reason in cases:
+                with self.subTest(error=error, drain=drain, recreated=recreated), closing(
+                    sqlite3.connect(":memory:")
+                ) as db:
+                    if drain:
+                        marker.touch()
+                    else:
+                        marker.unlink(missing_ok=True)
+                    db.execute("CREATE TABLE lines(day,source,line)")
+                    proc = MagicMock()
+                    proc.stderr = io.StringIO(
+                        f"1970-01-01T00:01:15Z original app stderr\n{error}\n"
+                    )
+                    proc.stdout = io.StringIO()
+                    proc.wait.return_value = 1
+                    with patch.object(host.subprocess, "Popen", return_value=proc), patch.object(
+                        host, "snapshot", return_value=new if recreated else old
+                    ), patch.object(host.sys, "stdout", new_callable=io.StringIO) as log:
+                        if reason:
+                            host.collect_logs(db, "app", 50, 100, cfg=cfg, before=old)
+                            self.assertIn("Known deploy gap for app", log.getvalue())
+                            lines = db.execute("SELECT line FROM lines ORDER BY rowid").fetchall()
+                            self.assertEqual(len(lines), 2)
+                            self.assertIn("original app stderr", lines[0][0])
+                            self.assertIn(reason, json.loads(lines[1][0])["message"])
+                        else:
+                            with self.assertRaisesRegex(RuntimeError, error):
+                                host.collect_logs(db, "app", 50, 100, cfg=cfg, before=old)
+
+    def test_missing_database_during_log_read_is_still_a_failure(self):
+        proc = MagicMock()
+        proc.stderr = io.StringIO("Error: No such container: db\n")
+        proc.stdout = io.StringIO()
+        proc.wait.return_value = 1
+        with patch.object(host.subprocess, "Popen", return_value=proc):
+            with self.assertRaisesRegex(RuntimeError, "Error: No such container: db"):
+                host.collect_logs(None, "db", 50, 100, role="postgres")
+
     def test_container_events_and_replacements(self):
         ok = {"status": "running", "id": "a", "restarts": 0}
         self.assertFalse(host.changed(None, ok))
@@ -260,9 +321,12 @@ class Evidence(unittest.TestCase):
                     "archive": str(archive),
                 }), patch.object(host.sys, "argv", ["host-evidence.py"]), patch.object(
                     host, "monitor",
-                ) as monitor:
+                ) as monitor, patch.object(
+                    host.sys, "stdout", new_callable=io.StringIO
+                ) as log:
                     self.assertEqual(host.main(), 0)
                     monitor.assert_not_called()
+                    self.assertIn("Known deploy gap", log.getvalue())
                 self.assertFalse(state.with_suffix(".sqlite3").exists())
 
 

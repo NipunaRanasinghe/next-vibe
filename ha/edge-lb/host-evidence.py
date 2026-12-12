@@ -24,6 +24,12 @@ reporter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reporter)
 LEVEL = re.compile(r"\b(?:ERROR|WARN(?:ING)?|FATAL|PANIC)\b", re.I)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+LOG_TIMESTAMP = re.compile(r"^\d{4}-\d\d-\d\dT")
+REMOVAL_ERROR = re.compile(
+    r"\b(?:is being removed|marked for removal|removal .* is already in progress"
+    r"|container .* is not running|error grabbing logs: .*no such file or directory)\b",
+    re.I,
+)
 
 
 def command(*args):
@@ -38,7 +44,9 @@ def snapshot(name):
     if result.returncode:
         if b"No such" in result.stderr:
             return {"status": "missing"}
-        raise RuntimeError("Docker inspect failed")
+        raise RuntimeError(
+            f"Docker inspect failed for {name}: {result.stderr.decode(errors='replace').strip()}"
+        )
     state, identity, restarts = result.stdout.decode().strip().rsplit("|", 2)
     s = json.loads(state)
     return dict(
@@ -292,7 +300,41 @@ def runtime_diagnostic(role, line, domain):
     return None
 
 
-def collect_logs(db, name, start, end, role="app", cfg=None):
+def local_drain_active(cfg):
+    return cfg["node"] in reporter.drain_state(cfg).split(",")
+
+
+def record_log_gap(db, name, start, end, reason):
+    day = datetime.datetime.fromtimestamp(end, datetime.UTC).date().isoformat()
+    message = f"Known deploy gap for {name}: {reason}"
+    db.execute(
+        "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
+        (day, name, json.dumps({"message": message, "since": start, "until": end})),
+    )
+    print(message, flush=True)
+
+
+def deploy_log_gap(name, start, end, error, cfg, before):
+    if "no such container" in error.lower():
+        return "Docker could not find the app container"
+    # Docker failures unrelated to a disappearing container remain errors,
+    # even with a drain marker or a recent replacement.
+    if error and not REMOVAL_ERROR.search(error):
+        return None
+    if cfg and local_drain_active(cfg):
+        return "local deploy drain is active"
+    if before:
+        current = snapshot(name)
+        if current["status"] == "missing":
+            return "the app container disappeared during collection"
+        if current["id"] != before["id"]:
+            started = datetime.datetime.fromisoformat(current["started"]).timestamp()
+            if start <= started < end + 1:
+                return "the app container was recreated within the collection window"
+    return None
+
+
+def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, archive_only=False):
     # console.warn/error use stderr and can have no severity word. Preserve
     # multiline stacks on that stream. Filter stdout for explicit severities.
     proc = subprocess.Popen(
@@ -317,7 +359,7 @@ def collect_logs(db, name, start, end, role="app", cfg=None):
         try:
             for line in stream:
                 if stderr or "⚠" in line or LEVEL.search(ANSI.sub("", line)):
-                    pending.put(line)
+                    pending.put((line, stderr))
         finally:
             stream.close()
             pending.put(None)
@@ -329,16 +371,19 @@ def collect_logs(db, name, start, end, role="app", cfg=None):
     for reader in readers:
         reader.start()
     groups = {}
+    docker_errors = []
     completed = 0
     while completed < len(readers):
-        line = pending.get()
-        if line is None:
+        item = pending.get()
+        if item is None:
             completed += 1
-        elif re.match(r"^\d{4}-\d\d-\d\dT", line):
+            continue
+        line, stderr = item
+        if LOG_TIMESTAMP.match(line):
             timestamp, _, content = line.rstrip().partition(" ")
             diagnostic = (
                 runtime_diagnostic(role, ANSI.sub("", content), cfg["domain"])
-                if cfg
+                if cfg and not archive_only
                 else None
             )
             if diagnostic:
@@ -353,8 +398,21 @@ def collect_logs(db, name, start, end, role="app", cfg=None):
                     "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
                     (line[:10], name, line.rstrip()),
                 )
-    if proc.wait():
-        raise RuntimeError("docker logs failed")
+        elif stderr and line.strip():
+            docker_errors.append(line.rstrip())
+    code = proc.wait()
+    if code:
+        error = "\n".join(docker_errors).strip()
+        reason = (
+            deploy_log_gap(name, start, end, error, cfg, before)
+            if code > 0 and role == "app"
+            else None
+        )
+        if not reason:
+            raise RuntimeError(
+                f"docker logs failed for {name} (exit {code}): {error or 'no Docker stderr'}"
+            )
+        record_log_gap(db, name, start, end, reason)
     for (level, message), (count, first, last) in sorted(groups.items()):
         metadata = {
             "reportedBy": cfg["node"],
@@ -458,6 +516,13 @@ def monitor(env, cfg, db, private, start, end, replacement):
             code = e.get("Actor", {}).get("Attributes", {}).get("exitCode")
             if e["Action"] == "oom" or code not in (None, "0"):
                 failures.append((e["Action"], code))
+        if (
+            name == env["HA_APP_CONTAINER"]
+            and new["status"] == "missing"
+            and not failures
+            and local_drain_active(cfg)
+        ):
+            continue  # Keep the prior state to check the replacement receipt.
         day = datetime.datetime.fromtimestamp(end, datetime.UTC).date().isoformat()
         if (
             name == env["HA_APP_CONTAINER"]
@@ -520,8 +585,11 @@ def monitor(env, cfg, db, private, start, end, replacement):
         ("postgres", env["HA_LOCAL_PG"]),
         ("caddy", cfg["caddy"]),
     ):
-        if snapshot(name)["status"] != "missing":
-            collect_logs(private, name, start, end, role, cfg)
+        current = snapshot(name)
+        if current["status"] != "missing":
+            collect_logs(private, name, start, end, role, cfg, current)
+        elif role == "app":
+            record_log_gap(private, name, start, end, "app container is missing")
 
 
 def main():
@@ -571,6 +639,10 @@ def main():
         try:
             fcntl.flock(receipt, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
+            print(
+                "Known deploy gap: app replacement canary pending; collection deferred",
+                flush=True,
+            )
             return 0
         receipt.seek(0)
         replacement = receipt.readline(256).split()
@@ -597,8 +669,14 @@ def main():
             return 0
         if not reporter.load_setting(db, "monitor_since", None):
             # Archive available historical stdout. Container events only establish a baseline on installation.
-            if snapshot(env["HA_APP_CONTAINER"])["status"] != "missing":
-                collect_logs(db, env["HA_APP_CONTAINER"], start, end - 60)
+            app = env["HA_APP_CONTAINER"]
+            current = snapshot(app)
+            if current["status"] != "missing":
+                collect_logs(
+                    db, app, start, end - 60, cfg=cfg, before=current, archive_only=True
+                )
+            else:
+                record_log_gap(db, app, start, end - 60, "app container is missing")
             start = end - 60
         monitor(env, cfg, db, db, start, end, replacement)
         reporter.save_setting(db, "monitor_since", end)
