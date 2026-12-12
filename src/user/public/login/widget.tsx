@@ -133,6 +133,9 @@ export function LoginFormContainer({
 
   const handleOtpChange = (v: string): void => {
     const next = v.replace(/\D/g, "").slice(0, 6);
+    if (phase === "email") {
+      form?.setValue("resendPending", false);
+    }
     form?.setValue(phase === "email" ? "emailCode" : "twoFactorCode", next, {
       shouldDirty: true,
     });
@@ -157,9 +160,12 @@ export function LoginFormContainer({
     setPhase("credentials");
   };
 
-  // A wrong code is a plain failure; the "required" prompt is not an error
+  // Show delivery and cooldown failures in the email step alongside wrong codes.
   const visibleError =
-    response !== undefined && !response.success && !twoFactorRequired
+    response !== undefined &&
+    !response.success &&
+    !twoFactorRequired &&
+    (!emailRequired || response.emailConfirmationFailed)
       ? response.message
       : undefined;
 
@@ -182,7 +188,7 @@ export function LoginFormContainer({
           </CardTitle>
           <CardDescription>
             {emailStep
-              ? emailRequired
+              ? emailRequired && !response.emailConfirmationFailed
                 ? response.message
                 : t("errors.pendingEmail")
               : recovery
@@ -246,7 +252,7 @@ export function LoginFormContainer({
             </Div>
           )}
 
-          {visibleError && !emailRequired && (
+          {visibleError && (
             <Div role="alert" data-testid="login-2fa-error">
               <P className="text-center text-sm text-destructive">
                 {visibleError}
@@ -359,7 +365,9 @@ export function LoginFormContainer({
           field={children.rememberMe}
         />
 
-        {!twoFactorRequired && <FormAlertWidget field={children.formAlert} />}
+        {!twoFactorRequired && !emailRequired && (
+          <FormAlertWidget field={children.formAlert} />
+        )}
 
         {response &&
           !response.success &&

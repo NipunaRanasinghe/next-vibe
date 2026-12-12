@@ -4,8 +4,21 @@ import {
   classifyShortRecording,
   finishDirectRecording,
   MIN_STT_AUDIO_BYTES,
+  preferredRecordingMimeType,
   STT_TAP_MAX_MS,
 } from "./recording";
+
+it("prefers Chromium WebM over its MP4 Opus recorder", () => {
+  expect(preferredRecordingMimeType((type) => type !== "audio/ogg;codecs=opus")).toBe(
+    "audio/webm;codecs=opus",
+  );
+});
+
+it("uses native Ogg first and falls back to MP4 and the browser default", () => {
+  expect(preferredRecordingMimeType(() => true)).toBe("audio/ogg;codecs=opus");
+  expect(preferredRecordingMimeType((type) => type === "audio/mp4")).toBe("audio/mp4");
+  expect(preferredRecordingMimeType(() => false)).toBe("");
+});
 
 it.each([0, 772, MIN_STT_AUDIO_BYTES - 1])(
   "reports a %i-byte recording as too short without returning an uploadable file",

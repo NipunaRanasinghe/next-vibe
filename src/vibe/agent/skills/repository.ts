@@ -5,6 +5,8 @@
 
 import "server-only";
 
+import { readFile } from "node:fs/promises";
+
 import { and, count, eq, inArray, ne, notLike, or, sql } from "drizzle-orm";
 import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
@@ -123,8 +125,9 @@ import {
   type SkillTrustLevelValue,
 } from "./enum";
 import { chatFavorites } from "./favorites/db";
-import type { SkillsT, SkillsTranslationKey } from "./i18n";
+import type { SkillsT } from "./i18n";
 import { scopedTranslation } from "./i18n";
+import { skillsListForPageBuild } from "./list-response-compat";
 import { getStoredSkillMediaDefaults } from "./media-defaults";
 import { pickSkillVariant } from "./pick-variant";
 import { SkillsRepositoryClient } from "./repository-client";
@@ -524,7 +527,7 @@ export class SkillsRepository {
             const variants = char.variants;
             if (variants && variants.length > 1) {
               customSkillsCards.push(
-                ...SkillsRepository.expandDefaultSkill(
+                ...SkillsRepository.expandSkillVariants(
                   {
                     icon: char.icon,
                     name: char.name,
@@ -534,28 +537,11 @@ export class SkillsRepository {
                     ownershipType: char.ownershipType,
                     voteCount: char.voteCount,
                     trustLevel: char.trustLevel,
-                    variants: variants.map((v: SkillVariantData) => ({
-                      ...v,
-                      voiceModelSelection: v.voiceModelSelection ?? undefined,
-                      sttModelSelection: v.sttModelSelection ?? undefined,
-                      imageVisionModelSelection:
-                        v.imageVisionModelSelection ?? undefined,
-                      videoVisionModelSelection:
-                        v.videoVisionModelSelection ?? undefined,
-                      audioVisionModelSelection:
-                        v.audioVisionModelSelection ?? undefined,
-                      imageGenModelSelection:
-                        v.imageGenModelSelection ?? undefined,
-                      musicGenModelSelection:
-                        v.musicGenModelSelection ?? undefined,
-                      videoGenModelSelection:
-                        v.videoGenModelSelection ?? undefined,
-                      // Custom-skill copy is free text, not a translation key: list items never show it.
-                      description: undefined,
-                      strength: undefined,
-                      weakness: undefined,
-                      variantName: (v.displayName ??
-                        v.id) as SkillsTranslationKey,
+                    variants: variants.map((variant) => ({
+                      id: variant.id,
+                      modelSelection: variant.modelSelection,
+                      isDefault: variant.isDefault,
+                      variantName: variant.displayName ?? variant.id,
                     })),
                   },
                   externalId,
@@ -603,7 +589,7 @@ export class SkillsRepository {
           const filteredDefaults = SkillsRepository.filterDefaultSkills(user);
           for (const char of filteredDefaults) {
             defaultSkillsCards.push(
-              ...SkillsRepository.expandDefaultSkill(
+              ...SkillsRepository.expandSkillVariants(
                 {
                   icon: char.icon,
                   name: t(char.name),
@@ -613,7 +599,10 @@ export class SkillsRepository {
                   ownershipType: SkillOwnershipType.SYSTEM,
                   voteCount: null,
                   trustLevel: null,
-                  variants: char.variants,
+                  variants: char.variants.map((variant) => ({
+                    ...variant,
+                    variantName: t(variant.variantName),
+                  })),
                 },
                 char.id,
                 t,
@@ -675,7 +664,7 @@ export class SkillsRepository {
         const filteredDefaults = SkillsRepository.filterDefaultSkills(user);
         for (const char of filteredDefaults) {
           defaultSkillsCards.push(
-            ...SkillsRepository.expandDefaultSkill(
+            ...SkillsRepository.expandSkillVariants(
               {
                 icon: char.icon,
                 name: t(char.name),
@@ -685,7 +674,10 @@ export class SkillsRepository {
                 ownershipType: SkillOwnershipType.SYSTEM,
                 voteCount: null,
                 trustLevel: null,
-                variants: char.variants,
+                variants: char.variants.map((variant) => ({
+                  ...variant,
+                  variantName: t(variant.variantName),
+                })),
               },
               char.id,
               t,
@@ -721,7 +713,7 @@ export class SkillsRepository {
           const variants = char.variants;
           if (variants && variants.length > 1) {
             communitySkillsCards.push(
-              ...SkillsRepository.expandDefaultSkill(
+              ...SkillsRepository.expandSkillVariants(
                 {
                   icon: char.icon,
                   name: char.name,
@@ -731,28 +723,11 @@ export class SkillsRepository {
                   ownershipType: char.ownershipType,
                   voteCount: char.voteCount,
                   trustLevel: char.trustLevel,
-                  variants: variants.map((v: SkillVariantData) => ({
-                    ...v,
-                    voiceModelSelection: v.voiceModelSelection ?? undefined,
-                    sttModelSelection: v.sttModelSelection ?? undefined,
-                    imageVisionModelSelection:
-                      v.imageVisionModelSelection ?? undefined,
-                    videoVisionModelSelection:
-                      v.videoVisionModelSelection ?? undefined,
-                    audioVisionModelSelection:
-                      v.audioVisionModelSelection ?? undefined,
-                    imageGenModelSelection:
-                      v.imageGenModelSelection ?? undefined,
-                    musicGenModelSelection:
-                      v.musicGenModelSelection ?? undefined,
-                    videoGenModelSelection:
-                      v.videoGenModelSelection ?? undefined,
-                    // Custom-skill copy is free text, not a translation key: list items never show it.
-                    description: undefined,
-                    strength: undefined,
-                    weakness: undefined,
-                    variantName: (v.displayName ??
-                      v.id) as SkillsTranslationKey,
+                  variants: variants.map((variant) => ({
+                    id: variant.id,
+                    modelSelection: variant.modelSelection,
+                    isDefault: variant.isDefault,
+                    variantName: variant.displayName ?? variant.id,
                   })),
                 },
                 externalId,
@@ -832,6 +807,37 @@ export class SkillsRepository {
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
       });
     }
+  }
+
+  static async getSkillsForRequest(
+    data: SkillListRequestOutput,
+    user: JwtPayloadType,
+    logger: EndpointLogger,
+    locale: CountryLanguage,
+    platform: Platform,
+    requestHeaders: Headers | undefined,
+  ): Promise<ResponseType<SkillListResponseOutput>> {
+    const result = await this.getSkills(data, user, logger, locale, platform);
+    const pageBuild = readPageBuildId(
+      requestHeaders?.get(PAGE_BUILD_HEADER_NAME) ?? null,
+    );
+    if (!result.success || pageBuild === null) {
+      return result;
+    }
+
+    // The Next production image copies this marker from the same build that
+    // gave the browser its deployment ID. Atlas and CLI callers need no marker.
+    const deploymentId = await readFile(
+      ".vibe-next-deployment-id",
+      "utf8",
+    ).then(
+      (value) => readPageBuildId(value.trim()),
+      () => null,
+    );
+    return {
+      ...result,
+      data: skillsListForPageBuild(result.data, pageBuild, deploymentId),
+    };
   }
 
   /**
@@ -2365,10 +2371,10 @@ export class SkillsRepository {
   }
 
   /**
-   * Expand a default skill into one or more list items.
+   * Expand a skill into list items using display-ready variant names.
    * Each variant produces one item (isVariant=true).
    */
-  private static expandDefaultSkill(
+  private static expandSkillVariants(
     char: {
       icon: IconKey | null;
       name: string | null;
@@ -2378,7 +2384,11 @@ export class SkillsRepository {
       ownershipType: typeof SkillOwnershipTypeValue;
       voteCount: number | null;
       trustLevel: typeof SkillTrustLevelValue | null;
-      variants: SkillVariant[];
+      variants: Array<
+        Pick<SkillVariant, "id" | "modelSelection" | "isDefault"> & {
+          variantName: string;
+        }
+      >;
     },
     id: string,
     t: ReturnType<(typeof scopedTranslation)["scopedT"]>["t"],
@@ -2396,7 +2406,7 @@ export class SkillsRepository {
         user,
         availability,
         variant.id,
-        variant.variantName ? t(variant.variantName) : "",
+        variant.variantName,
         true,
         variant.isDefault ?? false,
       ),
@@ -2486,9 +2496,8 @@ export class SkillsRepository {
         return;
       }
     } catch (err) {
-      logger.error("applyRemoteSkillDeleteById failed", {
+      logger.error("applyRemoteSkillDeleteById failed", parseError(err), {
         skillId,
-        ...parseError(err),
       });
       return;
     }
@@ -2542,9 +2551,8 @@ export class SkillsRepository {
         return;
       }
     } catch (err) {
-      logger.error("applyRemoteSkillPartialUpdate failed", {
+      logger.error("applyRemoteSkillPartialUpdate failed", parseError(err), {
         skillId,
-        ...parseError(err),
       });
       return;
     }

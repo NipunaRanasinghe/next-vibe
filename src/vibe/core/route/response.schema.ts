@@ -3,6 +3,11 @@ import { z } from "zod";
 import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
 import type { VibeTranslationKey } from "../i18n/shared";
 
+// Display-ready messages cross process and storage boundaries as plain text.
+export const translatedMessageSchema = z.custom<TranslatedKeyType>(
+  (value) => typeof value === "string",
+);
+
 /**
  * Create a standardized error response with a translation key
  *
@@ -24,6 +29,7 @@ export function fail({
   cause,
   expected,
   publicRoleDenial,
+  emailConfirmationFailed,
   allowance,
   gone,
 }: {
@@ -40,6 +46,8 @@ export function fail({
   expected?: boolean;
   /** The server resolved a guest for an endpoint that requires a user. */
   publicRoleDenial?: true;
+  /** The email code step remains open after a delivery or resend failure. */
+  emailConfirmationFailed?: true;
   /** A daily allowance refused the request (see AllowanceRefusal). */
   allowance?: AllowanceRefusal;
   /** The resource was deleted for good (see ErrorResponseType.gone). */
@@ -52,6 +60,7 @@ export function fail({
     cause,
     ...(expected ? { expected: true } : {}),
     ...(publicRoleDenial ? { publicRoleDenial } : {}),
+    ...(emailConfirmationFailed ? { emailConfirmationFailed } : {}),
     ...(allowance ? { allowance } : {}),
     ...(gone ? { gone } : {}),
   };
@@ -116,8 +125,7 @@ export function failInline({
 }): ErrorResponseType {
   return {
     success: false,
-    // oxlint-disable-next-line restricted/restricted-syntax
-    message: message as TranslatedKeyType,
+    message: translatedMessageSchema.parse(message),
     errorType,
     cause,
   };
@@ -155,10 +163,10 @@ export function success<TResponse extends never>(
 export function success<TResponse>(
   data?: TResponse,
   options?: SuccessResponseOptions,
-): ResponseType<TResponse> {
+): ResponseType<TResponse | undefined> {
   return {
     success: true,
-    data: data as TResponse,
+    data,
     ...(options?.isErrorResponse && { isErrorResponse: true }),
     ...(options?.headers && { headers: options.headers }),
     ...(options?.performance && { performance: options.performance }),
@@ -166,7 +174,7 @@ export function success<TResponse>(
 }
 
 const messageResponseSchema = z.object({
-  message: z.string() as z.ZodType<TranslatedKeyType>,
+  message: translatedMessageSchema,
 });
 
 export type ResponseType<
@@ -296,7 +304,7 @@ export function isStreamingResponse<T>(
     typeof value === "object" &&
     value !== null &&
     "isStreamingResponse" in value &&
-    value.isStreamingResponse === true
+    value.isStreamingResponse
   );
 }
 
@@ -310,7 +318,7 @@ export function isFileResponse<T>(
     typeof value === "object" &&
     value !== null &&
     "isFileResponse" in value &&
-    value.isFileResponse === true
+    value.isFileResponse
   );
 }
 
@@ -324,7 +332,7 @@ export function isContentResponse<T>(
     typeof value === "object" &&
     value !== null &&
     "isContentResponse" in value &&
-    value.isContentResponse === true
+    value.isContentResponse
   );
 }
 
@@ -353,6 +361,8 @@ export type ErrorResponseType<
   expected?: boolean;
   /** Lets a client still showing a signed-in user refresh its identity. */
   publicRoleDenial?: true;
+  /** The login endpoint could not issue or resend a confirmation challenge. */
+  emailConfirmationFailed?: true;
   /** A daily allowance refused the request: what is left and when it resets. */
   allowance?: AllowanceRefusal;
   /**

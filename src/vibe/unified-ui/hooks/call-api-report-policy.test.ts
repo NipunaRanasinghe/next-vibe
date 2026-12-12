@@ -60,6 +60,27 @@ describe("client failure report policy", () => {
     ).toBe(false);
   });
 
+  it("uses the login route's warning for a received email challenge", () => {
+    const challenge = {
+      endpointPath: "user/public/login",
+      errorKey: ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED.errorKey,
+      errorCode: 202,
+      isPublicUser: true,
+      publicRoleDenial: false,
+      answeredWithRequestId: true,
+    };
+    expect(serverLoggedPublicRefusal(challenge)).toBe(true);
+    expect(
+      serverLoggedPublicRefusal({ ...challenge, answeredWithRequestId: false }),
+    ).toBe(false);
+    expect(
+      serverLoggedPublicRefusal({
+        ...challenge,
+        endpointPath: "user/public/signup",
+      }),
+    ).toBe(false);
+  });
+
   it("identifies content-blocked synthetic 200 {} responses only on analytics/web-vitals/POST", () => {
     const blocked = {
       endpointPath: "analytics/web-vitals",

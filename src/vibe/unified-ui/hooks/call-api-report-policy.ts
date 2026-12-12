@@ -45,6 +45,7 @@ export function callApiReportsFailure(
  * (prod 2026-11-30: 11 occurrences in two rows).
  */
 export function serverLoggedPublicRefusal(params: {
+  endpointPath?: string;
   errorKey: string;
   errorCode: number;
   isPublicUser: boolean;
@@ -55,9 +56,15 @@ export function serverLoggedPublicRefusal(params: {
     params.answeredWithRequestId &&
     params.isPublicUser &&
     !params.publicRoleDenial &&
-    params.errorCode >= 400 &&
-    params.errorCode < 500 &&
-    PUBLIC_EXPECTED_ERROR_KEYS.has(params.errorKey)
+    ((params.errorCode >= 400 &&
+      params.errorCode < 500 &&
+      PUBLIC_EXPECTED_ERROR_KEYS.has(params.errorKey)) ||
+      // The login route records the 202 challenge, including delivery errors.
+      (params.endpointPath === "user/public/login" &&
+        params.errorCode ===
+          ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED.errorCode &&
+        params.errorKey ===
+          ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED.errorKey))
   );
 }
 

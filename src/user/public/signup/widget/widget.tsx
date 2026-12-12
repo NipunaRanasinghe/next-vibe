@@ -166,6 +166,18 @@ function SignupFields({ field }: CustomWidgetProps): React.JSX.Element {
   // Load UUID skills on mount, then async-resolve names for any missing ones
   useEffect(() => {
     void (async (): Promise<void> => {
+      const [localFavorites, supportedSkillId] = await Promise.all([
+        ChatFavoritesRepositoryClient.getLocalFavoritesForMigration(logger),
+        ChatFavoritesRepositoryClient.getLastAttributedSkillId(logger),
+      ]);
+      // Restore just the hidden browser data. Resetting the form here can
+      // overwrite a referral code or credentials the visitor already edited.
+      if (localFavorites.length > 0) {
+        form.setValue("localFavorites", localFavorites);
+      }
+      if (supportedSkillId && !form.getFieldState("supportedSkillId").isDirty) {
+        form.setValue("supportedSkillId", supportedSkillId);
+      }
       const initial =
         await ChatFavoritesRepositoryClient.getLocalUuidSkillsForAttribution(
           logger,
@@ -302,6 +314,9 @@ function SignupFields({ field }: CustomWidgetProps): React.JSX.Element {
         <TextFieldWidget
           fieldName="referralCode"
           field={children.referralCode}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
         />
 
         {/* Creator support selector - only shown when user has UUID skills in localStorage */}
@@ -383,10 +398,8 @@ function SignupFields({ field }: CustomWidgetProps): React.JSX.Element {
                       ref={formField.ref}
                       id={formField.name}
                       name={formField.name}
-                      checked={formField.value === true}
-                      onCheckedChange={(checked) =>
-                        formField.onChange(checked === true)
-                      }
+                      checked={formField.value}
+                      onCheckedChange={(checked) => formField.onChange(checked)}
                       className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
                   </FormControl>
@@ -431,7 +444,8 @@ function SignupFields({ field }: CustomWidgetProps): React.JSX.Element {
                       htmlFor={formField.name}
                       className="cursor-pointer text-xs font-normal leading-snug text-muted-foreground"
                     >
-                      {t("fields.subscribeToNewsletter.hint")}{" "}{tNewsletter("parentalConsent")}
+                      {t("fields.subscribeToNewsletter.hint")}{" "}
+                      {tNewsletter("parentalConsent")}
                     </Label>
                   </Div>
                 </Div>
@@ -452,10 +466,8 @@ function SignupFields({ field }: CustomWidgetProps): React.JSX.Element {
                       ref={formField.ref}
                       id={formField.name}
                       name={formField.name}
-                      checked={formField.value === true}
-                      onCheckedChange={(checked) =>
-                        formField.onChange(checked === true)
-                      }
+                      checked={formField.value}
+                      onCheckedChange={(checked) => formField.onChange(checked)}
                       className="mt-0.5 aria-[invalid=true]:border-destructive data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
                   </FormControl>

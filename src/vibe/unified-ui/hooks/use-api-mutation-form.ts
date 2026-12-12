@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { storage } from "next-vibe/ui/lib/storage";
 import { useCallback, useEffect, useMemo } from "react";
 import { useForm, type UseFormProps } from "react-hook-form";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -12,7 +13,7 @@ import type {
   ResponseType,
 } from "../../core/route/response.schema";
 import { ErrorResponseTypes, fail } from "../../core/route/response.schema";
-import type { WidgetData } from "../../core/utils/json";
+import { WidgetDataSchema } from "../../core/utils/json";
 import { isErrorResponseType, parseError } from "../../core/utils/parse-error";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { REFUSAL_DETAIL_LOG_KEY } from "../../logger/refusal-detail";
@@ -25,7 +26,11 @@ import {
 } from "./call-api-report-policy";
 import { createFormErrorMap } from "./form-error-map";
 import { scopedTranslation as hooksTranslation } from "./i18n";
-import { buildKey, type CacheKeyRequestData } from "./query-key-builder";
+import {
+  buildKey,
+  type CacheKeyRequestData,
+  toCacheKeyParams,
+} from "./query-key-builder";
 import {
   describeFormErrors,
   serializeFormErrors,
@@ -62,6 +67,8 @@ type ApiFormKeyOptions<TEndpoint extends CreateApiEndpointAny> =
     (CacheKeyRequestData<TEndpoint> extends undefined
       ? { requestData?: never }
       : { requestData: CacheKeyRequestData<TEndpoint> });
+
+const formDataRecordSchema = z.record(z.string(), WidgetDataSchema);
 
 export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
   endpoint: TEndpoint,
@@ -148,12 +155,9 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
       // copies `undefined` entries too, so a caller passing a key it has no
       // value for — the CLI builds one entry per known field — silently wiped
       // out `.default(1)` and the form started empty.
-      const defined: Record<string, WidgetData> = {};
-      for (const [key, value] of Object.entries(provided)) {
-        if (value !== undefined) {
-          defined[key] = value;
-        }
-      }
+      const defined = Object.fromEntries(
+        Object.entries(provided).filter(([, value]) => value !== undefined),
+      );
       // Request outputs are always Zod object outputs; merge as records
       // (Object.assign avoids the "spread on non-object generic" error while
       // preserving the precise RequestOutput type).
@@ -184,14 +188,17 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
   };
 
   // Generate a storage key based on the endpoint if not provided
+  const cacheKeyData = formDataRecordSchema.safeParse(
+    keyOptions?.requestData,
+  ).data;
   const storageKey =
     persistenceKey ||
-    buildKey(
+    buildKey<CreateApiEndpointAny>(
       "query-form",
       endpoint,
       keyOptions?.urlPathParams,
       logger,
-      keyOptions?.requestData as CacheKeyRequestData<TEndpoint>,
+      cacheKeyData === undefined ? undefined : toCacheKeyParams(cacheKeyData),
     );
 
   const formMethods = useForm<TEndpoint["types"]["FormValues"]>(formConfig);
@@ -227,14 +234,16 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
       try {
         const savedFormData = await storage.getItem(storageKey, logger);
         if (savedFormData) {
-          const parsedData = JSON.parse(
-            savedFormData,
-          ) as TEndpoint["types"]["FormValues"];
+          const parsedData = formDataRecordSchema.safeParse(
+            JSON.parse(savedFormData),
+          );
 
           // Validate persisted data against the schema before restoring.
           // File/Blob objects serialize to {} in JSON; restoring them would
           // corrupt the form state and break subsequent submissions.
-          const validation = endpoint.formSchema.safeParse(parsedData);
+          const validation = parsedData.success
+            ? endpoint.formSchema.safeParse(parsedData.data)
+            : parsedData;
           if (!validation.success) {
             logger.debug("Discarding invalid persisted form data", {
               storageKey,
@@ -246,7 +255,9 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
             return;
           }
 
-          formMethods.reset(parsedData);
+          if (parsedData.success) {
+            formMethods.reset(parsedData.data);
+          }
         }
       } catch (error) {
         logger.error(
@@ -260,7 +271,7 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
   // Save form values when they change
   useEffect(() => {
     if (!persistForm || typeof window === "undefined") {
-      return;
+      return undefined;
     }
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -409,6 +420,7 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
               });
             } else if (
               serverLoggedPublicRefusal({
+                endpointPath: logMeta.endpoint,
                 errorKey: error.errorType.errorKey,
                 errorCode: error.errorType.errorCode,
                 isPublicUser: user.isPublic,
@@ -428,25 +440,25 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
               // translated message under refusalDetail: the message text and
               // stack split one class per locale and build (2026-11-27: 8 rows
               // for public login 401s and guest folder-create 403s).
-              (isServerFailure ? logger.error : logger.warn).bind(logger)(
-                "Error in submitForm",
-                {
-                  ...logMeta,
-                  requestId: call.requestId ?? null,
-                  status: error.errorType.errorCode,
-                  isPublicUser: user.isPublic,
-                  [REFUSAL_DETAIL_LOG_KEY]: {
-                    message: error.message,
-                    responseKind:
-                      error.errorType.errorCode === 202
-                        ? "challenge-required"
-                        : answeredByCall
-                          ? "endpoint-refusal"
-                          : "submission-callback",
-                    hasRequestId: call.requestId !== undefined,
-                  },
+              const logFailure = isServerFailure
+                ? logger.error.bind(logger)
+                : logger.warn.bind(logger);
+              logFailure("Error in submitForm", {
+                ...logMeta,
+                requestId: call.requestId ?? null,
+                status: error.errorType.errorCode,
+                isPublicUser: user.isPublic,
+                [REFUSAL_DETAIL_LOG_KEY]: {
+                  message: error.message,
+                  responseKind:
+                    error.errorType.errorCode === 202
+                      ? "challenge-required"
+                      : answeredByCall
+                        ? "endpoint-refusal"
+                        : "submission-callback",
+                  hasRequestId: call.requestId !== undefined,
                 },
-              );
+              });
             }
             errorResponse = error;
           } else {
@@ -490,7 +502,7 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
 
           if (!result.success) {
             handleFailure(result, true);
-            return undefined;
+            return;
           }
 
           const onSuccessResult = submitOptions?.onSuccess?.({

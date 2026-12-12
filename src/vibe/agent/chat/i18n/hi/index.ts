@@ -455,6 +455,8 @@ export const translations: typeof enTranslations = {
       "not-supported":
         "आपका ब्राउज़र माइक्रोफ़ोन एक्सेस सपोर्ट नहीं करता। Chrome, Firefox या Safari आज़माएँ।",
       "transcription-failed": "ऑडियो को टेक्स्ट में नहीं बदला जा सका",
+      "audio-not-captured":
+        "रिकॉर्डिंग में साफ़ आवाज़ नहीं मिली। माइक्रोफ़ोन जाँचें और फिर से रिकॉर्ड करें।",
       "audio-too-short":
         "रिकॉर्डिंग बहुत छोटी है। माइक दबाकर रखें, साफ़ बोलें और दोबारा कोशिश करें।",
     },

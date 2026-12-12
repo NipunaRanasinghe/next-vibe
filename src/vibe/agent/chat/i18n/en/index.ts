@@ -459,6 +459,8 @@ export const translations = {
       "not-supported":
         "Your browser doesn't support microphone access. Try Chrome, Firefox, or Safari.",
       "transcription-failed": "Failed to transcribe audio",
+      "audio-not-captured":
+        "No usable audio came through. Check your microphone and record again.",
       "audio-too-short":
         "Recording too short. Hold the mic and speak clearly, then try again.",
     },

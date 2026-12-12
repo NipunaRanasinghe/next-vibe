@@ -364,7 +364,18 @@ const { GET } = createEndpoint({
                   modelId: responseField(scopedTranslation, {
                     type: WidgetType.TEXT,
                     hidden: true,
-                    schema: z.enum(ChatModelId).nullable(),
+                    // This id powers the optional local price badge. During
+                    // rollout, a newer server can send an id the tab cannot
+                    // price yet. Keep the card and its server-supplied label.
+                    schema: z
+                      .enum(ChatModelId)
+                      .nullable()
+                      .or(
+                        z
+                          .string()
+                          .regex(/^[a-z0-9][a-z0-9._-]{0,127}$/)
+                          .transform((): null => null),
+                      ),
                   }),
                   icon: responseField(scopedTranslation, {
                     type: WidgetType.ICON,

@@ -10,9 +10,12 @@
 
 import { z } from "zod";
 
-import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
 import type { VibeTranslationKey } from "../i18n/shared";
-import { allowanceRefusalSchema, ErrorResponseTypes } from "./response.schema";
+import {
+  allowanceRefusalSchema,
+  ErrorResponseTypes,
+  translatedMessageSchema,
+} from "./response.schema";
 
 const errorKeys: ReadonlySet<string> = new Set(
   Object.values(ErrorResponseTypes).map(({ errorKey }) => errorKey),
@@ -20,8 +23,9 @@ const errorKeys: ReadonlySet<string> = new Set(
 
 export const errorResponseSchema = z.object({
   success: z.literal(false),
-  message: z.string() as z.ZodType<TranslatedKeyType>,
+  message: translatedMessageSchema,
   publicRoleDenial: z.literal(true).optional(),
+  emailConfirmationFailed: z.literal(true).optional(),
   allowance: allowanceRefusalSchema.optional(),
   gone: z.literal(true).optional(),
   errorType: z.object({

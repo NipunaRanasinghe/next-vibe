@@ -460,6 +460,8 @@ export const translations: typeof enTranslations = {
       "not-supported":
         "Tvoj prehliadač nepodporuje prístup k mikrofónu. Skús Chrome, Firefox alebo Safari.",
       "transcription-failed": "Zvuk sa nepodarilo prepísať",
+      "audio-not-captured":
+        "V nahrávke nie je použiteľný zvuk. Skontrolujte mikrofón a skúste nahrať znova.",
       "audio-too-short":
         "Nahrávka je príliš krátka. Podrž mikrofón, hovor zreteľne a skús znova.",
     },

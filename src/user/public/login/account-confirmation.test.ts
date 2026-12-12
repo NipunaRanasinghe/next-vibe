@@ -143,8 +143,16 @@ describe("confirmation for existing accounts", () => {
     expect(!first.success && first.errorType).toEqual(
       ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED,
     );
+    expect(!first.success && first.emailConfirmationFailed).toBeUndefined();
     await login();
-    await login({ resendPending: true });
+    const cooldown = await login({ resendPending: true });
+    expect(!cooldown.success && cooldown.errorType).toEqual(
+      ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED,
+    );
+    expect(!cooldown.success && cooldown.cause?.errorType).toEqual(
+      ErrorResponseTypes.CONFLICT,
+    );
+    expect(!cooldown.success && cooldown.emailConfirmationFailed).toBe(true);
     expect(inbox).toHaveLength(1);
     const code = inbox[0]!.code;
     const wrong = code === "000000" ? "111111" : "000000";
@@ -299,7 +307,11 @@ describe("confirmation for existing accounts", () => {
       "login",
       defaultLocale,
       logger,
-      async () => ({ messageId: null, bounced: true }),
+      async () => ({
+        messageId: null,
+        bounced: true,
+        errorKey: ErrorResponseTypes.EMAIL_ERROR.errorKey,
+      }),
     );
     await db
       .update(accountEmailChallenges)
@@ -330,7 +342,11 @@ describe("confirmation for existing accounts", () => {
       "notice",
       defaultLocale,
       logger,
-      async () => ({ messageId: null, bounced: false }),
+      async () => ({
+        messageId: null,
+        bounced: false,
+        errorKey: ErrorResponseTypes.EMAIL_ERROR.errorKey,
+      }),
     );
     expect(failure.success).toBe(false);
     await db

@@ -31,6 +31,7 @@ import {
   classifyShortRecording,
   type DirectRecordingResult,
   finishDirectRecording,
+  preferredRecordingMimeType,
   type ShortRecordingEvidence,
 } from "./recording";
 
@@ -113,7 +114,7 @@ export type MicrophoneDevicePlatform =
 export function isIosInAppBrowser(userAgent: string): boolean {
   return (
     /iPhone|iPad|iPod/.test(userAgent) &&
-    /AppleWebKit\//.test(userAgent) &&
+    userAgent.includes("AppleWebKit/") &&
     /\bMobile\//.test(userAgent) &&
     !/\bSafari\//.test(userAgent)
   );
@@ -126,7 +127,7 @@ export function isIosInAppBrowser(userAgent: string): boolean {
  */
 export function isAndroidWebView(userAgent: string): boolean {
   return (
-    /Android/.test(userAgent) &&
+    userAgent.includes("Android") &&
     (/;\s*wv\)/.test(userAgent) || /\bVersion\/[\d.]+ Chrome\//.test(userAgent))
   );
 }
@@ -285,19 +286,19 @@ export function getDevicePlatform(
   }
   if (
     /iPhone|iPad|iPod/.test(ua) ||
-    (/Macintosh/.test(ua) &&
+    (ua.includes("Macintosh") &&
       typeof document !== "undefined" &&
       "ontouchend" in document)
   ) {
     return "ios";
   }
-  if (/Android/.test(ua)) {
+  if (ua.includes("Android")) {
     return "android";
   }
   if (/Macintosh|Mac OS X/.test(ua)) {
     return "mac";
   }
-  if (/Windows/.test(ua)) {
+  if (ua.includes("Windows")) {
     return "windows";
   }
   return "generic";
@@ -373,6 +374,7 @@ const SILENCE_THRESHOLD_RMS = 0.015; // RMS below this = silence
 const SILENCE_DURATION_MS = 1500; // silence duration needed to consider sealing
 const CHUNK_SEAL_THRESHOLD_MS = 3 * 60 * 1000; // only seal at silence when chunk is ≥3min
 const MAX_CHUNK_MS = 4 * 60 * 1000; // force-seal at 4 minutes regardless
+const RECORDER_DATA_INTERVAL_MS = 1_000;
 
 export function useEdenAISpeech({
   onTranscript,
@@ -573,10 +575,10 @@ export function useEdenAISpeech({
           if (canRecoverCredits) {
             logger.info(OperationalOutcome.STT_CREDIT_REFUSAL_HANDLED, details);
           } else {
-            (isServerFailure ? logger.error : logger.warn).bind(logger)(
-              "STT: API returned error",
-              details,
-            );
+            const logFailure = isServerFailure
+              ? logger.error.bind(logger)
+              : logger.warn.bind(logger);
+            logFailure("STT: API returned error", details);
           }
           setError(
             canRecoverCredits ? { needsCredits: errorMessage } : errorMessage,
@@ -643,15 +645,16 @@ export function useEdenAISpeech({
         mimeType: string | null;
         refusalDetail: { recorderChunkCount: number; recorderBytes: number };
       },
-    ): void => {
+    ): string => {
       const context = { ...details, ...evidence };
       if (classifyShortRecording(evidence) === "tap") {
         logger.info(OperationalOutcome.STT_MIC_TAP_DISCARDED, context);
-        return;
+        return t("hooks.stt.audio-too-short");
       }
       logger.warn("STT: Recording too short - discarded", context);
+      return t("hooks.stt.audio-not-captured");
     },
-    [logger],
+    [logger, t],
   );
 
   const processRecording = useCallback(async (): Promise<void> => {
@@ -678,14 +681,13 @@ export function useEdenAISpeech({
       cleanup();
 
       if (allChunks.every((f) => f.size < 500)) {
-        reportShortRecording(shortRecordingEvidence, {
+        const errorMsg = reportShortRecording(shortRecordingEvidence, {
           operation: "processRecording",
           chunkCount: allChunks.length,
           totalBytes: allChunks.reduce((sum, f) => sum + f.size, 0),
           mimeType: allChunks[0]?.type ?? recorderMimeType,
           refusalDetail: { recorderChunkCount, recorderBytes },
         });
-        const errorMsg = t("hooks.stt.audio-too-short");
         setError(errorMsg);
         onError?.(errorMsg, { errorName: null, alreadyLogged: true });
         setIsProcessing(false);
@@ -741,7 +743,7 @@ export function useEdenAISpeech({
   }, [logger, submitAudioFiles]);
 
   /** Download all saved chunks concatenated as a single file */
-  const downloadSavedAudio = useCallback(async (): Promise<void> => {
+  const downloadSavedAudio = useCallback((): void => {
     const audioFiles = savedAudioFilesRef.current;
     if (!audioFiles?.length) {
       logger.warn("STT: downloadSavedAudio called but no saved audio");
@@ -757,13 +759,23 @@ export function useEdenAISpeech({
           : "webm";
     const blob = new Blob(audioFiles, { type: mimeType });
     const filename = `recording-${Date.now()}.${ext}`;
-    const arrayBuf = await blob.arrayBuffer();
-    downloadBinaryFile(filename, new Uint8Array(arrayBuf), mimeType);
-    logger.debug("STT: Audio downloaded", {
-      fileName: filename,
-      chunks: audioFiles.length,
-      size: blob.size,
-    });
+    void blob
+      .arrayBuffer()
+      .then((buffer) => {
+        downloadBinaryFile(filename, new Uint8Array(buffer), mimeType);
+        logger.debug("STT: Audio downloaded", {
+          fileName: filename,
+          chunks: audioFiles.length,
+          size: blob.size,
+        });
+        return undefined;
+      })
+      .catch((downloadError) => {
+        logger.error(
+          "STT: Failed to download audio",
+          parseError(downloadError),
+        );
+      });
   }, [logger]);
 
   const startRecording = useCallback(async (): Promise<void> => {
@@ -826,9 +838,10 @@ export function useEdenAISpeech({
           requestDurationMs: durationMs,
           alreadyLogged: true,
         });
-        const logFn = (
-          micLog.level === "info" ? logger.info : logger.warn
-        ).bind(logger);
+        const logFn =
+          micLog.level === "info"
+            ? logger.info.bind(logger)
+            : logger.warn.bind(logger);
         logFn(micLog.message, {
           operation: "startRecording",
           errorName,
@@ -879,18 +892,9 @@ export function useEdenAISpeech({
       analyserRef.current = analyser;
 
       logger.debug("STT: Creating MediaRecorder");
-      // Format priority: audio/ogg;codecs=opus (universally accepted by STT providers,
-      // supported by Firefox natively, Chrome/Edge via fallback chain).
-      // audio/mp4 for Safari which doesn't support ogg.
-      const preferredMime = ((): string => {
-        const candidates = [
-          "audio/ogg;codecs=opus",
-          "audio/mp4",
-          "audio/webm;codecs=opus",
-          "audio/webm",
-        ];
-        return candidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
-      })();
+      const preferredMime = preferredRecordingMimeType((mimeType) =>
+        MediaRecorder.isTypeSupported(mimeType),
+      );
       logger.debug("STT: Recorder format", {
         preferredMime,
         userAgent: getUserAgent(),
@@ -935,7 +939,9 @@ export function useEdenAISpeech({
           }
         };
 
-        rec.start();
+        // Collect data during recording so a final empty dataavailable event
+        // cannot discard bytes the encoder has already produced.
+        rec.start(RECORDER_DATA_INTERVAL_MS);
       };
 
       activeRecordingRef.current = true;
@@ -1080,14 +1086,7 @@ export function useEdenAISpeech({
 
           const shortRecordingEvidence = readShortRecordingEvidence();
           const recorderChunkCount = audioChunksRef.current.length;
-          // Cleanup without processing
-          if (streamRef.current) {
-            streamRef.current.getTracks().forEach((track) => track.stop());
-            streamRef.current = null;
-            setActiveStream(null);
-          }
-          audioChunksRef.current = [];
-          mediaRecorderRef.current = null;
+          cleanup();
 
           setIsRecording(false);
           setIsPaused(false);
@@ -1096,7 +1095,7 @@ export function useEdenAISpeech({
 
           resolve(
             finishDirectRecording(audioFile, () => {
-              reportShortRecording(shortRecordingEvidence, {
+              const message = reportShortRecording(shortRecordingEvidence, {
                 operation: "stopRecordingAndGetBlob",
                 chunkCount: 1,
                 totalBytes: audioFile.size,
@@ -1106,7 +1105,6 @@ export function useEdenAISpeech({
                   recorderBytes: audioFile.size,
                 },
               });
-              const message = t("hooks.stt.audio-too-short");
               setError(message);
               onError?.(message, { errorName: null, alreadyLogged: true });
             }),
@@ -1120,7 +1118,7 @@ export function useEdenAISpeech({
       isRecording,
       logger,
       onError,
-      t,
+      cleanup,
       readShortRecordingEvidence,
       reportShortRecording,
     ]);

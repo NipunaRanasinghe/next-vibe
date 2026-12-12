@@ -450,7 +450,10 @@ export class LoginRepository {
           !data.resendPending &&
           !data.emailCode &&
           !data.twoFactorCode;
-        (handledRefusal ? logger.info : logger.warn).bind(logger)(
+        const logRefusal = handledRefusal
+          ? logger.info.bind(logger)
+          : logger.warn.bind(logger);
+        logRefusal(
           handledRefusal
             ? OperationalOutcome.LOGIN_CREDENTIALS_REFUSED
             : "Login failed: invalid credentials",
@@ -536,14 +539,27 @@ export class LoginRepository {
           );
           // Keep the email step open on a delivery error or cooldown so that
           // the person can retry explicitly without submitting another password.
-          return fail({
-            message: issued.success
-              ? verifyTranslation
-                  .scopedT(locale)
-                  .t("accountChallenge.prompt", { email })
-              : issued.message,
-            errorType: ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED,
-          });
+          return withHttpFailureSource(
+            logger,
+            fail({
+              message: issued.success
+                ? verifyTranslation
+                    .scopedT(locale)
+                    .t("accountChallenge.prompt", { email })
+                : issued.message,
+              errorType: ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED,
+              cause: issued.success ? undefined : issued,
+              ...(issued.success ? {} : { emailConfirmationFailed: true }),
+            }),
+            "handler-result",
+            "login-email-confirmation-required",
+            {
+              mode: data.resendPending ? "resend" : "login",
+              challenge: issued.success
+                ? issued.data
+                : issued.errorType.errorKey,
+            },
+          );
         }
         const claim = await claimAccountCode(
           userRow.id,

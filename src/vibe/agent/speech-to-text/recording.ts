@@ -1,6 +1,21 @@
 /** A short recording can contain container headers without any usable audio. */
 export const MIN_STT_AUDIO_BYTES = 1024;
 
+export function preferredRecordingMimeType(
+  isSupported: (mimeType: string) => boolean,
+): string {
+  // Prefer the Opus containers used by Firefox and Chromium. Safari falls
+  // back to MP4 when its recorder cannot encode either of those containers.
+  return (
+    [
+      "audio/ogg;codecs=opus",
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4",
+    ].find(isSupported) ?? ""
+  );
+}
+
 export type DirectRecordingResult =
   | { status: "ready"; file: File }
   | { status: "too-short" };

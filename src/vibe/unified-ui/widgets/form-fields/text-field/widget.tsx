@@ -63,9 +63,14 @@ export function TextFieldWidget<
   TSchema extends StringWidgetSchema,
   TUsage extends FieldUsageConfig,
 >({
+  autoCapitalize,
+  autoComplete,
   field,
   fieldName,
+  spellCheck,
 }: {
+  autoCapitalize?: "none";
+  autoComplete?: "off";
   fieldName: ReactFormFieldProps<
     TEndpoint,
     TUsage,
@@ -77,6 +82,7 @@ export function TextFieldWidget<
     TextFieldWidgetConfig<TKey, TSchema, TUsage>
   >["field"] &
     FieldValueSource & { fieldType?: FieldDataType };
+  spellCheck?: boolean;
 }): JSX.Element {
   const { t: tField } = useWidgetContext();
   const locale = useWidgetLocale();
@@ -180,6 +186,9 @@ export function TextFieldWidget<
                   onChange={(e) => formField.onChange(e.target.value)}
                   onBlur={formField.onBlur}
                   type={inputType}
+                  autoCapitalize={autoCapitalize}
+                  autoComplete={autoComplete}
+                  spellCheck={spellCheck}
                   placeholder={
                     field.placeholder ? tField(field.placeholder) : undefined
                   }
