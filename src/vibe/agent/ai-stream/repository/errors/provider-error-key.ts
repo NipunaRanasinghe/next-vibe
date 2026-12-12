@@ -93,7 +93,7 @@ const IMAGE_DECODE_PATTERN =
  * file). The partial reply is saved and a Continue usually succeeds.
  */
 const MALFORMED_TOOL_CALL_PATTERN =
-  /tool.?call.{0,40}(malformed|invalid|could not be parsed|failed to parse|mismatched arguments?|missing argument (?:opening|closing) tag)|(malformed|invalid) tool.?call|\bincomplete\b.{0,40}\btools? frame\b/i;
+  /\bmalformed_tool_call\b|tool.?call.{0,40}(malformed|invalid|could not be parsed|failed to parse|mismatched arguments?|missing argument (?:opening|closing) tag)|(malformed|invalid) tool.?call|\bincomplete\b.{0,40}\btools? frame\b/i;
 
 export function providerErrorTranslationKey(
   providerErrorText: string | null,

@@ -909,6 +909,7 @@ export function createNanoGPT(
       // already-visible text via the replace marker header.
       return withBufferedToolCalls(response, {
         provider: "NanoGPT",
+        providerModel: requestModel,
         logger,
         retry: {
           replaceVisible: replaceVisibleRequested,

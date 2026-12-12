@@ -82,6 +82,7 @@ function upstream(
 async function run(
   response: Response,
   allowToolCalls = true,
+  streamLogger = logger,
 ): Promise<{
   text: string;
   toolCalls: string[];
@@ -89,7 +90,7 @@ async function run(
 }> {
   const out = await processStreamingResponseWithToolCalls(
     response,
-    logger,
+    streamLogger,
     "test",
     true,
     undefined,
@@ -248,10 +249,10 @@ describe("processStreamingResponseWithToolCalls", () => {
         ),
       ),
     );
-    const warn = mock(() => undefined);
+    const error = mock(() => undefined);
     const info = mock(() => undefined);
     const provider = createPromptEngineeredProvider(
-      { ...logger, warn, info },
+      { ...logger, error, info },
       Object.assign(send, { preconnect: fetch.preconnect }),
       {
         label: "FreedomGPT",
@@ -270,10 +271,13 @@ describe("processStreamingResponseWithToolCalls", () => {
     expect(await result.text).toBe(refusal);
     expect(await result.finishReason).toBe("stop");
     expect(send).toHaveBeenCalledTimes(1);
-    // The complete reply is a counted outcome, not a warning (prod CWLzAY).
-    expect(warn).not.toHaveBeenCalledWith(
-      "[FreedomGPT] Upstream stream closed without a finish reason",
-      expect.anything(),
+    expect(error).toHaveBeenCalledWith(
+      "[FreedomGPT] Upstream stream ended before the completion event",
+      expect.objectContaining({
+        upstreamFailureKind: "missing-finish",
+        model: "liberty",
+        recovered: true,
+      }),
     );
     expect(info).toHaveBeenCalledWith(
       OperationalOutcome.AI_TEXT_REPLY_ENDED_BY_DONE,
@@ -290,11 +294,22 @@ describe("processStreamingResponseWithToolCalls", () => {
   });
 
   it("does not turn an unmarked disconnect into a normal finish", async () => {
+    const error = mock(() => undefined);
     const result = await run(
       new Response('data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n'),
+      true,
+      { ...logger, error },
     );
     expect(result.text).toBe("Partial");
     expect(result.finishReason).toBeUndefined();
+    expect(error).toHaveBeenCalledWith(
+      "[test] Upstream stream ended before the completion event",
+      expect.objectContaining({
+        upstreamFailureKind: "missing-finish",
+        recovered: false,
+        sawDoneMarker: false,
+      }),
+    );
   });
 
   it("does not execute held tool markup when DONE omits the finish reason", async () => {
@@ -319,6 +334,32 @@ describe("processStreamingResponseWithToolCalls", () => {
     );
     expect(result.text).toBe("Answer");
     expect(result.finishReason).toBe("stop");
+  });
+
+  it("reports invalid events without copying the response into the log", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const result = await run(
+      new Response(
+        'data: {"choices":"private fixture text"}\n\n' +
+          'data: {"token":"private fixture text"\n\n' +
+          'data: {"choices":[{"index":0,"delta":{"content":"Answer"},"finish_reason":null}],"usage":null}\n\n' +
+          'data: {"choices":[{"index":0,"delta":null,"finish_reason":"stop"}]}\n\n' +
+          "data: [DONE]\n\n",
+      ),
+      true,
+      { ...logger, error },
+    );
+
+    expect(result.text).toBe("Answer");
+    expect(result.finishReason).toBe("stop");
+    expect(error).toHaveBeenCalledTimes(2);
+    for (const failureKind of ["invalid-shape", "invalid-json"]) {
+      expect(error).toHaveBeenCalledWith(
+        "[test] Failed to parse SSE chunk",
+        expect.objectContaining({ failureKind, lineChars: expect.any(Number) }),
+      );
+    }
+    expect(JSON.stringify(error.mock.calls)).not.toContain("private fixture text");
   });
 
   it("releases text after a < split across chunks", async () => {

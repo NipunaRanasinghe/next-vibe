@@ -7,7 +7,7 @@
  * provider fetch is faked.
  */
 
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
 import { generateText, streamText } from "ai";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { createEndpointLogger } from "next-vibe/logger/server";
@@ -242,6 +242,87 @@ describe("NanoGPT chat model surfaces the real cost", () => {
         chunkCount: 2,
       },
     });
+  });
+
+  it.each([false, true])(
+    "keeps a standalone NanoGPT price receipt (provider error: %s)",
+    async (failed) => {
+      const provider = createNanoGPT(
+        logger,
+        fakeFetch(() =>
+          sse([
+            { id: "c", choices: [{ index: 0, delta: { content: "Hi" } }] },
+            failed
+              ? { error: { message: "Upstream interrupted the stream" } }
+              : { id: "c", choices: [{ index: 0, finish_reason: "stop" }] },
+            { x_nanogpt_pricing: NANO_PRICING },
+          ]),
+        ),
+      );
+      const result = streamText({ model: provider.chat("m"), prompt: "Hi" });
+      const errors: string[] = [];
+      for await (const part of result.fullStream) {
+        if (part.type === "error") {
+          errors.push(JSON.stringify(part.error));
+        }
+      }
+
+      expect(errors).toHaveLength(failed ? 1 : 0);
+      expect(readStepUpstreamCost(await result.providerMetadata).costUsd).toBe(
+        0.000014,
+      );
+    },
+  );
+
+  it("preserves NanoGPT usage and cost attached to a terminal tool error", async () => {
+    const calls = mock(() =>
+      sse([
+        {
+          id: "c",
+          choices: [{ index: 0, delta: { content: "Partial answer." } }],
+        },
+        {
+          id: "c",
+          error: { message: "The final tool call was malformed" },
+          usage: NANO_USAGE,
+          x_nanogpt_pricing: NANO_PRICING,
+        },
+      ]),
+    );
+    const error = mock<typeof logger.error>(() => undefined);
+    const provider = createNanoGPT({ ...logger, error }, fakeFetch(calls));
+    const result = streamText({
+      model: provider.chat("m"),
+      prompt: "Hi",
+      onError: () => undefined,
+    });
+    const errors: string[] = [];
+    for await (const part of result.fullStream) {
+      if (part.type === "error" && part.error instanceof Error) {
+        errors.push(part.error.message);
+      }
+    }
+
+    expect(await result.text).toBe("Partial answer.");
+    expect(errors).toEqual(["The final tool call was malformed"]);
+    expect(await result.finishReason).toBe("error");
+    expect(await result.usage).toMatchObject({
+      inputTokens: 14,
+      outputTokens: 14,
+    });
+    expect(readStepUpstreamCost(await result.providerMetadata).costUsd).toBe(
+      0.000014,
+    );
+    expect(error).toHaveBeenCalledWith(
+      "[NanoGPT] Upstream reported a malformed tool call",
+      expect.objectContaining({
+        recovered: false,
+        streamFailureEvidence: expect.objectContaining({
+          receiptOnErrorFrame: true,
+        }),
+      }),
+    );
+    expect(calls).toHaveBeenCalledTimes(1);
   });
 });
 

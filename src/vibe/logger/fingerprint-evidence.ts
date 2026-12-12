@@ -93,6 +93,8 @@ const UPSTREAM_BODY_READ_FAILURE =
   /^\[(OpenUncensored|OpenRouter|NanoGPT|Uncensored AI)\] Upstream response body read failed$/;
 const UPSTREAM_INTERRUPTED =
   /^\[(OpenUncensored|OpenRouter|NanoGPT|Uncensored AI)\] Upstream reported an interrupted stream$/;
+const UPSTREAM_STREAM_ATTEMPT_FAILURE =
+  /^\[[\w. -]+\] Upstream (?:response body read failed|reported an interrupted stream|reported busy mid-stream|reported a malformed tool call|rejected the route's context window|stream ended before the completion event)$/;
 const OPENUNCENSORED_BUSY =
   "[OpenUncensored] Upstream reported busy mid-stream";
 const OPENUNCENSORED_INTERRUPTED =
@@ -375,6 +377,29 @@ function getEvidence(
             ? upstreamHttpFailureClass(status)
             : null,
         ];
+  }
+
+  const attemptFailure = field("upstreamFailureKind");
+  if (
+    UPSTREAM_STREAM_ATTEMPT_FAILURE.test(message) &&
+    typeof attemptFailure === "string"
+  ) {
+    const route = [
+      field("model"),
+      field("host") ?? field("responseHost"),
+      attemptFailure,
+    ];
+    const detail = fields.get("streamFailureEvidence");
+    if (attemptFailure === "body-terminated" && isEvidenceRecord(detail)) {
+      const bodyFailure = fingerprintFields([detail]);
+      return [
+        ...route,
+        evidenceValue(bodyFailure.get("nativeErrorCode")),
+        evidenceValue(bodyFailure.get("nativeCauseCode")),
+        field("errorName"),
+      ];
+    }
+    return route;
   }
 
   if (UPSTREAM_BODY_READ_FAILURE.test(message)) {
@@ -798,12 +823,14 @@ function getEvidence(
     // in the row (recovered, retryEvidence), not the group (owner 2026-12-11:
     // a recovered vendor failure is still an error for the vendor report).
     const status = field("status");
-    if (
-      message === NANO_GPT_API_ERROR &&
-      status === 502 &&
-      field("upstreamErrorCode") === "empty_response"
-    ) {
-      return ["empty-response", field("model")];
+    if (message === NANO_GPT_API_ERROR && status === 502) {
+      const code = field("upstreamErrorCode");
+      if (code === "empty_response") {
+        return ["empty-response", field("model")];
+      }
+      if (code === "malformed_tool_call") {
+        return ["malformed-tool-call", field("model")];
+      }
     }
     const failure =
       typeof status === "number" ? upstreamHttpFailureClass(status) : null;
@@ -1322,9 +1349,7 @@ export function fingerprintFromEvidence(
     message !== PROVIDER_CONTENT_FILTER &&
     !CHAT_PARENT_REPORTS.has(message) &&
     message !== PROXY_BODY_READ_FAILURE &&
-    !UPSTREAM_BODY_READ_FAILURE.test(message) &&
-    !UPSTREAM_INTERRUPTED.test(message) &&
-    message !== OPENUNCENSORED_BUSY &&
+    !UPSTREAM_STREAM_ATTEMPT_FAILURE.test(message) &&
     message !== TURN_WITHOUT_ANSWER &&
     message !== CHAT_DELETE_CACHE_MISS &&
     !TTS_PLAYBACK_ERRORS.test(message) &&
@@ -1383,7 +1408,7 @@ export function fingerprintFromEvidence(
     message !== GUEST_LEAD_ATTRIBUTION_REPORT
   ) {
     groupMessage = GUEST_LEAD_DB_DEADLINE;
-  } else if (message === OPENUNCENSORED_BUSY) {
+  } else if (message === OPENUNCENSORED_BUSY && level === "warn") {
     groupMessage = OPENUNCENSORED_INTERRUPTED;
   } else if (message.startsWith(`${STREAM_ERROR}: `)) {
     groupMessage = STREAM_ERROR;

@@ -47,11 +47,15 @@ import type {
   LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
 import { type JSONValue, wrapLanguageModel } from "ai";
-import type { EndpointLogger } from "next-vibe/logger/types";
+import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { AbortReason, isStreamAbort } from "../../repository/core/constants";
-import { providerErrorTranslationKey } from "../../repository/errors/provider-error-key";
+import {
+  explicitUpstreamHttpStatus,
+  providerErrorTranslationKey,
+  upstreamHttpFailureClass,
+} from "../../repository/errors/provider-error-key";
 import {
   GARBLED_RETRY_MARKER_KEY,
   MALFORMED_TOOL_CALL_RETRY_RULE,
@@ -416,6 +420,8 @@ function sseData(
 export interface ToolCallBufferOptions {
   /** Provider label for logs and evidence ("openrouter", "nano-gpt"). */
   readonly provider: string;
+  /** Requested model, available even when the stream fails before metadata. */
+  readonly providerModel?: string;
   /** The provider promises a finish reason or SSE [DONE] before EOF. */
   readonly requiresTerminalEvent?: boolean;
   /** Serving host from a provider-specific response header. */
@@ -558,7 +564,7 @@ async function* transformEvents(
         providerEdgeId: string | null;
       })
     | undefined;
-  let model: string | null = null;
+  let model = opts.providerModel ?? null;
   let template: Chunk | null = null;
   let visibleForwarded = false;
   /** Answer text (not reasoning) went to the consumer. */
@@ -566,18 +572,33 @@ async function* transformEvents(
   /** A complete tool call went to the consumer. */
   let toolCallsForwarded = false;
   let failedOver = false;
-  /** The EOF-before-finish stall was already reported at EOF. */
-  let eofStallReported = false;
   let retried = false;
   let reportedError = false;
   let responseCompleted = false;
-  let logInterruptedAttempt: ((recovered: boolean) => void) | undefined;
+  const replacementOutcomes: ((recovered: boolean) => void)[] = [];
   let openedAt = performance.now();
   let readProgress = newReadProgress();
   const countBytes = (bytes: number): void => {
     readProgress.bodyBytes += bytes;
   };
   let source = readSseEvents(first, signal, countBytes);
+
+  function reportFailure(
+    message: string,
+    evidence: Record<string, LoggerMetadata>,
+    mayRecover: boolean,
+  ): void {
+    const report = (recovered: boolean): void =>
+      opts.logger.error(message, { ...evidence, recovered });
+    if (mayRecover) {
+      replacementOutcomes.push(report);
+    } else {
+      for (const record of replacementOutcomes.splice(0)) {
+        record(false);
+      }
+      report(false);
+    }
+  }
 
   const noRetryReason = (): string | null =>
     !opts.retry
@@ -623,7 +644,7 @@ async function* transformEvents(
     failedOver = true;
     const droppedRoute = responseHost ?? host ?? opts.provider;
     const attemptElapsedMs = Math.round(failedAt - openedAt);
-    // Recovered: the turn continues on the next route (info, like a resend).
+    // The failed attempt's error is recorded once the replacement ends.
     opts.logger.info(
       `[${opts.provider}] Stream dropped before any answer: failing over to the next route`,
       {
@@ -656,7 +677,7 @@ async function* transformEvents(
       return "aborted";
     }
     if (!(response instanceof Response) || !response.ok || !response.body) {
-      opts.logger.warn(`[${opts.provider}] Route failover could not start`, {
+      opts.logger.error(`[${opts.provider}] Route failover could not start`, {
         model,
         stallKind: kind,
         droppedRoute,
@@ -664,6 +685,7 @@ async function* transformEvents(
         attemptElapsedMs,
         status: response instanceof Response ? response.status : null,
         error: response instanceof Response ? null : response.message,
+        recovered: false,
       });
       if (response instanceof Response) {
         void response.body?.cancel().catch(() => undefined);
@@ -813,10 +835,18 @@ async function* transformEvents(
         // as an outcome if the model's next request carried that error,
         // otherwise as "[AI Stream] Invalid model tool arguments"
         // (tool-parts.ts logValidationFailure).
-        (call.id ? opts.logger.info : opts.logger.warn).bind(opts.logger)(
-          `[${opts.provider}] Streamed tool-call arguments are not valid JSON`,
-          { ...evidence, model, toolName: call.name, providerEdgeId },
-        );
+        const message = `[${opts.provider}] Streamed tool-call arguments are not valid JSON`;
+        const details = {
+          ...evidence,
+          model,
+          toolName: call.name,
+          providerEdgeId,
+        };
+        if (call.id) {
+          opts.logger.info(message, details);
+        } else {
+          opts.logger.warn(message, details);
+        }
       }
       let args = text;
       if (repair === "unparsable" && malformedInputs) {
@@ -866,7 +896,9 @@ async function* transformEvents(
         // "Failed to process successful response"). Re-send once.
         const retry = opts.retry;
         const upstreamAborted = retry?.signal?.aborted ?? false;
-        const reason: Error | undefined = retry?.signal?.reason;
+        const reason = z
+          .instanceof(Error)
+          .safeParse(retry?.signal?.reason).data;
         const abort =
           reason instanceof Error && isStreamAbort(reason) ? reason : null;
         const abortReason =
@@ -917,8 +949,75 @@ async function* transformEvents(
                 : Math.round(failedAt - readProgress.lastEventAt),
           });
         }
-        if (upstreamFailure && failoverBlockedBy() === null) {
-          recordUpstreamStreamFailure(opts.provider);
+        const canFailOver = upstreamFailure && failoverBlockedBy() === null;
+        // Only a failure nobody on our side caused counts as an upstream
+        // event; the snapshot says who else failed on this node meanwhile.
+        const concurrentFailures =
+          !upstreamAborted && !signal.aborted && next.name !== "AbortError"
+            ? recordUpstreamStreamFailure(opts.provider)
+            : null;
+        const message = userCancelled
+          ? `[${opts.provider}] User cancelled upstream response body read`
+          : replaced
+            ? `[${opts.provider}] Replacement run ended upstream response body read`
+            : loopStopped
+              ? `[${opts.provider}] Repetition-loop stop ended upstream response body read`
+              : clientDisconnected
+                ? `[${opts.provider}] Client disconnected during upstream response body read`
+                : `[${opts.provider}] Upstream response body read failed`;
+        const evidence = {
+          model,
+          host,
+          errorName: next.name,
+          errorMessage: next.message.slice(0, 200),
+          visibleForwarded,
+          heldToolCalls: pending.size,
+          retrying: canRetry,
+          alreadyRetried: retried,
+          retryBlockedBy,
+          attemptElapsedMs: Math.round(failedAt - openedAt),
+          responseHost,
+          providerRequestId,
+          upstreamFailureKind: upstreamFailure ? "body-terminated" : undefined,
+          firstFailure,
+          streamFailureEvidence: {
+            enabled: retry !== undefined,
+            upstreamAborted,
+            abortReason,
+            transportSignalAborted: signal.aborted,
+            callerSignalAborted: retry?.signal?.aborted ?? null,
+            mayReplaceVisible: retry?.replaceVisible ?? false,
+            timeout: abort?.detail ? { ...abort.detail } : null,
+            cancelSource: abort?.cancelSource ?? null,
+            providerEdgeId: providerEdgeId ?? null,
+            ...bodyReadCause,
+            firstBodyReadFailure,
+            concurrentFailures,
+            bodyBytes: readProgress.bodyBytes,
+            parsedEvents: readProgress.parsedEvents,
+            finishBoundary: readProgress.finishBoundary,
+            answerChars: readProgress.answerChars,
+            reasoningChars: readProgress.reasoningChars,
+            usageEvents: readProgress.usageEvents,
+            lastEventAgeMs:
+              readProgress.lastEventAt === null
+                ? null
+                : Math.round(failedAt - readProgress.lastEventAt),
+          },
+        };
+        if (upstreamFailure) {
+          reportFailure(message, evidence, canFailOver || canRetry);
+        } else if (
+          userCancelled ||
+          replaced ||
+          loopStopped ||
+          clientDisconnected
+        ) {
+          opts.logger.info(message, evidence);
+        } else {
+          opts.logger.warn(message, evidence);
+        }
+        if (canFailOver) {
           const outcome = yield* failOver("body-terminated", failedAt);
           if (outcome === "aborted") {
             return;
@@ -927,72 +1026,9 @@ async function* transformEvents(
             continue;
           }
         }
-        // Only a failure nobody on our side caused counts as an upstream
-        // event; the snapshot says who else failed on this node meanwhile.
-        const concurrentFailures =
-          !upstreamAborted && !signal.aborted && next.name !== "AbortError"
-            ? recordUpstreamStreamFailure(opts.provider)
-            : null;
-        const log =
-          canRetry ||
-          userCancelled ||
-          replaced ||
-          loopStopped ||
-          clientDisconnected
-            ? opts.logger.info.bind(opts.logger)
-            : opts.logger.warn.bind(opts.logger);
-        log(
-          userCancelled
-            ? `[${opts.provider}] User cancelled upstream response body read`
-            : replaced
-              ? `[${opts.provider}] Replacement run ended upstream response body read`
-              : loopStopped
-                ? `[${opts.provider}] Repetition-loop stop ended upstream response body read`
-                : clientDisconnected
-                  ? `[${opts.provider}] Client disconnected during upstream response body read`
-                  : `[${opts.provider}] Upstream response body read failed`,
-          {
-            model,
-            host,
-            errorName: next.name,
-            errorMessage: next.message.slice(0, 200),
-            visibleForwarded,
-            heldToolCalls: pending.size,
-            retrying: canRetry,
-            alreadyRetried: retried,
-            retryBlockedBy,
-            attemptElapsedMs: Math.round(failedAt - openedAt),
-            responseHost,
-            providerRequestId,
-            firstFailure,
-            streamFailureEvidence: {
-              enabled: retry !== undefined,
-              upstreamAborted,
-              abortReason,
-              transportSignalAborted: signal.aborted,
-              callerSignalAborted: retry?.signal?.aborted ?? null,
-              mayReplaceVisible: retry?.replaceVisible ?? false,
-              timeout: abort?.detail ? { ...abort.detail } : null,
-              cancelSource: abort?.cancelSource ?? null,
-              providerEdgeId: providerEdgeId ?? null,
-              ...bodyReadCause,
-              firstBodyReadFailure,
-              concurrentFailures,
-              bodyBytes: readProgress.bodyBytes,
-              parsedEvents: readProgress.parsedEvents,
-              finishBoundary: readProgress.finishBoundary,
-              answerChars: readProgress.answerChars,
-              reasoningChars: readProgress.reasoningChars,
-              usageEvents: readProgress.usageEvents,
-              lastEventAgeMs:
-                readProgress.lastEventAt === null
-                  ? null
-                  : Math.round(failedAt - readProgress.lastEventAt),
-            },
-          },
-        );
         if (!canRetry || !retry) {
-          return Promise.reject(next);
+          await Promise.reject(next);
+          return;
         }
         retried = true;
         firstFailure = {
@@ -1015,19 +1051,21 @@ async function* transformEvents(
           return;
         }
         if (!(response instanceof Response) || !response.ok || !response.body) {
-          opts.logger.warn(
+          opts.logger.error(
             `[${opts.provider}] Mid-stream retry could not start`,
             {
               model,
               status: response instanceof Response ? response.status : null,
               error: response instanceof Response ? null : response.message,
               firstFailure,
+              recovered: false,
             },
           );
           if (response instanceof Response) {
             void response.body?.cancel().catch(() => undefined);
           }
-          return Promise.reject(next);
+          await Promise.reject(next);
+          return;
         }
         pending = new Map();
         lastIndex = null;
@@ -1060,21 +1098,48 @@ async function* transformEvents(
         if (
           opts.requiresTerminalEvent &&
           !readProgress.finishBoundary &&
-          failoverBlockedBy() === null
+          !reportedError &&
+          !opts.retry?.signal?.aborted
         ) {
           const failedAt = performance.now();
-          eofStallReported = true;
-          opts.onUpstreamStall?.({
-            kind: "eof-before-finish",
-            providerRequestId: providerRequestId ?? null,
-            attemptElapsedMs: Math.round(failedAt - openedAt),
-          });
-          const outcome = yield* failOver("eof-before-finish", failedAt);
-          if (outcome === "aborted") {
-            return;
+          const attemptElapsedMs = Math.round(failedAt - openedAt);
+          const blockedBy = failoverBlockedBy();
+          if (!failedOver) {
+            opts.onUpstreamStall?.({
+              kind: "eof-before-finish",
+              providerRequestId: providerRequestId ?? null,
+              attemptElapsedMs,
+            });
           }
-          if (outcome === "started") {
-            continue;
+          reportFailure(
+            `[${opts.provider}] Upstream stream ended before the completion event`,
+            {
+              model,
+              host,
+              responseHost,
+              providerRequestId,
+              upstreamFailureKind: "eof-before-finish",
+              attemptElapsedMs,
+              retryBlockedBy: blockedBy,
+              streamFailureEvidence: {
+                providerEdgeId,
+                parsedEvents: readProgress.parsedEvents,
+                usageEvents: readProgress.usageEvents,
+                answerChars: readProgress.answerChars,
+                reasoningChars: readProgress.reasoningChars,
+                doneMarker: event?.done ?? false,
+              },
+            },
+            blockedBy === null,
+          );
+          if (blockedBy === null) {
+            const outcome = yield* failOver("eof-before-finish", failedAt);
+            if (outcome === "aborted") {
+              return;
+            }
+            if (outcome === "started") {
+              continue;
+            }
           }
         }
         break;
@@ -1097,21 +1162,35 @@ async function* transformEvents(
       if (chunk.usage !== undefined && chunk.usage !== null) {
         readProgress.usageEvents++;
       }
+      const hasReceipt =
+        (chunk.usage !== undefined && chunk.usage !== null) ||
+        (chunk.x_nanogpt_pricing !== undefined &&
+          chunk.x_nanogpt_pricing !== null);
       if (reportedError && !chunk.error) {
         // A proxy can keep sending queued choices after its terminal error.
         // Preserve the receipt, but never let a late stop claim success.
-        if (chunk.usage !== undefined && chunk.usage !== null) {
+        if (hasReceipt) {
           yield sseData({ ...chunk, choices: [] });
         }
+        continue;
+      }
+      if (hasReceipt && !chunk.choices && !chunk.error) {
+        // The SDK expects a choices array even on standalone receipts.
+        yield sseData({ ...chunk, choices: [] });
         continue;
       }
       template ??= chunk;
       host = chunk.provider ?? host;
       model = chunk.model ?? model;
 
-      const errorMessage = chunk.error?.message ?? null;
+      const code = chunk.error?.code;
+      const codedMalformedToolCall = code === "malformed_tool_call";
+      const errorMessage =
+        chunk.error?.message ?? (codedMalformedToolCall ? code : null);
       if (errorMessage !== null) {
-        const errorKey = providerErrorTranslationKey(errorMessage);
+        const errorKey = providerErrorTranslationKey(
+          codedMalformedToolCall ? code : errorMessage,
+        );
         const malformed = errorKey === "errors.malformedToolCall";
         // Busy/overloaded/timed out mid-stream: the AI SDK only retries the
         // initial request, so without this the turn ended in an error
@@ -1190,21 +1269,33 @@ async function* transformEvents(
             attemptElapsedMs: Math.round(performance.now() - openedAt),
           });
         }
-        if (interrupted && failoverBlockedBy() === null) {
-          const outcome = yield* failOver("interrupted", performance.now());
-          if (outcome === "aborted") {
-            return;
-          }
-          if (outcome === "started") {
-            continue;
-          }
-        }
-        if (malformed || busy || interrupted) {
+        const canFailOver = interrupted && failoverBlockedBy() === null;
+        if (malformed || busy || interrupted || hostOverflow) {
+          const upstreamStatus =
+            explicitUpstreamHttpStatus(errorMessage) ??
+            (typeof code === "number" &&
+            Number.isInteger(code) &&
+            code >= 400 &&
+            code < 600
+              ? code
+              : undefined);
+          const upstreamFailureKind = malformed
+            ? "malformed-tool-call"
+            : interrupted
+              ? "interrupted"
+              : hostOverflow
+                ? "context-overflow"
+                : upstreamTimedOut
+                  ? "upstream-timeout"
+                  : (upstreamHttpFailureClass(upstreamStatus) ??
+                    "upstream-busy");
           const failureMessage = malformed
             ? `[${opts.provider}] Upstream reported a malformed tool call`
             : busy
               ? `[${opts.provider}] Upstream reported busy mid-stream`
-              : `[${opts.provider}] Upstream reported an interrupted stream`;
+              : interrupted
+                ? `[${opts.provider}] Upstream reported an interrupted stream`
+                : `[${opts.provider}] Upstream rejected the route's context window`;
           const failureEvidence = {
             model,
             host,
@@ -1218,7 +1309,10 @@ async function* transformEvents(
             alreadyRetried: retried,
             retryBlockedBy,
             providerRequestId,
-            ...(interrupted ? { upstreamReason: errorKey } : {}),
+            upstreamReason: errorKey,
+            upstreamErrorCode: codedMalformedToolCall ? code : undefined,
+            upstreamFailureKind,
+            upstreamStatus,
             attemptElapsedMs: Math.round(performance.now() - openedAt),
             responseHost,
             firstFailure,
@@ -1226,31 +1320,25 @@ async function* transformEvents(
               providerEdgeId,
               parsedEvents: readProgress.parsedEvents,
               usageEvents: readProgress.usageEvents,
+              receiptOnErrorFrame: hasReceipt,
               finishBoundary: readProgress.finishBoundary,
               answerChars: readProgress.answerChars,
               reasoningChars: readProgress.reasoningChars,
             },
-            ...(busy ? { upstreamMessage: errorMessage.slice(0, 200) } : {}),
           };
-          if (interrupted) {
-            const logFailure = (recovered: boolean): void =>
-              opts.logger.error(failureMessage, {
-                ...failureEvidence,
-                recovered,
-              });
-            if (canRetry) {
-              // Record the failed attempt once its replacement either
-              // completes or fails. Receiving new response headers alone
-              // does not tell whether the turn recovered.
-              logInterruptedAttempt = logFailure;
-            } else {
-              logFailure(false);
-            }
-          } else {
-            (canRetry ? opts.logger.info : opts.logger.warn).bind(opts.logger)(
-              failureMessage,
-              failureEvidence,
-            );
+          reportFailure(
+            failureMessage,
+            failureEvidence,
+            canRetry || canFailOver,
+          );
+        }
+        if (canFailOver) {
+          const outcome = yield* failOver("interrupted", performance.now());
+          if (outcome === "aborted") {
+            return;
+          }
+          if (outcome === "started") {
+            continue;
           }
         }
         if (canRetry && retry) {
@@ -1310,13 +1398,14 @@ async function* transformEvents(
           if (response instanceof Response) {
             void response.body?.cancel().catch(() => undefined);
           }
-          opts.logger.warn(
+          opts.logger.error(
             `[${opts.provider}] Mid-stream retry could not start`,
             {
               model,
               status: response instanceof Response ? response.status : null,
               error: response instanceof Response ? null : response.message,
               firstFailure,
+              recovered: false,
             },
           );
         }
@@ -1325,7 +1414,17 @@ async function* transformEvents(
         pending = new Map();
         lastIndex = null;
         reportedError = true;
-        yield event.raw;
+        if (hasReceipt) {
+          // The SDK handles an error envelope before reading its usage.
+          // Deliver the receipt independently and leave the error terminal.
+          yield sseData({ ...chunk, error: undefined, choices: [] });
+        }
+        yield codedMalformedToolCall && !chunk.error?.message
+          ? sseData({
+              ...chunk,
+              error: { ...chunk.error, message: errorMessage },
+            })
+          : event.raw;
         continue;
       }
 
@@ -1393,13 +1492,6 @@ async function* transformEvents(
     }
     if (opts.requiresTerminalEvent && !readProgress.finishBoundary) {
       if (!reportedError && !opts.retry?.signal?.aborted) {
-        if (!signal.aborted && !failedOver && !eofStallReported) {
-          opts.onUpstreamStall?.({
-            kind: "eof-before-finish",
-            providerRequestId: providerRequestId ?? null,
-            attemptElapsedMs: Math.round(performance.now() - openedAt),
-          });
-        }
         yield sseData({
           error: {
             message: UPSTREAM_COMPLETION_MISSING,
@@ -1411,15 +1503,17 @@ async function* transformEvents(
     yield* flush("eof");
     responseCompleted = true;
   } finally {
-    logInterruptedAttempt?.(
+    const recovered =
       responseCompleted &&
-        !signal.aborted &&
-        !reportedError &&
-        (readProgress.finishBoundary === "tool-calls" ||
-          ((readProgress.finishBoundary === "stop" ||
-            readProgress.finishBoundary === "length") &&
-            readProgress.answerChars > 0)),
-    );
+      !signal.aborted &&
+      !reportedError &&
+      ((readProgress.finishBoundary === "tool-calls" && toolCallsForwarded) ||
+        ((readProgress.finishBoundary === "stop" ||
+          readProgress.finishBoundary === "length") &&
+          readProgress.answerChars > 0));
+    for (const report of replacementOutcomes) {
+      report(recovered);
+    }
     await source.return(undefined);
   }
 }
@@ -1434,7 +1528,9 @@ function argumentKeys(text: string): string[] {
 }
 
 function readResponseRequestId(response: Response): string | undefined {
-  const id = response.headers.get("x-request-id");
+  const id =
+    response.headers.get("x-generation-id") ??
+    response.headers.get("x-request-id");
   return id && /^[a-z0-9_.:-]{1,128}$/i.test(id) ? id : undefined;
 }
 

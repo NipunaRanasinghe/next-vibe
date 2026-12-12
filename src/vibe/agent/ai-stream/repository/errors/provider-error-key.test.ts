@@ -178,6 +178,9 @@ describe("providerErrorTranslationKey", () => {
       providerErrorTranslationKey("Invalid tool call: arguments are not JSON"),
     ).toBe("errors.malformedToolCall");
     expect(
+      providerErrorTranslationKey("malformed_tool_call", 502),
+    ).toBe("errors.malformedToolCall");
+    expect(
       providerErrorTranslationKey(
         "Upstream error: The model generated a tool call with mismatched argument types. Retry the request.",
       ),

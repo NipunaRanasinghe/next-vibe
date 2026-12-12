@@ -280,7 +280,7 @@ it("preserves text carried on an upstream delta with a nonstandard role", async 
 });
 
 it("keeps the upstream error when an SSE response ends after partial text", async () => {
-  const { model, warn } = modelWith(
+  const { model, error } = modelWith(
     sseResponse([
       {
         id: "cut-1",
@@ -313,9 +313,11 @@ it("keeps the upstream error when an SSE response ends after partial text", asyn
     inputTokens: 12,
     outputTokens: 2,
   });
-  expect(warn).toHaveBeenCalledWith(
-    "[UncensoredAI] Upstream stream closed without a finish reason",
+  expect(error).toHaveBeenCalledWith(
+    "[UncensoredAI] Upstream stream ended before the completion event",
     expect.objectContaining({
+      upstreamFailureKind: "wire-error",
+      recovered: false,
       sawDoneMarker: true,
       streamFailureEvidence: expect.objectContaining({
         upstreamErrorReceived: true,
@@ -669,7 +671,7 @@ describe("Uncensored.ai billing and usage accounting", () => {
 
   it("records a flat-rate stream closed without finish_reason as fallback estimate", async () => {
     const logger = createEndpointLogger(false, "en-US");
-    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
     try {
       const provider = createUncensoredAI(
         logger,
@@ -708,9 +710,11 @@ describe("Uncensored.ai billing and usage accounting", () => {
       });
       expect(await result.text).toBe("Partial reply");
       expect(await result.finishReason).toBe("error");
-      expect(warn).toHaveBeenCalledWith(
-        "[UncensoredAI] Upstream stream closed without a finish reason",
+      expect(error).toHaveBeenCalledWith(
+        "[UncensoredAI] Upstream stream ended before the completion event",
         expect.objectContaining({
+          upstreamFailureKind: "missing-finish",
+          recovered: false,
           forwardedChars: "Partial reply".length,
           usageReceived: false,
           sawDoneMarker: false,
@@ -752,7 +756,7 @@ describe("Uncensored.ai billing and usage accounting", () => {
         },
       });
     } finally {
-      warn.mockRestore();
+      error.mockRestore();
     }
   });
 

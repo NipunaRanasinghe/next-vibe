@@ -653,7 +653,7 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
   });
 
   it("reports native socket evidence and wire output before a nonterminal failure", async () => {
-    const warn = mock<typeof logger.warn>(() => undefined);
+    const error = mock<typeof logger.error>(() => undefined);
     const cause = Object.assign(new Error("fixture socket detail"), {
       code: "UND_ERR_SOCKET",
     });
@@ -686,17 +686,18 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
       }),
       {
         provider: "OpenUncensored",
-        logger: { ...logger, warn },
+        logger: { ...logger, error },
         retry: { resend, replaceVisible: true, bodyReadBeforeFirstByteOnly: true },
       },
     );
 
     await expect(buffered.text()).rejects.toBe(failure);
     expect(resend).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       "[OpenUncensored] Upstream response body read failed",
       expect.objectContaining({
         providerRequestId: "req_partial",
+        recovered: false,
         retryBlockedBy: "response-bytes-received",
         streamFailureEvidence: expect.objectContaining({
           providerEdgeId: "0123456789abcdef-FRA",
@@ -710,7 +711,7 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
         }),
       }),
     );
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+    expect(JSON.stringify(error.mock.calls)).not.toContain(
       "fixture socket detail",
     );
   });
@@ -873,6 +874,111 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
     expect(body).not.toContain("finish_reason");
   });
 
+  it("reports a v1-style busy failure after reasoning and preserves terminal usage", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const resend = mock(async () => sse([text("Unexpected retry.")]));
+    const original = sse([
+      data({
+        provider: "Alibaba",
+        choices: [{ index: 0, delta: { reasoning_content: "Reasoning" } }],
+      }),
+      data({ error: { message: "Upstream request timed out (HTTP 504)" } }),
+      finish("stop"),
+    ]);
+    original.headers.set("x-generation-id", "gen-fixture");
+
+    const body = await withBufferedToolCalls(original, {
+      provider: "OpenRouter",
+      providerModel: "qwen/qwen3.8-flash",
+      logger: { ...logger, error },
+      retry: { resend, replaceVisible: false },
+    }).text();
+
+    expect(resend).not.toHaveBeenCalled();
+    expect(body).toContain("Reasoning");
+    expect(body).toContain("Upstream request timed out (HTTP 504)");
+    expect(body).toContain('"usage":{"prompt_tokens":10,"completion_tokens":5');
+    expect(body).not.toContain("finish_reason");
+    expect(error).toHaveBeenCalledWith(
+      "[OpenRouter] Upstream reported busy mid-stream",
+      expect.objectContaining({
+        model: "qwen/qwen3.8-flash",
+        host: "Alibaba",
+        upstreamFailureKind: "upstream-timeout",
+        upstreamStatus: 504,
+        providerRequestId: "gen-fixture",
+        recovered: false,
+        retryBlockedBy: "cannot-replace-forwarded-output",
+        streamFailureEvidence: expect.objectContaining({
+          answerChars: 0,
+          reasoningChars: 9,
+        }),
+      }),
+    );
+  });
+
+  it.each(["Provider could not complete the request", null])(
+    "records both NanoGPT attempts when the terminal frame carries malformed_tool_call (%s)",
+    async (message) => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const code = "malformed_tool_call";
+    const malformed = data({ error: { code, message } });
+    const original = sse([malformed]);
+    original.headers.set("x-request-id", "first-malformed");
+    const replacement = sse([malformed]);
+    replacement.headers.set("x-request-id", "second-malformed");
+    const resend = mock(async () => replacement);
+
+    const body = await withBufferedToolCalls(original, {
+      provider: "NanoGPT",
+      providerModel: "z-ai/glm-5.3-uncensored",
+      logger: { ...logger, error },
+      retry: { resend, replaceVisible: true },
+    }).text();
+
+    expect(body).toContain(`"code":"${code}"`);
+    expect(body).toContain(`"message":"${message ?? code}"`);
+    expect(resend).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledTimes(2);
+    for (const id of ["first-malformed", "second-malformed"]) {
+      expect(error).toHaveBeenCalledWith(
+        "[NanoGPT] Upstream reported a malformed tool call",
+        expect.objectContaining({
+          model: "z-ai/glm-5.3-uncensored",
+          providerRequestId: id,
+          upstreamErrorCode: "malformed_tool_call",
+          upstreamFailureKind: "malformed-tool-call",
+          recovered: false,
+        }),
+      );
+    }
+    },
+  );
+
+  it("records an early DONE before an answer even when a failover completes", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const start = mock(async () => sse([text("Replacement."), finish("stop")]));
+    const response = withBufferedToolCalls(sse(["data: [DONE]\n\n"]), {
+      provider: "OpenUncensored",
+      providerModel: "glm-5.3-uncensored",
+      logger: { ...logger, error },
+      failover: { route: "nano-gpt:glm-5.3", start },
+      requiresTerminalEvent: true,
+    });
+
+    expect(await response.text()).toContain("Replacement.");
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      "[OpenUncensored] Upstream stream ended before the completion event",
+      expect.objectContaining({
+        upstreamFailureKind: "eof-before-finish",
+        recovered: true,
+        streamFailureEvidence: expect.objectContaining({ doneMarker: true }),
+      }),
+    );
+  });
+
   it("reports the original and replacement hosts when the retry also fails", async () => {
     const first = new Response(
       new ReadableStream<Uint8Array>({
@@ -882,7 +988,7 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
       }),
       { headers: { "content-type": "text/event-stream" } },
     );
-    const warn = mock<typeof logger.warn>(() => undefined);
+    const error = mock<typeof logger.error>(() => undefined);
     const replacement = sse([
       data({ error: { message: "provider overloaded" } }),
     ]);
@@ -890,7 +996,7 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
     const resend = mock(async () => replacement);
     const buffered = withBufferedToolCalls(first, {
       provider: "OpenUncensored",
-      logger: { ...logger, warn },
+      logger: { ...logger, error },
       responseHost: "original-host",
       readResponseHost: (response) =>
         response.headers.get("x-ou-provider") ?? undefined,
@@ -899,15 +1005,23 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
 
     await buffered.text();
     expect(resend).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       "[OpenUncensored] Upstream reported busy mid-stream",
       expect.objectContaining({
         responseHost: "replacement-host",
+        recovered: false,
         firstFailure: expect.objectContaining({
           kind: "body-read",
           host: "original-host",
         }),
         retryBlockedBy: "attempt-already-retried",
+      }),
+    );
+    expect(error).toHaveBeenCalledWith(
+      "[OpenUncensored] Upstream response body read failed",
+      expect.objectContaining({
+        responseHost: "original-host",
+        recovered: false,
       }),
     );
   });

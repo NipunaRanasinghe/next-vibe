@@ -229,6 +229,10 @@ export class ProviderFactory {
                 providerPreferences["allow_fallbacks"] !== false;
               return withBufferedToolCalls(guarded, {
                 provider: "OpenRouter",
+                providerModel:
+                  typeof parsed["model"] === "string"
+                    ? parsed["model"]
+                    : undefined,
                 logger,
                 retry: {
                   replaceVisible: replaceAfterRelease,

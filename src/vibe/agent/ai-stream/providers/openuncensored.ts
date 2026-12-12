@@ -944,7 +944,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
 
   async quoteNextCall(signal: AbortSignal): Promise<HostPriceLookup["rates"]> {
     if (!this.canQuoteModel()) {
-      return;
+      return undefined;
     }
     const quote = await fetchOpenUncensoredPricedHost(
       this.modelId,
@@ -969,7 +969,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
       this.canQuoteModel() ||
       this.listedRoute?.providerModel !== this.modelId
     ) {
-      return;
+      return undefined;
     }
     return await fetchOpenUncensoredServingCeiling(
       this.modelId,
@@ -1332,37 +1332,42 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
               ...pricing,
             };
             if (estimatedOutput || estimatedInput) {
-              const failedWithRates = providerEndedWithError && rates;
-              (failedWithRates ? logger.info : logger.warn).bind(logger)(
-                failedWithRates
-                  ? OperationalOutcome.OPENUNCENSORED_FAILED_STREAM_ESTIMATE
-                  : "[OpenUncensored] Stream missing output usage",
-                {
-                  providerEndedWithError,
-                  model,
-                  host: rates?.name ?? resolvedHost,
-                  inputTokens,
-                  estimatedInput,
-                  estimatedOutput,
-                  estimatedOutputTokens: outputTokens,
-                  outputChars,
-                  finishReason: part.finishReason.unified,
-                  hostPriceStatus: usage.hostPriceStatus,
-                  missingUsageFields: {
-                    input: estimatedInput,
-                    output: estimatedOutput,
-                  },
-                  costPresent: typeof reportedCost === "number",
-                  providerReceiptId: requestId,
-                  estimatePricingInputs: {
-                    hostAttribution: usage.hostAttribution,
-                    catalogModel: usage.catalogModel,
-                    costUsd: pricing.cost,
-                    estimatedCostUsd: pricing.estimatedCost,
-                  },
-                  streamFailureEvidence,
+              const evidence = {
+                providerEndedWithError,
+                model,
+                host: rates?.name ?? resolvedHost,
+                inputTokens,
+                estimatedInput,
+                estimatedOutput,
+                estimatedOutputTokens: outputTokens,
+                outputChars,
+                finishReason: part.finishReason.unified,
+                hostPriceStatus: usage.hostPriceStatus,
+                missingUsageFields: {
+                  input: estimatedInput,
+                  output: estimatedOutput,
                 },
-              );
+                costPresent: typeof reportedCost === "number",
+                providerReceiptId: requestId,
+                estimatePricingInputs: {
+                  hostAttribution: usage.hostAttribution,
+                  catalogModel: usage.catalogModel,
+                  costUsd: pricing.cost,
+                  estimatedCostUsd: pricing.estimatedCost,
+                },
+                streamFailureEvidence,
+              };
+              if (providerEndedWithError && rates) {
+                logger.info(
+                  OperationalOutcome.OPENUNCENSORED_FAILED_STREAM_ESTIMATE,
+                  evidence,
+                );
+              } else {
+                logger.warn(
+                  "[OpenUncensored] Stream missing output usage",
+                  evidence,
+                );
+              }
             }
             if (pricing.cost !== null) {
               logger.info("[OpenUncensored] Stream cost", {
@@ -1885,6 +1890,7 @@ export function createOpenUncensored(
       }
       return withBufferedToolCalls(response, {
         provider: "OpenUncensored",
+        providerModel: modelId,
         requiresTerminalEvent: true,
         responseHost: readResponseHost(response.headers),
         readResponseHost: (retryResponse) =>

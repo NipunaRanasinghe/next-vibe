@@ -275,6 +275,48 @@ it("uses the endpoint and native error for a disconnected proxy body read", () =
   ).toBeUndefined();
 });
 
+it("groups upstream stream failures by provider, model, host and cause", () => {
+  const message = "[OpenRouter] Upstream reported busy mid-stream";
+  const sample = {
+    model: "qwen/qwen3.8-flash",
+    host: "Alibaba",
+    upstreamFailureKind: "upstream-timeout",
+    providerRequestId: "gen-original",
+    recovered: false,
+    retryBlockedBy: "cannot-replace-forwarded-output",
+  };
+  const fingerprint = fingerprintFromEvidence("error", null, message, [sample]);
+
+  expect(fingerprint).toBeDefined();
+  expect(
+    fingerprintFromEvidence("error", null, message, [
+      {
+        ...sample,
+        providerRequestId: "gen-another",
+        recovered: true,
+        retryBlockedBy: null,
+      },
+    ]),
+  ).toBe(fingerprint);
+  for (const change of [
+    { model: "deepseek/deepseek-v4.1-flash-1017" },
+    { host: "AnotherHost" },
+    { upstreamFailureKind: "upstream-busy" },
+  ]) {
+    expect(
+      fingerprintFromEvidence("error", null, message, [{ ...sample, ...change }]),
+    ).not.toBe(fingerprint);
+  }
+  expect(
+    fingerprintFromEvidence(
+      "error",
+      null,
+      "[NanoGPT] Upstream reported busy mid-stream",
+      [sample],
+    ),
+  ).not.toBe(fingerprint);
+});
+
 it("keeps historical OpenUncensored read stalls with the interrupted stream group", () => {
   const busy = "[OpenUncensored] Upstream reported busy mid-stream";
   const interrupted = "[OpenUncensored] Upstream reported an interrupted stream";
@@ -527,31 +569,43 @@ it("groups the NanoGPT key quota across models and keeps API and edge limits dis
   ).not.toBe(key);
 });
 
-it("groups NanoGPT empty responses by route and keeps other 502s distinct", () => {
+it.each(["empty_response", "malformed_tool_call"])(
+  "groups NanoGPT %s by route and keeps other 502s distinct",
+  (code) => {
   const message = "[NanoGPT] API Error";
-  const empty = {
+  const sample = {
     status: 502,
-    upstreamErrorCode: "empty_response",
+    upstreamErrorCode: code,
     model: "fixture",
   };
-  const key = fingerprintFromEvidence("error", null, message, [empty]);
+  const key = fingerprintFromEvidence("error", null, message, [sample]);
   expect(key).toBeDefined();
   expect(
     fingerprintFromEvidence("error", null, message, [
-      { ...empty, recovered: true },
+      { ...sample, recovered: true },
     ]),
   ).toBe(key);
   expect(
     fingerprintFromEvidence("error", null, message, [
-      { ...empty, model: "other" },
+      { ...sample, model: "other" },
     ]),
   ).not.toBe(key);
   expect(
     fingerprintFromEvidence("error", null, message, [
-      { status: 502, model: empty.model },
+      { status: 502, model: sample.model },
     ]),
   ).not.toBe(key);
-});
+  expect(
+    fingerprintFromEvidence("error", null, message, [
+      {
+        ...sample,
+        upstreamErrorCode:
+          code === "empty_response" ? "malformed_tool_call" : "empty_response",
+      },
+    ]),
+  ).not.toBe(key);
+  },
+);
 
 it("keeps a leadless WebSocket retry in the first attempt group", () => {
   const message = "[WS] Rejected upgrade - no lead id (cookie or query)";

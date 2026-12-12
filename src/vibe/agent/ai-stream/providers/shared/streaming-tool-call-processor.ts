@@ -7,8 +7,8 @@
 
 import "server-only";
 
-import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
 import { parseError } from "next-vibe/core/utils/parse-error";
+import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { z } from "zod";
@@ -21,48 +21,45 @@ import {
   scanToolCalls,
   stripEchoedToolResults,
 } from "./prompt-tool-call-parser";
-import type {
-  OpenAITool,
-  OpenAIToolCall,
-} from "./tool-calling-prompt-engineering";
+import type { OpenAITool } from "./tool-calling-prompt-engineering";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
-/**
- * OpenAI Response Types
- */
+const streamResponseSchema = z.looseObject({
+  id: z.string().nullish(),
+  object: z.string().nullish(),
+  created: z.number().nullish(),
+  model: z.string().nullish(),
+  choices: z
+    .array(
+      z.looseObject({
+        index: z.number().nullish(),
+        delta: z
+          .looseObject({
+            role: z.string().nullish(),
+            content: z.string().nullish(),
+          })
+          .nullish(),
+        finish_reason: z.string().nullish(),
+      }),
+    )
+    .nullish(),
+  usage: z
+    .looseObject({
+      prompt_tokens: z.number().nullish(),
+      completion_tokens: z.number().nullish(),
+      total_tokens: z.number().nullish(),
+      prompt_tokens_details: z
+        .looseObject({
+          cached_tokens: z.number().nullish(),
+          cache_creation_input_tokens: z.number().nullish(),
+          cache_write_tokens: z.number().nullish(),
+        })
+        .nullish(),
+    })
+    .nullish(),
+});
 
-interface OpenAIChoice {
-  index?: number | null;
-  message?: {
-    role?: string;
-    content?: string;
-    tool_calls?: OpenAIToolCall[];
-  };
-  delta?: {
-    role?: string;
-    content?: string;
-    tool_calls?: OpenAIToolCall[];
-  };
-  finish_reason?: string;
-}
-
-export interface OpenAIResponse {
-  id?: string;
-  object?: string;
-  created?: number;
-  model?: string;
-  choices?: OpenAIChoice[];
-  usage?: {
-    prompt_tokens?: number;
-    completion_tokens?: number;
-    total_tokens?: number;
-    prompt_tokens_details?: {
-      cached_tokens?: number;
-      cache_creation_input_tokens?: number;
-      cache_write_tokens?: number;
-    };
-  };
-}
+export type OpenAIResponse = z.infer<typeof streamResponseSchema>;
 
 const TOOL_CALLS_TAG = "<tool_calls>";
 
@@ -357,7 +354,11 @@ export async function processStreamingResponseWithToolCalls(
       hasContent: !!accumulatedContent,
       contentLength: accumulatedContent.length,
       hasUsage: !!usage,
-      usage,
+      usage: {
+        promptTokens: usage?.prompt_tokens,
+        completionTokens: usage?.completion_tokens,
+        totalTokens: usage?.total_tokens,
+      },
       hasDetectedToolCalls,
     });
 
@@ -497,58 +498,64 @@ export async function processStreamingResponseWithToolCalls(
         // next request carried that error (tool-parts.ts logValidationFailure).
         if (!unparsed) {
           parseFailureReported = true;
-          (unfinished ? logger.info : logger.warn).bind(logger)(
-            unfinished
-              ? `[${providerName}] Returned an unfinished tool call to the model`
-              : `[${providerName}] Tool-call markup did not parse`,
-            {
-              markupBoundary: {
-                endsWithArray: body.endsWith("]"),
-                endsWithObject: body.endsWith("}"),
-                endsWithCodeFence: body.endsWith("```"),
-              },
-              markupBodyKind:
-                firstBodyChar === "["
-                  ? "array"
-                  : firstBodyChar === "{"
-                    ? "object"
-                    : firstBodyChar === "<"
-                      ? "tag"
-                      : "text-or-empty",
-              hasJsonNameField: /"name"\s*:/.test(markup),
-              // Structure of the body without its text (prod 2026-12-11
-              // IgLNNzBK: a 209-char body that is neither JSON nor a tag).
-              markupBodyShape: maskedMarkupShape(body),
-              // The tool a closed block named when it is not offered.
-              unofferedToolName:
-                unparsedDecision?.reason === "tool-not-offered"
-                  ? calledToolName(body)
-                  : null,
-              hasJsonArgumentsField: /"arguments"\s*:/.test(markup),
-              // Why the block could not go back to the model as invalid input.
-              notReturnedBecause: unparsedDecision?.reason ?? null,
-              model,
-              markupChars: markup.length,
-              hasClosingTag,
-              parseStage: runawayCutOff
-                ? "markup-limit"
-                : hasClosingTag
-                  ? "closed-block-rejected"
-                  : "incomplete-block",
-              containsNamedCall: /<tool_call(?:\s|>)|<function(?:\s|>)/i.test(
-                markup,
-              ),
-              visibleOutputChars: toolMarkupStart,
-              finishReason,
-              runawayCutOff,
-              // The parser's own failure evidence for this same block: one
-              // row per event instead of a second "Failed to parse tool
-              // calls JSON" error (prod 2026-12-09 a7960ba8).
-              parserEvidence: held.parseFailure?.evidence ?? null,
-              upstreamUsageReceived: usage !== undefined,
-              hasCodeFence: body.includes("```"),
+          const evidence = {
+            markupBoundary: {
+              endsWithArray: body.endsWith("]"),
+              endsWithObject: body.endsWith("}"),
+              endsWithCodeFence: body.endsWith("```"),
             },
-          );
+            markupBodyKind:
+              firstBodyChar === "["
+                ? "array"
+                : firstBodyChar === "{"
+                  ? "object"
+                  : firstBodyChar === "<"
+                    ? "tag"
+                    : "text-or-empty",
+            hasJsonNameField: /"name"\s*:/.test(markup),
+            // Structure of the body without its text (prod 2026-12-11
+            // IgLNNzBK: a 209-char body that is neither JSON nor a tag).
+            markupBodyShape: maskedMarkupShape(body),
+            // The tool a closed block named when it is not offered.
+            unofferedToolName:
+              unparsedDecision?.reason === "tool-not-offered"
+                ? calledToolName(body)
+                : null,
+            hasJsonArgumentsField: /"arguments"\s*:/.test(markup),
+            // Why the block could not go back to the model as invalid input.
+            notReturnedBecause: unparsedDecision?.reason ?? null,
+            model,
+            markupChars: markup.length,
+            hasClosingTag,
+            parseStage: runawayCutOff
+              ? "markup-limit"
+              : hasClosingTag
+                ? "closed-block-rejected"
+                : "incomplete-block",
+            containsNamedCall: /<tool_call(?:\s|>)|<function(?:\s|>)/i.test(
+              markup,
+            ),
+            visibleOutputChars: toolMarkupStart,
+            finishReason,
+            runawayCutOff,
+            // The parser's own failure evidence for this same block: one
+            // row per event instead of a second "Failed to parse tool
+            // calls JSON" error (prod 2026-12-09 a7960ba8).
+            parserEvidence: held.parseFailure?.evidence ?? null,
+            upstreamUsageReceived: usage !== undefined,
+            hasCodeFence: body.includes("```"),
+          };
+          if (unfinished) {
+            logger.info(
+              `[${providerName}] Returned an unfinished tool call to the model`,
+              evidence,
+            );
+          } else {
+            logger.warn(
+              `[${providerName}] Tool-call markup did not parse`,
+              evidence,
+            );
+          }
         }
       }
     }
@@ -687,9 +694,19 @@ export async function processStreamingResponseWithToolCalls(
             dataAfterDone ||= sawDoneMarker;
 
             try {
-              const original = JSON.parse(jsonStr) as OpenAIResponse;
-              const normalized = onUpstreamChunk?.(original);
-              const data = normalized ?? original;
+              const parsed = streamResponseSchema.safeParse(
+                JSON.parse(jsonStr),
+              );
+              if (!parsed.success) {
+                malformedEvents += 1;
+                logger.error(`[${providerName}] Failed to parse SSE chunk`, {
+                  failureKind: "invalid-shape",
+                  lineChars: line.length,
+                });
+                continue;
+              }
+              const normalized = onUpstreamChunk?.(parsed.data);
+              const data = normalized ?? parsed.data;
 
               // Store metadata
               if (data.id) {
@@ -861,13 +878,13 @@ export async function processStreamingResponseWithToolCalls(
               }
             } catch (error) {
               malformedEvents += 1;
-              logger.error(
-                `[${providerName}] Failed to parse SSE chunk`,
-                parseError(error),
-                {
-                  line,
-                },
-              );
+              logger.error(`[${providerName}] Failed to parse SSE chunk`, {
+                failureKind:
+                  error instanceof SyntaxError
+                    ? "invalid-json"
+                    : "processing-error",
+                lineChars: line.length,
+              });
             }
           }
           if (runawayCutOff) {
@@ -900,61 +917,59 @@ export async function processStreamingResponseWithToolCalls(
                 forwardedUpTo === accumulatedContent.length &&
                 !hasDetectedToolCalls;
               const closedAt = performance.now();
-              const concurrentFailures = recoveredTextOnly
-                ? null
-                : recordUpstreamStreamFailure(providerName);
-              // A recovered reply is complete: the provider ended it with
-              // [DONE], nothing followed, and every character reached the SDK
-              // before the final chunks below (prod CWLzAY, FreedomGPT
-              // "liberty", 47 chars). Count it; anything else stays a warning.
-              (recoveredTextOnly ? logger.info : logger.warn).bind(logger)(
-                recoveredTextOnly
-                  ? OperationalOutcome.AI_TEXT_REPLY_ENDED_BY_DONE
-                  : `[${providerName}] Upstream stream closed without a finish reason`,
-                {
-                  providerName,
-                  model,
-                  accumulatedChars: accumulatedContent.length,
-                  forwardedChars: forwardedUpTo,
-                  toolMarkupDetected: hasDetectedToolCalls,
-                  usageReceived: usage !== undefined,
-                  bufferedTailChars,
-                  sawDoneMarker,
-                  streamFailureEvidence: {
-                    malformedEvents,
-                    missingChoiceIndexEvents,
-                    recoveredTextOnly,
-                    dataAfterDone,
-                    sentFinalChunks: hasSentFinalChunks,
-                    finishReason,
-                    upstreamErrorReceived,
-                    httpStatus: response.status,
-                    providerModelReported: model !== "",
-                    requestedModel,
-                    responseId: readStreamTraceId(baseId),
-                    proxyRequestId:
-                      readStreamTraceId(
-                        response.headers.get("sb-request-id"),
-                      ) ??
-                      readStreamTraceId(response.headers.get("x-request-id")),
-                    edgeRayId: readStreamTraceId(
-                      response.headers.get("cf-ray"),
-                    ),
-                    receivedChunks,
-                    streamElapsedMs: Math.round(closedAt - openedAt),
-                    firstChunkMs:
-                      firstChunkAt === null
-                        ? null
-                        : Math.round(firstChunkAt - openedAt),
-                    lastChunkAgoMs:
-                      lastChunkAt === null
-                        ? null
-                        : Math.round(closedAt - lastChunkAt),
-                    concurrentFailures,
-                  },
+              const evidence = {
+                providerName,
+                model: requestedModel ?? model,
+                providerModel: model || undefined,
+                responseHost: URL.parse(response.url)?.hostname,
+                upstreamFailureKind: upstreamErrorReceived
+                  ? "wire-error"
+                  : "missing-finish",
+                recovered: recoveredTextOnly,
+                accumulatedChars: accumulatedContent.length,
+                forwardedChars: forwardedUpTo,
+                toolMarkupDetected: hasDetectedToolCalls,
+                usageReceived: usage !== undefined,
+                bufferedTailChars,
+                sawDoneMarker,
+                streamFailureEvidence: {
+                  malformedEvents,
+                  missingChoiceIndexEvents,
+                  recoveredTextOnly,
+                  dataAfterDone,
+                  sentFinalChunks: hasSentFinalChunks,
+                  finishReason,
+                  upstreamErrorReceived,
+                  httpStatus: response.status,
+                  providerModelReported: model !== "",
+                  requestedModel,
+                  responseId: readStreamTraceId(baseId),
+                  proxyRequestId:
+                    readStreamTraceId(response.headers.get("sb-request-id")) ??
+                    readStreamTraceId(response.headers.get("x-request-id")),
+                  edgeRayId: readStreamTraceId(response.headers.get("cf-ray")),
+                  receivedChunks,
+                  streamElapsedMs: Math.round(closedAt - openedAt),
+                  firstChunkMs:
+                    firstChunkAt === null
+                      ? null
+                      : Math.round(firstChunkAt - openedAt),
+                  lastChunkAgoMs:
+                    lastChunkAt === null
+                      ? null
+                      : Math.round(closedAt - lastChunkAt),
+                  concurrentFailures: recordUpstreamStreamFailure(providerName),
                 },
+              };
+              logger.error(
+                `[${providerName}] Upstream stream ended before the completion event`,
+                evidence,
               );
               if (recoveredTextOnly) {
+                logger.info(
+                  OperationalOutcome.AI_TEXT_REPLY_ENDED_BY_DONE,
+                  evidence,
+                );
                 sendFinalChunks(controller);
               }
             }
