@@ -17,7 +17,11 @@ import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
 import { extractModelsLabJobId } from "../../shared/provider-job-id";
 import { prepareInlineFrameImage } from "../../video-generation/providers/inline-frame-image";
-import { modelsLabImageDimensions, snapAspectRatio } from "../aspect-ratio";
+import {
+  modelsLabImageDimensions,
+  parseAspectRatio,
+  snapAspectRatio,
+} from "../aspect-ratio";
 import { scopedTranslation } from "../i18n";
 import {
   classifyImageProviderError,
@@ -68,7 +72,7 @@ type ModelsLabImageResponse = z.infer<typeof modelsLabImageResponse>;
 interface ModelsLabImageModel {
   text: string;
   edit?: string;
-  size?: "pixels" | "ratio";
+  size?: "pixels" | "ratio" | "wan-pixels";
   version?: "v6";
   resolution?: "1K";
   editRatios?: readonly string[];
@@ -98,7 +102,7 @@ export const MODELSLAB_IMAGE_MODELS: ReadonlyMap<string, ModelsLabImageModel> =
       },
     ],
     ["gen4_image", { text: "gen4_image", size: "ratio" }],
-    ["wan-2.7-t2i", { text: "wan-2.7-t2i" }],
+    ["wan-2.7-t2i", { text: "wan-2.7-t2i", size: "wan-pixels" }],
     [
       "gemini-3.1-t2i",
       {
@@ -177,14 +181,20 @@ type ModelsLabAttemptEvidence = {
   elapsedMs: number;
 };
 
+type ModelsLabImageResult = {
+  imageUrl: string;
+  providerJobId?: string;
+  submittedSize?: string;
+};
+
 type AttemptOutcome =
   | {
       kind: "done";
-      result: ResponseType<{ imageUrl: string; providerJobId?: string }>;
+      result: ResponseType<ModelsLabImageResult>;
     }
   | {
       kind: "retryable";
-      result: ResponseType<{ imageUrl: string; providerJobId?: string }>;
+      result: ResponseType<ModelsLabImageResult>;
       evidence: ModelsLabAttemptEvidence;
     };
 
@@ -199,7 +209,7 @@ export async function generateImageWithModelsLab(params: {
   onProviderJobId?: (providerJobId: string) => void;
   /** Fixture-aware fetch bound once per generation (see createFixtureFetch). */
   fetchImpl: typeof globalThis.fetch;
-}): Promise<ResponseType<{ imageUrl: string; providerJobId?: string }>> {
+}): Promise<ResponseType<ModelsLabImageResult>> {
   const {
     providerModel,
     prompt,
@@ -244,10 +254,22 @@ export async function generateImageWithModelsLab(params: {
   const ratio = inputMediaUrl
     ? snapAspectRatio(aspectRatio ?? "1:1", spec.editRatios)
     : (aspectRatio ?? "1:1");
-  const dimensions = modelsLabImageDimensions(ratio, 512) ?? {
-    width: 1024,
-    height: 1024,
-  };
+  const ratioValue = parseAspectRatio(ratio) ?? 1;
+  // Keep Wan near its default 1 MP area. Fixing the long side at 1024
+  // would drop wide ratios below the upstream minimum of 768 × 768 pixels.
+  const dimensions =
+    spec.size === "wan-pixels"
+      ? {
+          width: Math.round(64 * Math.sqrt(ratioValue)) * 16,
+          height: Math.round(64 / Math.sqrt(ratioValue)) * 16,
+        }
+      : (modelsLabImageDimensions(ratio, 512) ?? { width: 1024, height: 1024 });
+  const pixelDimensions = spec.size === "pixels" || spec.size === "wan-pixels";
+  const submittedSize = pixelDimensions
+    ? `${dimensions.width}x${dimensions.height}`
+    : spec.size === "ratio"
+      ? ratio
+      : undefined;
   const startedAt = performance.now();
 
   logger.debug("[ModelsLab Image] Submitting generation request", {
@@ -260,7 +282,7 @@ export async function generateImageWithModelsLab(params: {
   const completed = (
     response: ModelsLabImageResponse,
     submittedJobId?: string,
-  ): ResponseType<{ imageUrl: string; providerJobId?: string }> => {
+  ): ResponseType<ModelsLabImageResult> => {
     const reportedModel = response.meta?.model_id;
     if (reportedModel && reportedModel !== modelId) {
       logger.warn("[ModelsLab Image] Provider reported a different model", {
@@ -303,7 +325,7 @@ export async function generateImageWithModelsLab(params: {
       height: response.meta?.height ?? null,
       latencyMs: Math.round(performance.now() - startedAt),
     });
-    return success({ imageUrl, providerJobId });
+    return success({ imageUrl, providerJobId, submittedSize });
   };
 
   /**
@@ -324,7 +346,7 @@ export async function generateImageWithModelsLab(params: {
         ...(spec.version === "v6"
           ? { num_inference_steps: 30, samples: 1 }
           : {}),
-        ...(spec.size === "pixels" ? dimensions : {}),
+        ...(pixelDimensions ? dimensions : {}),
         ...(spec.size === "ratio" ? { aspect_ratio: ratio } : {}),
         ...(spec.resolution ? { resolution: spec.resolution } : {}),
         ...(referenceUrl ? { init_image: [referenceUrl] } : {}),

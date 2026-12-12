@@ -91,7 +91,7 @@ test("keeps documented v6 routes and sends pixel dimensions", async () => {
   );
   expect(await result).toMatchObject({
     success: true,
-    data: { imageUrl: IMAGE, providerJobId: "991" },
+    data: { imageUrl: IMAGE, providerJobId: "991", submittedSize: "1024x576" },
   });
   expect(calls).toEqual([
     {
@@ -116,10 +116,13 @@ test("hosted models send model-specific v7 parameters", async () => {
   const wan = run(
     "wan-2.7-t2i",
     [mockResponse({ status: "success", output: [IMAGE] })],
-    { aspectRatio: "16:9" },
+    { aspectRatio: "9:16" },
   );
   expect((await runway.result).success).toBe(true);
-  expect((await wan.result).success).toBe(true);
+  expect(await wan.result).toMatchObject({
+    success: true,
+    data: { submittedSize: "768x1360" },
+  });
   expect(runway.calls[0]).toEqual({
     url: `${API}/v7/images/text-to-image`,
     body: {
@@ -129,10 +132,15 @@ test("hosted models send model-specific v7 parameters", async () => {
       aspect_ratio: "1:1",
     },
   });
-  expect(wan.calls[0]?.body).toEqual({
-    key: "test-key",
-    model_id: "wan-2.7-t2i",
-    prompt: "a blue cube",
+  expect(wan.calls[0]).toEqual({
+    url: `${API}/v7/images/text-to-image`,
+    body: {
+      key: "test-key",
+      model_id: "wan-2.7-t2i",
+      prompt: "a blue cube",
+      width: 768,
+      height: 1360,
+    },
   });
 });
 
