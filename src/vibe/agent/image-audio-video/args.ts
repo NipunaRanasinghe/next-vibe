@@ -1,10 +1,9 @@
 /**
  * ffmpeg arguments for a still image + audio MP4. Pure: runs nothing.
  *
- * The image loops at 1 frame per second (a still picture needs no more) with
- * a keyframe every 10 s so players can seek; it is scaled down to fit the
- * size cap and to even dimensions (H.264 + yuv420p need them). The audio is
- * re-encoded to AAC; the video ends with the audio.
+ * Scale and convert the still image once, then loop the resulting frame at
+ * 1 fps. A keyframe every 10 s lets players seek. The audio is re-encoded to
+ * AAC and the video ends with the audio.
  */
 
 import { IMAGE_AUDIO_VIDEO_MAX_DIMENSION } from "./constants";
@@ -36,8 +35,6 @@ export function buildImageAudioArgs(params: {
 }): string[] {
   const { image, audio, output, width, height, durationSeconds } = params;
   return [
-    "-loop",
-    "1",
     "-framerate",
     String(STILL_FPS),
     "-i",
@@ -49,7 +46,7 @@ export function buildImageAudioArgs(params: {
     "-map",
     "1:a:0",
     "-vf",
-    `scale=${String(width)}:${String(height)},setsar=1,format=yuv420p`,
+    `scale=${String(width)}:${String(height)},setsar=1,format=yuv420p,loop=loop=-1:size=1`,
     "-c:v",
     "libx264",
     "-preset",
