@@ -54677,7 +54677,7 @@ const chunk5: EndpointMeta[] = [
     title: "Unir clips de vídeo",
     titleShort: "Unir vídeos",
     description:
-      "Une de 2 a 20 clips de vídeo en un solo archivo MP4, en el orden indicado. Sirve para convertir varias escenas generadas en un único vídeo. Pasa videoUrls: los valores videoUrl exactos de clips creados aquí o subidos por este usuario (se rechazan archivos de otras personas y enlaces externos). Los clips con los mismos códecs y tamaño se unen sin perder calidad; los clips distintos se recodifican a H.264 + AAC al tamaño del primer clip, con franjas negras en lugar de estirar la imagen. Máximo 30 minutos en total. Gratis. Devuelve videoUrl, durationSeconds, clipCount y reencoded.",
+      "Procesa de 1 a 20 clips de vídeo en un solo archivo MP4, en el orden indicado. Sirve para convertir varias escenas generadas en un único vídeo. Pasa videoUrls: los valores videoUrl exactos de clips creados aquí o subidos por este usuario (se rechazan archivos de otras personas y enlaces externos). Los clips con los mismos códecs y tamaño se unen sin perder calidad; los clips distintos se recodifican a H.264 + AAC al tamaño del primer clip, con franjas negras en lugar de estirar la imagen. Máximo 30 minutos en total. Gratis. Devuelve videoUrl, durationSeconds, clipCount y reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

@@ -54619,7 +54619,7 @@ const chunk5: EndpointMeta[] = [
     title: "Videoclips zusammenfügen",
     titleShort: "Videos zusammenfügen",
     description:
-      "Fügt 2 bis 20 Videoclips in der angegebenen Reihenfolge zu einer MP4-Datei zusammen. Ideal, um mehrere generierte Szenen zu einem Video zu machen. Übergib videoUrls: die exakten videoUrl-Werte von Clips, die hier erstellt oder von diesem Nutzer hochgeladen wurden (fremde Dateien und externe Links werden abgelehnt). Clips mit gleichen Codecs und gleicher Größe werden ohne Qualitätsverlust verbunden; gemischte Clips werden in H.264 + AAC neu kodiert, in der Größe des ersten Clips und mit schwarzen Balken statt Verzerrung. Höchstens 30 Minuten insgesamt. Kostenlos. Gibt videoUrl, durationSeconds, clipCount und reencoded zurück.",
+      "Verarbeitet 1 bis 20 Videoclips in der angegebenen Reihenfolge zu einer MP4-Datei zusammen. Ideal, um mehrere generierte Szenen zu einem Video zu machen. Übergib videoUrls: die exakten videoUrl-Werte von Clips, die hier erstellt oder von diesem Nutzer hochgeladen wurden (fremde Dateien und externe Links werden abgelehnt). Clips mit gleichen Codecs und gleicher Größe werden ohne Qualitätsverlust verbunden; gemischte Clips werden in H.264 + AAC neu kodiert, in der Größe des ersten Clips und mit schwarzen Balken statt Verzerrung. Höchstens 30 Minuten insgesamt. Kostenlos. Gibt videoUrl, durationSeconds, clipCount und reencoded zurück.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

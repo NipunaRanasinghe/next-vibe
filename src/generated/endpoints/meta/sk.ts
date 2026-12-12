@@ -54582,7 +54582,7 @@ const chunk5: EndpointMeta[] = [
     title: "Spojiť videoklipy",
     titleShort: "Spojiť videá",
     description:
-      "Spojí 2 až 20 videoklipov do jedného súboru MP4 v zadanom poradí. Hodí sa, keď chceš z viacerých vygenerovaných scén urobiť jedno video. Odovzdaj videoUrls: presné hodnoty videoUrl klipov vytvorených tu alebo nahraných týmto používateľom (cudzie súbory a externé odkazy sa odmietnu). Klipy s rovnakými kodekmi a rozmerom sa spoja bez straty kvality; rôznorodé klipy sa prekódujú do H.264 + AAC na rozmer prvého klipu, s čiernymi pruhmi namiesto natiahnutia obrazu. Spolu najviac 30 minút. Zadarmo. Vracia videoUrl, durationSeconds, clipCount a reencoded.",
+      "Spracuje 1 až 20 videoklipov do jedného súboru MP4 v zadanom poradí. Hodí sa, keď chceš z viacerých vygenerovaných scén urobiť jedno video. Odovzdaj videoUrls: presné hodnoty videoUrl klipov vytvorených tu alebo nahraných týmto používateľom (cudzie súbory a externé odkazy sa odmietnu). Klipy s rovnakými kodekmi a rozmerom sa spoja bez straty kvality; rôznorodé klipy sa prekódujú do H.264 + AAC na rozmer prvého klipu, s čiernymi pruhmi namiesto natiahnutia obrazu. Spolu najviac 30 minút. Zadarmo. Vracia videoUrl, durationSeconds, clipCount a reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

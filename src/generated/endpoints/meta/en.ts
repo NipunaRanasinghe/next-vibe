@@ -54537,7 +54537,7 @@ const chunk5: EndpointMeta[] = [
     title: "Join Video Clips",
     titleShort: "Join Videos",
     description:
-      "Join 2 to 20 video clips into one MP4 file, in the order given. Use it to turn several generated scenes into one video. Pass videoUrls: the exact videoUrl values of clips made here or uploaded by this user (other people's files and outside links are refused). Clips with the same codecs and size are joined without quality loss; mixed clips are re-encoded to H.264 + AAC at the first clip's size, with black bars instead of stretching. Max 30 minutes in total. Free. Returns videoUrl, durationSeconds, clipCount and reencoded.",
+      "Join 1 to 20 video clips into one MP4 file, in the order given. Use it to turn several generated scenes into one video. Pass videoUrls: the exact videoUrl values of clips made here or uploaded by this user (other people's files and outside links are refused). Clips with the same codecs and size are joined without quality loss; mixed clips are re-encoded to H.264 + AAC at the first clip's size, with black bars instead of stretching. Max 30 minutes in total. Free. Returns videoUrl, durationSeconds, clipCount and reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

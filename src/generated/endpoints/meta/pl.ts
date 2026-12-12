@@ -54558,7 +54558,7 @@ const chunk5: EndpointMeta[] = [
     title: "Połącz klipy wideo",
     titleShort: "Połącz wideo",
     description:
-      "Łączy od 2 do 20 klipów wideo w jeden plik MP4, w podanej kolejności. Użyj, żeby z kilku wygenerowanych scen zrobić jeden film. Przekaż videoUrls: dokładne wartości videoUrl klipów utworzonych tutaj lub wgranych przez tego użytkownika (cudze pliki i linki zewnętrzne są odrzucane). Klipy z tymi samymi kodekami i rozmiarem łączą się bez utraty jakości; mieszane klipy są przekodowywane do H.264 + AAC w rozmiarze pierwszego klipu, z czarnymi pasami zamiast rozciągania. Łącznie maksymalnie 30 minut. Za darmo. Zwraca videoUrl, durationSeconds, clipCount i reencoded.",
+      "Przetwarza od 1 do 20 klipów wideo w jeden plik MP4, w podanej kolejności. Użyj, żeby z kilku wygenerowanych scen zrobić jeden film. Przekaż videoUrls: dokładne wartości videoUrl klipów utworzonych tutaj lub wgranych przez tego użytkownika (cudze pliki i linki zewnętrzne są odrzucane). Klipy z tymi samymi kodekami i rozmiarem łączą się bez utraty jakości; mieszane klipy są przekodowywane do H.264 + AAC w rozmiarze pierwszego klipu, z czarnymi pasami zamiast rozciągania. Łącznie maksymalnie 30 minut. Za darmo. Zwraca videoUrl, durationSeconds, clipCount i reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

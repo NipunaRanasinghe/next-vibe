@@ -54726,7 +54726,7 @@ const chunk5: EndpointMeta[] = [
     title: "Assembler des clips vidéo",
     titleShort: "Assembler des vidéos",
     description:
-      "Assemble 2 à 20 clips vidéo en un seul fichier MP4, dans l'ordre donné. Idéal pour faire une seule vidéo à partir de plusieurs scènes générées. Passe videoUrls : les valeurs videoUrl exactes de clips créés ici ou importés par cet utilisateur (les fichiers d'autres personnes et les liens externes sont refusés). Les clips avec les mêmes codecs et la même taille sont assemblés sans perte de qualité ; les clips différents sont réencodés en H.264 + AAC à la taille du premier clip, avec des bandes noires au lieu d'une image étirée. 30 minutes maximum au total. Gratuit. Renvoie videoUrl, durationSeconds, clipCount et reencoded.",
+      "Traite 1 à 20 clips vidéo en un seul fichier MP4, dans l'ordre donné. Idéal pour faire une seule vidéo à partir de plusieurs scènes générées. Passe videoUrls : les valeurs videoUrl exactes de clips créés ici ou importés par cet utilisateur (les fichiers d'autres personnes et les liens externes sont refusés). Les clips avec les mêmes codecs et la même taille sont assemblés sans perte de qualité ; les clips différents sont réencodés en H.264 + AAC à la taille du premier clip, avec des bandes noires au lieu d'une image étirée. 30 minutes maximum au total. Gratuit. Renvoie videoUrl, durationSeconds, clipCount et reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",

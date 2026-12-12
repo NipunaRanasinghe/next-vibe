@@ -54584,7 +54584,7 @@ const chunk5: EndpointMeta[] = [
     title: "Gabungkan Klip Video",
     titleShort: "Gabungkan Video",
     description:
-      "Menggabungkan 2 sampai 20 klip video menjadi satu file MP4, sesuai urutan yang diberikan. Pakai untuk menyatukan beberapa adegan hasil generate menjadi satu video. Berikan videoUrls: nilai videoUrl persis dari klip yang dibuat di sini atau diunggah pengguna ini (file milik orang lain dan tautan luar ditolak). Klip dengan codec dan ukuran yang sama digabung tanpa turun kualitas; klip campuran di-encode ulang ke H.264 + AAC dengan ukuran klip pertama, memakai bilah hitam alih-alih meregangkan gambar. Total maksimal 30 menit. Gratis. Mengembalikan videoUrl, durationSeconds, clipCount, dan reencoded.",
+      "Memproses 1 sampai 20 klip video menjadi satu file MP4, sesuai urutan yang diberikan. Pakai untuk menyatukan beberapa adegan hasil generate menjadi satu video. Berikan videoUrls: nilai videoUrl persis dari klip yang dibuat di sini atau diunggah pengguna ini (file milik orang lain dan tautan luar ditolak). Klip dengan codec dan ukuran yang sama digabung tanpa turun kualitas; klip campuran di-encode ulang ke H.264 + AAC dengan ukuran klip pertama, memakai bilah hitam alih-alih meregangkan gambar. Total maksimal 30 menit. Gratis. Mengembalikan videoUrl, durationSeconds, clipCount, dan reencoded.",
     icon: "film",
     category: "ai",
     subCategory: "Generation",
