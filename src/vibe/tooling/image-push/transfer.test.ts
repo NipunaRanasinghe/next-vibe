@@ -298,7 +298,7 @@ describe("compression & pipeline builders", () => {
     expect(relay.cmd).toContain("| pigz -1 -c |");
     expect(relay.cmd).toContain("ssh -T -i /root/.ssh/ha-image-relay");
     expect(relay.cmd).toContain("'root@198.51.100.20'");
-    expect(relay.cmd).not.toContain("10.88.0.");
+    expect(relay.cmd).not.toMatch(/\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
 
     // Full fallback omits python3 filter cleanly.
     const fullProducer = buildSaveProducerPipeline({
