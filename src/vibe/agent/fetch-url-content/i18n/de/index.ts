@@ -56,6 +56,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "Dieser Link führt zu einem privaten Chat. Nutze {{tool}} mit der Chat-ID. So kannst du die Nachrichten lesen, auf die dein Konto Zugriff hat.",
       validation: {
         title: "Validierungsfehler",
         description: "Die URL ist ungültig oder fehlt",

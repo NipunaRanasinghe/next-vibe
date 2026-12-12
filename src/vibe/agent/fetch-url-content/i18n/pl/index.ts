@@ -56,6 +56,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "Ten link otwiera prywatny czat. Podaj identyfikator czatu w {{tool}}, aby przeczytać wiadomości, do których ma dostęp Twoje konto.",
       validation: {
         title: "Błąd Walidacji",
         description: "Adres URL jest nieprawidłowy lub brakujący",
@@ -80,7 +82,8 @@ export const translations: typeof enTranslations = {
           reset:
             "Połączenie z witryną zostało przerwane. Spróbuj ponownie później lub wybierz inne źródło.",
         },
-        badRequest: "Witryna odrzuciła żądanie (HTTP 400). Sprawdź link i jego parametry.",
+        badRequest:
+          "Witryna odrzuciła żądanie (HTTP 400). Sprawdź link i jego parametry.",
         authenticationRequired:
           "Witryna wymaga zalogowania (HTTP 401). Użyj publicznego linku do treści.",
         accessDenied:

@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Spojiť videá",
     dynamicTitle: "Spojiť klipy ({{count}})",
     description:
-      "Spojí 2 až 20 videoklipov do jedného súboru MP4 v zadanom poradí. Hodí sa, keď chceš z viacerých vygenerovaných scén urobiť jedno video. Odovzdaj videoUrls: presné hodnoty videoUrl klipov vytvorených tu alebo nahraných týmto používateľom (cudzie súbory a externé odkazy sa odmietnu). Klipy s rovnakými kodekmi a rozmerom sa spoja bez straty kvality; rôznorodé klipy sa prekódujú do H.264 + AAC na rozmer prvého klipu, s čiernymi pruhmi namiesto natiahnutia obrazu. Spolu najviac 30 minút. Zadarmo. Vracia videoUrl, durationSeconds, clipCount a reencoded.",
+      "Spracuje 1 až 20 videoklipov do jedného súboru MP4 v zadanom poradí. Hodí sa, keď chceš z viacerých vygenerovaných scén urobiť jedno video. Odovzdaj videoUrls: presné hodnoty videoUrl klipov vytvorených tu alebo nahraných týmto používateľom (cudzie súbory a externé odkazy sa odmietnu). Klipy s rovnakými kodekmi a rozmerom sa spoja bez straty kvality; rôznorodé klipy sa prekódujú do H.264 + AAC na rozmer prvého klipu, s čiernymi pruhmi namiesto natiahnutia obrazu. Spolu najviac 30 minút. Zadarmo. Vracia videoUrl, durationSeconds, clipCount a reencoded.",
     videoUrls: {
       label: "Klipy v poradí prehrávania",
       description:
         "Jeden odkaz na video na riadok, prvý klip hore. Len tvoje klipy: súbory vytvorené alebo nahrané v tvojich chatoch alebo v štúdiu.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Prekódovať video",
+      description:
+        "Obnoví časové značky a vytvorí MP4 v H.264. Jeden klip sa vždy prekóduje.",
+    },
+    crf: {
+      label: "Kvalita videa (CRF)",
+      description:
+        "Voliteľné. Hodnota 0 znamená bezstratové kódovanie, 51 najnižšiu kvalitu. Predvolená hodnota je 23. Po zadaní hodnoty sa video prekóduje.",
     },
     backButton: {
       label: "Späť",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Skontroluj klipy",
-        description: "Zadaj 2 až 20 odkazov na klipy.",
+        description: "Zadaj 1 až 20 odkazov na klipy.",
       },
       network_error: {
         title: "Chyba siete",

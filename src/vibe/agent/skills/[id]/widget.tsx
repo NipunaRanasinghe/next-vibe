@@ -171,6 +171,7 @@ import type {
 } from "./definition";
 import { scopedTranslation as skillExportTranslation } from "./export/i18n";
 import { useSkill } from "./hooks";
+import type { SkillByIdT } from "./i18n";
 import { ShareSkillDialog } from "./share-skill";
 import {
   useVariantPlatformDefaults,
@@ -652,10 +653,11 @@ export function SkillViewContainer({
   const variants = skillData?.variants;
   const skillOwnership = skillData?.skillOwnership;
   const form = useWidgetForm<typeof definitionGet.GET>();
+  const navigationParams = navigation?.current?.params?.urlPathParams;
   const skillId =
-    (navigation?.current?.params?.urlPathParams?.id as string | undefined) ??
-    (form?.getValues?.("id") as string | undefined) ??
-    undefined;
+    typeof navigationParams?.id === "string"
+      ? navigationParams.id
+      : form?.getValues("id");
 
   // Check if skill is in favorites by fetching favorites list
   const { favorites } = useChatFavorites(logger, {
@@ -712,17 +714,19 @@ export function SkillViewContainer({
     });
   }, [skillId, navigation]);
 
-  const handleOpenEdit = useCallback(async (): Promise<void> => {
+  const handleOpenEdit = useCallback((): void => {
     if (!skillId) {
       return;
     }
-    const patchDef = await import("./definition");
-    navigation.push(patchDef.default.PATCH, {
-      urlPathParams: { id: skillId },
-      popNavigationOnSuccess: 1,
-      prefillFromGet: true,
-      getEndpoint: patchDef.default.GET,
-    });
+    void (async (): Promise<void> => {
+      const { default: patchDef } = await import("./definition");
+      navigation.push(patchDef.PATCH, {
+        urlPathParams: { id: skillId },
+        popNavigationOnSuccess: 1,
+        prefillFromGet: true,
+        getEndpoint: patchDef.GET,
+      });
+    })();
   }, [skillId, navigation]);
 
   const handleCopyPrompt = useCallback((): void => {
@@ -976,7 +980,7 @@ export function SkillViewContainer({
                 />
               ) : skillData?.icon ? (
                 <Span style={{ color: `${accent}cc` }}>
-                  <Icon icon={skillData.icon as IconKey} className="w-9 h-9" />
+                  <Icon icon={skillData.icon} className="w-9 h-9" />
                 </Span>
               ) : (
                 <Skeleton className="w-9 h-9 rounded-full" />
@@ -1200,15 +1204,7 @@ export function SkillViewContainer({
               {isOwner && skillId && (
                 <Div
                   className="rounded-lg border border-dashed border-muted-foreground/30 overflow-hidden transition-colors hover:border-primary/40 hover:bg-muted/20 cursor-pointer"
-                  onClick={async () => {
-                    const patchDef = await import("./definition");
-                    navigation.push(patchDef.default.PATCH, {
-                      urlPathParams: { id: skillId },
-                      popNavigationOnSuccess: 1,
-                      prefillFromGet: true,
-                      getEndpoint: patchDef.default.GET,
-                    });
-                  }}
+                  onClick={handleOpenEdit}
                 >
                   <Div className="flex items-center gap-2 px-3 py-2.5">
                     <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -1274,7 +1270,7 @@ function VariantCard({
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: CountryLanguage;
   favorites: FavoriteCard[];
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
   viewDefaults: VariantPlatformDefaults;
   isOwner: boolean;
   onEdit: () => void;
@@ -1390,15 +1386,15 @@ function VariantCard({
         await import("../../chat/settings/repository-client");
       await ChatSettingsRepositoryClient.selectFavorite({
         favoriteId: matchingFav.id,
-        modelId: resolved.chat?.id ?? null,
-        skillId,
+        modelId: matchingFav.modelId,
+        skillId: matchingFav.skillId,
         logger,
         locale,
         user,
       });
       setIsActivating(false);
     })();
-  }, [matchingFav, user, resolved.chat, skillId, logger, locale]);
+  }, [matchingFav, user, logger, locale]);
 
   const handleGoToChat = useCallback((): void => {
     openUrl(`/${locale}/threads`);
@@ -1842,7 +1838,7 @@ function VoiceDisplayName({
   t,
 }: {
   voiceModelSelection: SkillVariantData["voiceModelSelection"];
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
 }): React.JSX.Element {
   const resolved = useMemo(() => {
     if (!voiceModelSelection) {
@@ -1868,7 +1864,7 @@ function VoiceDisplayName({
     <Span>
       {resolved?.name ??
         ("manualModelId" in voiceModelSelection
-          ? String(voiceModelSelection.manualModelId)
+          ? voiceModelSelection.manualModelId
           : "Custom voice")}
     </Span>
   );
@@ -1890,7 +1886,7 @@ interface SkillCardProps {
   navigation: ReturnType<typeof useWidgetNavigation>;
   logger: ReturnType<typeof useWidgetContext>["logger"];
   user: ReturnType<typeof useWidgetContext>["user"];
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
 }
 
 /**
@@ -2023,7 +2019,7 @@ function ShareEarnButton({
   skillId: string;
   skillName?: string | null;
   locale: CountryLanguage;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
   className?: string;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
@@ -2076,7 +2072,7 @@ function CustomizeAndAddButton({
   logger: ReturnType<typeof useWidgetContext>["logger"];
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: CountryLanguage;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
   variant?: "outline" | "default" | "ghost";
   className?: string;
   size?: "sm" | "lg" | "default" | "icon";
@@ -2183,7 +2179,7 @@ function EditSkillButton({
 }: {
   skillId: string;
   navigation: ReturnType<typeof useWidgetNavigation>;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
   isOwner?: boolean;
   variant?: "outline" | "default" | "ghost";
   className?: string;
@@ -2274,7 +2270,7 @@ export function VariantEditorPanel({
   platformDefaults: VariantPlatformDefaults;
   locale: CountryLanguage;
   user: ReturnType<typeof useWidgetUser>;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
 }): React.JSX.Element {
   const [activeSelector, setActiveSelector] =
     useState<VariantActiveSelector>(null);
@@ -2852,7 +2848,7 @@ export function VariantList({
   locale: CountryLanguage;
   user: ReturnType<typeof useWidgetUser>;
   availability: AgentEnvAvailability;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillByIdT;
 }): React.JSX.Element {
   const skillDefaults = pickSkillVariant(variants, null);
   const [expandedId, setExpandedId] = useState<string | null>(null);

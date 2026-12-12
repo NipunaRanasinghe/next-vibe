@@ -47,6 +47,7 @@ import { z } from "zod";
 
 import type { ChatModelId } from "../../../../ai-stream/models";
 import { fetchAncestorBranch } from "../../../../ai-stream/repository/core/tree-walk";
+import { normalizeWaitingExecuteToolCall } from "../../../../ai-stream/repository/loop/execute-tool-args";
 import { SkillsRepository } from "../../../../skills/repository";
 import { clientPostedMetadata } from "../../../attachment-safety";
 import { bubbleFolderActivity } from "../../../bubble-folder-activity";
@@ -1342,9 +1343,26 @@ export class MessagesRepository {
         rawMessages.flatMap((m) => (m.skill ? [m.skill] : [])),
         user,
       );
-      const messages = rawMessages.map((m) =>
-        m.skill && !resolvableSkills.has(m.skill) ? { ...m, skill: null } : m,
-      );
+      const messages = rawMessages.map((message) => {
+        const { metadata } = message;
+        const skill =
+          message.skill && !resolvableSkills.has(message.skill)
+            ? null
+            : message.skill;
+        const storedToolCall = metadata?.toolCall;
+        const toolCall = storedToolCall
+          ? normalizeWaitingExecuteToolCall(storedToolCall)
+          : undefined;
+        if (skill === message.skill && toolCall === storedToolCall) {
+          return message;
+        }
+        return {
+          ...message,
+          skill,
+          metadata:
+            toolCall !== storedToolCall ? { ...metadata, toolCall } : metadata,
+        };
+      });
 
       // Get pending/running background tasks for this thread.
       // Revival context lives in the parked resume-stream task's taskInput (not typed columns).

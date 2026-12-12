@@ -58,6 +58,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "Questo link apre una chat privata. Usa {{tool}} con l’ID della chat per leggere i messaggi a cui il tuo account ha accesso.",
       validation: {
         title: "Errore di convalida",
         description: "La URL non è valida o manca",
@@ -78,7 +80,8 @@ export const translations: typeof enTranslations = {
         httpStatus:
           "Il sito ha restituito il codice HTTP {{status}}. Riprova più tardi o usa un’altra fonte.",
         network: {
-          timeout: "Il sito non ha risposto in tempo. Riprova più tardi o usa un’altra fonte.",
+          timeout:
+            "Il sito non ha risposto in tempo. Riprova più tardi o usa un’altra fonte.",
           dns: "Impossibile risolvere l’indirizzo del sito. Controlla il link o usa un’altra fonte.",
           tls: "Impossibile stabilire una connessione sicura con il sito. Controlla il link o usa un’altra fonte.",
           reset:

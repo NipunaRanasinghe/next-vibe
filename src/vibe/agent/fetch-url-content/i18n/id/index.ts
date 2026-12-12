@@ -58,6 +58,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "Tautan ini membuka chat pribadi. Gunakan {{tool}} dengan ID chat untuk membaca pesan yang bisa diakses akunmu.",
       validation: {
         title: "Kesalahan validasi",
         description: "URL tidak valid atau belum diisi",

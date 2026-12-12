@@ -98,9 +98,10 @@ describe("video concat (repository + storage + ffmpeg)", () => {
   function run(
     videoUrls: string[],
     user: E2ECreditUser["user"],
+    options?: { reencode?: boolean; crf?: number },
   ): ReturnType<typeof VideoConcatRepository.concat> {
     return VideoConcatRepository.concat(
-      definition.POST.requestSchema.parse({ videoUrls }),
+      definition.POST.requestSchema.parse({ videoUrls, ...options }),
       user,
       defaultLocale,
       logger,
@@ -183,8 +184,26 @@ describe("video concat (repository + storage + ffmpeg)", () => {
     }
   }, 60_000);
 
-  it("takes 2 to 20 clips", () => {
-    expect(definition.POST.requestSchema.safeParse({ videoUrls: [urls.a] }).success).toBe(false);
+  it("re-encodes a single MP4 and compatible clips on request", async () => {
+    if (!owner) {
+      expect.unreachable("owner not created");
+    }
+    const single = await run([urls.a], owner.user);
+    expect(single).toMatchObject({ success: true, data: { reencoded: true, clipCount: 1 } });
+    const forced = await run([urls.a, urls.b], owner.user, { reencode: true, crf: 18 });
+    expect(forced).toMatchObject({ success: true, data: { reencoded: true, clipCount: 2 } });
+    if (single.success && forced.success) {
+      for (const result of [single, forced]) {
+        const output = await probeResult(result.data.videoUrl, owner.user);
+        expect(output.probe?.video?.codec).toBe("h264");
+        expect(output.probe?.audio?.codec).toBe("aac");
+      }
+    }
+  }, 60_000);
+
+  it("takes 1 to 20 clips and validates quality", () => {
+    expect(definition.POST.requestSchema.safeParse({ videoUrls: [] }).success).toBe(false);
+    expect(definition.POST.requestSchema.safeParse({ videoUrls: [urls.a], crf: 52 }).success).toBe(false);
     expect(
       definition.POST.requestSchema.safeParse({
         videoUrls: Array.from({ length: 21 }, () => urls.a),

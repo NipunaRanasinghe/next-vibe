@@ -165,7 +165,12 @@ export class VideoConcatRepository {
           clips.push({ file, probe: probed.probe });
         }
 
-        const plan = planVideoConcat(clips);
+        const plan = planVideoConcat(
+          clips,
+          clips.length === 1 ||
+            data.reencode === true ||
+            data.crf !== undefined,
+        );
         const output = workspace.file("joined.mp4");
         let run: FfmpegRunResult;
         if (plan.mode === "copy") {
@@ -182,7 +187,9 @@ export class VideoConcatRepository {
             fps: plan.fps,
             withAudio: plan.withAudio,
           });
-          run = await workspace.ffmpeg(buildReencodeArgs(clips, plan, output));
+          run = await workspace.ffmpeg(
+            buildReencodeArgs(clips, plan, output, data.crf),
+          );
         }
         if (!run.ok) {
           return encodeFailure(run, t, logger, plan.mode);

@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Assembler des vidéos",
     dynamicTitle: "Assembler {{count}} clips",
     description:
-      "Assemble 2 à 20 clips vidéo en un seul fichier MP4, dans l'ordre donné. Idéal pour faire une seule vidéo à partir de plusieurs scènes générées. Passe videoUrls : les valeurs videoUrl exactes de clips créés ici ou importés par cet utilisateur (les fichiers d'autres personnes et les liens externes sont refusés). Les clips avec les mêmes codecs et la même taille sont assemblés sans perte de qualité ; les clips différents sont réencodés en H.264 + AAC à la taille du premier clip, avec des bandes noires au lieu d'une image étirée. 30 minutes maximum au total. Gratuit. Renvoie videoUrl, durationSeconds, clipCount et reencoded.",
+      "Traite 1 à 20 clips vidéo en un seul fichier MP4, dans l'ordre donné. Idéal pour faire une seule vidéo à partir de plusieurs scènes générées. Passe videoUrls : les valeurs videoUrl exactes de clips créés ici ou importés par cet utilisateur (les fichiers d'autres personnes et les liens externes sont refusés). Les clips avec les mêmes codecs et la même taille sont assemblés sans perte de qualité ; les clips différents sont réencodés en H.264 + AAC à la taille du premier clip, avec des bandes noires au lieu d'une image étirée. 30 minutes maximum au total. Gratuit. Renvoie videoUrl, durationSeconds, clipCount et reencoded.",
     videoUrls: {
       label: "Clips dans l'ordre de lecture",
       description:
         "Un lien vidéo par ligne, le premier clip en haut. Uniquement tes clips : des fichiers créés ou importés dans tes chats ou le studio.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Réencoder la vidéo",
+      description:
+        "Recrée les horodatages et produit un MP4 en H.264. Un clip seul est toujours réencodé.",
+    },
+    crf: {
+      label: "Qualité vidéo (CRF)",
+      description:
+        "Facultatif. 0 correspond à un encodage sans perte, 51 à la qualité minimale. La valeur par défaut est 23. Tout réglage entraîne un réencodage.",
     },
     backButton: {
       label: "Retour",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Vérifie tes clips",
-        description: "Donne entre 2 et 20 liens de clips.",
+        description: "Donne entre 1 et 20 liens de clips.",
       },
       network_error: {
         title: "Erreur réseau",

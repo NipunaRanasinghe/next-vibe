@@ -78,7 +78,7 @@ import { TurnTiming } from "../core/turn-timing";
 import { StreamErrorCatchHandler } from "../errors/errors";
 import { StreamLoop } from "./loop";
 import { TokenAccumulator } from "./token-accumulator";
-import { onToolError, toolValidationCause } from "./tool-parts";
+import { onToolError, onToolResult, toolValidationCause } from "./tool-parts";
 import {
   truncatedCallTarget,
   truncatedToolCallNote,
@@ -945,6 +945,37 @@ it("validates a discovered tool before showing its confirmation", async () => {
   expect(rejected?.error?.message).toContain("name");
   expect(rejected?.error?.message).toContain("subject");
   expect(stored.mock.calls[1]?.[0].toolCall.waitingForConfirmation).toBe(true);
+});
+
+it("stores the validated destination and fields when a nested call waits for approval", async () => {
+  const { loop } = makeToolLoop({ creditBalance: 100_000 });
+  const stored = spyOn(loop.p.ctx.dbWriter, "emitToolResult");
+  const toolCallId = "fixture-nested-contact";
+  const input = { name: "Ada Lovelace", message: "Please help with the sidebar." };
+  const rawArgs = { input: { toolName: "contact-form", ...input } };
+  await onToolResult(
+    loop,
+    {
+      type: "tool-result",
+      toolName: "execute-tool",
+      toolCallId,
+      output: { result: { status: "waiting_for_confirmation", toolName: "contact-form" } },
+    },
+    {
+      messageId: crypto.randomUUID(),
+      toolCallData: {
+        parentId: null,
+        toolCall: { toolCallId, toolName: "execute-tool", args: rawArgs },
+      },
+    },
+  );
+
+  expect(stored.mock.calls[0]?.[0].toolCall).toMatchObject({
+    args: { toolName: "contact-form", input },
+    rawArgs,
+    waitingForConfirmation: true,
+    isConfirmed: false,
+  });
 });
 
 it.each([

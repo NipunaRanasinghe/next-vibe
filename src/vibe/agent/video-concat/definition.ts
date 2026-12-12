@@ -70,7 +70,21 @@ const { POST } = createEndpoint({
         description: "post.videoUrls.description",
         placeholder: "post.videoUrls.placeholder",
         columns: 12,
-        schema: z.array(mediaUrlSchema).min(2).max(VIDEO_CONCAT_MAX_CLIPS),
+        schema: z.array(mediaUrlSchema).min(1).max(VIDEO_CONCAT_MAX_CLIPS),
+      }),
+      reencode: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.BOOLEAN,
+        label: "post.reencode.label",
+        description: "post.reencode.description",
+        schema: z.boolean().optional(),
+      }),
+      crf: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.NUMBER,
+        label: "post.crf.label",
+        description: "post.crf.description",
+        schema: z.number().int().min(0).max(51).optional(),
       }),
       backButton: backButton(scopedTranslation, {
         label: "post.backButton.label" as const,

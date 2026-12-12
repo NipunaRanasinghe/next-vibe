@@ -11,6 +11,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { coreEnv } from "next-vibe/core/env";
 import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import {
   ErrorResponseTypes,
@@ -28,6 +29,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { createFixtureFetch } from "../ai-stream/testing/fetch-cache";
 import { getStorageAdapter } from "../chat/storage/index";
+import { THREAD_MESSAGES_ALIAS } from "../chat/threads/[threadId]/messages/constants";
 import { agentEnv } from "../env";
 import { PROVIDER_SETUP_INSTRUCTIONS } from "../env-availability";
 import { selectFetchUrlContent } from "./content-preview";
@@ -1963,6 +1965,18 @@ export class FetchUrlContentRepository {
     t: FetchUrlContentT,
     toolExecutionContext: ToolExecutionContext,
   ): Promise<ResponseType<FetchUrlContentGetResponseOutput>> {
+    const target = URL.parse(url);
+    if (
+      target &&
+      target.origin === URL.parse(coreEnv.NEXT_PUBLIC_APP_URL)?.origin &&
+      /^\/(?:[a-z-]+\/)?threads\/private(?:\/|$)/i.test(target.pathname)
+    ) {
+      return fail({
+        message: t("get.errors.privateThread", { tool: THREAD_MESSAGES_ALIAS }),
+        errorType: ErrorResponseTypes.FORBIDDEN,
+      });
+    }
+
     if (!agentEnv.SCRAPPEY_API_KEY) {
       const {
         envKey,
@@ -1992,7 +2006,6 @@ export class FetchUrlContentRepository {
       url,
       createFixtureFetch(toolExecutionContext, logger),
     );
-    const target = URL.parse(url);
     const targetHost = target?.hostname ?? null;
     // Available even when the scraper never sends response headers.
     const requestedPathTag =

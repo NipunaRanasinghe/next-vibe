@@ -55,6 +55,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "यह लिंक निजी चैट खोलता है। अपने खाते से उपलब्ध संदेश पढ़ने के लिए चैट की आईडी के साथ {{tool}} इस्तेमाल करें।",
       validation: {
         title: "वैलिडेशन एरर",
         description: "URL गलत है या दिया नहीं गया",
@@ -80,8 +82,7 @@ export const translations: typeof enTranslations = {
           tls: "साइट से सुरक्षित कनेक्शन नहीं बन पाया। लिंक जाँचें या दूसरा स्रोत चुनें।",
           reset: "साइट से कनेक्शन टूट गया। बाद में फिर कोशिश करें या दूसरा स्रोत चुनें।",
         },
-        badRequest:
-          "साइट ने रिक्वेस्ट ठुकरा दी (HTTP 400)। लिंक और उसके पैरामीटर जाँचें।",
+        badRequest: "साइट ने रिक्वेस्ट ठुकरा दी (HTTP 400)। लिंक और उसके पैरामीटर जाँचें।",
         authenticationRequired:
           "इस साइट पर साइन इन ज़रूरी है (HTTP 401)। कंटेंट का पब्लिक लिंक इस्तेमाल करें।",
         accessDenied:

@@ -43,11 +43,7 @@ import {
 import { remoteConnections } from "../../../remote-connection/db";
 import { RemoteConnectionRepository } from "../../../remote-connection/repository";
 import type { ToolCall } from "../../chat/db";
-import {
-  ChatMessageRole,
-  ThreadStatus,
-  ThreadStreamingState,
-} from "../../chat/enum";
+import { ChatMessageRole, ThreadStreamingState } from "../../chat/enum";
 import { createFolderContentsEmitter } from "../../chat/folder-contents/[rootFolderId]/emitter";
 import { scopedTranslation as chatScopedTranslation } from "../../chat/i18n";
 import {
@@ -62,7 +58,7 @@ import {
 } from "../../chat/threads/[threadId]/messages/emitter";
 import {
   createThreadsGetEmitter,
-  createThreadsPostEmitter,
+  emitThreadCreated,
 } from "../../chat/threads/emitter";
 import { ThreadsRepository } from "../../chat/threads/repository";
 import { agentEnv } from "../../env";
@@ -339,72 +335,6 @@ export class AiStreamRepository {
         : "cli";
 
     return { userId, leadId: user.leadId, ipAddress };
-  }
-
-  /**
-   * Emit the thread-created event to the threads + folder-contents channels so
-   * other tabs/clients render a newly-created thread immediately. Pure WS
-   * emission — no state mutation. Callers gate on isNewThread && !incognito &&
-   * !relayReceiver (a foreign-copy landing must never echo creation).
-   */
-  private static emitThreadCreated(params: {
-    threadId: string;
-    title: string;
-    rootFolderId: DefaultFolderId;
-    subFolderId: string | null;
-    logger: EndpointLogger;
-    user: JwtPayloadType;
-    resolvedRelayContext?: ResolvedRelayContext;
-  }): void {
-    const {
-      threadId,
-      title,
-      rootFolderId,
-      subFolderId,
-      logger,
-      user,
-      resolvedRelayContext,
-    } = params;
-    if (rootFolderId === DefaultFolderId.INCOGNITO) {
-      return;
-    }
-    const now = new Date();
-    createThreadsPostEmitter(logger, user, { resolvedRelayContext })(
-      "thread-created",
-      {
-        requestData: {
-          id: threadId,
-          title,
-          rootFolderId,
-          // SAME-id placement for cross-instance mirrors: the peer hangs its
-          // mirror off this exact folder id once the chain has synced.
-          subFolderId: subFolderId ?? undefined,
-        },
-      },
-    );
-    // Target the channel of the folder the thread lives in (subFolderId) so a
-    // viewer of a NESTED folder — on that folder's channel, not the root view's —
-    // receives the create. Root-level threads (subFolderId null) hit the root view.
-    createFolderContentsEmitter(logger, user, rootFolderId, {
-      subFolderId,
-      resolvedRelayContext,
-    })("thread-created", {
-      responseData: {
-        items: [
-          {
-            id: threadId,
-            type: "thread" as const,
-            title,
-            rootFolderId,
-            folderId: subFolderId,
-            status: ThreadStatus.ACTIVE,
-            streamingState: ThreadStreamingState.STREAMING,
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
-      },
-    });
   }
 
   /**
@@ -1579,8 +1509,12 @@ export class AiStreamRepository {
     // the sidebar immediately (the optimistic update only exists in the
     // creating client). NEVER for relay-receiver loops (foreign-copy landing).
     if (isNewThread && !isIncognito && !relayReceiver) {
-      AiStreamRepository.emitThreadCreated({
-        threadId: threadResultThreadId,
+      const now = new Date();
+      emitThreadCreated({
+        id: threadResultThreadId,
+        streamingState: ThreadStreamingState.STREAMING,
+        createdAt: now,
+        updatedAt: now,
         title: chatScopedTranslation.scopedT(locale).t("common.newChat"),
         rootFolderId: data.rootFolderId,
         subFolderId: data.subFolderId ?? null,

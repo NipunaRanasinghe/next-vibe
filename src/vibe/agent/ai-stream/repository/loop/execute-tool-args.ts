@@ -36,7 +36,7 @@
 import { THREAD_RENAME_ALIAS } from "next-vibe/agent/chat/threads/rename/constants";
 import { CORTEX_WRITE_ALIAS } from "next-vibe/agent/cortex/constants";
 import { DESCRIBE_IMAGE_ALIAS } from "next-vibe/agent/describe-image/constants";
-import type { WidgetData } from "next-vibe/core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
 import {
   CallbackMode,
   CallbackModeDB,
@@ -44,6 +44,7 @@ import {
 } from "next-vibe/execute-tool/constants";
 import { TOOL_HELP_ALIAS } from "next-vibe/help-tool/constants";
 
+import type { ToolCall } from "../../../chat/db";
 import { repairToolArguments } from "../../providers/shared/tool-call-delta-buffer";
 
 interface ArgsRecord {
@@ -91,7 +92,9 @@ function parseRecordString(value: string): ArgsRecord | null {
     return null;
   }
   try {
-    const parsed: WidgetData = JSON.parse(repairToolArguments(json).text);
+    const parsed = WidgetDataSchema.safeParse(
+      JSON.parse(repairToolArguments(json).text),
+    ).data;
     return isRecord(parsed) ? parsed : null;
   } catch {
     // Not valid JSON even after the wire repair (truncated, or garbage like
@@ -170,7 +173,7 @@ export function describeExecuteToolInputEncoding(
     return "empty-string";
   }
   try {
-    const parsed: WidgetData = JSON.parse(trimmed);
+    const parsed = WidgetDataSchema.safeParse(JSON.parse(trimmed)).data;
     return isRecord(parsed) ? "json-object" : "json-non-object";
   } catch {
     return trimmed.startsWith("{") || trimmed.startsWith("[")
@@ -593,4 +596,19 @@ export function modelDispatchControls(
         ? dispatch["toolName"]
         : undefined,
   };
+}
+
+/** Use the same envelope for rendering and confirming a parked call as dispatch used. */
+export function normalizeWaitingExecuteToolCall(call: ToolCall): ToolCall {
+  if (
+    call.toolName !== EXECUTE_TOOL_ALIAS ||
+    !call.waitingForConfirmation ||
+    !isRecord(call.args)
+  ) {
+    return call;
+  }
+  const args = normalizeExecuteToolArgs(call.args);
+  return args === call.args
+    ? call
+    : { ...call, args, rawArgs: call.rawArgs ?? call.args };
 }

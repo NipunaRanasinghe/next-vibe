@@ -67,6 +67,7 @@ import {
   describeToolArgShape,
   modelDispatchControls,
   normalizeExecuteToolArgs,
+  normalizeWaitingExecuteToolCall,
 } from "./execute-tool-args";
 import {
   endLoopNeedsAnswerStep,
@@ -1051,7 +1052,7 @@ export async function onToolResult(
   // (Same detection as the isWaitingForRemote-skip guard above — reuse it.)
   const gateParked = !effectiveIsError && isConfirmationPlaceholder;
 
-  const toolCallWithResult: ToolCall = {
+  const toolCallWithResult = normalizeWaitingExecuteToolCall({
     ...toolCallData.toolCall,
     ...(gateParked
       ? {
@@ -1070,7 +1071,7 @@ export async function onToolResult(
       : isBackground
         ? "pending"
         : "completed",
-  };
+  });
   if (gateParked) {
     // Mirror of the gate's stream-side effect — guarantees the abort at
     // finish-step even if the per-call snapshot propagation was missed.

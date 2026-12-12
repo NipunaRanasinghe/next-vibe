@@ -54,6 +54,7 @@ import type {
   ThreadListResponseOutput,
 } from "./definition";
 import definitions from "./definition";
+import { emitThreadCreated } from "./emitter";
 import { scopedTranslation, type ThreadsT } from "./i18n";
 
 /**
@@ -893,9 +894,7 @@ export class ThreadsRepository {
           id: `${data.rootFolderId}-root`,
           userId: userIdentifier,
           leadId: null,
-          rootFolderId: data.rootFolderId as
-            | DefaultFolderId.PRIVATE
-            | DefaultFolderId.REMOTE,
+          rootFolderId: data.rootFolderId,
           name:
             data.rootFolderId === DefaultFolderId.PRIVATE
               ? "Private"
@@ -967,6 +966,18 @@ export class ThreadsRepository {
         .returning();
 
       logger.debug("Thread created successfully", { threadId: dbThread.id });
+
+      emitThreadCreated({
+        id: dbThread.id,
+        title: dbThread.title,
+        rootFolderId: dbThread.rootFolderId,
+        subFolderId: dbThread.folderId,
+        streamingState: ThreadStreamingState.IDLE,
+        createdAt: dbThread.createdAt,
+        updatedAt: dbThread.updatedAt,
+        logger,
+        user,
+      });
 
       return success({
         threadId: dbThread.id,

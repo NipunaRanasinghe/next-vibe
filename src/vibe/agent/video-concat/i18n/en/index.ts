@@ -9,12 +9,22 @@ export const translations = {
     titleShort: "Join Videos",
     dynamicTitle: "Join {{count}} clips",
     description:
-      "Join 2 to 20 video clips into one MP4 file, in the order given. Use it to turn several generated scenes into one video. Pass videoUrls: the exact videoUrl values of clips made here or uploaded by this user (other people's files and outside links are refused). Clips with the same codecs and size are joined without quality loss; mixed clips are re-encoded to H.264 + AAC at the first clip's size, with black bars instead of stretching. Max 30 minutes in total. Free. Returns videoUrl, durationSeconds, clipCount and reencoded.",
+      "Join 1 to 20 video clips into one MP4 file, in the order given. Use it to turn several generated scenes into one video. Pass videoUrls: the exact videoUrl values of clips made here or uploaded by this user (other people's files and outside links are refused). Clips with the same codecs and size are joined without quality loss; mixed clips are re-encoded to H.264 + AAC at the first clip's size, with black bars instead of stretching. Max 30 minutes in total. Free. Returns videoUrl, durationSeconds, clipCount and reencoded.",
     videoUrls: {
       label: "Clips in playing order",
       description:
         "One video link per line, first clip first. Only your own clips: files made or uploaded in your chats or the studio.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Re-encode video",
+      description:
+        "Rebuild timestamps and encode an H.264 MP4. A single clip is always re-encoded.",
+    },
+    crf: {
+      label: "Video quality (CRF)",
+      description:
+        "Optional. 0 is lossless, 51 is lowest quality. Default 23. Setting a value re-encodes the video.",
     },
     backButton: {
       label: "Back",
@@ -32,7 +42,7 @@ export const translations = {
     errors: {
       validation_failed: {
         title: "Check your clips",
-        description: "Give between 2 and 20 clip links.",
+        description: "Give between 1 and 20 clip links.",
       },
       network_error: {
         title: "Network error",

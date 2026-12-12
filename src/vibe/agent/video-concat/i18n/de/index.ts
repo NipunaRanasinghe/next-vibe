@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Videos zusammenfügen",
     dynamicTitle: "{{count}} Clips zusammenfügen",
     description:
-      "Fügt 2 bis 20 Videoclips in der angegebenen Reihenfolge zu einer MP4-Datei zusammen. Ideal, um mehrere generierte Szenen zu einem Video zu machen. Übergib videoUrls: die exakten videoUrl-Werte von Clips, die hier erstellt oder von diesem Nutzer hochgeladen wurden (fremde Dateien und externe Links werden abgelehnt). Clips mit gleichen Codecs und gleicher Größe werden ohne Qualitätsverlust verbunden; gemischte Clips werden in H.264 + AAC neu kodiert, in der Größe des ersten Clips und mit schwarzen Balken statt Verzerrung. Höchstens 30 Minuten insgesamt. Kostenlos. Gibt videoUrl, durationSeconds, clipCount und reencoded zurück.",
+      "Verarbeitet 1 bis 20 Videoclips in der angegebenen Reihenfolge zu einer MP4-Datei zusammen. Ideal, um mehrere generierte Szenen zu einem Video zu machen. Übergib videoUrls: die exakten videoUrl-Werte von Clips, die hier erstellt oder von diesem Nutzer hochgeladen wurden (fremde Dateien und externe Links werden abgelehnt). Clips mit gleichen Codecs und gleicher Größe werden ohne Qualitätsverlust verbunden; gemischte Clips werden in H.264 + AAC neu kodiert, in der Größe des ersten Clips und mit schwarzen Balken statt Verzerrung. Höchstens 30 Minuten insgesamt. Kostenlos. Gibt videoUrl, durationSeconds, clipCount und reencoded zurück.",
     videoUrls: {
       label: "Clips in Abspielreihenfolge",
       description:
         "Ein Videolink pro Zeile, der erste Clip zuerst. Nur eigene Clips: Dateien, die du in deinen Chats oder im Studio erstellt oder hochgeladen hast.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Video neu kodieren",
+      description:
+        "Schreibt die Zeitstempel neu und erzeugt eine MP4-Datei mit H.264. Einzelne Clips werden immer neu kodiert.",
+    },
+    crf: {
+      label: "Videoqualität (CRF)",
+      description:
+        "Optional. 0 ist verlustfrei, 51 ist die niedrigste Qualität. Standard 23. Mit einem eigenen Wert wird das Video neu kodiert.",
     },
     backButton: {
       label: "Zurück",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Clips prüfen",
-        description: "Gib 2 bis 20 Clip-Links an.",
+        description: "Gib 1 bis 20 Clip-Links an.",
       },
       network_error: {
         title: "Netzwerkfehler",

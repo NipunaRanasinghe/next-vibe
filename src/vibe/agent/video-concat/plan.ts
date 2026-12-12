@@ -88,8 +88,9 @@ function copyBlocker(clips: readonly ConcatClipProbe[]): string | null {
 
 export function planVideoConcat(
   clips: readonly ConcatClipProbe[],
+  reencode = false,
 ): VideoConcatPlan {
-  const blocker = copyBlocker(clips);
+  const blocker = reencode ? "re-encode requested" : copyBlocker(clips);
   if (blocker === null) {
     return { mode: "copy" };
   }
@@ -144,6 +145,7 @@ export function buildReencodeArgs(
   clips: readonly ConcatClipProbe[],
   plan: Extract<VideoConcatPlan, { mode: "reencode" }>,
   output: string,
+  crf = 23,
 ): string[] {
   const { width, height, fps, withAudio } = plan;
   const inputs = clips.flatMap((clip) => ["-i", clip.file]);
@@ -151,14 +153,14 @@ export function buildReencodeArgs(
   const labels: string[] = [];
   for (const [index, clip] of clips.entries()) {
     filters.push(
-      `[${String(index)}:v:0]scale=${String(width)}:${String(height)}:force_original_aspect_ratio=decrease,` +
+      `[${String(index)}:v:0]setpts=PTS-STARTPTS,scale=${String(width)}:${String(height)}:force_original_aspect_ratio=decrease,` +
         `pad=${String(width)}:${String(height)}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${String(fps)},format=yuv420p[v${String(index)}]`,
     );
     labels.push(`[v${String(index)}]`);
     if (withAudio) {
       filters.push(
         clip.probe.audio
-          ? `[${String(index)}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a${String(index)}]`
+          ? `[${String(index)}:a:0]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a${String(index)}]`
           : `aevalsrc=0:c=stereo:s=48000:d=${clip.probe.durationSeconds.toFixed(3)},aformat=sample_fmts=fltp:channel_layouts=stereo[a${String(index)}]`,
       );
       labels.push(`[a${String(index)}]`);
@@ -179,7 +181,7 @@ export function buildReencodeArgs(
     "-preset",
     "veryfast",
     "-crf",
-    "23",
+    String(crf),
     "-pix_fmt",
     "yuv420p",
     ...(withAudio ? ["-c:a", "aac", "-b:a", "192k"] : []),

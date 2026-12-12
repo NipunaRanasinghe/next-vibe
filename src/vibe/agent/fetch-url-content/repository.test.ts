@@ -1,8 +1,37 @@
 import { expect, it, spyOn } from "bun:test";
+import { coreEnv } from "next-vibe/core/env";
+import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
+import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
+import { createEndpointLogger } from "next-vibe/logger/server";
 
 import { getStorageAdapter } from "../chat/storage";
 import { selectFetchUrlContent } from "./content-preview";
+import { scopedTranslation } from "./i18n";
 import { FetchUrlContentRepository } from "./repository";
+
+it("keeps private chat links off the scraper and points to the authenticated reader", async () => {
+  const service = spyOn(FetchUrlContentRepository.getFetchUrlService(), "fetchUrl");
+  const target = new URL(`/en-GLOBAL/threads/private/${crypto.randomUUID()}`, coreEnv.NEXT_PUBLIC_APP_URL);
+  const logger = createEndpointLogger(false, defaultLocale);
+  const { t } = scopedTranslation.scopedT(defaultLocale);
+  try {
+    const result = await FetchUrlContentRepository.fetchUrl(
+      target.href,
+      undefined,
+      logger,
+      t,
+      rootlessToolExecutionContext(),
+    );
+    expect(result).toMatchObject({ success: false, errorType: ErrorResponseTypes.FORBIDDEN });
+    if (!result.success) {
+      expect(result.message).toContain("thread-messages");
+    }
+    expect(service).not.toHaveBeenCalled();
+  } finally {
+    service.mockRestore();
+  }
+});
 
 it("keeps a query miss within the response budget", () => {
   const page = "paragraph from the saved page\n\n".repeat(165_000);

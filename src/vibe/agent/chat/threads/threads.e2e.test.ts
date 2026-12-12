@@ -5,10 +5,13 @@
 
 import { DefaultFolderId } from "next-vibe/core/execution-context";
 import { useE2E } from "next-vibe/tooling/testing/e2e/harness";
+import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-test-request";
 import type { Page } from "playwright";
 import { describe, expect } from "vitest";
 
-import { createE2EUser, deleteE2EUser, seedThread, signInAs } from "../testing/e2e-seed";
+import { ChatModelId } from "../../ai-stream/models";
+import { chatReady, createE2EUser, deleteE2EUser, seedThread, signInAs, suppressOnboarding } from "../testing/e2e-seed";
+import threadEndpoints from "./[threadId]/definition";
 import threadsEndpoints from "./definition";
 
 /** The list widget renders rows, not filter inputs — ready once `text` shows. */
@@ -18,6 +21,42 @@ function visibleText(page: Page, text: string): Promise<void> {
 
 describe("E2E: thread list", () => {
   const e2e = useE2E("agent/chat/threads");
+
+  e2e.it("shows API-created and renamed threads in an open sidebar", async ({ page, gotoReady, context, baseUrl, loginAs, uniqueEmail, cleanup }) => {
+    const customer = await createE2EUser(uniqueEmail("threads-live-sidebar"));
+    cleanup(() => deleteE2EUser(customer));
+    const rootFolderId = DefaultFolderId.PRIVATE;
+    const existingTitle = `Open sidebar ${Date.now()}`;
+    const existing = await seedThread(customer, { rootFolderId, title: existingTitle });
+    await signInAs({ context, baseUrl, loginAs }, customer);
+    await suppressOnboarding(context);
+    await gotoReady(`/threads/${rootFolderId}/${existing}`, chatReady(page));
+    await visibleText(page, existingTitle);
+
+    const title = `${existingTitle} new`;
+    const created = await sendTestRequest({
+      endpoint: threadsEndpoints.POST,
+      data: { rootFolderId, model: ChatModelId.GLM_5_3_FLASH_UNCENSORED, title },
+      user: customer.user,
+      toolExecutionContext: undefined,
+    });
+    expect(created.success).toBe(true);
+    if (!created.success) {
+      return;
+    }
+    await page.getByText(title, { exact: true }).first().waitFor({ state: "visible", timeout: 8_000 });
+
+    const renamed = `${title} renamed`;
+    const updated = await sendTestRequest({
+      endpoint: threadEndpoints.PATCH,
+      data: { rootFolderId, title: renamed },
+      urlPathParams: { threadId: created.data.threadId },
+      user: customer.user,
+      toolExecutionContext: undefined,
+    });
+    expect(updated.success).toBe(true);
+    await page.getByText(renamed, { exact: true }).first().waitFor({ state: "visible", timeout: 8_000 });
+  });
 
   e2e.it("lists the customer's own threads, never another user's", async ({ open, context, baseUrl, loginAs, uniqueEmail, cleanup }) => {
     const customer = await createE2EUser(uniqueEmail("threads-list"));

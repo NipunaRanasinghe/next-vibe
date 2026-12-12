@@ -32,6 +32,7 @@ import { createMessagesEmitter } from "../../../chat/threads/[threadId]/messages
 import type { AiStreamT } from "../../stream/i18n";
 import { buildSseMessageRow } from "../core/db-writer/sse-row";
 import { walkToLeafMessage } from "../core/tree-walk";
+import { normalizeWaitingExecuteToolCall } from "../loop/execute-tool-args";
 
 class ToolConfirmationHandler {
   /**
@@ -93,7 +94,7 @@ class ToolConfirmationHandler {
     if (isIncognito && messageHistory) {
       toolMessage = messageHistory.find(
         (msg) => msg.id === toolConfirmation.messageId,
-      ) as ChatMessage | undefined;
+      );
     } else if (!isIncognito && params.toolExecutionContext.threadId) {
       // Only the thread owner may confirm (and so execute) a pending tool call.
       // A message id from someone else's thread reads as not found.
@@ -124,14 +125,15 @@ class ToolConfirmationHandler {
       });
     }
 
-    const toolCall = toolMessage.metadata?.toolCall;
-    if (!toolCall) {
+    const storedToolCall = toolMessage.metadata?.toolCall;
+    if (!storedToolCall) {
       logger.error("[Tool Confirmation] ToolCall metadata missing");
       return fail({
         message: t("post.toolConfirmation.errors.toolCallMissing"),
         errorType: ErrorResponseTypes.BAD_REQUEST,
       });
     }
+    const toolCall = normalizeWaitingExecuteToolCall(storedToolCall);
 
     const alreadyDecided = success({
       threadId: toolMessage.threadId,

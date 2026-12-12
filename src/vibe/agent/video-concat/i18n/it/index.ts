@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Unisci video",
     dynamicTitle: "Unisci {{count}} clip",
     description:
-      "Unisce da 2 a 20 clip video in un unico file MP4, nell'ordine indicato. Serve a trasformare più scene generate in un solo video. Passa videoUrls: i valori videoUrl esatti di clip create qui o caricate da questo utente (file di altre persone e link esterni vengono rifiutati). Le clip con gli stessi codec e la stessa dimensione vengono unite senza perdita di qualità; le clip diverse vengono ricodificate in H.264 + AAC alla dimensione della prima clip, con bande nere invece di deformare l'immagine. Massimo 30 minuti in totale. Gratis. Restituisce videoUrl, durationSeconds, clipCount e reencoded.",
+      "Elabora da 1 a 20 clip video in un unico file MP4, nell'ordine indicato. Serve a trasformare più scene generate in un solo video. Passa videoUrls: i valori videoUrl esatti di clip create qui o caricate da questo utente (file di altre persone e link esterni vengono rifiutati). Le clip con gli stessi codec e la stessa dimensione vengono unite senza perdita di qualità; le clip diverse vengono ricodificate in H.264 + AAC alla dimensione della prima clip, con bande nere invece di deformare l'immagine. Massimo 30 minuti in totale. Gratis. Restituisce videoUrl, durationSeconds, clipCount e reencoded.",
     videoUrls: {
       label: "Clip in ordine di riproduzione",
       description:
         "Un link video per riga, la prima clip in alto. Solo clip tue: file creati o caricati nelle tue chat o nello studio.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Ricodifica il video",
+      description:
+        "Rigenera i riferimenti temporali e crea un MP4 in H.264. Le clip singole vengono sempre ricodificate.",
+    },
+    crf: {
+      label: "Qualità video (CRF)",
+      description:
+        "Facoltativo. Con 0 la codifica è senza perdita, con 51 la qualità è minima. Il valore predefinito è 23. Impostando un valore si ricodifica il video.",
     },
     backButton: {
       label: "Indietro",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Controlla le clip",
-        description: "Indica da 2 a 20 link di clip.",
+        description: "Indica da 1 a 20 link di clip.",
       },
       network_error: {
         title: "Errore di rete",

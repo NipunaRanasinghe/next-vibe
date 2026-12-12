@@ -80,6 +80,7 @@ import { SkillOwnershipType, SkillSourceFilter, SkillTrustLevel } from "./enum";
 import { getBestChatModelForFavorite } from "./favorites/[id]/definition";
 import { useAddToFavorites, useFavoriteCreate } from "./favorites/create/hooks";
 import { useChatFavorites } from "./favorites/hooks/hooks";
+import type { SkillsT } from "./i18n";
 import { pickSkillVariant } from "./pick-variant";
 
 /**
@@ -700,7 +701,7 @@ export function CollapsibleSkillSection({
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: ReturnType<typeof useWidgetContext>["locale"];
   isTouch: boolean;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillsT;
   favoritesBySkill: Record<string, string[]>;
   favoritesByVariant: Record<string, string[]>;
   activeFavoriteId: string | null;
@@ -911,7 +912,7 @@ export function VariantGroupCard({
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: ReturnType<typeof useWidgetContext>["locale"];
   isTouch: boolean;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillsT;
   favoritesBySkill: Record<string, string[]>;
   favoritesByVariant: Record<string, string[]>;
   activeFavoriteId: string | null;
@@ -1192,7 +1193,7 @@ export function VariantRow({
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: ReturnType<typeof useWidgetContext>["locale"];
   isTouch: boolean;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillsT;
   favoriteIds: string[];
   activeFavoriteId: string | null;
 }): React.JSX.Element {
@@ -1444,7 +1445,7 @@ export function SkillCard({
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: ReturnType<typeof useWidgetContext>["locale"];
   isTouch: boolean;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillsT;
   favoriteIds: string[];
   activeFavoriteId: string | null;
 }): React.JSX.Element {
@@ -1954,7 +1955,7 @@ export function SkillFavoriteActions({
   logger: ReturnType<typeof useWidgetContext>["logger"];
   user: ReturnType<typeof useWidgetContext>["user"];
   locale: ReturnType<typeof useWidgetContext>["locale"];
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: SkillsT;
 }): React.JSX.Element {
   const [isActivating, setIsActivating] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -2012,7 +2013,7 @@ export function SkillFavoriteActions({
       await ChatSettingsRepositoryClient.selectFavorite({
         favoriteId: favoriteIds[0],
         modelId,
-        skillId: parseSkillId(char.skillId).skillId,
+        skillId: favorite.skillId,
         logger,
         locale,
         user,
@@ -2074,7 +2075,7 @@ export function SkillFavoriteActions({
       await ChatSettingsRepositoryClient.selectFavorite({
         favoriteId,
         modelId,
-        skillId: parseSkillId(char.skillId).skillId,
+        skillId: favorite.skillId,
         logger,
         locale,
         user,
@@ -2284,7 +2285,6 @@ export function SkillFavoriteActions({
                 handleActivateFavorite={handleActivateFavorite}
                 isActivating={isActivating}
                 logger={logger}
-                t={t}
                 locale={locale}
               />
             </Div>
@@ -2313,7 +2313,6 @@ export function FavoritesList({
   handleActivateFavorite,
   isActivating,
   logger,
-  t,
   locale,
 }: {
   favoriteIds: string[];
@@ -2324,7 +2323,6 @@ export function FavoritesList({
   ) => Promise<void>;
   isActivating: boolean;
   logger: ReturnType<typeof useWidgetContext>["logger"];
-  t: ReturnType<typeof useWidgetTranslation>;
   locale: ReturnType<typeof useWidgetContext>["locale"];
 }): React.JSX.Element {
   const { favorites } = useChatFavorites(logger, {
@@ -2408,7 +2406,7 @@ export function FavoritesList({
               </Div>
               <Div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Icon icon={fav.modelIcon} className="h-3 w-3 flex-shrink-0" />
-                <Span className="truncate">{t(fav.modelInfo)}</Span>
+                <Span className="truncate">{fav.modelInfo}</Span>
                 {fav.modelId && (
                   <>
                     <ModelCreditDisplay

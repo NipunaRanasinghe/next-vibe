@@ -57,6 +57,8 @@ export const translations: typeof enTranslations = {
       },
     },
     errors: {
+      privateThread:
+        "Ce lien ouvre une conversation privée. Utilise {{tool}} avec son identifiant pour lire les messages auxquels ton compte a accès.",
       validation: {
         title: "Erreur de validation",
         description: "L'URL est invalide ou manquante",
@@ -82,7 +84,8 @@ export const translations: typeof enTranslations = {
           reset:
             "La connexion au site a été coupée. Réessaie plus tard ou utilise une autre source.",
         },
-        badRequest: "Le site a rejeté la requête (HTTP 400). Vérifiez le lien et ses paramètres.",
+        badRequest:
+          "Le site a rejeté la requête (HTTP 400). Vérifiez le lien et ses paramètres.",
         authenticationRequired:
           "Le site exige une connexion (HTTP 401). Utilisez un lien public vers le contenu.",
         accessDenied:

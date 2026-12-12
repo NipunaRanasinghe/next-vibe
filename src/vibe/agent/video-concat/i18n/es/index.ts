@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Unir vídeos",
     dynamicTitle: "Unir {{count}} clips",
     description:
-      "Une de 2 a 20 clips de vídeo en un solo archivo MP4, en el orden indicado. Sirve para convertir varias escenas generadas en un único vídeo. Pasa videoUrls: los valores videoUrl exactos de clips creados aquí o subidos por este usuario (se rechazan archivos de otras personas y enlaces externos). Los clips con los mismos códecs y tamaño se unen sin perder calidad; los clips distintos se recodifican a H.264 + AAC al tamaño del primer clip, con franjas negras en lugar de estirar la imagen. Máximo 30 minutos en total. Gratis. Devuelve videoUrl, durationSeconds, clipCount y reencoded.",
+      "Procesa de 1 a 20 clips de vídeo en un solo archivo MP4, en el orden indicado. Sirve para convertir varias escenas generadas en un único vídeo. Pasa videoUrls: los valores videoUrl exactos de clips creados aquí o subidos por este usuario (se rechazan archivos de otras personas y enlaces externos). Los clips con los mismos códecs y tamaño se unen sin perder calidad; los clips distintos se recodifican a H.264 + AAC al tamaño del primer clip, con franjas negras en lugar de estirar la imagen. Máximo 30 minutos en total. Gratis. Devuelve videoUrl, durationSeconds, clipCount y reencoded.",
     videoUrls: {
       label: "Clips en orden de reproducción",
       description:
         "Un enlace de vídeo por línea, el primer clip arriba. Solo tus clips: archivos creados o subidos en tus chats o en el estudio.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Recodificar el vídeo",
+      description:
+        "Regenera las marcas de tiempo y crea un MP4 en H.264. Si envías un solo clip, siempre se recodifica.",
+    },
+    crf: {
+      label: "Calidad de vídeo (CRF)",
+      description:
+        "Opcional. 0 conserva la calidad original y 51 es la calidad mínima. El valor predeterminado es 23. Al fijar un valor, se recodifica el vídeo.",
     },
     backButton: {
       label: "Atrás",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Revisa tus clips",
-        description: "Indica entre 2 y 20 enlaces de clips.",
+        description: "Indica entre 1 y 20 enlaces de clips.",
       },
       network_error: {
         title: "Error de red",

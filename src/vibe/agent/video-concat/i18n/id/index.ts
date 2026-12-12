@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Gabungkan Video",
     dynamicTitle: "Gabungkan {{count}} klip",
     description:
-      "Menggabungkan 2 sampai 20 klip video menjadi satu file MP4, sesuai urutan yang diberikan. Pakai untuk menyatukan beberapa adegan hasil generate menjadi satu video. Berikan videoUrls: nilai videoUrl persis dari klip yang dibuat di sini atau diunggah pengguna ini (file milik orang lain dan tautan luar ditolak). Klip dengan codec dan ukuran yang sama digabung tanpa turun kualitas; klip campuran di-encode ulang ke H.264 + AAC dengan ukuran klip pertama, memakai bilah hitam alih-alih meregangkan gambar. Total maksimal 30 menit. Gratis. Mengembalikan videoUrl, durationSeconds, clipCount, dan reencoded.",
+      "Memproses 1 sampai 20 klip video menjadi satu file MP4, sesuai urutan yang diberikan. Pakai untuk menyatukan beberapa adegan hasil generate menjadi satu video. Berikan videoUrls: nilai videoUrl persis dari klip yang dibuat di sini atau diunggah pengguna ini (file milik orang lain dan tautan luar ditolak). Klip dengan codec dan ukuran yang sama digabung tanpa turun kualitas; klip campuran di-encode ulang ke H.264 + AAC dengan ukuran klip pertama, memakai bilah hitam alih-alih meregangkan gambar. Total maksimal 30 menit. Gratis. Mengembalikan videoUrl, durationSeconds, clipCount, dan reencoded.",
     videoUrls: {
       label: "Klip sesuai urutan putar",
       description:
         "Satu tautan video per baris, klip pertama paling atas. Hanya klipmu sendiri: file yang dibuat atau diunggah di chat-mu atau di studio.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Enkode ulang video",
+      description:
+        "Buat ulang penanda waktu dan hasilkan MP4 dengan H.264. Jika hanya ada satu klip, klip selalu dienkode ulang.",
+    },
+    crf: {
+      label: "Kualitas video (CRF)",
+      description:
+        "Opsional. 0 berarti tanpa kehilangan kualitas dan 51 adalah kualitas terendah. Nilai bawaan 23. Mengisi nilai ini akan mengenkode ulang video.",
     },
     backButton: {
       label: "Kembali",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Periksa klipmu",
-        description: "Berikan 2 sampai 20 tautan klip.",
+        description: "Berikan 1 sampai 20 tautan klip.",
       },
       network_error: {
         title: "Kesalahan jaringan",

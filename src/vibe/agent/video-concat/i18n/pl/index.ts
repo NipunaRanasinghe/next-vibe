@@ -11,12 +11,22 @@ export const translations: typeof enTranslations = {
     titleShort: "Połącz wideo",
     dynamicTitle: "Połącz {{count}} klipów",
     description:
-      "Łączy od 2 do 20 klipów wideo w jeden plik MP4, w podanej kolejności. Użyj, żeby z kilku wygenerowanych scen zrobić jeden film. Przekaż videoUrls: dokładne wartości videoUrl klipów utworzonych tutaj lub wgranych przez tego użytkownika (cudze pliki i linki zewnętrzne są odrzucane). Klipy z tymi samymi kodekami i rozmiarem łączą się bez utraty jakości; mieszane klipy są przekodowywane do H.264 + AAC w rozmiarze pierwszego klipu, z czarnymi pasami zamiast rozciągania. Łącznie maksymalnie 30 minut. Za darmo. Zwraca videoUrl, durationSeconds, clipCount i reencoded.",
+      "Przetwarza od 1 do 20 klipów wideo w jeden plik MP4, w podanej kolejności. Użyj, żeby z kilku wygenerowanych scen zrobić jeden film. Przekaż videoUrls: dokładne wartości videoUrl klipów utworzonych tutaj lub wgranych przez tego użytkownika (cudze pliki i linki zewnętrzne są odrzucane). Klipy z tymi samymi kodekami i rozmiarem łączą się bez utraty jakości; mieszane klipy są przekodowywane do H.264 + AAC w rozmiarze pierwszego klipu, z czarnymi pasami zamiast rozciągania. Łącznie maksymalnie 30 minut. Za darmo. Zwraca videoUrl, durationSeconds, clipCount i reencoded.",
     videoUrls: {
       label: "Klipy w kolejności odtwarzania",
       description:
         "Jeden link do wideo w każdej linii, pierwszy klip na górze. Tylko Twoje klipy: pliki utworzone lub wgrane w Twoich czatach albo w studiu.",
       placeholder: "/api/en-GLOBAL/vibe/agent/chat/threads/files/...mp4",
+    },
+    reencode: {
+      label: "Zakoduj film ponownie",
+      description:
+        "Przelicza znaczniki czasu i zapisuje MP4 w H.264. Pojedynczy klip zawsze kodujemy ponownie.",
+    },
+    crf: {
+      label: "Jakość wideo (CRF)",
+      description:
+        "Opcjonalnie. 0 oznacza kodowanie bezstratne, a 51 najniższą jakość. Domyślna wartość to 23. Podanie wartości uruchamia ponowne kodowanie.",
     },
     backButton: {
       label: "Wstecz",
@@ -34,7 +44,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation_failed: {
         title: "Sprawdź klipy",
-        description: "Podaj od 2 do 20 linków do klipów.",
+        description: "Podaj od 1 do 20 linków do klipów.",
       },
       network_error: {
         title: "Błąd sieci",

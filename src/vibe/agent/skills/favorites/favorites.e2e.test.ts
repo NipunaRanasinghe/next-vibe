@@ -18,11 +18,14 @@ import type { Locator, Page } from "playwright";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 
+import { ChatModelId } from "../../ai-stream/models";
 import { createE2ECreditUser } from "../../ai-stream/testing/e2e-credit-user";
 import { STORAGE_KEYS } from "../../chat/constants";
+import chatSettingsEndpoints from "../../chat/settings/definition";
 import { parseSkillId } from "../../chat/slugify";
 import { scopedTranslation as skillT } from "../[id]/i18n";
 import { DEFAULT_SKILLS } from "../config";
+import { ModelSelectionType } from "../enum";
 import { scopedTranslation as skillsT } from "../i18n";
 import { FAVORITES_LIST_ALIAS } from "./constants";
 import { chatFavorites } from "./db";
@@ -315,6 +318,49 @@ function variantIdOf(storedSkillId: string): string | null {
 
 describe("E2E: skill favorites", () => {
   const e2e = useE2E("agent/skills/favorites");
+
+  e2e.it(
+    "Use now keeps the favorite's saved model and variant",
+    async ({ page, gotoReady, loginAs, cleanup, capture }) => {
+      const customer = await createE2ECreditUser("favorite-saved-model", 0);
+      cleanup(customer.remove);
+      await loginAs(customer.user);
+      const [variant] = VARIANTS;
+      if (!variant) {
+        return;
+      }
+
+      const model = ChatModelId.GLM_5_3_FLASH_UNCENSORED;
+      const slug = "saved-faster-model";
+      await db.insert(chatFavorites).values({
+        userId: customer.user.id,
+        slug,
+        skillId: SKILL_ID,
+        variantId: variant.id,
+        modelSelection: {
+          selectionType: ModelSelectionType.MANUAL,
+          manualModelId: model,
+        },
+        position: 0,
+      });
+      await openFavorites(page, gotoReady);
+      await skillGroup(page)
+        .getByRole("button", { name: tFav("get.actions.menu") })
+        .first()
+        .click();
+      await page.getByRole("menuitem", { name: tFav("get.viewSkill") }).click();
+      const useNow = labelledButton(variantCard(page, variant), tSkill("get.useNow"));
+      await useNow.waitFor({ state: "visible", timeout: NAV_READY_TIMEOUT_MS });
+      const selected = await capture(chatSettingsEndpoints.POST, () => useNow.click());
+      expect(selected.response.success, JSON.stringify(selected.response)).toBe(true);
+      expect(selected.requestBody).toMatchObject({
+        activeFavoriteId: slug,
+        selectedSkill: `${SKILL_ID}__${variant.id}`,
+        selectedModel: model,
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   e2e.it(
     "customer adds a skill variant and it stays in the favorites list",
