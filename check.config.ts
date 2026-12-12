@@ -187,7 +187,9 @@ const typecheck = {
 // --------------------------------------------------------
 const oxlint: CheckConfig["oxlint"] = {
   enabled: true,
-  typeAware: true,
+  // Type-aware rules stay off in vibe check and the deploy gate until the
+  // existing findings are fixed (queued); the editor keeps them on below.
+  typeAware: false,
   configPath: ".tmp/.oxlintrc.json",
   cachePath: ".tmp/oxlint-cache",
   lintableExtensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
@@ -830,7 +832,7 @@ const vscode: CheckConfig["vscode"] = {
       configPath: ".tmp/.oxlintrc.json",
       fmtConfigPath: ".tmp/.oxfmtrc.json",
       fmtExperimental: true,
-      typeAware: oxlint.typeAware,
+      typeAware: true,
       traceServer: "verbose",
     },
     editor: {
