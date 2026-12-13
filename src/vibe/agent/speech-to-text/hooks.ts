@@ -31,7 +31,9 @@ import {
   classifyShortRecording,
   type DirectRecordingResult,
   finishDirectRecording,
+  MIN_STT_AUDIO_BYTES,
   preferredRecordingMimeType,
+  sealRecordedChunk,
   type ShortRecordingEvidence,
 } from "./recording";
 
@@ -600,23 +602,14 @@ export function useEdenAISpeech({
       return;
     }
     const mimeType = mediaRecorderRef.current?.mimeType || "audio/webm";
-    const blob = new Blob(audioChunksRef.current, { type: mimeType });
-    // Discard chunks too small to contain real audio (just container headers)
-    if (blob.size < 5000) {
-      audioChunksRef.current = [];
+    const idx = sealedChunksRef.current.length;
+    const file = sealRecordedChunk(audioChunksRef.current, mimeType, idx);
+    audioChunksRef.current = [];
+    if (!file) {
       return;
     }
-    const ext = mimeType.includes("ogg")
-      ? "ogg"
-      : mimeType.includes("mp4") || mimeType.includes("mpeg")
-        ? "mp4"
-        : "webm";
-    const idx = sealedChunksRef.current.length;
-    sealedChunksRef.current.push(
-      new File([blob], `chunk-${idx}.${ext}`, { type: mimeType }),
-    );
-    audioChunksRef.current = [];
-    logger.debug("STT: Chunk sealed", { idx, size: blob.size });
+    sealedChunksRef.current.push(file);
+    logger.debug("STT: Chunk sealed", { idx, size: file.size });
   }, [logger]);
 
   /** Read before the microphone tracks are stopped. */
@@ -680,7 +673,7 @@ export function useEdenAISpeech({
       // analyser before uploading, including when transcription fails.
       cleanup();
 
-      if (allChunks.every((f) => f.size < 500)) {
+      if (allChunks.every((f) => f.size < MIN_STT_AUDIO_BYTES)) {
         const errorMsg = reportShortRecording(shortRecordingEvidence, {
           operation: "processRecording",
           chunkCount: allChunks.length,

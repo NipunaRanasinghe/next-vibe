@@ -5,6 +5,7 @@ import {
   finishDirectRecording,
   MIN_STT_AUDIO_BYTES,
   preferredRecordingMimeType,
+  sealRecordedChunk,
   STT_TAP_MAX_MS,
 } from "./recording";
 
@@ -42,6 +43,26 @@ it("keeps the original file at the server upload threshold", () => {
   const result = finishDirectRecording(file, reportTooShort);
   expect(result.status === "ready" && result.file).toBe(file);
   expect(reportTooShort).not.toHaveBeenCalled();
+});
+
+it("seals low-bitrate mobile Opus chunks above the server upload threshold", () => {
+  // Prod gwR2Cs0G: 4.016 s on Android Edge produced 6 Opus chunks (1,745 bytes).
+  const chunks = Array.from({ length: 6 }, (_, idx) =>
+    new Blob([new Uint8Array(idx === 5 ? 295 : 290)], {
+      type: "audio/webm;codecs=opus",
+    }),
+  );
+  const sealed = sealRecordedChunk(chunks, "audio/webm;codecs=opus", 0);
+  expect(sealed).not.toBeNull();
+  expect(sealed?.size).toBe(1745);
+  expect(sealed?.name).toBe("chunk-0.webm");
+  expect(
+    sealRecordedChunk(
+      [new Blob([new Uint8Array(MIN_STT_AUDIO_BYTES - 1)])],
+      "audio/webm;codecs=opus",
+      0,
+    ),
+  ).toBeNull();
 });
 
 it("counts a sub-second press on a live, unmuted microphone as a tap", () => {

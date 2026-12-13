@@ -16,6 +16,29 @@ export function preferredRecordingMimeType(
   );
 }
 
+export function sealRecordedChunk(
+  chunks: readonly Blob[],
+  mimeType: string,
+  index: number,
+): File | null {
+  if (chunks.length === 0) {
+    return null;
+  }
+  const effectiveMime = mimeType || "audio/webm";
+  const blob = new Blob([...chunks], { type: effectiveMime });
+  // Match the server upload threshold: a low-bitrate mobile Opus recording can
+  // carry several seconds of real speech in 1-5 KB (prod gwR2Cs0G: 4 s in 1,745 B).
+  if (blob.size < MIN_STT_AUDIO_BYTES) {
+    return null;
+  }
+  const ext = effectiveMime.includes("ogg")
+    ? "ogg"
+    : effectiveMime.includes("mp4") || effectiveMime.includes("mpeg")
+      ? "mp4"
+      : "webm";
+  return new File([blob], `chunk-${index}.${ext}`, { type: effectiveMime });
+}
+
 export type DirectRecordingResult =
   | { status: "ready"; file: File }
   | { status: "too-short" };
