@@ -16,6 +16,7 @@
 import "server-only";
 
 import type { ToolExecutionContext } from "next-vibe/core/execution-context";
+import { TOOL_HELP_ALIAS } from "next-vibe/help-tool/constants";
 
 import { scopedTranslation as systemScopedTranslation } from "@/_pages/shared/i18n";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
@@ -23,6 +24,7 @@ import { getEndpoint } from "@/generated/endpoints/endpoint";
 import {
   getCanonicalMethodRouteHint,
   getFullPath,
+  getReadAliasHint,
 } from "../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -194,6 +196,8 @@ export class RouteExecutionExecutor {
             lookupPlatform: params.platform,
             canonicalMethodRouteHint:
               getCanonicalMethodRouteHint(trimmedToolName),
+            registeredReadAliasHint: getReadAliasHint(trimmedToolName),
+            catalogLookupAlias: TOOL_HELP_ALIAS,
           },
         );
       }

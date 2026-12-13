@@ -178,8 +178,27 @@ export function getCanonicalMethodRouteHint(toolName: string): string | null {
     return null;
   }
   const canonical = Object.entries(aliases).find(
-    ([name, preferred]) => methodSuffix.test(name) && preferred === aliases[base],
+    ([name, preferred]) =>
+      methodSuffix.test(name) && preferred === aliases[base],
   )?.[0];
   const hint = canonical?.replace(methodSuffix, suffix[0]);
   return hint && Object.hasOwn(aliases, hint) ? hint : null;
+}
+
+/** Diagnostic for an invented status suffix on a registered read alias. */
+export function getReadAliasHint(toolName: string): string | null {
+  const suffix = "-status";
+  if (!toolName.endsWith(suffix)) {
+    return null;
+  }
+  const aliases = getAliasMap();
+  const base = toolName.slice(0, -suffix.length);
+  if (Object.hasOwn(aliases, toolName) || aliases[base] !== base) {
+    return null;
+  }
+  return Object.entries(aliases).some(
+    ([name, preferred]) => name.endsWith("_GET") && preferred === base,
+  )
+    ? base
+    : null;
 }

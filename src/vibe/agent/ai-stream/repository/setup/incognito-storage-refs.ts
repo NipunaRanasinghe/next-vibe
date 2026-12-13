@@ -8,6 +8,8 @@
  * missing files can be removed while keeping the rest of the result.
  */
 
+import { createHash } from "node:crypto";
+
 import type { ChatMessage } from "next-vibe/agent/chat/db";
 import {
   checkStorageFileAccess,
@@ -128,6 +130,7 @@ export async function restrictIncognitoHistoryStorage(
   };
 
   let removed = 0;
+  let preservedToolResults = 0;
   const result: ChatMessage[] = [];
   for (const message of history) {
     const metadata = message.metadata;
@@ -176,6 +179,9 @@ export async function restrictIncognitoHistoryStorage(
             ? (removeMissingResultRefs(toolCall.result, missing) ?? undefined)
             : undefined,
         };
+        if (toolCall.result !== undefined) {
+          preservedToolResults += 1;
+        }
         removed += 1;
       }
     }
@@ -209,12 +215,31 @@ export async function restrictIncognitoHistoryStorage(
     const deniedFiles = filesOf("storage-access-denied");
     const missingFiles = filesOf("storage-metadata-missing");
     const unavailableFiles = filesOf("storage-metadata-unavailable");
+    // Correlate repeat submissions without logging any storage keys.
+    const missingSetTag = missingFiles
+      ? createHash("sha256")
+          .update(
+            JSON.stringify(
+              [...refusals]
+                .filter(
+                  ([, refusal]) =>
+                    refusal.verdict === "storage-metadata-missing",
+                )
+                .map(([key]) => key)
+                .toSorted(),
+            ),
+          )
+          .digest("base64url")
+          .slice(0, 16)
+      : undefined;
     const refusalDetail = {
       removed,
       historyLength: history.length,
       deniedFiles,
       missingFiles,
       unavailableFiles,
+      ...(missingSetTag && { missingSetTag }),
+      ...(preservedToolResults > 0 && { preservedToolResults }),
       sources: [
         ...new Set(refused.flatMap((refusal) => [...refusal.sources])),
       ].toSorted(),

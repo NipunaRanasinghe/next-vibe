@@ -193,9 +193,14 @@ describe("restrictIncognitoHistoryStorage", () => {
       expect(warn).toHaveBeenCalledWith(
         "[Setup] Removed references to storage files that no longer exist from incognito history",
         expect.objectContaining({
-          refusalDetail: expect.objectContaining({ missingFiles: 1 }),
+          refusalDetail: expect.objectContaining({
+            missingFiles: 1,
+            missingSetTag: expect.stringMatching(/^[a-zA-Z0-9_-]{16}$/u),
+            preservedToolResults: 1,
+          }),
         }),
       );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(foreignFile);
     } finally {
       warn.mockRestore();
     }
