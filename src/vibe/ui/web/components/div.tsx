@@ -131,6 +131,7 @@ export type DivProps = {
   ariaLabel?: string;
   id?: string;
   title?: string;
+  translate?: "yes" | "no";
   onClick?: (e: DivMouseEvent) => void;
   onMouseEnter?: (e: DivMouseEvent) => void;
   onMouseLeave?: (e: DivMouseEvent) => void;

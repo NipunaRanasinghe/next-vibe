@@ -1,4 +1,7 @@
+/// <reference path="../../../vibe/unified-ui/hooks/jsdom.d.ts" />
+
 import { beforeAll, describe, expect, it, mock } from "bun:test";
+import { JSDOM } from "jsdom";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Environment, VibeMode } from "next-vibe/env/env-util";
 import {
@@ -7,8 +10,9 @@ import {
 } from "next-vibe/identity/setup-state";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { Platform } from "next-vibe/platforms/platforms";
-import type { JSX } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { act, type JSX } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 
 import { scopedTranslation as authShellTranslation } from "@/_pages/user/(auth)/i18n";
 import { AuthShell } from "@/_pages/user/_components/auth-shell";
@@ -168,6 +172,7 @@ describe("AuthShell installer-managed navigation gating", () => {
     expect(html).toContain(t("backToHome"));
     expect(html).toContain(`/${locale}/threads`);
     expect(html).toContain(t("terms"));
+    expect(html.match(/translate="no"/g)).toHaveLength(3);
   });
 
   it("hides Back to chat only when hideBackToHome is true", () => {
@@ -179,6 +184,51 @@ describe("AuthShell installer-managed navigation gating", () => {
     expect(html).not.toContain(t("backToHome"));
     expect(html).not.toContain(`/${locale}/threads`);
     expect(html).toContain(t("terms"));
+  });
+
+  it("allows auth navigation translation as soon as the server links hydrate", async () => {
+    const shell = <AuthShell locale={locale}><div>card</div></AuthShell>;
+    const dom = new JSDOM("<!doctype html><body></body>", {
+      url: "https://example.com/en-US/user/signup",
+    });
+    const container = dom.window.document.createElement("div");
+    container.innerHTML = renderToString(shell);
+    dom.window.document.body.append(container);
+    const legalLink = container.querySelector("a[href$='/story/privacy-policy']");
+    expect(legalLink?.closest('[translate="no"]')).not.toBeNull();
+    expect(container.querySelectorAll('[translate="no"]')).toHaveLength(3);
+
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const previous = Object.keys(globals).map(
+      (key): [string, PropertyDescriptor | undefined] =>
+        [key, Object.getOwnPropertyDescriptor(globalThis, key)],
+    );
+    const errors: string[] = [];
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      Object.assign(globalThis, globals);
+      await act(async () => {
+        root = hydrateRoot(container, shell, {
+          onRecoverableError: (error) => { errors.push(String(error)); },
+        });
+      });
+      expect(container.querySelector("a[href$='/story/privacy-policy']")).toBe(legalLink);
+      expect(container.querySelectorAll('[translate="no"]')).toHaveLength(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await act(async () => { root?.unmount(); });
+      for (const [key, descriptor] of previous) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, key, descriptor);
+        } else {
+          Reflect.deleteProperty(globalThis, key);
+        }
+      }
+    }
   });
 });
 
