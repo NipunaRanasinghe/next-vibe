@@ -279,6 +279,27 @@ class Evidence(unittest.TestCase):
             ("warn", "Caddy runtime diagnostic", {"caddyCause": "http-client-retrying"}, None),
         )
 
+    def test_listener_warning_reports_port_and_generated_server_label(self):
+        only_http = {
+            "level": "warn",
+            "msg": "server is listening only on the HTTP port, so no automatic HTTPS will be applied to this server",
+            "server_name": "srv12",
+            "http_port": 80,
+        }
+        skipped_http3 = {
+            "level": "warn",
+            "msg": "HTTP/3 skipped because it requires TLS",
+            "addr": "203.0.113.25:19381",
+        }
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("caddy", json.dumps(only_http), "example.test"),
+            ("warn", "Caddy HTTP-only listener", {"listenerPort": "80", "listenerServer": "srv12"}, None),
+        )
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("caddy", json.dumps(skipped_http3), "example.test"),
+            ("warn", "Caddy HTTP/3 listener configuration", {"listenerPort": "19381"}, None),
+        )
+
     def test_drained_scheduled_admission_health_keeps_error_severity_and_receipts(self):
         domain = "example.test"
         drained_health = {

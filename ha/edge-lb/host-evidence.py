@@ -220,6 +220,8 @@ CADDY_MESSAGES = {
     "HTTP/2 skipped because it requires TLS": "HTTP/2 listener configuration",
     "HTTP/3 skipped because it requires TLS": "HTTP/3 listener configuration",
 }
+LISTENER_ADDRESS = re.compile(r".*:(\d{1,5})")
+CADDY_SERVER_NAME = re.compile(r"srv\d{1,3}")
 TLS_ERROR_IDENTIFIER = re.compile(
     r"^(?:\[([A-Za-z0-9*._-]+)\]\s+(?:Renew|Obtain):|([A-Za-z0-9*._-]+):\s+(?:renewing|obtaining)\s+certificate:)"
 )
@@ -484,6 +486,17 @@ def runtime_diagnostic_receipt(role, line, domain):
         details = {}
         if message.startswith("server is listening only on the HTTP port"):
             cause = "HTTP-only listener"
+            port = event.get("http_port")
+            if type(port) is int and 0 < port <= 65535:
+                details["listenerPort"] = str(port)
+            server = event.get("server_name")
+            if isinstance(server, str) and CADDY_SERVER_NAME.fullmatch(server):
+                details["listenerServer"] = server
+        elif cause in ("HTTP/2 listener configuration", "HTTP/3 listener configuration"):
+            address = event.get("addr")
+            listener = LISTENER_ADDRESS.fullmatch(address) if isinstance(address, str) else None
+            if listener and 0 < int(listener[1]) <= 65535:
+                details["listenerPort"] = listener[1]
         elif message.startswith("Caddyfile input is not formatted"):
             cause = "Caddyfile format"
         elif message == "HTTP request failed; retrying":
