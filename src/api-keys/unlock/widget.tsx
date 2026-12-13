@@ -1,6 +1,6 @@
 /**
  * API unlock widgets (web, native, CLI, MCP, AI share them):
- *  - status: why /v1 is limited, today's allowance, when it unlocks on its
+ *  - status: why /v1 is limited, usage across the window, when it unlocks on its
  *    own, the newest ID check or appeal, and the button to start one (or
  *    "coming soon" while ID checks are switched off, or the appeal after a
  *    rejection);
@@ -140,8 +140,12 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
     rejected ||
     status.appealAllowed ||
     status.appealAvailableAt !== null;
-  const cap = formatCreditAmount(status.dailyCap, locale);
-  const spent = Math.min(status.spentToday, status.dailyCap);
+  const cap = formatCreditAmount(status.windowCreditLimit, locale);
+  const spent = Math.min(status.windowCreditsUsed, status.windowCreditLimit);
+  const usedInWindow = t("status.widget.usedInWindow", {
+    spent: formatCreditAmount(spent, locale),
+    cap,
+  });
 
   // Countdown to the automatic unlock: whole days, hours on the last day.
   const remainingLabel = (hours: number): string =>
@@ -201,24 +205,17 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
           <P className="m-0 text-sm">{t("status.widget.meanwhile", { cap })}</P>
           <Div className="flex flex-col gap-1">
             <Span className="text-xs text-muted-foreground">
-              {t("status.widget.usedToday", {
-                spent: formatCreditAmount(spent, locale),
-                cap,
-              })}
+              {usedInWindow}
             </Span>
             <Progress
               value={
-                status.dailyCap > 0 ? (spent / status.dailyCap) * 100 : 100
+                status.windowCreditLimit > 0
+                  ? (spent / status.windowCreditLimit) * 100
+                  : 100
               }
               className="h-1.5 max-w-xs"
-              aria-label={t("status.widget.usedToday", {
-                spent: formatCreditAmount(spent, locale),
-                cap,
-              })}
+              aria-label={usedInWindow}
             />
-            <Span className="text-xs text-muted-foreground">
-              {t("status.widget.resets")}
-            </Span>
           </Div>
           {status.trustedCreditsLeft > 0 && (
             <P className="m-0 text-sm text-muted-foreground">

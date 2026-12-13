@@ -8,7 +8,7 @@ import {
   API_KEY_DEFAULT_MAX_CONCURRENT_STREAMS,
   API_UNLOCK_DEFAULT_CARD_WAIT_DAYS,
   API_UNLOCK_DEFAULT_ID_CHECK_ENABLED,
-  API_UNLOCK_DEFAULT_LOCKED_DAILY_CREDITS,
+  API_UNLOCK_DEFAULT_WINDOW_CREDITS,
 } from "./constants";
 
 export const {
@@ -62,16 +62,13 @@ export const {
     commented: true,
     fieldType: "boolean",
     comment:
-      "Let card buyers upload an ID document (ID check, appeal attachment) to unlock the /v1 API early. Keep false until the privacy policy covers ID checks; the waiting period and the daily cap apply either way.",
+      "Let card buyers upload an ID document (ID check, appeal attachment) to unlock the /v1 API early. The waiting-period allowance applies until approval.",
   },
-  API_LOCKED_DAILY_CREDITS: {
-    schema: z.coerce
-      .number()
-      .min(0)
-      .default(API_UNLOCK_DEFAULT_LOCKED_DAILY_CREDITS),
-    example: String(API_UNLOCK_DEFAULT_LOCKED_DAILY_CREDITS),
+  API_UNLOCK_WINDOW_CREDITS: {
+    schema: z.coerce.number().min(0).default(API_UNLOCK_DEFAULT_WINDOW_CREDITS),
+    example: String(API_UNLOCK_DEFAULT_WINDOW_CREDITS),
     commented: true,
     comment:
-      "Credits a not-yet-unlocked card account may spend through /v1 per UTC day. The chat app is never limited by this.",
+      "Total credits a not-yet-unlocked card account may spend through /v1 across the waiting period. The allowance does not reset daily. The chat app is never limited by this.",
   },
 });

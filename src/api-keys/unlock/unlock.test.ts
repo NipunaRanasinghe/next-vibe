@@ -1,7 +1,7 @@
 /**
  * API unlock rules (card fraud, 2026-12-04): pure decisions for every case,
  * then the real chain on the real DB: payment records -> status -> /v1 gate
- * (402 api_unlock_required at the daily cap) -> ID check upload -> admin
+ * (402 api_unlock_required at the total cap) -> ID check upload -> admin
  * decision. Inference runs through a fake runner; review mails go to the
  * test mail sink; mailbox deletion is stubbed.
  */
@@ -28,6 +28,9 @@ import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-te
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { creditTransactions, creditWallets } from "@/credits/db";
+import { CreditTransactionType } from "@/credits/enum";
+import { CreditUsageChannel } from "@/credits/usage-channel";
 import { MAIL_SINK_DIR } from "@/messenger/providers/email/mail-sink";
 import { paymentRefunds, paymentTransactions } from "@/payment/db";
 import {
@@ -50,6 +53,7 @@ import type { InferenceRunner } from "../../v1/shared/inference";
 import { listUserChatModels } from "../../v1/shared/models";
 import { mockV1Providers } from "../../v1/test-providers";
 import { ApiKeyAuth } from "../auth";
+import { userApiKeys } from "../db";
 import apiKeysEndpoints from "../definition";
 import { resetRateLimit } from "../keys";
 import keyReviewEndpoints from "../review/definition";
@@ -88,8 +92,8 @@ import {
 const DAY = 86_400_000;
 const NOW = new Date("2026-12-04T12:00:00Z");
 const CONFIG = {
-  cardWaitDays: 7,
-  lockedDailyCredits: 800,
+  cardWaitDays: 14,
+  windowCredits: 800,
   idCheckEnabled: true,
 };
 
@@ -104,13 +108,13 @@ function facts(overrides: Partial<ApiUnlockFacts>): ApiUnlockFacts {
     hasRejectedVerification: false,
     trustedCredits: 0,
     apiSpentTotal: 0,
-    apiSpentToday: 0,
+    apiSpentInWindow: 0,
     ...overrides,
   };
 }
 
 describe("unlock rules", () => {
-  it("elevated payment risk has no automatic unlock, daily or trusted allowance", () => {
+  it("elevated payment risk has no automatic unlock or credit allowance", () => {
     const oldPayment = new Date(NOW.getTime() - 30 * DAY);
     const risk = facts({
       hasElevatedPaymentRisk: true,
@@ -122,8 +126,8 @@ describe("unlock rules", () => {
       source: ApiUnlockSource.LOCKED,
       hold: ApiUnlockHold.PAYMENT_RISK,
       unlocksAt: null,
-      remainingToday: 0,
-      dailyCapLeft: 0,
+      allowanceRemaining: 0,
+      windowCreditsLeft: 0,
       trustedCreditsLeft: 0,
     };
     expect(decideApiUnlock(risk, CONFIG, NOW)).toEqual(hold);
@@ -143,21 +147,27 @@ describe("unlock rules", () => {
     ).toEqual({ unlocked: true, source: ApiUnlockSource.VERIFIED });
   });
 
-  it("card, new account: locked until the waiting period ends, daily cap left", () => {
+  it("charges one allowance throughout the full window and unlocks at its exact end", () => {
     const first = new Date(NOW.getTime() - 2 * DAY);
-    const decision = decideApiUnlock(
-      facts({ firstCardPaymentAt: first, apiSpentToday: 50 }),
-      CONFIG,
-      NOW,
-    );
+    const spent = facts({ firstCardPaymentAt: first, apiSpentInWindow: 50 });
+    const ends = first.getTime() + CONFIG.cardWaitDays * DAY;
+    const decision = decideApiUnlock(spent, CONFIG, NOW);
     expect(decision.unlocked).toBe(false);
     if (decision.unlocked) {
       return;
     }
-    expect(decision.unlocksAt?.getTime()).toBe(first.getTime() + 7 * DAY);
+    expect(decision.unlocksAt?.getTime()).toBe(ends);
     expect(decision.hold).toBeNull();
-    expect(decision.dailyCapLeft).toBe(750);
-    expect(decision.remainingToday).toBe(750);
+    expect(decision.windowCreditsLeft).toBe(750);
+    expect(decision.allowanceRemaining).toBe(750);
+    expect(decideApiUnlock(spent, CONFIG, new Date(ends - 1))).toMatchObject({
+      unlocked: false,
+      allowanceRemaining: 750,
+    });
+    expect(decideApiUnlock(spent, CONFIG, new Date(ends))).toEqual({
+      unlocked: true,
+      source: ApiUnlockSource.WAITING_PERIOD,
+    });
   });
 
   it("card, old account (grandfathered): unlocked by the waiting period", () => {
@@ -182,16 +192,16 @@ describe("unlock rules", () => {
         firstCardPaymentAt: NOW,
         trustedCredits: 1000,
         apiSpentTotal: 300,
-        apiSpentToday: 800,
+        apiSpentInWindow: 800,
       }),
       CONFIG,
       NOW,
     );
     expect(decision.unlocked).toBe(false);
     if (!decision.unlocked) {
-      expect(decision.dailyCapLeft).toBe(0);
+      expect(decision.windowCreditsLeft).toBe(0);
       expect(decision.trustedCreditsLeft).toBe(700);
-      expect(decision.remainingToday).toBe(700);
+      expect(decision.allowanceRemaining).toBe(700);
     }
   });
 
@@ -265,7 +275,7 @@ describe("unlock rules", () => {
     if (!decision.unlocked) {
       expect(decision.unlocksAt).toBeNull();
       expect(decision.hold).toBe(ApiUnlockHold.AWAITING_CARD_PAYMENT);
-      expect(decision.dailyCapLeft).toBe(800);
+      expect(decision.windowCreditsLeft).toBe(800);
     }
   });
 
@@ -282,7 +292,9 @@ describe("unlock rules", () => {
     );
     expect(decision.unlocked).toBe(false);
     if (!decision.unlocked) {
-      expect(decision.unlocksAt?.getTime()).toBe(again.getTime() + 7 * DAY);
+      expect(decision.unlocksAt?.getTime()).toBe(
+        again.getTime() + CONFIG.cardWaitDays * DAY,
+      );
       expect(decision.hold).toBeNull();
     }
     expect(
@@ -290,7 +302,9 @@ describe("unlock rules", () => {
         facts({
           firstCardPaymentAt: new Date(NOW.getTime() - 30 * DAY),
           lastRefundOrDisputeAt: new Date(NOW.getTime() - 20 * DAY),
-          firstCardPaymentAfterRefundAt: new Date(NOW.getTime() - 8 * DAY),
+          firstCardPaymentAfterRefundAt: new Date(
+            NOW.getTime() - (CONFIG.cardWaitDays + 1) * DAY,
+          ),
         }),
         CONFIG,
         NOW,
@@ -630,7 +644,11 @@ describe("unlock chain on the real DB", () => {
     cardOld = await createE2ECreditUser("api-unlock-card-old", 500);
     crypto = await createE2ECreditUser("api-unlock-crypto", 500);
     rejected = await createE2ECreditUser("api-unlock-rejected", 500);
-    await addPayment(cardNew.user, PaymentProvider.WHOP, new Date());
+    await addPayment(
+      cardNew.user,
+      PaymentProvider.WHOP,
+      new Date(Date.now() - 3 * DAY),
+    );
     await addPayment(
       cardOld.user,
       PaymentProvider.WHOP,
@@ -663,7 +681,7 @@ describe("unlock chain on the real DB", () => {
     const fresh = await getApiUnlockStatus(cardNew.user);
     expect(fresh.unlocked).toBe(false);
     expect(fresh.source).toBe(ApiUnlockSource.LOCKED);
-    expect(fresh.dailyCap).toBe(apiUnlockConfig().lockedDailyCredits);
+    expect(fresh.windowCreditLimit).toBe(apiUnlockConfig().windowCredits);
     expect(fresh.unlocksAt).not.toBeNull();
     expect((await getApiUnlockStatus(cardOld.user)).source).toBe(
       ApiUnlockSource.WAITING_PERIOD,
@@ -857,7 +875,7 @@ describe("unlock chain on the real DB", () => {
         unlocked: false,
         hold: ApiUnlockHold.PAYMENT_RISK,
         unlocksAt: null,
-        dailyCap: 0,
+        windowCreditLimit: 0,
         trustedCreditsLeft: 0,
       });
       const ineligible = await evaluate();
@@ -1031,15 +1049,35 @@ describe("unlock chain on the real DB", () => {
     }
   }, 60_000);
 
-  it("a locked account answers 402 api_unlock_required at the daily cap, works below it", async () => {
+  it("enforces one account allowance across UTC days and revoked keys", async () => {
     expect(modelId).not.toBe("");
-    const { id, key } = await createKey(cardNew.user);
-    expect((await complete(key, modelId)).status).toBe(200);
-    await recordKeySpend(id, apiUnlockConfig().lockedDailyCredits, logger);
-    const blocked = await complete(key, modelId);
+    expect(apiUnlockConfig()).toMatchObject({
+      windowCredits: 800,
+      cardWaitDays: 14,
+    });
+    const yesterday = new Date(Date.now() - DAY);
+    const cap = apiUnlockConfig().windowCredits;
+    const old = await createKey(cardNew.user);
+    const current = await createKey(cardNew.user);
+    await db
+      .update(userApiKeys)
+      .set({ createdAt: yesterday })
+      .where(eq(userApiKeys.id, old.id));
+    await recordKeySpend(old.id, cap / 2, logger, yesterday);
+    await db
+      .update(userApiKeys)
+      .set({ revokedAt: new Date() })
+      .where(eq(userApiKeys.id, old.id));
+    expect((await getApiUnlockStatus(cardNew.user)).windowCreditsUsed).toBe(
+      cap / 2,
+    );
+    expect((await complete(current.key, modelId)).status).toBe(200);
+    await recordKeySpend(current.id, cap / 2, logger);
+    const blocked = await complete(current.key, modelId);
     expect(blocked.status).toBe(402);
     const body = errorBody.parse(await blocked.json());
     expect(body.error.code).toBe("api_unlock_required");
+    expect(body.error.message).toContain(String(cap));
     expect(body.error.message).toContain(
       `http://localhost/${defaultLocale}/user/api-keys`,
     );
@@ -1094,7 +1132,7 @@ describe("unlock chain on the real DB", () => {
 
     const status = await getApiUnlockStatus(cardNew.user);
     expect(status.source).toBe(ApiUnlockSource.VERIFIED);
-    // The daily cap is spent, but a verified account is not limited.
+    // Approval lifts the exhausted waiting-period allowance.
     const keys = await sendTestRequest({
       endpoint: apiKeysEndpoints.POST,
       data: { name: "after approval", acceptProviderPolicies: true },
@@ -1361,6 +1399,13 @@ describe("unlock chain on the real DB", () => {
     expect((await getApiUnlockStatus(refund.user)).source).toBe(
       ApiUnlockSource.WAITING_PERIOD,
     );
+    const oldKey = await createKey(refund.user);
+    const earlier = new Date(Date.now() - 3 * DAY);
+    await db
+      .update(userApiKeys)
+      .set({ createdAt: earlier })
+      .where(eq(userApiKeys.id, oldKey.id));
+    await recordKeySpend(oldKey.id, 500, logger, earlier);
     await db.insert(paymentRefunds).values({
       userId: refund.user.id,
       transactionId: oldPayment,
@@ -1383,10 +1428,45 @@ describe("unlock chain on the real DB", () => {
       PaymentProvider.WHOP,
       new Date(Date.now() - DAY),
     );
+    const [wallet] = await db
+      .select({ id: creditWallets.id })
+      .from(creditWallets)
+      .where(eq(creditWallets.userId, refund.user.id));
+    const attribution = {
+      channel: CreditUsageChannel.API,
+      apiKeyId: oldKey.id,
+    };
+    await db.insert(creditTransactions).values([
+      {
+        walletId: wallet.id,
+        amount: -500,
+        balanceAfter: 500,
+        type: CreditTransactionType.USAGE,
+        metadata: { ...attribution, cost: 500 },
+        createdAt: earlier,
+      },
+      {
+        walletId: wallet.id,
+        amount: -80,
+        balanceAfter: 420,
+        type: CreditTransactionType.USAGE,
+        metadata: { ...attribution, cost: 80 },
+        createdAt: new Date(),
+      },
+      {
+        walletId: wallet.id,
+        amount: -20,
+        balanceAfter: 400,
+        type: CreditTransactionType.USAGE,
+        metadata: { channel: CreditUsageChannel.WEB, cost: 20 },
+        createdAt: new Date(),
+      },
+    ]);
     const fresh = await getApiUnlockStatus(refund.user);
     expect(fresh.unlocked).toBe(false);
     expect(fresh.hold).toBeNull();
     expect(fresh.unlocksAt).not.toBeNull();
+    expect(fresh.windowCreditsUsed).toBe(80);
     const expected = Date.now() - DAY + apiUnlockConfig().cardWaitDays * DAY;
     expect(
       Math.abs(
@@ -1396,7 +1476,11 @@ describe("unlock chain on the real DB", () => {
 
     await db
       .update(paymentTransactions)
-      .set({ createdAt: new Date(Date.now() - 8 * DAY) })
+      .set({
+        createdAt: new Date(
+          Date.now() - (apiUnlockConfig().cardWaitDays + 1) * DAY,
+        ),
+      })
       .where(eq(paymentTransactions.id, newPayment));
     expect((await getApiUnlockStatus(refund.user)).source).toBe(
       ApiUnlockSource.WAITING_PERIOD,

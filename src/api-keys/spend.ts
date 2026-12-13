@@ -39,13 +39,6 @@ export function spendDayOf(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** First instant of the next UTC day: when a daily cap resets. */
-export function spendDayResetsAt(now: Date = new Date()): Date {
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
-  );
-}
-
 /** First instant of the next UTC month: when a monthly cap resets. */
 export function spendPeriodResetsAt(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));

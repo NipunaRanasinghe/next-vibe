@@ -46,14 +46,14 @@ export const API_KEY_SPEND_LIMIT_MAX = 10_000_000;
  * fraud: stolen cards burn credits through the API before the bank flags the
  * charge). Configurable via API_UNLOCK_CARD_WAIT_DAYS.
  */
-export const API_UNLOCK_DEFAULT_CARD_WAIT_DAYS = 7;
+export const API_UNLOCK_DEFAULT_CARD_WAIT_DAYS = 14;
 
 /**
- * Credits a locked account may spend through /v1 per UTC day: enough for a
+ * Credits a locked account may spend through /v1 across the waiting period: enough for a
  * developer to test, too little to be worth a stolen card. Configurable via
- * API_LOCKED_DAILY_CREDITS.
+ * API_UNLOCK_WINDOW_CREDITS.
  */
-export const API_UNLOCK_DEFAULT_LOCKED_DAILY_CREDITS = 800;
+export const API_UNLOCK_DEFAULT_WINDOW_CREDITS = 800;
 
 /**
  * ID checks (and document uploads on appeals) stay off until the privacy

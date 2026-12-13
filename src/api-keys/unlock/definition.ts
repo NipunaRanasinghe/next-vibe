@@ -26,6 +26,10 @@ import {
 import { apiClient } from "next-vibe/unified-ui/hooks/store";
 import { z } from "zod";
 
+import {
+  API_UNLOCK_DEFAULT_CARD_WAIT_DAYS,
+  API_UNLOCK_DEFAULT_WINDOW_CREDITS,
+} from "../constants";
 import { API_KEY_ROLES } from "../definition";
 import {
   API_UNLOCK_ALIAS,
@@ -133,11 +137,11 @@ const { GET } = createEndpoint({
           unlocked: false,
           source: ApiUnlockSource.LOCKED,
           unlocksAt: "2026-12-11T10:00:00.000Z",
-          unlocksInHours: 166,
+          unlocksInHours: API_UNLOCK_DEFAULT_CARD_WAIT_DAYS * 24 - 2,
           hold: null,
-          waitDays: 7,
-          dailyCap: 800,
-          spentToday: 35.5,
+          waitDays: API_UNLOCK_DEFAULT_CARD_WAIT_DAYS,
+          windowCreditLimit: API_UNLOCK_DEFAULT_WINDOW_CREDITS,
+          windowCreditsUsed: 35.5,
           trustedCreditsLeft: 0,
           idCheckEnabled: false,
           appealAllowed: false,

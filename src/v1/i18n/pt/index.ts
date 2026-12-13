@@ -43,13 +43,13 @@ export const translations: typeof enTranslations = {
     tooManyStreams:
       "Esta chave tem muitas transmissões simultâneas abertas (limite de {{limit}}). Feche uma transmissão ativa ou tente de novo em {{seconds}} s.",
     apiUnlockRequired:
-      "Créditos pagos com cartão liberam o uso ilimitado da API {{days}} dias depois do primeiro pagamento com cartão (em {{unlocksAt}} UTC), ou na hora com uma verificação de documento. Até lá, a API cobra no máximo {{cap}} créditos por dia, e os de hoje já acabaram (zeram em {{resetsAt}} UTC). O chat no app não tem limite. Libere agora em {{url}}.",
+      "Esta solicitação ultrapassa a cota total de {{cap}} créditos de API durante a espera. A espera termina {{days}} dias após o pagamento com cartão, em {{unlocksAt}} UTC. Para ter acesso total antes, verifique sua identidade em {{url}}.",
     apiUnlockRequiredNoId:
-      "Créditos pagos com cartão liberam o uso ilimitado da API {{days}} dias depois do primeiro pagamento com cartão (em {{unlocksAt}} UTC). Até lá, a API cobra até {{cap}} créditos por dia, e os de hoje acabaram (renovam {{resetsAt}} UTC). O chat no app não tem limite. Detalhes em {{url}}.",
+      "Esta solicitação ultrapassa a cota total de {{cap}} créditos de API durante a espera. O acesso total fica disponível {{days}} dias após o pagamento com cartão, em {{unlocksAt}} UTC. Veja os detalhes em {{url}}.",
     apiUnlockRejected:
-      "O uso da API nesta conta está limitado a {{cap}} créditos por dia porque a verificação de documento foi recusada. Os de hoje acabaram (renovam {{resetsAt}} UTC). O chat no app não tem limite. Peça uma revisão em {{url}}.",
+      "Esta solicitação ultrapassa a cota total de {{cap}} créditos de API. Você pode pedir uma nova análise da verificação de identidade recusada em {{url}}.",
     apiUnlockAfterRefund:
-      "Um pagamento com cartão desta conta foi reembolsado ou contestado, então a API cobra até {{cap}} créditos por dia até {{days}} dias depois do próximo pagamento com cartão. Os de hoje acabaram (renovam {{resetsAt}} UTC). O chat no app não tem limite. Detalhes em {{url}}.",
+      "Esta solicitação ultrapassa a cota total de {{cap}} créditos de API. Após um reembolso ou uma contestação, o acesso total fica disponível {{days}} dias depois do próximo pagamento com cartão. Veja os detalhes em {{url}}.",
     keySpendLimitReached:
       "Esta chave atingiu o limite mensal de {{limit}} créditos (consumo: {{spent}}). Ela volta a funcionar em {{resetsAt}}. Você também pode aumentar o limite em {{url}}.",
     upstreamRateLimited:

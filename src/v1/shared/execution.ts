@@ -361,9 +361,9 @@ export async function prepareV1Call(
       ? remainingKeyBudget(keyResolution.key)
       : null;
   // A card-funded account that is not unlocked yet may bill at most what is
-  // left of today's /v1 allowance (src/api-keys/unlock).
+  // left of its /v1 waiting-period allowance (src/api-keys/unlock).
   const unlock = await apiUnlockForRequest(input.request, payer);
-  const lockBudget = unlock.unlocked ? null : unlock.remainingToday;
+  const lockBudget = unlock.unlocked ? null : unlock.allowanceRemaining;
   const lockBound =
     lockBudget !== null &&
     lockBudget < preflightResult.balance &&
@@ -373,7 +373,7 @@ export async function prepareV1Call(
   // The balance only gates the request (it must pay the input plus a minimal
   // answer); it never caps the output (Max 2026-12-11). A reply that costs more
   // than the balance is billed in full and takes the wallet to 0. Only an
-  // explicit spend limit (the key's monthly cap, the not-yet-unlocked daily
+  // explicit spend limit (the key's monthly cap, the waiting-period
   // allowance) bounds the output to what is left of it.
   const outputCap = computeOutputCap({
     model,

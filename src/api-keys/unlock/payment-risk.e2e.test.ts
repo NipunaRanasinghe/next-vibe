@@ -10,15 +10,83 @@ import { paymentTransactions } from "@/payment/db";
 import { PaymentProvider, PaymentStatus } from "@/payment/enum";
 import { paymentRiskAssessments } from "@/payment/risk/db";
 import { PaymentRiskAction, PaymentRiskLevel } from "@/payment/risk/enum";
+import { formatCreditAmount } from "@/products/credit-money";
 
 import { API_KEYS_PAGE_PATH } from "../constants";
+import { userApiKeys } from "../db";
 import { apiUnlockVerifications } from "./db";
-import { ApiVerificationRejectReason, ApiVerificationStatus, IdDocumentType } from "./enum";
+import {
+  ApiVerificationRejectReason,
+  ApiVerificationStatus,
+  IdDocumentType,
+} from "./enum";
 import { scopedTranslation } from "./i18n";
-import { getApiUnlockStatus } from "./status";
+import { apiUnlockConfig, getApiUnlockStatus } from "./status";
 
 describe("Payment risk in API Keys on Atlas", () => {
   const e2e = useE2E("api-keys/payment-risk");
+
+  e2e.it(
+    "shows the cumulative card allowance in English and Polish",
+    async ({ baseUrl, cleanup, gotoReady, loginAs, page }) => {
+      const buyer = await createE2ECreditUser("api-card-window-browser", 0);
+      cleanup(buyer.remove);
+      cleanup(async () => {
+        await db
+          .delete(paymentTransactions)
+          .where(eq(paymentTransactions.userId, buyer.user.id));
+      });
+      const day = 86_400_000;
+      const config = apiUnlockConfig();
+      const windowSpend = config.windowCredits / 4;
+      await db.insert(paymentTransactions).values({
+        userId: buyer.user.id,
+        provider: PaymentProvider.WHOP,
+        status: PaymentStatus.SUCCEEDED,
+        amount: "20.00",
+        currency: "USD",
+        createdAt: new Date(Date.now() - 3 * day),
+      });
+      await db.insert(userApiKeys).values({
+        userId: buyer.user.id,
+        name: "Fixture key",
+        keyPrefix: "fixture",
+        hashedKey: crypto.randomUUID(),
+        createdAt: new Date(Date.now() - 2 * day),
+        spentTotal: windowSpend,
+      });
+      await loginAs(buyer.user);
+      await page.context().addCookies([
+        {
+          name: LEAD_ID_COOKIE_NAME,
+          value: buyer.user.leadId,
+          url: baseUrl,
+          httpOnly: true,
+        },
+      ]);
+      for (const locale of ["en-US", "pl-PL"] as const) {
+        const { t } = scopedTranslation.scopedT(locale);
+        const cap = formatCreditAmount(config.windowCredits, locale);
+        const progress = page.getByRole("progressbar", {
+          name: t("status.widget.usedInWindow", {
+            spent: formatCreditAmount(windowSpend, locale),
+            cap,
+          }),
+        });
+        await gotoReady(
+          `/${API_KEYS_PAGE_PATH}`,
+          () => progress.waitFor(),
+          locale,
+        );
+        expect(await progress.getAttribute("aria-valuenow")).toBe("25");
+        expect(
+          await page
+            .getByText(t("status.widget.meanwhile", { cap }), { exact: true })
+            .isVisible(),
+        ).toBe(true);
+      }
+    },
+  );
 
   e2e.it(
     "shows the hold and opens the existing identity review actions",
@@ -109,7 +177,9 @@ describe("Payment risk in API Keys on Atlas", () => {
       expect((await getApiUnlockStatus(buyer.user)).verification?.status).toBe(
         ApiVerificationStatus.PENDING,
       );
-      const pendingText = t("status.widget.pending", { date: "…" }).split("…")[0]?.trim();
+      const pendingText = t("status.widget.pending", { date: "…" })
+        .split("…")[0]
+        ?.trim();
       await gotoReady(
         path,
         () => status.getByText(pendingText ?? "", { exact: false }).waitFor(),

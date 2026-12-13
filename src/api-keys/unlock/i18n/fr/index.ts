@@ -106,9 +106,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Votre usage de l’API est limité pour l’instant",
       why: "Des cartes volées servent à vider des crédits d’IA via l’API, et chaque rétrofacturation nous coûte des frais en plus. C’est pourquoi les crédits payés par carte débloquent l’API complète {{days}} jours après votre premier paiement par carte, ou immédiatement une fois votre identité vérifiée.",
       meanwhile:
-        "Vos crédits fonctionnent normalement dans le chat. L’API peut facturer jusqu’à {{cap}} crédits par jour, de quoi tester votre intégration.",
-      usedToday: "Crédits API utilisés aujourd’hui : {{spent}} sur {{cap}}",
-      resets: "Le quota quotidien repart de zéro à minuit UTC.",
+        "Pendant l’attente, vous pouvez utiliser jusqu’à {{cap}} crédits au total sur l’API. Vos crédits restent utilisables dans le chat.",
+      usedInWindow: "{{spent}} crédits API utilisés sur {{cap}}",
       trusted:
         "En plus, {{credits}} crédits issus de paiements crypto ou de cadeaux, que l’API peut utiliser sans limite.",
       unlocksAt: "Déblocage automatique le {{date}} (encore {{remaining}}).",
@@ -401,25 +400,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Votre accès API est débloqué",
       greeting: "Bonjour {{name}},",
-      body: "Nous avons vérifié votre pièce d’identité. Votre accès API est débloqué : plus de limite quotidienne, vos crédits fonctionnent pleinement sur l’API.",
+      body: "Nous avons vérifié votre pièce d’identité. Vous pouvez maintenant utiliser tous vos crédits sur l’API.",
     },
     rejected: {
       subject: "Votre vérification d’identité n’a pas abouti",
       greeting: "Bonjour {{name}},",
       body: "Nous n’avons pas pu valider votre vérification d’identité : {{reason}}.",
-      next: "Sur votre page des clés API, vous pouvez nous demander de réexaminer cette décision. Vos crédits fonctionnent toujours dans le chat, et l’API garde son quota quotidien.",
+      next: "Sur votre page des clés API, vous pouvez nous demander de réexaminer cette décision. Vos crédits fonctionnent toujours dans le chat.",
     },
     appealApproved: {
       subject: "Votre accès API est débloqué",
       greeting: "Bonjour {{name}},",
-      body: "Nous avons examiné votre demande. Votre accès API est débloqué : plus de limite quotidienne, vos crédits fonctionnent pleinement sur l’API.",
+      body: "Nous avons examiné votre demande. Vous pouvez maintenant utiliser tous vos crédits sur l’API.",
     },
     appealRejected: {
       subject: "Votre demande de réexamen n’a pas abouti",
       greeting: "Bonjour {{name}},",
       body: "Nous avons examiné votre demande et ne pouvons pas débloquer votre accès API.",
       reason: "Motif : {{reason}}.",
-      next: "Vous pourrez envoyer une nouvelle demande à partir du {{date}} sur votre page des clés API. Vos crédits fonctionnent toujours dans le chat, et l’API garde son quota quotidien.",
+      next: "Vous pourrez envoyer une nouvelle demande à partir du {{date}} sur votre page des clés API. Vos crédits fonctionnent toujours dans le chat.",
     },
     deleted:
       "Nous avons supprimé la photo de votre document après cette décision.",

@@ -103,9 +103,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Pemakaian API Anda dibatasi untuk sementara",
       why: "Kartu curian dipakai untuk menguras kredit AI lewat API, dan setiap chargeback masih menambah biaya bagi kami. Karena itu, kredit yang dibayar dengan kartu baru bisa dipakai penuh di API {{days}} hari setelah pembayaran kartu pertama Anda, atau langsung setelah identitas Anda kami verifikasi.",
       meanwhile:
-        "Di chat, kredit Anda tetap bisa dipakai seperti biasa. API bisa memakai hingga {{cap}} kredit per hari, cukup untuk menguji integrasi Anda.",
-      usedToday: "Kredit API terpakai hari ini: {{spent}} dari {{cap}}",
-      resets: "Jatah harian diatur ulang setiap tengah malam UTC.",
+        "Selama masa tunggu, Anda bisa memakai total hingga {{cap}} kredit lewat API. Kredit tetap bisa dipakai seperti biasa di chat.",
+      usedInWindow: "{{spent}} dari {{cap}} kredit API terpakai",
       trusted:
         "Ditambah {{credits}} kredit dari pembayaran kripto atau hadiah yang bisa dipakai penuh di API.",
       unlocksAt: "Terbuka otomatis dalam {{remaining}}, pada {{date}}.",
@@ -391,25 +390,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Akses API Anda sudah terbuka",
       greeting: "Halo {{name}},",
-      body: "kami sudah memverifikasi identitas Anda. Akses API Anda kini terbuka: tanpa batas harian, dan kredit Anda bisa dipakai penuh di API.",
+      body: "Kami sudah memeriksa identitas Anda. Sekarang Anda bisa memakai semua kredit lewat API.",
     },
     rejected: {
       subject: "Verifikasi identitas Anda belum lolos",
       greeting: "Halo {{name}},",
       body: "kami belum bisa menyetujui verifikasi identitas Anda: {{reason}}.",
-      next: "Di halaman kunci API, kamu bisa minta kami meninjau ulang keputusan ini. Kreditmu tetap jalan di chat, dan API tetap punya jatah harian.",
+      next: "Anda bisa meminta peninjauan keputusan ini dari halaman kunci API. Kredit tetap bisa dipakai di chat.",
     },
     appealApproved: {
       subject: "Akses API-mu sudah terbuka",
       greeting: "Halo {{name}},",
-      body: "kami sudah meninjau permintaanmu. Akses API-mu terbuka: tidak ada batas harian lagi, kreditmu berlaku penuh di API.",
+      body: "Kami sudah meninjau permintaan Anda. Sekarang Anda bisa memakai semua kredit lewat API.",
     },
     appealRejected: {
       subject: "Permintaan peninjauanmu tidak disetujui",
       greeting: "Halo {{name}},",
       body: "kami sudah meninjau permintaanmu dan tidak bisa membuka akses API-mu.",
       reason: "Alasan: {{reason}}.",
-      next: "Kamu bisa mengirim permintaan lagi mulai {{date}} di halaman kunci API. Kreditmu tetap jalan di chat, dan API tetap punya jatah harian.",
+      next: "Anda bisa mengajukan permintaan baru dari halaman kunci API mulai {{date}}. Kredit tetap bisa dipakai di chat.",
     },
     deleted: "Foto dokumen Anda sudah kami hapus setelah keputusan ini.",
     link: "Kunci API Anda: {{url}}",

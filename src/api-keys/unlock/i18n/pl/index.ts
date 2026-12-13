@@ -106,9 +106,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Na razie z API korzystasz w ograniczonym zakresie",
       why: "Kradzionymi kartami opróżnia się kredyty AI przez API, a każde obciążenie zwrotne kosztuje nas dodatkowo opłatę. Dlatego kredyty opłacone kartą odblokowują pełne API {{days}} dni po twojej pierwszej płatności kartą albo od razu, gdy sprawdzimy twój dokument tożsamości.",
       meanwhile:
-        "W czacie twoje kredyty działają jak zwykle. API może pobrać do {{cap}} kredytów dziennie. To wystarczy, żeby przetestować integrację.",
-      usedToday: "Kredyty API wykorzystane dziś: {{spent}} z {{cap}}",
-      resets: "Dzienny limit odnawia się o północy UTC.",
+        "W czasie oczekiwania możesz wydać przez API łącznie do {{cap}} kredytów. W czacie dalej korzystasz z kredytów jak zwykle.",
+      usedInWindow: "Wykorzystano {{spent}} z {{cap}} kredytów API",
       trusted:
         "Do tego {{credits}} kredytów z płatności kryptowalutami lub prezentów, które API może wykorzystać w całości.",
       unlocksAt: "Odblokuje się automatycznie {{date}} ({{remaining}}).",
@@ -394,25 +393,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Twój dostęp do API jest odblokowany",
       greeting: "Cześć {{name}},",
-      body: "Sprawdziliśmy twój dokument. Dostęp do API jest odblokowany: bez dziennego limitu, twoje kredyty działają w API w pełni.",
+      body: "Sprawdziliśmy twój dokument. Możesz teraz korzystać ze wszystkich kredytów przez API.",
     },
     rejected: {
       subject: "Twoja weryfikacja nie przeszła",
       greeting: "Cześć {{name}},",
       body: "Nie mogliśmy zatwierdzić twojej weryfikacji: {{reason}}.",
-      next: "Na stronie z kluczami API możesz poprosić o ponowne sprawdzenie tej decyzji. Twoje kredyty dalej działają w czacie, a API zachowuje dzienny limit.",
+      next: "Na stronie z kluczami API możesz poprosić o ponowne sprawdzenie tej decyzji. Twoje kredyty dalej działają w czacie.",
     },
     appealApproved: {
       subject: "Twój dostęp do API jest odblokowany",
       greeting: "Cześć {{name}},",
-      body: "Sprawdziliśmy twoją prośbę. Dostęp do API jest odblokowany: bez dziennego limitu, twoje kredyty działają w API w pełni.",
+      body: "Sprawdziliśmy twoją prośbę. Możesz teraz korzystać ze wszystkich kredytów przez API.",
     },
     appealRejected: {
       subject: "Twoja prośba o ponowne sprawdzenie nie przeszła",
       greeting: "Cześć {{name}},",
       body: "Sprawdziliśmy twoją prośbę i nie możemy odblokować dostępu do API.",
       reason: "Powód: {{reason}}.",
-      next: "Kolejną prośbę możesz wysłać od {{date}} na stronie z kluczami API. Twoje kredyty dalej działają w czacie, a API zachowuje dzienny limit.",
+      next: "Kolejną prośbę możesz wysłać od {{date}} na stronie z kluczami API. Twoje kredyty dalej działają w czacie.",
     },
     deleted: "Po tej decyzji usunęliśmy zdjęcie twojego dokumentu.",
     link: "Twoje klucze API: {{url}}",

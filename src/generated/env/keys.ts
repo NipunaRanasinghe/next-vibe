@@ -76,7 +76,7 @@ export const ENV_KEYS = [
     module: "apiKeys",
     comment:
       "Days after the first card purchase (or the first card purchase after a refund or dispute) until card-funded credits unlock the full /v1 API (an approved ID check unlocks it earlier). 0 = no wait.",
-    example: "7",
+    example: "14",
     sensitive: false,
     fieldType: "text",
     onboardingRequired: false,
@@ -85,17 +85,17 @@ export const ENV_KEYS = [
     key: "API_UNLOCK_ID_CHECK_ENABLED",
     module: "apiKeys",
     comment:
-      "Let card buyers upload an ID document (ID check, appeal attachment) to unlock the /v1 API early. Keep false until the privacy policy covers ID checks; the waiting period and the daily cap apply either way.",
+      "Let card buyers upload an ID document (ID check, appeal attachment) to unlock the /v1 API early. The waiting-period allowance applies until approval.",
     example: "false",
     sensitive: false,
     fieldType: "boolean",
     onboardingRequired: false,
   },
   {
-    key: "API_LOCKED_DAILY_CREDITS",
+    key: "API_UNLOCK_WINDOW_CREDITS",
     module: "apiKeys",
     comment:
-      "Credits a not-yet-unlocked card account may spend through /v1 per UTC day. The chat app is never limited by this.",
+      "Total credits a not-yet-unlocked card account may spend through /v1 across the waiting period. The allowance does not reset daily. The chat app is never limited by this.",
     example: "800",
     sensitive: false,
     fieldType: "text",

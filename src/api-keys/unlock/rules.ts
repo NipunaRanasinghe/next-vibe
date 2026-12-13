@@ -13,8 +13,8 @@
  *    locked;
  *  - an approved ID check or appeal: unlocked at any time;
  *  - elevated card payment risk: /v1 requires approval before any use;
- *  - otherwise LOCKED: the chat app keeps working, /v1 runs under a daily
- *    credit cap plus whatever crypto-paid or granted credits the account
+ *  - otherwise LOCKED: the chat app keeps working, /v1 runs on a single
+ *    credit allowance plus whatever crypto-paid or granted credits the account
  *    holds ("trusted" credits are usable on the API in full).
  * The waiting period cannot override elevated risk or a rejected ID check.
  * A user with a rejection may appeal (one open appeal at a time, a
@@ -53,13 +53,13 @@ export interface ApiUnlockFacts {
   trustedCredits: number;
   /** Credits billed through all of the account's keys, lifetime. */
   apiSpentTotal: number;
-  /** Credits billed through all of the account's keys today (UTC). */
-  apiSpentToday: number;
+  /** Credits billed through all of the account's keys in the active card window. */
+  apiSpentInWindow: number;
 }
 
 export interface ApiUnlockConfig {
   cardWaitDays: number;
-  lockedDailyCredits: number;
+  windowCredits: number;
   /** Document uploads (ID check, appeal attachment) are accepted. */
   idCheckEnabled: boolean;
 }
@@ -82,9 +82,9 @@ export type ApiUnlockDecision =
       unlocksAt: Date | null;
       /** Why no waiting period runs; null = it runs (unlocksAt is set). */
       hold: typeof ApiUnlockHoldValue | null;
-      /** Credits /v1 may still bill today: daily cap left + trusted left. */
-      remainingToday: number;
-      dailyCapLeft: number;
+      /** Credits /v1 may still bill from the window and trusted balances. */
+      allowanceRemaining: number;
+      windowCreditsLeft: number;
       trustedCreditsLeft: number;
     };
 
@@ -117,8 +117,8 @@ export function decideApiUnlock(
       source: ApiUnlockSource.LOCKED,
       hold: ApiUnlockHold.PAYMENT_RISK,
       unlocksAt: null,
-      remainingToday: 0,
-      dailyCapLeft: 0,
+      allowanceRemaining: 0,
+      windowCreditsLeft: 0,
       trustedCreditsLeft: 0,
     };
   }
@@ -138,11 +138,11 @@ export function decideApiUnlock(
   if (endsAt !== null && endsAt.getTime() <= now.getTime()) {
     return { unlocked: true, source: ApiUnlockSource.WAITING_PERIOD };
   }
-  // Daily spend also draws on trusted credits, so a trusted balance is used
+  // Spend in the window also draws on trusted credits, so a trusted balance is used
   // up a little faster than it would be alone: conservative on purpose.
-  const dailyCapLeft = Math.max(
+  const windowCreditsLeft = Math.max(
     0,
-    config.lockedDailyCredits - facts.apiSpentToday,
+    config.windowCredits - facts.apiSpentInWindow,
   );
   const trustedCreditsLeft = Math.max(
     0,
@@ -153,8 +153,8 @@ export function decideApiUnlock(
     source: ApiUnlockSource.LOCKED,
     unlocksAt: endsAt,
     hold,
-    remainingToday: dailyCapLeft + trustedCreditsLeft,
-    dailyCapLeft,
+    allowanceRemaining: windowCreditsLeft + trustedCreditsLeft,
+    windowCreditsLeft,
     trustedCreditsLeft,
   };
 }

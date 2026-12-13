@@ -32,7 +32,6 @@ import { isPaidUser } from "@/api-keys/paid";
 import { buildPublicOrigin } from "@/api-keys/repository";
 import {
   isKeyBudgetExhausted,
-  spendDayResetsAt,
   spendPeriodResetsAt,
   spentThisPeriod,
 } from "@/api-keys/spend";
@@ -148,11 +147,11 @@ export async function gateApiKeyRequest(
   }
   // Card-funded accounts unlock the full API after the waiting period or an
   // approved ID check (src/api-keys/unlock/rules.ts). Until then /v1 bills
-  // at most the daily cap; the chat app is not affected.
+  // against the account's waiting-period allowance.
   if (
     options.chargeable !== false &&
     !unlock.unlocked &&
-    unlock.remainingToday <= 0
+    unlock.allowanceRemaining <= 0
   ) {
     void reportLockedCapReached(user, unlock, logger);
     return {
@@ -227,7 +226,6 @@ export function apiUnlockRequiredError(
   request: Request | undefined,
   locale: CountryLanguage,
   t: V1T,
-  now: Date = new Date(),
 ): V1Error {
   const url = `${buildPublicOrigin(request)}/${locale}/${API_KEYS_PAGE_PATH}`;
   if (unlock.hold === ApiUnlockHold.PAYMENT_RISK) {
@@ -248,8 +246,7 @@ export function apiUnlockRequiredError(
       timeZone: "UTC",
     }).format(date);
   const params = {
-    cap: formatCreditAmount(config.lockedDailyCredits, locale),
-    resetsAt: formatDate(spendDayResetsAt(now)),
+    cap: formatCreditAmount(config.windowCredits, locale),
     url,
   };
   const message = unlock.unlocksAt

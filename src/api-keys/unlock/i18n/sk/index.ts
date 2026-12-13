@@ -103,9 +103,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Používanie API máš zatiaľ obmedzené",
       why: "Kradnuté karty sa zneužívajú na míňanie kreditov cez API a každá spätná platba nás navyše stojí poplatok. Preto sa kredity zaplatené kartou odomknú pre celé API {{days}} dní po tvojej prvej platbe kartou, alebo hneď, ako overíme tvoj doklad.",
       meanwhile:
-        "V chate ti kredity fungujú ako doteraz. API môže denne minúť najviac {{cap}} kreditov, na otestovanie integrácie to stačí.",
-      usedToday: "Dnes minuté kredity cez API: {{spent}} z {{cap}}",
-      resets: "Denný limit sa obnovuje o polnoci UTC.",
+        "Počas čakania môžeš cez API minúť spolu najviac {{cap}} kreditov. V chate ich môžeš používať ako doteraz.",
+      usedInWindow: "Cez API minutých {{spent}} z {{cap}} kreditov",
       trusted:
         "K tomu máš {{credits}} kreditov z kryptoplatieb alebo darčekov, ktoré API môže využiť naplno.",
       unlocksAt: "Samo sa odomkne o {{remaining}}, {{date}}.",
@@ -389,25 +388,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Prístup k API máš odomknutý",
       greeting: "Ahoj {{name}},",
-      body: "overili sme tvoj doklad. Prístup k API je odomknutý: žiadny denný limit, kredity môžeš cez API využiť naplno.",
+      body: "overili sme tvoj doklad. Cez API môžeš teraz využiť všetky svoje kredity.",
     },
     rejected: {
       subject: "Overenie dokladu neprešlo",
       greeting: "Ahoj {{name}},",
       body: "tvoje overenie dokladu sme nemohli schváliť: {{reason}}.",
-      next: "Na stránke s API kľúčmi nás môžeš požiadať o preskúmanie tohto rozhodnutia. Kredity ti v chate fungujú ďalej a API si drží denný limit.",
+      next: "Na stránke s API kľúčmi nás môžeš požiadať o preskúmanie tohto rozhodnutia. Kredity ti v chate fungujú ďalej.",
     },
     appealApproved: {
       subject: "Tvoj prístup k API je odomknutý",
       greeting: "Ahoj {{name}},",
-      body: "preskúmali sme tvoju žiadosť. Prístup k API je odomknutý: žiadny denný limit, kredity môžeš cez API využiť naplno.",
+      body: "preskúmali sme tvoju žiadosť. Cez API môžeš teraz využiť všetky svoje kredity.",
     },
     appealRejected: {
       subject: "Tvoja žiadosť o preskúmanie neprešla",
       greeting: "Ahoj {{name}},",
       body: "preskúmali sme tvoju žiadosť a prístup k API odomknúť nemôžeme.",
       reason: "Dôvod: {{reason}}.",
-      next: "Ďalšiu žiadosť môžeš poslať od {{date}} na stránke s API kľúčmi. Kredity ti v chate fungujú ďalej a API si drží denný limit.",
+      next: "Ďalšiu žiadosť môžeš poslať od {{date}} na stránke s API kľúčmi. Kredity ti v chate fungujú ďalej.",
     },
     deleted: "Fotku tvojho dokladu sme po rozhodnutí zmazali.",
     link: "Tvoje kľúče API: {{url}}",

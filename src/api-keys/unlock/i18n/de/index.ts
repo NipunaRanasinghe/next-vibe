@@ -108,9 +108,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Deine API-Nutzung ist vorerst begrenzt",
       why: "Mit gestohlenen Karten werden über die API KI-Credits leergeräumt, und jede Rückbuchung kostet uns obendrein eine Gebühr. Deshalb schalten per Karte bezahlte Credits die volle API erst {{days}} Tage nach deiner ersten Kartenzahlung frei, oder sofort, sobald wir deinen Ausweis geprüft haben.",
       meanwhile:
-        "Im Chat funktionieren deine Credits ganz normal. Über die API gehen bis zu {{cap}} Credits am Tag, genug, um deine Integration zu testen.",
-      usedToday: "Heute über die API verbraucht: {{spent}} von {{cap}} Credits",
-      resets: "Das Tageskontingent wird um Mitternacht UTC zurückgesetzt.",
+        "Bis zur Freigabe kannst du insgesamt {{cap}} Credits über die API nutzen. Im Chat gelten deine Credits wie gewohnt.",
+      usedInWindow: "{{spent}} von {{cap}} API-Credits verbraucht",
       trusted:
         "Dazu kommen {{credits}} Credits aus Krypto-Zahlungen oder Geschenken, die die API voll nutzen kann.",
       unlocksAt:
@@ -400,25 +399,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Dein API-Zugang ist freigeschaltet",
       greeting: "Hallo {{name}},",
-      body: "wir haben deinen Ausweis geprüft. Dein API-Zugang ist freigeschaltet: kein Tageslimit mehr, deine Credits gelten jetzt voll für die API.",
+      body: "wir haben deinen Ausweis geprüft. Du kannst deine Credits jetzt vollständig über die API nutzen.",
     },
     rejected: {
       subject: "Deine Ausweisprüfung hat nicht geklappt",
       greeting: "Hallo {{name}},",
       body: "wir konnten deine Ausweisprüfung nicht freigeben: {{reason}}.",
-      next: "Auf deiner Seite mit den API-Schlüsseln kannst du eine Überprüfung dieser Entscheidung beantragen. Im Chat funktionieren deine Credits weiter, und die API behält ihr Tageskontingent.",
+      next: "Auf deiner Seite mit den API-Schlüsseln kannst du eine Überprüfung dieser Entscheidung beantragen. Im Chat funktionieren deine Credits weiter.",
     },
     appealApproved: {
       subject: "Dein API-Zugang ist freigeschaltet",
       greeting: "Hallo {{name}},",
-      body: "wir haben deinen Antrag geprüft. Dein API-Zugang ist freigeschaltet: kein Tageslimit mehr, deine Credits gelten jetzt voll für die API.",
+      body: "wir haben deinen Antrag geprüft. Du kannst deine Credits jetzt vollständig über die API nutzen.",
     },
     appealRejected: {
       subject: "Dein Überprüfungsantrag wurde abgelehnt",
       greeting: "Hallo {{name}},",
       body: "wir haben deinen Antrag geprüft und können deinen API-Zugang nicht freischalten.",
       reason: "Grund: {{reason}}.",
-      next: "Ab dem {{date}} kannst du auf deiner Seite mit den API-Schlüsseln einen neuen Antrag senden. Im Chat funktionieren deine Credits weiter, und die API behält ihr Tageskontingent.",
+      next: "Ab dem {{date}} kannst du auf deiner Seite mit den API-Schlüsseln einen neuen Antrag senden. Im Chat funktionieren deine Credits weiter.",
     },
     deleted:
       "Das Foto deines Dokuments haben wir nach dieser Entscheidung gelöscht.",

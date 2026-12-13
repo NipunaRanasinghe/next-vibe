@@ -101,9 +101,8 @@ export const translations = {
       lockedTitle: "Your API use is limited for now",
       why: "Stolen cards get used to drain AI credits through the API, and every chargeback costs us a fee on top. So credits paid by card unlock the full API {{days}} days after your first card payment, or right away once we have checked your ID.",
       meanwhile:
-        "Your credits work in the chat as usual. The API can bill up to {{cap}} credits a day, enough to test your integration.",
-      usedToday: "API credits used today: {{spent}} of {{cap}}",
-      resets: "The daily allowance resets at midnight UTC.",
+        "You can spend up to {{cap}} credits on the API in total while you wait. Your credits still work in chat.",
+      usedInWindow: "{{spent}} of {{cap}} API credits used",
       trusted:
         "Plus {{credits}} credits from crypto payments or gifts that the API can use in full.",
       unlocksAt: "Unlocks on its own in {{remaining}}, on {{date}}.",
@@ -387,25 +386,25 @@ export const translations = {
     approved: {
       subject: "Your API access is unlocked",
       greeting: "Hi {{name}},",
-      body: "we checked your ID. Your API access is unlocked: no daily limit anymore, your credits work on the API in full.",
+      body: "we checked your ID. You can now use all your credits through the API.",
     },
     rejected: {
       subject: "Your ID check did not go through",
       greeting: "Hi {{name}},",
       body: "we could not approve your ID check: {{reason}}.",
-      next: "You can ask us to review this decision on your API keys page. Your credits keep working in the chat, and the API keeps its daily allowance.",
+      next: "You can ask us to review this decision on your API keys page. Your credits keep working in the chat.",
     },
     appealApproved: {
       subject: "Your API access is unlocked",
       greeting: "Hi {{name}},",
-      body: "we reviewed your request. Your API access is unlocked: no daily limit anymore, your credits work on the API in full.",
+      body: "we reviewed your request. You can now use all your credits through the API.",
     },
     appealRejected: {
       subject: "Your review request did not go through",
       greeting: "Hi {{name}},",
       body: "we reviewed your request and could not unlock your API access.",
       reason: "Reason: {{reason}}.",
-      next: "You can send another request from {{date}} on your API keys page. Your credits keep working in the chat, and the API keeps its daily allowance.",
+      next: "You can send another request from {{date}} on your API keys page. Your credits keep working in the chat.",
     },
     deleted: "We deleted your document photo after this decision.",
     link: "Your API keys: {{url}}",

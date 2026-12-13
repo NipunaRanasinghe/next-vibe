@@ -105,9 +105,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Seu uso da API está limitado por enquanto",
       why: "Cartões roubados são usados para torrar créditos de IA pela API, e cada chargeback ainda nos custa uma taxa. Por isso, créditos pagos com cartão liberam a API completa {{days}} dias depois do seu primeiro pagamento com cartão, ou na hora, assim que verificarmos seu documento.",
       meanwhile:
-        "No chat, seus créditos funcionam normalmente. A API pode gastar até {{cap}} créditos por dia, o suficiente para testar sua integração.",
-      usedToday: "Créditos usados na API hoje: {{spent}} de {{cap}}",
-      resets: "O limite diário zera à meia-noite UTC.",
+        "Durante a espera, você pode usar até {{cap}} créditos no total pela API. No chat, seus créditos continuam funcionando normalmente.",
+      usedInWindow: "{{spent}} de {{cap}} créditos de API usados",
       trusted:
         "Mais {{credits}} créditos de pagamentos em cripto ou presentes, que a API pode usar sem limite.",
       unlocksAt: "Liberação automática em {{remaining}}, no dia {{date}}.",
@@ -394,25 +393,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Seu acesso à API foi liberado",
       greeting: "Olá, {{name}},",
-      body: "verificamos seu documento. Seu acesso à API está liberado: sem limite diário, seus créditos valem por completo na API.",
+      body: "verificamos seu documento. Agora você pode usar todos os seus créditos pela API.",
     },
     rejected: {
       subject: "Sua verificação de documento não foi aprovada",
       greeting: "Olá, {{name}},",
       body: "não conseguimos aprovar sua verificação de documento: {{reason}}.",
-      next: "Na sua página de chaves de API você pode pedir que a gente revise essa decisão. Seus créditos continuam funcionando no chat, e a API mantém o limite diário.",
+      next: "Na sua página de chaves de API você pode pedir que a gente revise essa decisão. Seus créditos continuam funcionando no chat.",
     },
     appealApproved: {
       subject: "Seu acesso à API está liberado",
       greeting: "Olá, {{name}},",
-      body: "analisamos seu pedido. Seu acesso à API está liberado: sem limite diário, seus créditos valem por completo na API.",
+      body: "analisamos seu pedido. Agora você pode usar todos os seus créditos pela API.",
     },
     appealRejected: {
       subject: "Seu pedido de revisão não foi aprovado",
       greeting: "Olá, {{name}},",
       body: "analisamos seu pedido e não podemos liberar seu acesso à API.",
       reason: "Motivo: {{reason}}.",
-      next: "Você pode enviar outro pedido a partir de {{date}} na sua página de chaves de API. Seus créditos continuam funcionando no chat, e a API mantém o limite diário.",
+      next: "Você pode enviar outro pedido a partir de {{date}} na sua página de chaves de API. Seus créditos continuam funcionando no chat.",
     },
     deleted: "Apagamos a foto do seu documento depois desta decisão.",
     link: "Suas chaves de API: {{url}}",

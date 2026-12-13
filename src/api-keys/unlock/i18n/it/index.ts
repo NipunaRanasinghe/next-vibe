@@ -106,9 +106,8 @@ export const translations: typeof enTranslations = {
       lockedTitle: "Per ora il tuo uso dell’API è limitato",
       why: "Con le carte rubate si prosciugano crediti AI tramite l’API, e ogni storno ci costa pure una commissione. Per questo i crediti pagati con carta sbloccano l’API completa {{days}} giorni dopo il tuo primo pagamento con carta, oppure subito, appena abbiamo verificato la tua identità.",
       meanwhile:
-        "Nella chat i tuoi crediti funzionano come sempre. L’API può addebitare fino a {{cap}} crediti al giorno, abbastanza per testare la tua integrazione.",
-      usedToday: "Crediti API usati oggi: {{spent}} su {{cap}}",
-      resets: "La quota giornaliera si azzera a mezzanotte UTC.",
+        "Durante l’attesa puoi usare fino a {{cap}} crediti in totale tramite l’API. In chat puoi continuare a usare i tuoi crediti come sempre.",
+      usedInWindow: "{{spent}} crediti API usati su {{cap}}",
       trusted:
         "In più {{credits}} crediti da pagamenti in cripto o regali, che l’API può usare per intero.",
       unlocksAt: "Si sblocca da solo il {{date}} (mancano {{remaining}}).",
@@ -396,25 +395,25 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Il tuo accesso API è sbloccato",
       greeting: "Ciao {{name}},",
-      body: "abbiamo verificato il tuo documento. Il tuo accesso API è sbloccato: niente più limite giornaliero, i tuoi crediti valgono per intero sull’API.",
+      body: "Abbiamo verificato la tua identità. Ora puoi usare tutti i tuoi crediti tramite l’API.",
     },
     rejected: {
       subject: "La tua verifica dell’identità non è andata a buon fine",
       greeting: "Ciao {{name}},",
       body: "non abbiamo potuto approvare la tua verifica dell’identità: {{reason}}.",
-      next: "Nella pagina delle tue chiavi API puoi chiederci di rivedere questa decisione. I tuoi crediti continuano a funzionare nella chat e l’API mantiene la sua quota giornaliera.",
+      next: "Puoi chiedere un riesame dalla pagina delle chiavi API. In chat puoi continuare a usare i tuoi crediti.",
     },
     appealApproved: {
       subject: "Il tuo accesso API è sbloccato",
       greeting: "Ciao {{name}},",
-      body: "abbiamo esaminato la tua richiesta. Il tuo accesso API è sbloccato: niente più limite giornaliero, i tuoi crediti valgono per intero sull’API.",
+      body: "Abbiamo esaminato la tua richiesta. Ora puoi usare tutti i tuoi crediti tramite l’API.",
     },
     appealRejected: {
       subject: "La tua richiesta di revisione non è andata a buon fine",
       greeting: "Ciao {{name}},",
       body: "abbiamo esaminato la tua richiesta e non possiamo sbloccare il tuo accesso API.",
       reason: "Motivo: {{reason}}.",
-      next: "Puoi inviare una nuova richiesta dal {{date}} nella pagina delle tue chiavi API. I tuoi crediti continuano a funzionare nella chat e l’API mantiene la sua quota giornaliera.",
+      next: "Puoi inviare una nuova richiesta dalla pagina delle chiavi API a partire dal {{date}}. In chat puoi continuare a usare i tuoi crediti.",
     },
     deleted:
       "Dopo questa decisione abbiamo cancellato la foto del tuo documento.",

@@ -42,13 +42,13 @@ export const translations: typeof enTranslations = {
     tooManyStreams:
       "Demasiados streams simultáneos abiertos para esta clave (límite {{limit}}). Cierra un stream activo o reintenta en {{seconds}} s.",
     apiUnlockRequired:
-      "Los créditos pagados con tarjeta desbloquean el uso ilimitado de la API {{days}} días después del primer pago con tarjeta (el {{unlocksAt}} UTC), o al instante con una verificación de identidad. Hasta entonces la API cobra como máximo {{cap}} créditos al día, y los de hoy ya están gastados (se renuevan: {{resetsAt}} UTC). El chat de la app no tiene límite. Desbloquéalo ya en {{url}}.",
+      "Esta solicitud supera el cupo total de {{cap}} créditos de API durante la espera. La espera termina {{days}} días después de tu pago con tarjeta, el {{unlocksAt}} UTC. Puedes obtener acceso completo antes si verificas tu identidad en {{url}}.",
     apiUnlockRequiredNoId:
-      "Los créditos pagados con tarjeta desbloquean el uso ilimitado de la API {{days}} días después del primer pago con tarjeta (el {{unlocksAt}} UTC). Hasta entonces la API cobra hasta {{cap}} créditos al día, y los de hoy ya se gastaron (se reinician {{resetsAt}} UTC). El chat de la app no tiene límite. Detalles en {{url}}.",
+      "Esta solicitud supera el cupo total de {{cap}} créditos de API durante la espera. Tendrás acceso completo {{days}} días después de tu pago con tarjeta, el {{unlocksAt}} UTC. Más información en {{url}}.",
     apiUnlockRejected:
-      "El uso de la API en esta cuenta está limitado a {{cap}} créditos al día porque su verificación de identidad fue rechazada. Los de hoy ya se gastaron (se reinician {{resetsAt}} UTC). El chat de la app no tiene límite. Pide una revisión en {{url}}.",
+      "Esta solicitud supera el cupo total de {{cap}} créditos de API. Puedes pedir que revisemos tu verificación de identidad rechazada en {{url}}.",
     apiUnlockAfterRefund:
-      "Un pago con tarjeta de esta cuenta se reembolsó o se disputó, así que la API cobra hasta {{cap}} créditos al día hasta {{days}} días después del próximo pago con tarjeta. Los de hoy ya se gastaron (se reinician {{resetsAt}} UTC). El chat de la app no tiene límite. Detalles en {{url}}.",
+      "Esta solicitud supera el cupo total de {{cap}} créditos de API. Hubo un reembolso o una disputa. Tendrás acceso completo {{days}} días después de tu próximo pago con tarjeta. Más información en {{url}}.",
     keySpendLimitReached:
       "Esta clave alcanzó su límite de gasto mensual de {{limit}} créditos (gastado: {{spent}}). Vuelve a funcionar el {{resetsAt}}, o sube el límite en {{url}}.",
     upstreamRateLimited:

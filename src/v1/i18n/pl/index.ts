@@ -42,13 +42,13 @@ export const translations: typeof enTranslations = {
     tooManyStreams:
       "Zbyt wiele jednoczesnych streamów dla tego klucza (limit {{limit}}). Zamknij aktywny stream lub spróbuj za {{seconds}} s.",
     apiUnlockRequired:
-      "Kredyty opłacone kartą odblokowują nieograniczone korzystanie z API {{days}} dni po pierwszej płatności kartą ({{unlocksAt}} UTC) albo od razu po weryfikacji dokumentu. Do tego czasu API pobiera najwyżej {{cap}} kredytów dziennie, a dzisiejszy limit jest wyczerpany (odnowi się {{resetsAt}} UTC). Czat w aplikacji nie ma ograniczeń. Odblokuj teraz: {{url}}.",
+      "To żądanie przekracza łączny limit {{cap}} kredytów API na czas oczekiwania. Okres oczekiwania kończy się {{days}} dni po płatności kartą, {{unlocksAt}} UTC. Pełny dostęp możesz uzyskać wcześniej, potwierdzając tożsamość na stronie {{url}}.",
     apiUnlockRequiredNoId:
-      "Kredyty opłacone kartą odblokowują nieograniczone użycie API {{days}} dni po pierwszej płatności kartą ({{unlocksAt}} UTC). Do tego czasu API pobiera do {{cap}} kredytów dziennie, a dzisiejsze są już wykorzystane (reset {{resetsAt}} UTC). Czat w aplikacji nie ma limitu. Szczegóły: {{url}}.",
+      "To żądanie przekracza łączny limit {{cap}} kredytów API na czas oczekiwania. Pełny dostęp uzyskasz {{days}} dni po płatności kartą, {{unlocksAt}} UTC. Szczegóły na stronie {{url}}.",
     apiUnlockRejected:
-      "Użycie API na tym koncie jest ograniczone do {{cap}} kredytów dziennie, bo weryfikacja dokumentu została odrzucona. Dzisiejsze są już wykorzystane (reset {{resetsAt}} UTC). Czat w aplikacji nie ma limitu. O ponowne sprawdzenie poprosisz tutaj: {{url}}.",
+      "To żądanie przekracza łączny limit {{cap}} kredytów API. Na stronie {{url}} możesz poprosić o ponowne rozpatrzenie odrzuconej weryfikacji tożsamości.",
     apiUnlockAfterRefund:
-      "Płatność kartą na tym koncie została zwrócona albo zakwestionowana, więc API pobiera do {{cap}} kredytów dziennie aż do {{days}} dni po następnej płatności kartą. Dzisiejsze są już wykorzystane (reset {{resetsAt}} UTC). Czat w aplikacji nie ma limitu. Szczegóły: {{url}}.",
+      "To żądanie przekracza łączny limit {{cap}} kredytów API. Po zwrocie lub sporze płatniczym pełny dostęp uzyskasz {{days}} dni po kolejnej płatności kartą. Szczegóły na stronie {{url}}.",
     keySpendLimitReached:
       "Ten klucz osiągnął miesięczny limit wydatków {{limit}} kredytów (wydano {{spent}}). Zadziała znowu {{resetsAt}}. Możesz też podnieść limit tutaj: {{url}}.",
     upstreamRateLimited:

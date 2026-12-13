@@ -32,6 +32,8 @@ import {
   API_KEY_SPEND_LIMIT_MAX,
   API_KEY_SPEND_LIMIT_MIN,
   API_KEYS_ALIAS,
+  API_UNLOCK_DEFAULT_CARD_WAIT_DAYS,
+  API_UNLOCK_DEFAULT_WINDOW_CREDITS,
 } from "./constants";
 import { scopedTranslation } from "./i18n";
 import { ApiUnlockSource } from "./unlock/enum";
@@ -176,9 +178,9 @@ const { GET } = createEndpoint({
           unlocksAt: null,
           unlocksInHours: null,
           hold: null,
-          waitDays: 7,
-          dailyCap: 800,
-          spentToday: 0,
+          waitDays: API_UNLOCK_DEFAULT_CARD_WAIT_DAYS,
+          windowCreditLimit: API_UNLOCK_DEFAULT_WINDOW_CREDITS,
+          windowCreditsUsed: 0,
           trustedCreditsLeft: 0,
           idCheckEnabled: false,
           appealAllowed: false,

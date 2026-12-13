@@ -38,10 +38,10 @@ export const apiUnlockStatusSchema = z.object({
   hold: z.enum(ApiUnlockHoldDB).nullable(),
   /** Days a first card purchase waits before the API unlocks. */
   waitDays: z.number(),
-  /** Credits a locked account may bill through /v1 per UTC day. Zero on a payment risk hold. */
-  dailyCap: z.number(),
-  /** Credits billed through /v1 today (UTC). */
-  spentToday: z.number(),
+  /** Total /v1 allowance for the card window. Zero on a payment risk hold. */
+  windowCreditLimit: z.number(),
+  /** Credits already billed through /v1 in the card window. */
+  windowCreditsUsed: z.number(),
   /** Crypto-paid or granted credits still usable on /v1 while locked. */
   trustedCreditsLeft: z.number(),
   /** Document uploads (ID check, appeal attachment) are switched on. */

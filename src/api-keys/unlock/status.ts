@@ -2,7 +2,7 @@
  * Server side of the API unlock rules (./rules.ts): reads the facts from our
  * payment, credit, key and verification records, caches unlocked accounts
  * briefly, memoizes the decision per /v1 request (gate + output bound share
- * one lookup) and alerts when a locked account hits its daily cap.
+ * one lookup) and alerts when a locked account reaches its allowance.
  */
 
 import "server-only";
@@ -58,6 +58,7 @@ import {
   decideAppeal,
   isSelfieCodeLive,
   selfieCodeExpiresAt,
+  waitingPeriodStart,
 } from "./rules";
 import type { ApiUnlockStatus } from "./schema";
 
@@ -81,7 +82,7 @@ const alertedToday = new Set<string>();
 export function apiUnlockConfig(): ApiUnlockConfig {
   return {
     cardWaitDays: apiKeysEnv.API_UNLOCK_CARD_WAIT_DAYS,
-    lockedDailyCredits: apiKeysEnv.API_LOCKED_DAILY_CREDITS,
+    windowCredits: apiKeysEnv.API_UNLOCK_WINDOW_CREDITS,
     idCheckEnabled: apiKeysEnv.API_UNLOCK_ID_CHECK_ENABLED,
   };
 }
@@ -139,7 +140,7 @@ async function loadApiUnlockFacts(
       verification?.status === ApiVerificationStatus.REJECTED,
     trustedCredits: 0,
     apiSpentTotal: 0,
-    apiSpentToday: 0,
+    apiSpentInWindow: 0,
   };
   if (
     elevated ||
@@ -212,7 +213,8 @@ async function loadApiUnlockFacts(
   facts.firstCardPaymentAfterRefundAt = firstCardPaymentAfterRefundAt;
   // Spend and trusted credits only change the outcome of a locked account.
   const preview = decideApiUnlock(facts, apiUnlockConfig(), now);
-  if (preview.unlocked) {
+  const windowStart = waitingPeriodStart(facts) ?? firstAt;
+  if (preview.unlocked || !windowStart) {
     return facts;
   }
 
@@ -247,27 +249,46 @@ async function loadApiUnlockFacts(
   return {
     ...facts,
     trustedCredits: Number(trusted?.credits ?? 0),
-    ...(await loadApiSpend(userId, now)),
+    ...(await loadApiSpend(userId, windowStart)),
   };
 }
 
 async function loadApiSpend(
   userId: string,
-  now: Date,
-): Promise<Pick<ApiUnlockFacts, "apiSpentTotal" | "apiSpentToday">> {
-  const today = spendDayOf(now);
+  windowStart: Date,
+): Promise<Pick<ApiUnlockFacts, "apiSpentTotal" | "apiSpentInWindow">> {
+  // Key counters cover older usage formats and debits on shared wallets. For
+  // keys that predate the window, only attributed debits in the window count.
+  // The legacy daily counter also covers spend on a complete day in the window.
+  const attributedSpend = db
+    .select({
+      amount: sql<number>`coalesce(sum(-${creditTransactions.amount}), 0)`,
+    })
+    .from(creditTransactions)
+    .where(
+      and(
+        eq(creditTransactions.type, CreditTransactionType.USAGE),
+        sql`${creditTransactions.amount} < 0`,
+        sql`${creditTransactions.createdAt} >= ${windowStart.toISOString()}::timestamp`,
+        sql`${creditTransactions.metadata}->>'apiKeyId' = ${userApiKeys.id}::text`,
+      ),
+    );
   const [spend] = await db
     .select({
       total: sql<string | null>`sum(${userApiKeys.spentTotal})`,
-      today: sql<
-        string | null
-      >`sum(CASE WHEN ${userApiKeys.spendDay} = ${today} THEN ${userApiKeys.spendInDay} ELSE 0 END)`,
+      inWindow: sql<string | null>`sum(case
+        when ${userApiKeys.createdAt} >= ${windowStart.toISOString()}::timestamp
+          then ${userApiKeys.spentTotal}
+        else greatest((${attributedSpend}), case
+          when ${userApiKeys.spendDay} > ${spendDayOf(windowStart)} then ${userApiKeys.spendInDay}
+          else 0 end)
+        end)`,
     })
     .from(userApiKeys)
     .where(eq(userApiKeys.userId, userId));
   return {
     apiSpentTotal: Number(spend?.total ?? 0),
-    apiSpentToday: Number(spend?.today ?? 0),
+    apiSpentInWindow: Number(spend?.inWindow ?? 0),
   };
 }
 
@@ -481,10 +502,8 @@ export async function getApiUnlockStatus(
           ),
     hold: decision.unlocked ? null : decision.hold,
     waitDays: config.cardWaitDays,
-    dailyCap: paymentRiskHold ? 0 : config.lockedDailyCredits,
-    spentToday: paymentRiskHold
-      ? (await loadApiSpend(user.id, now)).apiSpentToday
-      : facts.apiSpentToday,
+    windowCreditLimit: paymentRiskHold ? 0 : config.windowCredits,
+    windowCreditsUsed: facts.apiSpentInWindow,
     trustedCreditsLeft: decision.unlocked ? 0 : decision.trustedCreditsLeft,
     idCheckEnabled: config.idCheckEnabled,
     appealAllowed: appeal.allowed,
@@ -536,21 +555,21 @@ export async function reportLockedCapReached(
   const config = apiUnlockConfig();
   const details = {
     userId: user.id,
-    dailyCap: config.lockedDailyCredits,
+    windowCreditLimit: config.windowCredits,
     unlocksAt: decision.unlocksAt?.toISOString() ?? null,
     hold: decision.hold,
     trustedCreditsLeft: decision.trustedCreditsLeft,
-    dailyCapLeft: decision.dailyCapLeft,
-    remainingToday: decision.remainingToday,
+    windowCreditsLeft: decision.windowCreditsLeft,
+    allowanceRemaining: decision.allowanceRemaining,
   };
-  const allowanceExhausted = decision.remainingToday <= 0;
+  const allowanceExhausted = decision.allowanceRemaining <= 0;
   const lines = [
     allowanceExhausted
-      ? "A card-funded account that is still locked used up its /v1 allowance for today."
-      : "This /v1 request needed more credits than the locked account could use today.",
-    `Allowance remaining: ${Math.round(decision.remainingToday * 100) / 100} credits`,
+      ? "A card-funded account used up its /v1 waiting-period allowance."
+      : "This /v1 request needed more credits than the locked account had left.",
+    `Allowance remaining: ${Math.round(decision.allowanceRemaining * 100) / 100} credits`,
     `User: ${user.id}`,
-    `Daily cap: ${config.lockedDailyCredits} credits`,
+    `Waiting-period allowance: ${config.windowCredits} credits`,
     `Unlocks on its own: ${details.unlocksAt ?? (decision.hold === ApiUnlockHold.REJECTED_CHECK ? "no (rejected ID check; only an approved appeal unlocks it)" : "not yet (refund or dispute; the next card payment starts a new waiting period)")}`,
     "Check the account's payments and usage. Pending ID checks and appeals: vibe --hermes --thea api-unlock-review",
   ];
@@ -596,7 +615,10 @@ export async function reportLockedCapReached(
     }
     if (acceptedRecipients === API_UNLOCK_ALERT_RECIPIENTS.length) {
       if (allowanceExhausted) {
-        logger.info("Locked API account reached its daily /v1 cap", details);
+        logger.info(
+          "Locked API account reached its /v1 waiting-period allowance",
+          details,
+        );
       } else {
         logger.info(
           OperationalOutcome.API_LOCKED_ALLOWANCE_INSUFFICIENT,
