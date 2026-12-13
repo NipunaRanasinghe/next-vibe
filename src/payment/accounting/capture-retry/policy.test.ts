@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "bun:test";
 
+import { PaymentProvider } from "../../enum";
 import {
   captureRetryDelayMs,
   isAccountingCaptureEvent,
@@ -18,34 +19,58 @@ const now = new Date("2026-12-10T11:46:00.000Z");
 
 describe("isAccountingCaptureEvent", () => {
   it("retries sales, refunds and disputes of all three providers", () => {
-    expect(isAccountingCaptureEvent("whop", "checkout.session.completed")).toBe(
+    expect(
+      isAccountingCaptureEvent(
+        PaymentProvider.WHOP,
+        "checkout.session.completed",
+      ),
+    ).toBe(true);
+    expect(isAccountingCaptureEvent(PaymentProvider.WHOP, "invoice.paid")).toBe(
       true,
     );
-    expect(isAccountingCaptureEvent("whop", "invoice.paid")).toBe(true);
-    expect(isAccountingCaptureEvent("stripe", "charge.updated")).toBe(true);
-    expect(isAccountingCaptureEvent("stripe", "refund.created")).toBe(true);
     expect(
-      isAccountingCaptureEvent("nowpayments", "invoice.payment_succeeded"),
+      isAccountingCaptureEvent(PaymentProvider.STRIPE, "charge.updated"),
+    ).toBe(true);
+    expect(
+      isAccountingCaptureEvent(PaymentProvider.STRIPE, "refund.created"),
+    ).toBe(true);
+    expect(
+      isAccountingCaptureEvent(
+        PaymentProvider.NOWPAYMENTS,
+        "checkout.session.completed",
+      ),
+    ).toBe(true);
+    expect(
+      isAccountingCaptureEvent(
+        PaymentProvider.NOWPAYMENTS,
+        "invoice.payment_succeeded",
+      ),
     ).toBe(true);
   });
 
   it("skips events that never book money", () => {
     expect(
-      isAccountingCaptureEvent("whop", "customer.subscription.updated"),
-    ).toBe(false);
-    expect(isAccountingCaptureEvent("nowpayments", "charge.updated")).toBe(
-      false,
-    );
-    expect(
-      isAccountingCaptureEvent("stripe", "checkout.session.completed", {
-        payment_status: "unpaid",
-      }),
+      isAccountingCaptureEvent(
+        PaymentProvider.WHOP,
+        "customer.subscription.updated",
+      ),
     ).toBe(false);
     expect(
-      isAccountingCaptureEvent("stripe", "checkout.session.completed", {
-        payment_status: "paid",
-        amount_total: 0,
-      }),
+      isAccountingCaptureEvent(PaymentProvider.NOWPAYMENTS, "charge.updated"),
+    ).toBe(false);
+    expect(
+      isAccountingCaptureEvent(
+        PaymentProvider.STRIPE,
+        "checkout.session.completed",
+        { payment_status: "unpaid" },
+      ),
+    ).toBe(false);
+    expect(
+      isAccountingCaptureEvent(
+        PaymentProvider.STRIPE,
+        "checkout.session.completed",
+        { payment_status: "paid", amount_total: 0 },
+      ),
     ).toBe(false);
   });
 });

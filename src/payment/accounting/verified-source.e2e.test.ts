@@ -2,7 +2,7 @@ import "server-only";
 
 import { mkdir } from "node:fs/promises";
 import { createHmac } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import { UserRole } from "next-vibe/identity/roles/enum";
@@ -36,6 +36,7 @@ import { companies, companyMembers } from "@/companies/db";
 import { CompanyMemberRole, CompanyType } from "@/companies/enum";
 import { creditPacks, creditTransactions, creditWallets } from "@/credits/db";
 import { CreditPackType, CreditTransactionType } from "@/credits/enum";
+import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { supplierEvidenceRecords } from "@/finance/supplier-evidence/db";
 import { catalogProducts } from "@/products/db";
 import { ProductType } from "@/products/enum";
@@ -54,6 +55,7 @@ import {
   PaymentStatus,
 } from "../enum";
 import { paymentEnv } from "../env";
+import { paymentAccountingCaptureRetries } from "./capture-retry/db";
 import {
   paymentAccountingEvidence,
   paymentAccountingOffers,
@@ -91,6 +93,9 @@ describe("E2E: processor accounting source", () => {
       const balanceId = `txn_erp${key}`;
       const accountId = `acct_erp${key}`;
       cleanup(async () => {
+        await db
+          .delete(paymentAccountingCaptureRetries)
+          .where(eq(paymentAccountingCaptureRetries.providerEventId, eventId));
         await db
           .delete(paymentAccountingEvidence)
           .where(eq(paymentAccountingEvidence.externalId, balanceId));
@@ -153,6 +158,7 @@ describe("E2E: processor accounting source", () => {
       const staged = await readStaged();
       expect(staged).toHaveLength(1);
       expect(staged[0]).toMatchObject({
+        provider: PaymentProvider.STRIPE,
         merchantId: `test:${accountId}`,
         sourceKind: "fee",
         currency: "EUR",
@@ -193,6 +199,18 @@ describe("E2E: processor accounting source", () => {
       const balanceId = `txn_fee${key}`;
       let userId: string | undefined;
       cleanup(async () => {
+        const eventIds = [
+          saleEventId,
+          refundEventId,
+          feeEventId,
+          packEventId,
+          ...serviceEventIds,
+        ];
+        await db
+          .delete(paymentAccountingCaptureRetries)
+          .where(
+            inArray(paymentAccountingCaptureRetries.providerEventId, eventIds),
+          );
         const offers = await db
           .select({ id: paymentAccountingOffers.id })
           .from(paymentAccountingOffers)
@@ -237,15 +255,7 @@ describe("E2E: processor accounting source", () => {
           .where(eq(paymentAccountingEvidence.merchantId, merchantId));
         await db
           .delete(paymentWebhooks)
-          .where(
-            inArray(paymentWebhooks.providerEventId, [
-              saleEventId,
-              refundEventId,
-              feeEventId,
-              packEventId,
-              ...serviceEventIds,
-            ]),
-          );
+          .where(inArray(paymentWebhooks.providerEventId, eventIds));
         await db
           .delete(paymentInvoices)
           .where(eq(paymentInvoices.companyId, companyId));
@@ -497,6 +507,8 @@ describe("E2E: processor accounting source", () => {
         grossMinor: 600,
         taxMinor: 0,
       });
+      expect(posted?.invoiceId).toBeTruthy();
+      expect(posted?.receiptEntryId).toBeTruthy();
       if (!posted?.invoiceId || !posted.receiptEntryId) return;
       const [invoice] = await db
         .select()
@@ -1204,7 +1216,7 @@ describe("E2E: processor accounting source", () => {
 
   e2e.it(
     "stages a signed exact native NOWPayments sale without guessed tax or fee",
-    async ({ cleanup, uniqueEmail, baseUrl }) => {
+    async ({ page, loginAs, cleanup, uniqueEmail, baseUrl }) => {
       const secret = paymentEnv.NOWPAYMENTS_IPN_SECRET;
       expect(Boolean(secret && paymentEnv.NOWPAYMENTS_API_KEY)).toBe(true);
       if (!secret || !paymentEnv.NOWPAYMENTS_API_KEY) return;
@@ -1213,26 +1225,48 @@ describe("E2E: processor accounting source", () => {
       const externalId = `payment_erp${key}`;
       const offerId = `offer_erp${key}`;
       const providerEventId = `${externalId}_finished`;
+      const callbackToken = crypto.randomUUID();
+      const totalCredits = 500;
       let userId: string | undefined;
       cleanup(async () => {
+        await db
+          .delete(paymentAccountingCaptureRetries)
+          .where(
+            eq(paymentAccountingCaptureRetries.providerEventId, providerEventId),
+          );
         await db
           .delete(paymentAccountingEvidence)
           .where(eq(paymentAccountingEvidence.externalId, externalId));
         await db
           .delete(paymentWebhooks)
           .where(eq(paymentWebhooks.providerEventId, providerEventId));
+        await db
+          .delete(paymentTransactions)
+          .where(eq(paymentTransactions.providerSessionId, invoiceReference));
+        await db
+          .delete(paymentInvoices)
+          .where(eq(paymentInvoices.providerInvoiceId, invoiceReference));
         if (userId) await deleteTestUser(userId);
       });
       const user = await createTestUser(uniqueEmail("processor-now"));
       expect(user.success).toBe(true);
       if (!user.success) return;
       userId = user.data.user.id;
-      const metadata = { productId: offerId, type: "accounting_fixture" };
+      await loginAs(user.data.user);
+      const metadata = {
+        userId,
+        productId: offerId,
+        type: "credit_pack",
+        quantity: "1",
+        totalAmount: "12.34",
+        totalCredits: String(totalCredits),
+      };
       await db.insert(paymentInvoices).values({
         userId,
         amount: "12.34",
         currency: "EUR",
         providerInvoiceId: invoiceReference,
+        callbackToken,
         metadata,
       });
       await db.insert(paymentTransactions).values({
@@ -1243,6 +1277,50 @@ describe("E2E: processor accounting source", () => {
         provider: PaymentProvider.NOWPAYMENTS,
         metadata,
       });
+      const purchases = () =>
+        db
+          .select({
+            amount: creditTransactions.amount,
+            originalAmount: creditPacks.originalAmount,
+            remaining: creditPacks.remaining,
+            packType: creditPacks.type,
+          })
+          .from(creditTransactions)
+          .innerJoin(
+            creditWallets,
+            eq(creditWallets.id, creditTransactions.walletId),
+          )
+          .innerJoin(creditPacks, eq(creditPacks.id, creditTransactions.packId))
+          .where(
+            and(
+              eq(creditWallets.userId, user.data.user.id),
+              eq(creditTransactions.type, CreditTransactionType.PURCHASE),
+              sql`${creditTransactions.metadata}->>'sessionId' = ${invoiceReference}`,
+            ),
+          );
+      const callback = new URL(
+        `/${defaultLocale}/subscription/overview`,
+        baseUrl,
+      );
+      callback.search = new URLSearchParams({
+        cbtoken: callbackToken,
+        payment: "success",
+        type: "credits",
+      }).toString();
+      const visitCallback = async (): Promise<void> => {
+        const response = await page.goto(callback.href, {
+          waitUntil: "domcontentloaded",
+        });
+        expect(response?.status()).toBe(200);
+      };
+      const { t: creditsT } = creditsScopedTranslation.scopedT(defaultLocale);
+      const permanentBalance = page
+        .getByText(creditsT("get.balance.permanent.title"), { exact: true })
+        .locator("../..");
+      await visitCallback();
+      await permanentBalance.getByText("0", { exact: true }).waitFor();
+      expect(await purchases()).toHaveLength(0);
+
       const payload = {
         invoice_id: invoiceReference,
         payment_id: externalId,
@@ -1275,14 +1353,30 @@ describe("E2E: processor accounting source", () => {
           },
         });
       expect((await deliver()).ok).toBe(true);
+      const credited = [
+        {
+          amount: totalCredits,
+          originalAmount: totalCredits,
+          remaining: totalCredits,
+          packType: CreditPackType.PERMANENT,
+        },
+      ];
+      expect(await purchases()).toEqual(credited);
       expect((await deliver()).ok).toBe(true);
+      await visitCallback();
+      await permanentBalance
+        .getByText(String(totalCredits), { exact: true })
+        .waitFor();
+      expect(await purchases()).toEqual(credited);
       const staged = await db
         .select()
         .from(paymentAccountingEvidence)
         .where(eq(paymentAccountingEvidence.externalId, externalId));
       expect(staged).toHaveLength(1);
       expect(staged[0]).toMatchObject({
+        provider: PaymentProvider.NOWPAYMENTS,
         merchantId: merchantCredentialId(secret),
+        checkoutId: invoiceReference,
         offerId,
         sourceKind: "sale",
         currency: "EUR",
@@ -1294,7 +1388,13 @@ describe("E2E: processor accounting source", () => {
         .select()
         .from(paymentTransactions)
         .where(eq(paymentTransactions.providerSessionId, invoiceReference));
-      expect(payment?.status).toBe(PaymentStatus.SUCCEEDED);
+      expect(payment).toMatchObject({
+        provider: PaymentProvider.NOWPAYMENTS,
+        status: PaymentStatus.SUCCEEDED,
+        providerPaymentIntentId: externalId,
+        amount: "12.34",
+        currency: "EUR",
+      });
     },
   );
 });

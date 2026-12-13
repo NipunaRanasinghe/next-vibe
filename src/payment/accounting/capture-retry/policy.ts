@@ -1,16 +1,14 @@
 /**
  * Which webhook deliveries the accounting capture retries, and when.
- * Client+server safe, no imports with side effects.
+ * Client+server safe.
  */
+
+import { PaymentProvider, type PaymentProviderValue } from "../../enum";
 
 export const captureRetryStages = ["capture", "post"] as const;
 export type CaptureRetryStage = (typeof captureRetryStages)[number];
 
-export const captureRetryStatuses = [
-  "pending",
-  "done",
-  "abandoned",
-] as const;
+export const captureRetryStatuses = ["pending", "done", "abandoned"] as const;
 export type CaptureRetryStatus = (typeof captureRetryStatuses)[number];
 
 /** After this many retries the row is abandoned and logged as an error. */
@@ -29,14 +27,17 @@ export function captureRetryDelayMs(attempts: number): number {
   return Math.min(FIRST_DELAY_MS * 2 ** exponent, MAX_DELAY_MS);
 }
 
-const accountingEventTypes: Record<string, readonly string[]> = {
-  whop: [
+const accountingEventTypes: Record<
+  typeof PaymentProviderValue,
+  readonly string[]
+> = {
+  [PaymentProvider.WHOP]: [
     "checkout.session.completed",
     "invoice.paid",
     "charge.refunded",
     "charge.dispute.closed",
   ],
-  stripe: [
+  [PaymentProvider.STRIPE]: [
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
     "invoice.paid",
@@ -49,7 +50,10 @@ const accountingEventTypes: Record<string, readonly string[]> = {
     "refund.updated",
     "charge.dispute.closed",
   ],
-  nowpayments: ["checkout.session.completed", "invoice.payment_succeeded"],
+  [PaymentProvider.NOWPAYMENTS]: [
+    "checkout.session.completed",
+    "invoice.payment_succeeded",
+  ],
 };
 
 /**
@@ -58,11 +62,11 @@ const accountingEventTypes: Record<string, readonly string[]> = {
  * nothing, so it is never retried.
  */
 export function isAccountingCaptureEvent(
-  provider: string,
+  provider: typeof PaymentProviderValue,
   eventType: string,
   data?: { payment_status?: string; amount_total?: number | null },
 ): boolean {
-  if (!(accountingEventTypes[provider]?.includes(eventType) ?? false)) {
+  if (!accountingEventTypes[provider].includes(eventType)) {
     return false;
   }
   return !(
