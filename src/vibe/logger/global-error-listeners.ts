@@ -2656,6 +2656,7 @@ function opaqueScriptElementLoads(): {
     kind: ScriptElementLoad["kind"];
     origin: string | null;
     applicationAsset: string | null;
+    nonHttpScheme?: string;
     loadAgeMs: number;
     connectedAtReport: boolean | null;
     policy: ScriptElementLoad["policy"];
@@ -2668,6 +2669,7 @@ function opaqueScriptElementLoads(): {
       kind: load.kind,
       origin: load.origin,
       applicationAsset: load.applicationAsset,
+      ...(load.nonHttpScheme && { nonHttpScheme: load.nonHttpScheme }),
       loadAgeMs: Math.round(reportedAt - load.loadedAt),
       connectedAtReport: load.script?.deref()?.isConnected ?? null,
       policy: load.policy,

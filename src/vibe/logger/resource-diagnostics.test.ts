@@ -84,8 +84,30 @@ describe("browser failure attribution", () => {
     });
     expect(
       scriptLocationEvidence("chrome-extension://fixture/injected.js", origin),
-    ).toEqual({ kind: "non-http", origin: null, applicationAsset: null });
+    ).toEqual({
+      kind: "non-http",
+      origin: null,
+      applicationAsset: null,
+      nonHttpScheme: "chrome-extension",
+    });
     expect(scriptLocationEvidence(null, origin)).toBeNull();
+  });
+
+  it("keeps only an allowlisted URL scheme for a non-HTTP script", () => {
+    const origin = "https://unbottled.ai";
+    for (const [source, scheme] of [
+      ["blob:https://unbottled.ai/fixture", "blob"],
+      ["data:text/javascript,fixture", "data"],
+      ["safari-web-extension://fixture/injected.js", "safari-web-extension"],
+      ["custom-fixture://private/script.js", "other"],
+    ]) {
+      expect(scriptLocationEvidence(source, origin)).toEqual({
+        kind: "non-http",
+        origin: null,
+        applicationAsset: null,
+        nonHttpScheme: scheme,
+      });
+    }
   });
 
   it("correlates a route render failure with a nearby script and connection failure", () => {

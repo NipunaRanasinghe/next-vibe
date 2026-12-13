@@ -63,9 +63,10 @@ type ScriptLocationEvidence = {
     | "non-http";
   origin: string | null;
   applicationAsset: string | null;
+  nonHttpScheme?: string;
 };
 
-/** Keep public bundle paths and cross-origin hosts. Omit other paths and URL credentials. */
+/** Keep public bundle paths, cross-origin hosts and allowlisted non-HTTP schemes. */
 export function scriptLocationEvidence(
   src: string | null,
   pageOrigin: string,
@@ -83,7 +84,18 @@ export function scriptLocationEvidence(
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { kind: "non-http", origin: null, applicationAsset: null };
+    const protocol = url.protocol;
+    const nonHttpScheme = /^(?:blob|data|chrome-extension|moz-extension|safari-extension|safari-web-extension):$/.test(
+      protocol,
+    )
+      ? protocol.slice(0, -1)
+      : "other";
+    return {
+      kind: "non-http",
+      origin: null,
+      applicationAsset: null,
+      nonHttpScheme,
+    };
   }
   if (url.origin !== pageOrigin) {
     return { kind: "cross-origin", origin: url.origin, applicationAsset: null };
