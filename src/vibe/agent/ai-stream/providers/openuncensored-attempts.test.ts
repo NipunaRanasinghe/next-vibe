@@ -63,6 +63,34 @@ function catalog(): Response {
 }
 
 describe("OpenUncensored attempt settlement", () => {
+  it.each([true, false])("retains only parseable usage before a stream reset (%s)", async (complete) => {
+    const attempts = new OpenUncensoredAttempts();
+    const payload = complete
+      ? 'data: {"usage":{"prompt_tokens":12,"completion_tokens":3},"ou":{"cost_usd":0.01}}'
+      : 'data: {"usage":{"prompt_tokens":12,"completion_tokens":';
+    const source = new ReadableStream<Uint8Array>({
+      start(controller): void {
+        controller.enqueue(new TextEncoder().encode(payload));
+      },
+      pull(controller): void {
+        controller.error(Object.assign(new TypeError("reset"), { code: "ECONNRESET" }));
+      },
+    });
+    const fetchImpl = attempts.wrap(fakeFetch(() => new Response(source, {
+      headers: { "content-type": "text/event-stream", "x-request-id": "reset-usage-fixture" },
+    })));
+    const response = await fetchImpl("https://example.test/stream", { method: "POST" });
+    await expect(response.text()).rejects.toMatchObject({ code: "ECONNRESET" });
+    expect(attempts.take()).toMatchObject([{
+      requestId: "reset-usage-fixture",
+      endedBy: "body-error",
+      costUsd: complete ? 0.01 : null,
+      usage: complete ? { prompt_tokens: 12, completion_tokens: 3 } : {},
+      usagePayloadCount: complete ? 1 : 0,
+      invalidDataEventCount: complete ? 0 : 1,
+      transportFailure: { nativeErrorCode: "ECONNRESET", signalAborted: false },
+    }]);
+  });
   it.each([undefined, "different-weights"])(
     "prices a JSON completion only when the serving response agrees with the pinned route (upstream: %s)",
     async (upstreamModel) => {

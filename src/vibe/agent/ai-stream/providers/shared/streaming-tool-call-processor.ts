@@ -916,6 +916,25 @@ export async function processStreamingResponseWithToolCalls(
                 accumulatedContent.length > 0 &&
                 forwardedUpTo === accumulatedContent.length &&
                 !hasDetectedToolCalls;
+              const signalIncomplete =
+                !recoveredTextOnly && !upstreamErrorReceived;
+              if (signalIncomplete) {
+                // Preserve genuine usage frames even when the vendor never
+                // sends a finish. The SDK needs an explicit failure for EOF.
+                const errorChunk = JSON.stringify({
+                  error: {
+                    message:
+                      "Upstream connection closed before the completion event",
+                    type: "server_error",
+                    code: "upstream_incomplete_stream",
+                  },
+                });
+                controller.enqueue(encoder.encode(`data: ${errorChunk}\n\n`));
+                if (usage) {
+                  const usageChunk = JSON.stringify({ choices: [], usage });
+                  controller.enqueue(encoder.encode(`data: ${usageChunk}\n\n`));
+                }
+              }
               const closedAt = performance.now();
               const evidence = {
                 providerName,
@@ -940,6 +959,7 @@ export async function processStreamingResponseWithToolCalls(
                   sentFinalChunks: hasSentFinalChunks,
                   finishReason,
                   upstreamErrorReceived,
+                  emittedIncompleteError: signalIncomplete,
                   httpStatus: response.status,
                   providerModelReported: model !== "",
                   requestedModel,

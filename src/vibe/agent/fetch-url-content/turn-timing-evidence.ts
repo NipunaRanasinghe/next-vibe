@@ -5,6 +5,13 @@
  */
 import type { FetchLaneMemory } from "./repository";
 
+export type FetchUrlSupplierReceipt = {
+  mode: "browser" | "request";
+  requestId?: string;
+  edgeId?: string;
+  sessionId?: string;
+};
+
 export interface FetchUrlTurnTiming {
   winningLane?: "browser" | "request" | "direct";
   /** Remembered lane decision that shaped the lane order of this fetch. */
@@ -21,6 +28,8 @@ export interface FetchUrlTurnTiming {
   supplierTransitMs?: number;
   /** Anti-bot vendor the supplier detected in front of the target. */
   supplierAntibotProvider?: string;
+  /** Supplier identifiers for diagnostics only. */
+  supplierReceipt?: FetchUrlSupplierReceipt;
   /** The site answered with this refusal status instead of the page. */
   siteRefusalStatus?: number;
   /** Our server's direct fetch of the site after both scraper lanes failed. */

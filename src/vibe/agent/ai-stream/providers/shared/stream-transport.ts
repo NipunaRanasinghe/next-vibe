@@ -7,6 +7,22 @@ import { wireToolValidationReceipts } from "../../repository/core/tool-validatio
 import type { TurnTiming } from "../../repository/core/turn-timing";
 
 const streamingRequest = z.looseObject({ stream: z.literal(true) });
+type WireOutputKind = "text" | "reasoning" | "tool-input";
+const firstWireOutput = new WeakMap<
+  ReadableStream<Uint8Array>,
+  (kind: WireOutputKind) => void
+>();
+
+export function reportFirstWireOutput(
+  body: ReadableStream<Uint8Array>,
+  kind: WireOutputKind,
+): void {
+  const report = firstWireOutput.get(body);
+  if (report) {
+    firstWireOutput.delete(body);
+    report(kind);
+  }
+}
 
 /**
  * A quiet chat connection can still be healthy. Leave its lifetime to the
@@ -95,6 +111,7 @@ export function waitForProviderStream(
             },
             { highWaterMark: 0 },
           );
+          firstWireOutput.set(body, attempt.wireOutput);
           const observed = new Response(body, received);
           Object.defineProperties(observed, {
             url: { value: received.url },

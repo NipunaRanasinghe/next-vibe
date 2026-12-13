@@ -711,6 +711,18 @@ describe("Uncensored.ai billing and usage accounting", () => {
         prompt: "Long story",
         onError: () => undefined,
       });
+      const failures = [];
+      for await (const part of result.fullStream) {
+        if (part.type === "error") {
+          failures.push(part.error);
+        }
+      }
+      expect(failures).toEqual([
+        expect.objectContaining({
+          message: "Upstream connection closed before the completion event",
+          code: "upstream_incomplete_stream",
+        }),
+      ]);
       expect(await result.text).toBe("Partial reply");
       expect(await result.finishReason).toBe("error");
       expect(error).toHaveBeenCalledWith(
@@ -724,6 +736,7 @@ describe("Uncensored.ai billing and usage accounting", () => {
           streamFailureEvidence: expect.objectContaining({
             malformedEvents: 0,
             upstreamErrorReceived: false,
+            emittedIncompleteError: true,
             httpStatus: 200,
             responseId: "cut-1",
             proxyRequestId: "edge-request-1",
@@ -761,6 +774,53 @@ describe("Uncensored.ai billing and usage accounting", () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it("preserves reported usage when the provider closes before the finish frame", async () => {
+    const error = mock();
+    const provider = createUncensoredAI(
+      { ...createEndpointLogger(false, "en-US"), error },
+      Object.assign(
+        mock(() =>
+          Promise.resolve(
+            sseResponse(
+              [
+                { choices: [{ index: 0, delta: { content: "Partial" } }] },
+                {
+                  choices: [],
+                  usage: { prompt_tokens: 17, completion_tokens: 3, total_tokens: 20 },
+                },
+              ],
+              false,
+            ),
+          ),
+        ),
+        { preconnect: fetch.preconnect },
+      ),
+      flatModel,
+    );
+    const result = streamText({
+      model: provider.chat("uncensored-lm"),
+      prompt: "fixture",
+      onError: () => undefined,
+    });
+
+    expect(await result.text).toBe("Partial");
+    expect(await result.finishReason).toBe("error");
+    expect(await result.usage).toMatchObject({
+      inputTokens: 17,
+      outputTokens: 3,
+      totalTokens: 20,
+    });
+    expect(error).toHaveBeenCalledWith(
+      "[UncensoredAI] Upstream stream ended before the completion event",
+      expect.objectContaining({
+        usageReceived: true,
+        streamFailureEvidence: expect.objectContaining({
+          emittedIncompleteError: true,
+        }),
+      }),
+    );
   });
 
   it("prices token-based routes from reported usage (incl. cache reads) and estimates missing usage on error", async () => {

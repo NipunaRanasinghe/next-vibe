@@ -2897,7 +2897,7 @@ describe("Quiet browser hedge", () => {
           response: "<main>Challenge-protected article</main>",
           detectedAntibotProviders: { primaryProvider: "cloudflare" },
         },
-      });
+      }, { headers: { "x-request-id": "browser-solver-receipt" } });
     };
     const service = FetchUrlContentRepository.getFetchUrlService();
     const fetchUrl = service.fetchUrl.bind(service);
@@ -2942,6 +2942,7 @@ describe("Quiet browser hedge", () => {
         laneMemory: "browser-host",
         supplierMs: 20,
         supplierAntibotProvider: "cloudflare",
+        supplierReceipt: { mode: "browser", requestId: "browser-solver-receipt" },
       });
       expect(lanes?.otherLane).toBeUndefined();
       expect(lanes?.supplierTransitMs).toBeGreaterThanOrEqual(0);

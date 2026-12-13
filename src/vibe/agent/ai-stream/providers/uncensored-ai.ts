@@ -848,6 +848,7 @@ export function createUncensoredAI(
         },
         allowTools,
         parsedBody.tools,
+        parsedBody.model,
       );
     }
 

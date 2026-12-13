@@ -190,6 +190,11 @@ const AIMLAPI_POLICY_REFUSALS = [
     pattern:
       /^the request failed because the output image may be related to copyright restrictions\.(?:\s*request id:\s*[\w-]+\.?)?$/i,
   },
+  {
+    kind: "safetySystem",
+    pattern:
+      /^your request was rejected by the safety system\. if you believe this is an error, contact us at help@aimlapi\.com and include the request id ([\w-]{1,128})\.?$/i,
+  },
 ] as const;
 
 /** The reference as a multipart file part (data URI or https URL). */
@@ -386,22 +391,35 @@ export async function generateWithAimlapi(params: {
             )
           : undefined;
       if (policyRefusal) {
-        if (seedream) {
+        const providerRequestId =
+          /request id(?:\s*:\s*|\s+)([\w-]{1,128})(?:\.|\s|$)/i.exec(
+            errorMessage,
+          )?.[1] ?? null;
+        const evidence = {
+          status: response.status,
+          model: providerModel,
+          size: submittedSize,
+          providerJobId,
+          refusalKind: policyRefusal.kind,
+          providerRequestId,
+          hasReference: Boolean(inputMediaUrl),
+        };
+        if (seedream && policyRefusal.kind !== "safetySystem") {
           logger.info(
             policyRefusal.kind === "copyrightOutput"
               ? OperationalOutcome.AIMLAPI_SEEDREAM_COPYRIGHT_REFUSED
               : OperationalOutcome.AIMLAPI_SEEDREAM_USAGE_POLICY_REFUSED,
           );
         }
-        logger.info(OperationalOutcome.AIMLAPI_IMAGE_POLICY_REFUSED, {
-          status: response.status,
-          model: providerModel,
-          size: submittedSize,
-          providerJobId,
-          refusalKind: policyRefusal.kind,
-          providerRequestId:
-            /request id:\s*([\w-]+)/i.exec(errorMessage)?.[1] ?? null,
-        });
+        if (policyRefusal.kind === "safetySystem") {
+          // A vendor trace is still required for this gateway-level failure.
+          logger.error("[AIMLAPI Images] API error", evidence);
+        } else {
+          logger.info(
+            OperationalOutcome.AIMLAPI_IMAGE_POLICY_REFUSED,
+            evidence,
+          );
+        }
         return success({
           imageUrl: "",
           refusal: {

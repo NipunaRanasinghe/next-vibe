@@ -919,25 +919,44 @@ export function createNanoGPT(
         );
         return upstreamErrorResponse(response, upstreamError);
       }
-      const lastHeld = heldFailures.at(-1);
-      if (lastHeld) {
-        // A failure the SDK retry recovered is still a vendor failure: one
-        // error row per request with the outcome (owner 2026-12-11).
-        clearTimeout(retryArrivalTimer);
+      const failures = heldFailures;
+      const lastHeld = failures.at(-1);
+      clearTimeout(retryArrivalTimer);
+      heldFailures = [];
+      const logRetriedRequest = (
+        recovered: boolean,
+        replacementReceipt: Record<string, LoggerMetadata>,
+      ): void => {
+        if (!lastHeld) {
+          return;
+        }
         logger.error("[NanoGPT] API Error", {
           ...lastHeld.metadata,
-          recovered: true,
+          recovered,
           retryEvidence: {
-            failedAttempts: heldFailures.length,
-            ending: "recovered",
-            recoveredBy: "sdk-retry",
-            recoveredRoute: `${ApiProvider.NANO_GPT}:${requestModel}`,
-            earlierAttempts: heldFailures
+            failedAttempts: failures.length,
+            ending: recovered ? "recovered" : "replacement-incomplete",
+            ...(recovered && {
+              recoveredBy: "sdk-retry",
+              recoveredRoute: `${ApiProvider.NANO_GPT}:${requestModel}`,
+            }),
+            replacementReceipt,
+            earlierAttempts: failures
               .slice(0, -1)
               .map(({ summary }) => ({ ...summary })),
           },
         });
-        heldFailures = [];
+      };
+      const streamed =
+        response.body &&
+        response.headers.get("content-type")?.includes("text/event-stream");
+      if (lastHeld && !streamed) {
+        logRetriedRequest(true, {
+          status: response.status,
+          providerRequestId: readNanoGptRequestId(
+            response.headers.get("x-request-id"),
+          ),
+        });
       }
       // Hold tool-call deltas until each call is complete, and re-send once
       // when NanoGPT ends the stream with "the final tool call was malformed"
@@ -948,6 +967,14 @@ export function createNanoGPT(
         provider: "NanoGPT",
         providerModel: requestModel,
         exposeReceiptId: true,
+        onStreamOutcome: lastHeld
+          ? (outcome) => {
+              logRetriedRequest(outcome.recovered, {
+                status: response.status,
+                ...outcome,
+              });
+            }
+          : undefined,
         fileToolRepetitionPrompt: replaceVisibleRequested
           ? fileToolRepetitionPrompt(requestModel, init?.body)
           : undefined,

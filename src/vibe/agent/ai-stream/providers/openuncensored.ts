@@ -715,6 +715,9 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
           ...evidence.streamFailureEvidence,
           providerFailed,
           wireError: attempt.wireError ?? null,
+          wireFinishReason: attempt.wireFinishReason ?? null,
+          sawNullUsage: attempt.sawNullUsage,
+          sawNonObjectUsage: attempt.sawNonObjectUsage,
           pricingSource:
             costUsd !== null
               ? "provider-cost"

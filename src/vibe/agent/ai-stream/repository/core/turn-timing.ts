@@ -15,7 +15,10 @@ import {
   FETCH_URL_ALIAS,
   FETCH_URL_SHORT_ALIAS,
 } from "../../../fetch-url-content/constants";
-import { takeFetchUrlTurnTiming } from "../../../fetch-url-content/turn-timing-evidence";
+import {
+  type FetchUrlSupplierReceipt,
+  takeFetchUrlTurnTiming,
+} from "../../../fetch-url-content/turn-timing-evidence";
 import { ApiProvider } from "../../../models/models";
 import {
   type MediaToolTiming,
@@ -237,6 +240,10 @@ export class TurnTiming {
   private readonly activePhases = new Map<Phase, number>();
   private readonly steps: Step[] = [];
   private readonly providerRequestIds = new WeakMap<Attempt, string>();
+  private readonly providerWireOutput = new WeakMap<
+    Attempt,
+    { receivedAtMs: number; kind: "text" | "reasoning" | "tool-input" }
+  >();
   private readonly attemptValidationReceipts = new WeakMap<
     Attempt,
     readonly string[]
@@ -255,6 +262,10 @@ export class TurnTiming {
   >();
   private readonly slowestToolCallIds = new Map<number, string>();
   private readonly mediaToolTimings = new Map<number, MediaToolTiming>();
+  private readonly fetchSupplierReceipts = new Map<
+    number,
+    FetchUrlSupplierReceipt
+  >();
   private initialCompactionProvider?: CompactionProviderTiming;
   /** Longest time per stage inside the turn's system prompt build. */
   private readonly systemPromptStages = new Map<string, number>();
@@ -325,6 +336,7 @@ export class TurnTiming {
   startAttempt(validationReceipts: readonly string[] = []):
     | {
         headers: (status: number, requestId?: string) => void;
+        wireOutput: (kind: "text" | "reasoning" | "tool-input") => void;
         observeRead: (
           bytes: number,
           startedAt: number,
@@ -351,6 +363,12 @@ export class TurnTiming {
         if (requestId && /^[a-z0-9._:-]{1,160}$/i.test(requestId)) {
           this.providerRequestIds.set(attempt, requestId);
         }
+      },
+      wireOutput: (kind) => {
+        this.providerWireOutput.set(attempt, {
+          receivedAtMs: this.offset(),
+          kind,
+        });
       },
       observeRead: (bytes, startedAt, result) => {
         if (attempt.endedAtMs !== undefined) {
@@ -494,9 +512,16 @@ export class TurnTiming {
               // own time, recorded by fetch-url for this exact tool call.
               // A site refusal (403, 504 ...) returns no page but its lanes
               // still say whose time it was (prod ppUNMVzo 12-11 16:41).
-              const lanes = takeFetchUrlTurnTiming(slowest.toolCallId);
-              step.longestToolFetchUrl =
-                returned || lanes ? { ...returned, lanes } : undefined;
+              const observed = takeFetchUrlTurnTiming(slowest.toolCallId);
+              if (observed) {
+                const { supplierReceipt, ...lanes } = observed;
+                if (supplierReceipt) {
+                  this.fetchSupplierReceipts.set(index, supplierReceipt);
+                }
+                step.longestToolFetchUrl = { ...returned, lanes };
+              } else {
+                step.longestToolFetchUrl = returned;
+              }
             }
           }
         }
@@ -1243,7 +1268,16 @@ export class TurnTiming {
       const providerAttempts = providerStep?.attempts.flatMap(
         (attempt, index) => {
           const requestId = this.providerRequestIds.get(attempt);
-          return requestId ? [{ index, requestId }] : [];
+          const firstWireOutput = this.providerWireOutput.get(attempt);
+          return requestId || firstWireOutput
+            ? [
+                {
+                  index,
+                  requestId,
+                  ...(firstWireOutput && { firstWireOutput }),
+                },
+              ]
+            : [];
         },
       );
       const slowBridgeCalls =
@@ -1281,6 +1315,10 @@ export class TurnTiming {
         mediaTool:
           slowPhase === "tool-execution" && slowStepIndex !== undefined
             ? this.mediaToolTimings.get(slowStepIndex)
+            : undefined,
+        fetchSupplierReceipt:
+          slowPhase === "tool-execution" && slowStepIndex !== undefined
+            ? this.fetchSupplierReceipts.get(slowStepIndex)
             : undefined,
         compactionProvider:
           slowPhase === "compaction"

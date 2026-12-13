@@ -51,7 +51,7 @@ function completion(): Response {
 
 it("uses the request header for JSON and the replacement receipt for a streamed retry", async () => {
   const reporter = createEndpointLogger(false, "en-US");
-  spyOn(reporter, "error").mockImplementation(() => undefined);
+  const error = spyOn(reporter, "error").mockImplementation(() => undefined);
   const json = Response.json({
     id: "chatcmpl-json",
     choices: [{ message: { content: "JSON" }, finish_reason: "stop" }],
@@ -86,6 +86,17 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
     .toBe("nano-replacement-receipt");
   expect((await result.providerMetadata)?.["nano-gpt"]).toMatchObject({ usage: { cost: 0.001 } });
   expect(request).toHaveBeenCalledTimes(3);
+  expect(error).toHaveBeenCalledWith(
+    "[NanoGPT] Upstream reported a malformed tool call",
+    expect.objectContaining({
+      providerRequestId: "nano-original-receipt",
+      recovered: true,
+      replacementReceipt: expect.objectContaining({
+        providerRequestId: "nano-replacement-receipt",
+        finishBoundary: "stop",
+      }),
+    }),
+  );
 });
 
 it.each([false, true])(
@@ -373,6 +384,7 @@ describe("NanoGPT upstream errors", () => {
           ending: "recovered",
           recoveredBy: "sdk-retry",
           recoveredRoute: "nano-gpt:fixture-model",
+          replacementReceipt: { status: 200, providerRequestId: undefined },
           earlierAttempts: [],
         },
       }),
@@ -382,6 +394,44 @@ describe("NanoGPT upstream errors", () => {
       expect.anything(),
     );
   });
+
+  it.each([true, false])(
+    "classifies a retried HTTP 503 with a 200 SSE body by its terminal outcome (%s)",
+    async (recovered) => {
+      const reporter = createEndpointLogger(false, "en-US");
+      const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+      const response = new Response(
+        recovered
+          ? 'data: {"choices":[{"index":0,"delta":{"content":"complete"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+          : 'data: {"choices":[{"index":0,"delta":{"content":"partial"}}]}\n\n',
+        { headers: { "content-type": "text/event-stream", "x-request-id": "nano-replacement-503" } },
+      );
+      const request = mock(async () => response).mockImplementationOnce(
+        async () => Response.json(
+          { error: { message: "Upstream unavailable", code: "all_fallbacks_failed" } },
+          { status: 503, headers: { "x-request-id": "nano-failed-503" } },
+        ),
+      );
+      const model = createNanoGPT(
+        reporter,
+        Object.assign(request, { preconnect: fetch.preconnect }),
+      ).chat("receipt-503-fixture");
+      const result = streamText({ model, prompt: "Offline fixture" });
+      expect(await result.text).toBe(recovered ? "complete" : "partial");
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(error).toHaveBeenCalledWith("[NanoGPT] API Error", expect.objectContaining({
+        status: 503,
+        recovered,
+        retryEvidence: expect.objectContaining({
+          ending: recovered ? "recovered" : "replacement-incomplete",
+          replacementReceipt: expect.objectContaining({
+            providerRequestId: "nano-replacement-503",
+            finishBoundary: recovered ? "stop" : null,
+          }),
+        }),
+      }));
+    },
+  );
 
   it("logs a held throttle when the turn stops during the retry wait", async () => {
     const reporter = createEndpointLogger(false, "en-US");

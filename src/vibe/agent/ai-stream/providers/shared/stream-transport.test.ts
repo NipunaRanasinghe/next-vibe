@@ -16,6 +16,7 @@ import {
 } from "../../repository/core/turn-timing";
 import { createOpenUncensored } from "../openuncensored";
 import { waitForProviderStream } from "./stream-transport";
+import { withBufferedToolCalls } from "./tool-call-delta-buffer";
 
 const logger = createEndpointLogger(false, defaultLocale);
 const encoder = new TextEncoder();
@@ -121,16 +122,19 @@ it("records streaming headers, first bytes, and cancellation without reading ahe
 it("keeps the slow supplier attempt receipt out of the public timing snapshot", async () => {
   const timing = new TurnTiming(performance.now());
   timing.startStep(0);
-  const fetcher = fixtureFetch(async () => new Response(null, {
+  const fetcher = fixtureFetch(async () => new Response(
+    'data: {"choices":[]}\n\ndata: {"choices":[{"index":0,"delta":{"reasoning_content":"first"}}]}\n\ndata: {"choices":[{"index":0,"delta":{"content":"second"}}]}\n\ndata: [DONE]\n\n', {
     headers: {
+      ...sseHeaders,
       "x-request-id": "fixture-provider-request",
       "x-unrelated": "private-fixture-header",
     },
   }));
-  await waitForProviderStream(fetcher, timing)(input, {
+  const response = await waitForProviderStream(fetcher, timing)(input, {
     method: "POST",
     body: '{"stream":true}',
   });
+  await withBufferedToolCalls(response, { provider: "NanoGPT", logger }).text();
   timing.recordOutputChars("text", 20);
   timing.recordOutputChars("reasoning", 100);
   timing.recordOutputChars("toolInput", 4_000);
@@ -150,7 +154,11 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
     expect.objectContaining({
       slowPhase: "provider-stream",
       slowTurnTiming: expect.objectContaining({
-        providerAttempts: [{ index: 0, requestId: "fixture-provider-request" }],
+        providerAttempts: [{
+          index: 0,
+          requestId: "fixture-provider-request",
+          firstWireOutput: { kind: "reasoning", receivedAtMs: expect.any(Number) },
+        }],
         providerOutputChars: { text: 20, reasoning: 100, toolInput: 12_000 },
       }),
     }),
@@ -158,6 +166,7 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   const snapshot = JSON.stringify(timing.snapshot());
   expect(snapshot).not.toContain("fixture-provider-request");
   expect(snapshot).not.toContain("providerOutputChars");
+  expect(snapshot).not.toContain("firstWireOutput");
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
 });
 

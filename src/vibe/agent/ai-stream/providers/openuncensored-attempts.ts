@@ -559,6 +559,10 @@ export class OpenUncensoredAttempts {
                         error instanceof Error ? error : undefined,
                       );
                     }
+                    // A reset can arrive between a complete usage payload and
+                    // its blank SSE separator. Keep the receipt if it parses
+                    // without changing the transport failure seen by callers.
+                    readLines(`${decoder.decode()}\n\n`);
                     controller.error(error);
                   }
                 }

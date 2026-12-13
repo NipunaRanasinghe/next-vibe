@@ -70,6 +70,7 @@ import {
   TOOL_ARGUMENT_REPETITION,
   TOOL_ARGUMENT_REPETITION_CHECK_CHARS,
 } from "./file-tool-repetition";
+import { reportFirstWireOutput } from "./stream-transport";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
 export const UPSTREAM_COMPLETION_MISSING =
@@ -430,6 +431,15 @@ function sseData(
   return `data: ${JSON.stringify(payload)}\n\n`;
 }
 
+type StreamOutcome = {
+  recovered: boolean;
+  providerRequestId: string | null;
+  providerEdgeId: string | null;
+  servingHost: string | null;
+  finishBoundary: ReturnType<typeof finishBoundary> | null;
+  cancelled: boolean;
+};
+
 export interface ToolCallBufferOptions {
   /** Provider label for logs and evidence ("openrouter", "nano-gpt"). */
   readonly provider: string;
@@ -445,6 +455,7 @@ export interface ToolCallBufferOptions {
   /** Expose the active response's receipt id to the SDK metadata extractor. */
   readonly exposeReceiptId?: boolean;
   readonly providerEdgeId?: string;
+  readonly onStreamOutcome?: (outcome: StreamOutcome) => void;
   /** Read the serving host of a replacement response independently. */
   readonly readResponseHost?: (response: Response) => string | undefined;
   readonly logger: EndpointLogger;
@@ -530,6 +541,14 @@ export function bufferToolCallDeltas(
       if (started) {
         await events.return(undefined);
       } else {
+        opts.onStreamOutcome?.({
+          recovered: false,
+          providerRequestId: opts.providerRequestId ?? null,
+          providerEdgeId: opts.providerEdgeId ?? null,
+          servingHost: opts.responseHost ?? null,
+          finishBoundary: null,
+          cancelled: true,
+        });
         await body.cancel(reason);
       }
     },
@@ -598,7 +617,8 @@ async function* transformEvents(
   const countBytes = (bytes: number): void => {
     readProgress.bodyBytes += bytes;
   };
-  let source = readSseEvents(first, signal, countBytes);
+  let activeBody = first;
+  let source = readSseEvents(activeBody, signal, countBytes);
 
   function* exposeActiveReceipt(): Generator<string> {
     if (opts.exposeReceiptId) {
@@ -615,8 +635,16 @@ async function* transformEvents(
     evidence: Record<string, LoggerMetadata>,
     mayRecover: boolean,
   ): void {
-    const report = (recovered: boolean): void =>
-      opts.logger.error(message, { ...evidence, recovered });
+    const failedProgress = readProgress;
+    const report = (recovered: boolean): void => {
+      opts.logger.error(message, {
+        ...evidence,
+        recovered,
+        ...(readProgress !== failedProgress && {
+          replacementReceipt: { ...streamOutcome(recovered) },
+        }),
+      });
+    };
     if (mayRecover) {
       replacementOutcomes.push(report);
     } else {
@@ -625,6 +653,17 @@ async function* transformEvents(
       }
       report(false);
     }
+  }
+
+  function streamOutcome(recovered: boolean): StreamOutcome {
+    return {
+      recovered,
+      providerRequestId: providerRequestId ?? null,
+      providerEdgeId: providerEdgeId ?? null,
+      servingHost: responseHost ?? host,
+      finishBoundary: readProgress.finishBoundary,
+      cancelled: signal.aborted || opts.retry?.signal?.aborted === true,
+    };
   }
 
   const noRetryReason = (): string | null =>
@@ -735,7 +774,8 @@ async function* transformEvents(
     providerRequestId = readResponseRequestId(response);
     providerEdgeId = readResponseEdgeId(response);
     host = null;
-    source = readSseEvents(response.body, signal, countBytes);
+    activeBody = response.body;
+    source = readSseEvents(activeBody, signal, countBytes);
     openedAt = performance.now();
     readProgress = newReadProgress();
     if (visibleForwarded && opts.retry?.replaceVisible) {
@@ -1103,7 +1143,8 @@ async function* transformEvents(
         providerRequestId = readResponseRequestId(response);
         providerEdgeId = readResponseEdgeId(response);
         host = null;
-        source = readSseEvents(response.body, signal, countBytes);
+        activeBody = response.body;
+        source = readSseEvents(activeBody, signal, countBytes);
         openedAt = performance.now();
         readProgress = newReadProgress();
         if (visibleForwarded) {
@@ -1417,7 +1458,8 @@ async function* transformEvents(
             providerRequestId = readResponseRequestId(response);
             providerEdgeId = readResponseEdgeId(response);
             host = null;
-            source = readSseEvents(response.body, signal, countBytes);
+            activeBody = response.body;
+            source = readSseEvents(activeBody, signal, countBytes);
             openedAt = performance.now();
             readProgress = newReadProgress();
             if (visibleForwarded) {
@@ -1490,6 +1532,16 @@ async function* transformEvents(
         readProgress.finishBoundary = finishBoundary(choice?.finish_reason);
       }
       const toolDeltas = choice?.delta?.tool_calls ?? [];
+      if (nonEmpty(choice?.delta?.content)) {
+        reportFirstWireOutput(activeBody, "text");
+      } else if (
+        nonEmpty(choice?.delta?.reasoning) ||
+        nonEmpty(choice?.delta?.reasoning_content)
+      ) {
+        reportFirstWireOutput(activeBody, "reasoning");
+      } else if (toolDeltas.length > 0) {
+        reportFirstWireOutput(activeBody, "tool-input");
+      }
       if (
         choice?.delta &&
         (nonEmpty(choice.delta.content) ||
@@ -1586,6 +1638,7 @@ async function* transformEvents(
     const recovered =
       responseCompleted &&
       !signal.aborted &&
+      !opts.retry?.signal?.aborted &&
       !reportedError &&
       ((readProgress.finishBoundary === "tool-calls" && toolCallsForwarded) ||
         ((readProgress.finishBoundary === "stop" ||
@@ -1594,6 +1647,7 @@ async function* transformEvents(
     for (const report of replacementOutcomes) {
       report(recovered);
     }
+    opts.onStreamOutcome?.(streamOutcome(recovered));
     await source.return(undefined);
   }
 }

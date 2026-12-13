@@ -2081,6 +2081,15 @@ export class FetchUrlContentRepository {
             ? undefined
             : Math.max(0, lane.elapsedMs - lane.proxyReportedElapsedMs),
         supplierAntibotProvider: lane.supplierAntibotProvider,
+        supplierReceipt:
+          lane.proxyRequestId || lane.proxyEdgeRequestId || lane.proxySessionId
+            ? {
+                mode: lane.mode,
+                requestId: lane.proxyRequestId,
+                edgeId: lane.proxyEdgeRequestId,
+                sessionId: lane.proxySessionId,
+              }
+            : undefined,
         siteRefusalStatus,
         directLaneMs,
         otherLane: loser && {

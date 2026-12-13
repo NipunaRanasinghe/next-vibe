@@ -206,6 +206,45 @@ describe("generateWithAimlapi", () => {
     }
   });
 
+  test("gives a Flare safety refusal the localized result and retains the vendor error receipt", async () => {
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      const { fetchImpl } = scriptedFetch([
+        json(
+          {
+            error: {
+              message:
+                "Your request was rejected by the safety system. If you believe this is an error, contact us at help@aimlapi.com and include the request ID fixture-flare_1.",
+            },
+          },
+          400,
+        ),
+      ]);
+      const result = await generateWithAimlapi({
+        providerModel: "openai/gpt-image-2.6-flare",
+        prompt: "fixture",
+        logger,
+        locale: "en-GLOBAL",
+        fetchImpl,
+      });
+      expect(result).toMatchObject({
+        success: true,
+        data: { imageUrl: "", refusal: { kind: "contentPolicy" } },
+      });
+      expect(error).toHaveBeenCalledWith(
+        "[AIMLAPI Images] API error",
+        expect.objectContaining({
+          status: 400,
+          model: "openai/gpt-image-2.6-flare",
+          refusalKind: "safetySystem",
+          providerRequestId: "fixture-flare_1",
+        }),
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   test("Gemini image: 1K at the asked ratio, a square when none, reference in image_urls", async () => {
     const reply = (): Response =>
       json({

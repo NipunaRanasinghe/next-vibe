@@ -585,6 +585,7 @@ it("counts a fetch-url call spent at the scraping supplier", () => {
       waitBeforeWinningLaneMs: 1,
       supplierMs: 17_094,
       supplierTransitMs: 2_642,
+      supplierReceipt: { mode: "browser", requestId: "fixture-scrappey-receipt" },
       directLaneMs,
       otherLane: { mode: "request", outcome: "failed" },
     });
@@ -616,6 +617,7 @@ it("counts a fetch-url call spent at the scraping supplier", () => {
       "openuncensored",
       undefined,
     );
+    expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-scrappey-receipt");
     return { warn, info };
   };
   const supplier = run(108);
@@ -625,6 +627,9 @@ it("counts a fetch-url call spent at the scraping supplier", () => {
       slowPhase: "tool-execution",
       slowCause: "fetch-url",
       upstreamMs: 19_737,
+      slowTurnTiming: expect.objectContaining({
+        fetchSupplierReceipt: { mode: "browser", requestId: "fixture-scrappey-receipt" },
+      }),
     }),
   );
   // Our own HTML conversion taking most of the fetch stays a warning.
