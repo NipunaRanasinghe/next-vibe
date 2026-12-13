@@ -52,6 +52,8 @@ export interface RouteStallEvidence {
     // The re-send of a malformed-tool-call attempt was malformed as well
     // (prod 2026-12-09 14:12): the host could not serve a usable call.
     | "malformed-on-retry"
+    // The upstream explicitly exhausted its own source retries before output.
+    | "upstream-empty-after-retries"
     // The router refused the request under its upstream's Terms of Service
     // before any output (OpenRouter 403 for every Anthropic/Google/OpenAI
     // request of our account since 2026-12-08): nothing was served or billed.

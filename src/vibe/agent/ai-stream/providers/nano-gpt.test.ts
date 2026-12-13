@@ -49,6 +49,24 @@ function completion(): Response {
   });
 }
 
+it("keeps an exhausted NanoGPT source chain visible and holds only the affected model route", async () => {
+  clearRouteStalls();
+  const logger = createEndpointLogger(false, "en-US");
+  const message = "The model returned an empty response despite retries across available sources.";
+  const send = mock(async () => new Response(
+    `data: ${JSON.stringify({error: { message }})}\n\ndata: [DONE]\n\n`,
+    { headers: { "content-type": "text/event-stream", "x-request-id": "fixture-empty-route" } },
+  ));
+  const provider = createNanoGPT(logger, Object.assign(send, { preconnect: fetch.preconnect }));
+  const model = "fixture-exhausted-source";
+  const response = await provider.chatCompletionRequest(model, JSON.stringify({ model, stream: true }), undefined);
+  expect(await response.text()).toContain(message);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(isRouteStalled({ apiProvider: ApiProvider.NANO_GPT, providerModel: model })).toBe(true);
+  expect(isRouteStalled({ apiProvider: ApiProvider.NANO_GPT, providerModel: "other-model" })).toBe(false);
+  clearRouteStalls();
+});
+
 it("uses the request header for JSON and the replacement receipt for a streamed retry", async () => {
   const reporter = createEndpointLogger(false, "en-US");
   const error = spyOn(reporter, "error").mockImplementation(() => undefined);

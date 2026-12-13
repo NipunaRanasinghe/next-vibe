@@ -1316,6 +1316,24 @@ async function* transformEvents(
         const errorKey = providerErrorTranslationKey(
           knownErrorCode ?? errorMessage,
         );
+        if (
+          opts.provider === "NanoGPT" &&
+          errorKey === "errors.noResponse" &&
+          !reportedError &&
+          !visibleForwarded &&
+          !toolCallsForwarded &&
+          errorMessage.startsWith(
+            "The model returned an empty response despite retries across available sources.",
+          )
+        ) {
+          // The supplier already exhausted its routes. Let the next turn
+          // choose another configured route without replaying this request.
+          opts.onUpstreamStall?.({
+            kind: "upstream-empty-after-retries",
+            providerRequestId: providerRequestId ?? null,
+            attemptElapsedMs: Math.round(performance.now() - openedAt),
+          });
+        }
         const malformed = errorKey === "errors.malformedToolCall";
         // Busy/overloaded/timed out mid-stream: the AI SDK only retries the
         // initial request, so without this the turn ended in an error
