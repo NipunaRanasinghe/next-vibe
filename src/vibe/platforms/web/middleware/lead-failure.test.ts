@@ -1255,6 +1255,12 @@ it("limits public fallback to anonymous read-only documents and keeps real DB er
       "Anonymous lead creation failed in middleware",
       expect.objectContaining({
         stage: operation === "select" ? "lookup" : "insert",
+        creationStage: "provision",
+        creationBudget: {
+          entryRemainingMs: expect.any(Number),
+          geoRemainingMs: expect.any(Number),
+          provisionRemainingMs: expect.any(Number),
+        },
         method,
         status,
         requestId,

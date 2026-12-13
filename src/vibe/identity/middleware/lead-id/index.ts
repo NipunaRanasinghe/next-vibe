@@ -229,6 +229,11 @@ function leadlessPublicDocument(): NextResponse {
 }
 
 type LeadCreationStage = "crawler-policy" | "geo" | "provision";
+type LeadCreationBudget = {
+  entryRemainingMs: number;
+  geoRemainingMs?: number;
+  provisionRemainingMs?: number;
+};
 const GUEST_GEO_BUDGET_MS = 150;
 
 export function leadFailureResponse(
@@ -239,6 +244,7 @@ export function leadFailureResponse(
   locale: CountryLanguage,
   operation: "create" | "lookup",
   creationStage?: LeadCreationStage,
+  creationBudget?: LeadCreationBudget,
 ): NextResponse {
   const details = databaseFailureDiagnostics(error);
   const renderPublic = !!details.driverFailure && canRenderWithoutLead(request);
@@ -267,6 +273,7 @@ export function leadFailureResponse(
               ? "lookup"
               : "other-query"
           : (creationStage ?? operation),
+      ...(creationStage && { creationStage, creationBudget }),
       requestId,
       requestAborted: request.signal.aborted,
       elapsedMs,
@@ -359,6 +366,9 @@ export async function createLeadId(
   locale: CountryLanguage,
   deadlineMs = performance.now() + GUEST_LEAD_DB_BUDGET_MS,
 ): Promise<NextResponse> {
+  const creationBudget: LeadCreationBudget = {
+    entryRemainingMs: Math.round(deadlineMs - performance.now()),
+  };
   if (
     matchesChrome131CrawlerHeaders(request.headers) &&
     !request.nextUrl.search &&
@@ -456,6 +466,7 @@ export async function createLeadId(
     }
 
     stage = "geo";
+    creationBudget.geoRemainingMs = Math.round(deadlineMs - performance.now());
     // A cold geo cache is optional profile data. Reserve the lead budget for
     // identity provisioning, even when the geo table is slow to load.
     const optionalGeoDeadlineMs = performance.now() + GUEST_GEO_BUDGET_MS;
@@ -497,6 +508,9 @@ export async function createLeadId(
     // The insert itself uses a bounded transaction, so a timed-out checkout
     // cannot later create an identity after we have returned the document.
     stage = "provision";
+    creationBudget.provisionRemainingMs = Math.round(
+      deadlineMs - performance.now(),
+    );
     const provisionLogger = requestId
       ? withLogContext(logger, { requestId })
       : logger;
@@ -526,6 +540,7 @@ export async function createLeadId(
       locale,
       "create",
       stage,
+      creationBudget,
     );
   }
 
@@ -538,6 +553,7 @@ export async function createLeadId(
       locale,
       "create",
       stage,
+      creationBudget,
     );
   }
   const response = NextResponseClass.next();
