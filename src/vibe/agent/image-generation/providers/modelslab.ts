@@ -3,6 +3,7 @@ import "server-only";
 import { coreEnv } from "next-vibe/core/env";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
+  type ErrorResponseType,
   ErrorResponseTypes,
   fail,
   type ResponseType,
@@ -10,6 +11,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { Environment } from "next-vibe/env/env-util";
+import { withHttpFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
@@ -271,6 +273,36 @@ export async function generateImageWithModelsLab(params: {
       ? ratio
       : undefined;
   const startedAt = performance.now();
+  let transportStage:
+    | "reference-upload"
+    | "submit"
+    | "poll-delay"
+    | "poll"
+    | "retry-delay" = "submit";
+  let activeJobId: string | null = null;
+  let activePollAttempt: number | null = null;
+  let lastHttpStatus: number | null = null;
+
+  const aborted = (): ErrorResponseType =>
+    withHttpFailureSource(
+      logger,
+      fail({
+        message: t("post.errors.requestAborted"),
+        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+      }),
+      "handler-result",
+      "modelslab-request-aborted",
+      {
+        provider: "ModelsLab",
+        providerModel,
+        transportStage,
+        providerJobId: activeJobId,
+        pollAttempt: activePollAttempt,
+        lastHttpStatus,
+        callerSignalAborted: signal?.aborted === true,
+        elapsedMs: Math.round(performance.now() - startedAt),
+      },
+    );
 
   logger.debug("[ModelsLab Image] Submitting generation request", {
     providerModel,
@@ -336,6 +368,10 @@ export async function generateImageWithModelsLab(params: {
   const submitAndPoll = async (
     referenceUrl: string | undefined,
   ): Promise<AttemptOutcome> => {
+    transportStage = "submit";
+    activeJobId = null;
+    activePollAttempt = null;
+    lastHttpStatus = null;
     const submitResponse = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -353,6 +389,7 @@ export async function generateImageWithModelsLab(params: {
       }),
       signal,
     });
+    lastHttpStatus = submitResponse.status;
 
     if (!submitResponse.ok) {
       const errorText = await submitResponse.text();
@@ -412,6 +449,9 @@ export async function generateImageWithModelsLab(params: {
       submitResponse.headers,
     );
     if (submittedJobId) {
+      activeJobId = /^[a-z0-9_.:-]{1,160}$/i.test(submittedJobId)
+        ? submittedJobId
+        : null;
       onProviderJobId?.(submittedJobId);
     }
 
@@ -433,22 +473,23 @@ export async function generateImageWithModelsLab(params: {
       let lastEta = result.eta ?? null;
       let reportedSlowJob = false;
       for (let attempt = 1; ; attempt++) {
+        transportStage = "poll-delay";
+        activePollAttempt = attempt;
         await pollDelay(POLL_INTERVAL_MS, lastResponse, signal);
         if (signal?.aborted) {
           return {
             kind: "done",
-            result: fail({
-              message: t("post.errors.requestAborted"),
-              errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-            }),
+            result: aborted(),
           };
         }
+        transportStage = "poll";
         const pollResponse = await fetchImpl(fetchUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ key }),
           signal,
         });
+        lastHttpStatus = pollResponse.status;
         lastResponse = pollResponse;
 
         if (!pollResponse.ok) {
@@ -614,6 +655,7 @@ export async function generateImageWithModelsLab(params: {
   try {
     let referenceUrl = inputMediaUrl;
     if (referenceUrl?.startsWith("data:")) {
+      transportStage = "reference-upload";
       // V7 validates each init_image entry as a URL. Stage browser uploads
       // and private attachment bytes with ModelsLab's temporary upload API.
       // Private generated images arrive as inline WebP; the temporary upload
@@ -632,6 +674,7 @@ export async function generateImageWithModelsLab(params: {
           signal,
         },
       );
+      lastHttpStatus = uploadResponse.status;
       const uploadText = await uploadResponse.text();
       let uploaded:
         | ReturnType<typeof modelsLabImageResponse.safeParse>
@@ -678,19 +721,20 @@ export async function generateImageWithModelsLab(params: {
       return first.result;
     }
     if (signal?.aborted) {
-      return fail({
-        message: t("post.errors.requestAborted"),
-        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-      });
+      return aborted();
     }
     // "provider_error" / "Request failed, try new API call" is ModelsLab's
     // upstream (e.g. BlackForestLabs) failing this one job, not our request:
     // a fresh submit usually works (prod 2026-11-29, flux-pro-1.1). Nothing
     // is billed for a failed attempt (the repository bills only a stored
     // image), so the retry costs the user nothing.
+    transportStage = "retry-delay";
     await new Promise<void>((resolve) => {
       setTimeout(resolve, RESUBMIT_DELAY_MS);
     });
+    if (signal?.aborted) {
+      return aborted();
+    }
     const second = await submitAndPoll(referenceUrl);
     const attempts = [first.evidence];
     if (second.kind === "done") {
@@ -715,10 +759,7 @@ export async function generateImageWithModelsLab(params: {
     return second.result;
   } catch (error) {
     if (signal?.aborted) {
-      return fail({
-        message: t("post.errors.requestAborted"),
-        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-      });
+      return aborted();
     }
     const errorMessage = parseError(error).message;
     logger.error("[ModelsLab Image] Request failed", { error: errorMessage });

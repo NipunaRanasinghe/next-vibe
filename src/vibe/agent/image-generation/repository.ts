@@ -19,7 +19,10 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
-import { withHttpFailureSource } from "next-vibe/logger/security-event";
+import {
+  httpFailureSource,
+  withHttpFailureSource,
+} from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { Platform } from "next-vibe/platforms/platforms";
 
@@ -717,6 +720,13 @@ export class ImageGenerationRepository {
       };
 
       if (!generationResult.success) {
+        // Keep the accepted ModelsLab job's receipt when our request scope ends.
+        if (
+          httpFailureSource(generationResult)?.denialCode ===
+          "modelslab-request-aborted"
+        ) {
+          return generationResult;
+        }
         // The remote instance runs this same repository: its message is
         // already classified (refusal vs outage), never wrap it twice.
         if (

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { httpFailureSource, setHttpSecurityContext } from "next-vibe/logger/security-event";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { NextRequest } from "next-vibe/ui/lib/request";
 import { z } from "zod";
 
 import { agentEnv } from "../../env";
@@ -345,6 +347,11 @@ test("stops a slow pending job when the caller disconnects", async () => {
   using warning = spyOn(logger, "warn").mockImplementation(() => {
     controller.abort();
   });
+  const request = new NextRequest("https://example.test/api/image-generation", {
+    method: "POST",
+  });
+  setHttpSecurityContext(logger, request.headers, undefined, request);
+  try {
   const { result, calls } = run(
     "z-image-base",
     [
@@ -355,12 +362,30 @@ test("stops a slow pending job when the caller disconnects", async () => {
     ],
     { signal: controller.signal },
   );
-  expect(await result).toMatchObject({
+  const response = await result;
+  expect(response).toMatchObject({
     success: false,
     message: expect.stringMatching(/aborted|cancelled/i),
   });
+  if (!response.success) {
+    expect(httpFailureSource(response)).toMatchObject({
+      stage: "handler-result",
+      denialCode: "modelslab-request-aborted",
+      evidence: {
+        provider: "ModelsLab",
+        transportStage: "poll-delay",
+        providerJobId: "123",
+        pollAttempt: 41,
+        lastHttpStatus: 200,
+        callerSignalAborted: true,
+      },
+    });
+  }
   expect(calls).toHaveLength(41);
   expect(warning).toHaveBeenCalledTimes(1);
+  } finally {
+    setHttpSecurityContext(logger, request.headers);
+  }
 });
 
 test("reports a poll outage when no fetch confirms the job is processing", async () => {
