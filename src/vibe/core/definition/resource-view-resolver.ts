@@ -193,8 +193,9 @@ function isRequired(schema: Schema): boolean {
 }
 
 function sameEndpoint(ref: ResourceViewRef, endpoint: RefEndpoint): boolean {
+  const endpointMethod: string = endpoint.method;
   return (
-    ref.method === endpoint.method &&
+    ref.method === endpointMethod &&
     ref.path.length === endpoint.path.length &&
     ref.path.every((segment, index) => segment === endpoint.path[index])
   );
@@ -381,6 +382,7 @@ function pagingKeys(paging: ResourceView["paging"]): string[] {
     case "cursor":
       return [paging.cursor];
     case "complete":
+    default:
       return [];
   }
 }
@@ -422,6 +424,8 @@ function validatePaging(
         (!paging.appliedLimit ||
           scalarMatches(schemaAt(response, paging.appliedLimit), ["number"]))
       );
+    default:
+      return false;
   }
 }
 

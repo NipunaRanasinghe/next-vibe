@@ -366,14 +366,15 @@ export function wrapErrorResponse(
       (source.denialCode === "speech-wallet-below-text-estimate" ||
         source.denialCode === "speech-pool-credits-held") &&
       requestMeta?.fetchSite === "same-origin";
-    (classMeta.endpointPath === AI_STREAM_ENDPOINT_PATH ||
-    speechAllowanceRefusal
-      ? logger.info
-      : logger.warn
-    ).bind(logger)(
-      `API Error:\npayment refused [${error.errorType.errorKey} / ${String(errorCode)}]`,
-      logMeta,
-    );
+    const paymentMessage = `API Error:\npayment refused [${error.errorType.errorKey} / ${String(errorCode)}]`;
+    if (
+      classMeta.endpointPath === AI_STREAM_ENDPOINT_PATH ||
+      speechAllowanceRefusal
+    ) {
+      logger.info(paymentMessage, logMeta);
+    } else {
+      logger.warn(paymentMessage, logMeta);
+    }
   } else if (
     error.errorType.errorKey ===
     ErrorResponseTypes.EXTERNAL_SERVICE_ERROR.errorKey
@@ -438,7 +439,7 @@ export function wrapErrorResponse(
   // Return the validated error response. An external-service failure was
   // logged above ("API Error", warn) and by the call that failed; the header
   // tells the Bun proxy not to log the same 5xx a third time.
-  return NextResponse.json(validationResult.data as ErrorResponseType, {
+  return NextResponse.json(validationResult.data, {
     status: error.errorType.errorCode,
     ...(error.errorType.errorKey ===
       ErrorResponseTypes.EXTERNAL_SERVICE_ERROR.errorKey && {

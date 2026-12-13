@@ -5,9 +5,23 @@
  * Pure logic - no server dependencies
  */
 
+import type { JSONSchema7, JSONSchema7TypeName } from "json-schema";
 import { z } from "zod";
 
+import type { WidgetData } from "../utils/json";
 import { FieldDataType } from "./enums";
+
+const jsonSchema7Schema = z.custom<JSONSchema7>(
+  (val) => typeof val === "object" && val !== null && !Array.isArray(val),
+);
+
+const FIELD_DATA_TYPE_MAP: ReadonlyMap<string, FieldDataType> = new Map(
+  Object.values(FieldDataType).map((value) => [value, value]),
+);
+
+const fieldTypeHolderSchema = z.object({
+  fieldType: z.string().optional(),
+});
 
 /**
  * Convert Zod schema to JSON Schema
@@ -15,41 +29,40 @@ import { FieldDataType } from "./enums";
  * Post-processes to make fields with defaults optional (not required)
  * and adds type hints for anyOf schemas
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function zodSchemaToJsonSchema(schema: z.ZodTypeAny): any {
+export function zodSchemaToJsonSchema(schema: z.ZodTypeAny): JSONSchema7 {
   try {
     // z.toJSONSchema handles most schemas; unrepresentable:"any" ensures
     // fields with transforms/pipelines still appear (as {} / any) rather than throwing.
     // Override: ZodPipe (z.coerce.number, z.string().pipe(...)) - emit type from the
     // output schema so clients see "number"/"integer" instead of unknown {}.
-    const jsonSchema = z.toJSONSchema(schema, {
-      target: "draft-7",
-      // io:"input" uses the input side of ZodPipe/transforms, which is always
-      // representable (string, number, etc.) unlike the output (Date, custom, etc.)
-      io: "input",
-      unrepresentable: "any",
-      override: (ctx) => {
-        const def = ctx.zodSchema._zod?.def;
-        if (!def) {
-          return;
-        }
-        // ZodDate - emit as ISO string (JSON has no native date type)
-        if (def.type === "date") {
-          ctx.jsonSchema.type = "string";
-          ctx.jsonSchema.format = "date-time";
-        }
-        // ZodCustom types - treat as object
-        if (def.type === "custom") {
-          ctx.jsonSchema.type = "object";
-        }
-      },
-    });
+    const jsonSchema = jsonSchema7Schema.parse(
+      z.toJSONSchema(schema, {
+        target: "draft-7",
+        // io:"input" uses the input side of ZodPipe/transforms, which is always
+        // representable (string, number, etc.) unlike the output (Date, custom, etc.)
+        io: "input",
+        unrepresentable: "any",
+        override: (ctx) => {
+          const def = ctx.zodSchema._zod?.def;
+          if (!def) {
+            return;
+          }
+          // ZodDate - emit as ISO string (JSON has no native date type)
+          if (def.type === "date") {
+            ctx.jsonSchema.type = "string";
+            ctx.jsonSchema.format = "date-time";
+          }
+          // ZodCustom types - treat as object
+          if (def.type === "custom") {
+            ctx.jsonSchema.type = "object";
+          }
+        },
+      }),
+    );
 
     // Post-process: Remove fields with default values from required array
     // Fields with defaults should be optional in tool schemas
     if (
-      jsonSchema &&
-      typeof jsonSchema === "object" &&
       jsonSchema.type === "object" &&
       jsonSchema.properties &&
       typeof jsonSchema.properties === "object"
@@ -89,7 +102,7 @@ export function zodSchemaToJsonSchema(schema: z.ZodTypeAny): any {
     }
 
     // Post-process top-level anyOf to add type hint
-    if (jsonSchema && typeof jsonSchema === "object" && "anyOf" in jsonSchema) {
+    if ("anyOf" in jsonSchema) {
       return cleanupAnyOf(jsonSchema);
     }
 
@@ -108,15 +121,13 @@ export function zodSchemaToJsonSchema(schema: z.ZodTypeAny): any {
  * - Adds top-level type hint when possible
  * - If only one option remains after cleanup, inlines it
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function cleanupAnyOf(schema: any): any {
+function cleanupAnyOf(schema: JSONSchema7): JSONSchema7 {
   if (!schema.anyOf || !Array.isArray(schema.anyOf)) {
     return schema;
   }
 
   // Recursively clean nested anyOf options first, then flatten
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const flatOptions: any[] = [];
+  const flatOptions: JSONSchema7[] = [];
   for (const option of schema.anyOf) {
     if (!option || typeof option !== "object") {
       continue;
@@ -129,7 +140,11 @@ function cleanupAnyOf(schema: any): any {
     if ("anyOf" in option && Array.isArray(option.anyOf)) {
       const cleaned = cleanupAnyOf(option);
       if (cleaned.anyOf) {
-        flatOptions.push(...cleaned.anyOf);
+        for (const sub of cleaned.anyOf) {
+          if (typeof sub === "object" && sub !== null) {
+            flatOptions.push(sub);
+          }
+        }
       } else {
         flatOptions.push(cleaned);
       }
@@ -139,8 +154,8 @@ function cleanupAnyOf(schema: any): any {
   }
 
   // Build base without anyOf for inline cases
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { anyOf: _anyOf, ...schemaRest } = schema;
+  const schemaRest: JSONSchema7 = { ...schema };
+  delete schemaRest.anyOf;
 
   // If only one option remains, inline it (drop the anyOf wrapper)
   if (flatOptions.length === 1) {
@@ -152,31 +167,29 @@ function cleanupAnyOf(schema: any): any {
     return { type: "string", ...schemaRest };
   }
 
-  const cleanedSchema = { ...schema, anyOf: flatOptions };
+  const cleanedSchema: JSONSchema7 = { ...schema, anyOf: flatOptions };
 
   // Only add type hint if not already present
-  if ("type" in cleanedSchema) {
+  if ("type" in cleanedSchema && cleanedSchema.type !== undefined) {
     return cleanedSchema;
   }
 
   // Collect all types from the cleaned options
-  const types = new Set<string>();
-  let arrayItemsType: string | undefined;
+  const types = new Set<JSONSchema7TypeName>();
+  let arrayItemsType: JSONSchema7TypeName | undefined;
 
   for (const option of flatOptions) {
-    if (option && typeof option === "object" && "type" in option) {
-      if (typeof option.type === "string") {
-        types.add(option.type);
-        // If this is an array type, capture the items type
-        if (
-          option.type === "array" &&
-          option.items &&
-          typeof option.items === "object" &&
-          "type" in option.items &&
-          typeof option.items.type === "string"
-        ) {
-          arrayItemsType = option.items.type;
-        }
+    if (typeof option.type === "string") {
+      types.add(option.type);
+      // If this is an array type, capture the items type
+      if (
+        option.type === "array" &&
+        option.items &&
+        typeof option.items === "object" &&
+        !Array.isArray(option.items) &&
+        typeof option.items.type === "string"
+      ) {
+        arrayItemsType = option.items.type;
       }
     }
   }
@@ -189,10 +202,7 @@ function cleanupAnyOf(schema: any): any {
     const [singleType] = types;
     const hasUntypedOptions = flatOptions.some(
       (o) =>
-        o &&
-        typeof o === "object" &&
-        !("type" in o) &&
-        ("oneOf" in o || "anyOf" in o || "properties" in o),
+        !("type" in o) && ("oneOf" in o || "anyOf" in o || "properties" in o),
     );
     if (singleType === "null" && hasUntypedOptions) {
       // Promote to object|null since the untyped option is likely an object
@@ -203,7 +213,7 @@ function cleanupAnyOf(schema: any): any {
 
   // Multiple types - add type array (JSON Schema draft-7 supports this)
   if (types.size > 0) {
-    const result = { type: [...types], ...cleanedSchema };
+    const result: JSONSchema7 = { type: [...types], ...cleanedSchema };
     if (types.has("array") && arrayItemsType) {
       result.items = { type: arrayItemsType };
     }
@@ -214,13 +224,18 @@ function cleanupAnyOf(schema: any): any {
   return cleanedSchema;
 }
 
+interface FieldSchemaHint {
+  type: JSONSchema7TypeName;
+  format?: string;
+  items?: { type: JSONSchema7TypeName };
+}
+
 /**
  * Map FieldDataType to JSON Schema type/format overrides.
  * Returns a partial JSON Schema object to merge into the property.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function fieldDataTypeToJsonSchemaHint(fieldType: string): Record<string, any> {
-  switch (fieldType) {
+function fieldDataTypeToJsonSchemaHint(fieldType: string): FieldSchemaHint {
+  switch (FIELD_DATA_TYPE_MAP.get(fieldType)) {
     case FieldDataType.INT:
       return { type: "integer" };
     case FieldDataType.NUMBER:
@@ -274,37 +289,35 @@ function fieldDataTypeToJsonSchemaHint(fieldType: string): Record<string, any> {
  *
  * Only overrides type/format - never removes constraints Zod already emitted.
  */
-export function enrichJsonSchemaFromFields(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  jsonSchema: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  fields: Record<string, any> | undefined,
-): // eslint-disable-next-line @typescript-eslint/no-explicit-any
-any {
+export function enrichJsonSchemaFromFields<
+  TSchema extends JSONSchema7 | Record<string, WidgetData>,
+>(
+  jsonSchema: TSchema,
+  fields: Record<string, { fieldType?: string } | { type: string }> | undefined,
+): TSchema {
+  if (!fields) {
+    return jsonSchema;
+  }
+  const rootParsed = jsonSchema7Schema.safeParse(jsonSchema);
   if (
-    !fields ||
-    !jsonSchema ||
-    typeof jsonSchema !== "object" ||
-    !jsonSchema.properties ||
-    typeof jsonSchema.properties !== "object"
+    !rootParsed.success ||
+    !rootParsed.data.properties ||
+    typeof rootParsed.data.properties !== "object"
   ) {
     return jsonSchema;
   }
 
   for (const [key, field] of Object.entries(fields)) {
-    if (!field || typeof field !== "object") {
+    const parsedField = fieldTypeHolderSchema.safeParse(field);
+    if (!parsedField.success || !parsedField.data.fieldType) {
       continue;
     }
-    const prop = jsonSchema.properties[key];
+    const prop = rootParsed.data.properties[key];
     if (!prop || typeof prop !== "object") {
       continue;
     }
-    const fieldType = (field as Record<string, string>).fieldType;
-    if (!fieldType) {
-      continue;
-    }
 
-    const hint = fieldDataTypeToJsonSchemaHint(fieldType);
+    const hint = fieldDataTypeToJsonSchemaHint(parsedField.data.fieldType);
 
     // Apply type override - but only when the current type is missing,
     // is "string" (may be wrong from io:input), or is an anyOf without a clear type.

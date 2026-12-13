@@ -6,8 +6,7 @@
 
 import { z } from "zod";
 
-import { dateSchema } from "../definition/common.schema";
-import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
+import { dateSchema, translatedValueSchema } from "../definition/common.schema";
 
 // Re-export dateSchema for consistency
 export { dateSchema };
@@ -65,7 +64,7 @@ export enum ChartType {
 const historicalDataPointSchema = z.object({
   date: dateSchema,
   value: z.coerce.number(),
-  label: z.string().optional() as z.ZodType<TranslatedKeyType | undefined>,
+  label: translatedValueSchema.optional(),
   labelParams: z
     .record(z.string(), z.union([z.string(), z.coerce.number()]))
     .optional(),
@@ -81,7 +80,7 @@ export type HistoricalDataPointType = z.infer<typeof historicalDataPointSchema>;
  * Structure for a complete data series
  */
 const historicalDataSeriesSchema = z.object({
-  name: z.string() as z.ZodType<TranslatedKeyType>,
+  name: translatedValueSchema,
   nameParams: z
     .record(z.string(), z.union([z.string(), z.coerce.number()]))
     .optional(),

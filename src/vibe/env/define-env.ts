@@ -143,7 +143,8 @@ function writeEnvToProcess(env: Record<string, EnvValue>): void {
     if (process.env[key] !== next) {
       changed.push(key);
     }
-    (process.env as Record<string, string>)[key] = next;
+    const envTarget: Record<string, string | undefined> = process.env;
+    envTarget[key] = next;
   }
   // External programs we spawn (coding agents) drop these again.
   recordDerivedEnvKeys(process.env, changed);
@@ -277,11 +278,8 @@ export function defineEnv(
       examples: EnvExample[];
     } {
   // Check if input is a union fields definition
-  if ("discriminator" in input && "variants" in input) {
-    const unionInput = input as {
-      discriminator: string;
-      variants: Record<string, Fields>;
-    };
+  if (isUnionEnvInput(input)) {
+    const unionInput = input;
     const schemas = Object.values(unionInput.variants).map((variantFields) => {
       const schemaShape: Record<string, z.ZodTypeAny> = {};
       for (const [key, def] of Object.entries(variantFields)) {
@@ -291,10 +289,13 @@ export function defineEnv(
     });
 
     // Create discriminated union for validation
-    const discriminatedUnionSchema = zod.discriminatedUnion(
-      unionInput.discriminator as never,
-      schemas as never,
-    );
+    const discriminatedUnionSchema =
+      schemas.length > 0
+        ? zod.discriminatedUnion(unionInput.discriminator, [
+            schemas[0],
+            ...schemas.slice(1),
+          ])
+        : zod.object({});
 
     // Build hints for validation error messages
     const unionHints: Record<
@@ -314,12 +315,7 @@ export function defineEnv(
     const rawEnv = getRawEnv();
     for (const variantFields of Object.values(unionInput.variants)) {
       for (const [key, def] of Object.entries(variantFields)) {
-        applyGenerate(
-          key,
-          def.generate,
-          def.autoGenerate,
-          rawEnv as Record<string, string | undefined>,
-        );
+        applyGenerate(key, def.generate, def.autoGenerate, rawEnv);
       }
     }
 
@@ -344,9 +340,12 @@ export function defineEnv(
     const mergeableSchemaShape: Record<string, z.ZodTypeAny> = {};
 
     // Handle discriminator field specially - create enum of all variant keys
-    mergeableSchemaShape[unionInput.discriminator] = zod
-      .enum(discriminatorValues as [string, ...string[]])
-      .default(discriminatorValues[0] as string);
+    if (discriminatorValues.length > 0) {
+      const [firstValue, ...restValues] = discriminatorValues;
+      mergeableSchemaShape[unionInput.discriminator] = zod
+        .enum([firstValue, ...restValues])
+        .default(firstValue);
+    }
 
     // Collect all other fields from all variants
     for (const variantFields of Object.values(unionInput.variants)) {
@@ -384,22 +383,17 @@ export function defineEnv(
     }
     const examples = [...examplesMap.values()];
 
-    writeEnvToProcess(env as Record<string, EnvValue>);
+    writeEnvToProcess(toEnvRecord(env));
     return { env, schema: mergeableSchema, fields: unionInput, examples };
   }
 
   // Otherwise treat as simple fields object
-  const fields = input as Fields;
+  const fields = input;
 
   // Apply generate/autoGenerate for missing fields before validation
   const rawEnvForFields = getRawEnv();
   for (const [key, def] of Object.entries(fields)) {
-    applyGenerate(
-      key,
-      def.generate,
-      def.autoGenerate,
-      rawEnvForFields as Record<string, string | undefined>,
-    );
+    applyGenerate(key, def.generate, def.autoGenerate, rawEnvForFields);
   }
 
   const schemaShape: Record<string, z.ZodTypeAny> = {};
@@ -429,6 +423,35 @@ export function defineEnv(
     hints[key] = { example: def.example, comment: def.comment };
   }
   const env = validateEnv(rawEnvForFields, schema, envValidationLogger, hints);
-  writeEnvToProcess(env as Record<string, EnvValue>);
+  writeEnvToProcess(toEnvRecord(env));
   return { env, schema, examples };
+}
+
+function isUnionEnvInput(
+  input: Fields | { discriminator: string; variants: Record<string, Fields> },
+): input is { discriminator: string; variants: Record<string, Fields> } {
+  return (
+    "discriminator" in input &&
+    typeof input.discriminator === "string" &&
+    "variants" in input &&
+    typeof input.variants === "object" &&
+    input.variants !== null
+  );
+}
+
+function toEnvRecord(
+  env: Record<string, z.infer<z.ZodTypeAny>>,
+): Record<string, EnvValue> {
+  const out: Record<string, EnvValue> = {};
+  for (const [key, val] of Object.entries(env)) {
+    if (
+      typeof val === "string" ||
+      typeof val === "number" ||
+      typeof val === "boolean" ||
+      val === undefined
+    ) {
+      out[key] = val;
+    }
+  }
+  return out;
 }

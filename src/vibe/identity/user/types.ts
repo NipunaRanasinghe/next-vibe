@@ -7,7 +7,7 @@
 import { z } from "zod";
 
 import { dateSchema } from "../../core/definition/common.schema";
-import type { CountryLanguage } from "../../core/i18n/core/config";
+import { CountryLanguageValues } from "../../core/i18n/core/config";
 import type { JwtPayloadType, JwtPrivatePayloadType } from "../auth/types";
 import {
   UserPermissionRole,
@@ -27,7 +27,7 @@ export const standardUserSchema = z.object({
   email: z.email({ message: "validationErrors.user.profile.email_invalid" }),
   privateName: z.string(),
   publicName: z.string(),
-  locale: z.string() as z.ZodType<CountryLanguage>, // User's locale (e.g., "en-GLOBAL", "de-DE")
+  locale: z.enum(CountryLanguageValues), // User's locale (e.g., "en-GLOBAL", "de-DE")
   isActive: z.boolean().nullable(),
   emailVerified: z.boolean().nullable(),
   requireTwoFactor: z.boolean().optional(),
@@ -72,11 +72,8 @@ export const completeUserSchema = standardUserSchema.extend({
 export type CompleteUserType = z.infer<typeof completeUserSchema>;
 
 // Compile-time check: CompleteUserType must extend JwtPrivatePayloadType
-type _AssertCompleteExtendsJwt = CompleteUserType extends JwtPrivatePayloadType
-  ? true
-  : never;
-const _completeExtendsJwt: _AssertCompleteExtendsJwt = true;
-void _completeExtendsJwt;
+export type AssertCompleteExtendsJwt =
+  CompleteUserType extends JwtPrivatePayloadType ? true : never;
 
 /**
  * User detail level types

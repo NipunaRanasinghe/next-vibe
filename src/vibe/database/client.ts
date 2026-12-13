@@ -260,7 +260,7 @@ async function recoverPgliteAfterIdleError(
     await ensurePgliteOwner(port, resolvedUrl, "idle-recovery");
     // The old owner can drop idle clients before it releases the listening
     // port. Recheck once after it has had time to finish closing.
-    if (!g[PGLITE_GLOBAL_KEY] && !socketPool.ending) {
+    if (!globalThis.__vibe_pglite_client__ && !socketPool.ending) {
       await delay(250);
       if (!socketPool.ending) {
         await ensurePgliteOwner(port, resolvedUrl, "idle-recovery");
@@ -305,7 +305,7 @@ function createSocketPool(
             port,
             poolName,
             processId: process.pid,
-            ownsListener: !!g[PGLITE_GLOBAL_KEY],
+            ownsListener: !!globalThis.__vibe_pglite_client__,
             attempt: attempt + 1,
             delayMs,
             // A blocked host accepts no connection; its heartbeat says so.
@@ -329,7 +329,7 @@ function createSocketPool(
         port,
         poolName,
         processId: process.pid,
-        ownsListener: !!g[PGLITE_GLOBAL_KEY],
+        ownsListener: !!globalThis.__vibe_pglite_client__,
         listenerProcessId:
           client instanceof PglitePoolClient
             ? client.loopbackOwnerPid
@@ -341,7 +341,7 @@ function createSocketPool(
     if (
       processManagesShutdown() &&
       !socketPool.ending &&
-      !g[PGLITE_GLOBAL_KEY] &&
+      !globalThis.__vibe_pglite_client__ &&
       !globalThis.__vibePgliteOwnership &&
       isTransientConnectError(error)
     ) {
@@ -355,10 +355,8 @@ function createSocketPool(
 
 // ─── Module singletons ────────────────────────────────────────────────────────
 
-const PGLITE_GLOBAL_KEY = "__vibe_pglite_client__";
-const g = globalThis as typeof globalThis & Record<string, PGlite | undefined>;
-
 declare global {
+  var __vibe_pglite_client__: PGlite | undefined;
   var __vibePgliteOwnership: Promise<void> | undefined;
   /** Stops this host's heartbeat; set only while this process hosts. */
   var __vibePgliteStopHeartbeat: (() => void) | undefined;
@@ -381,7 +379,7 @@ const HAND_OFF_WAIT_MS = 60_000;
  * this process's own pool re-elects on its next query and becomes a client.
  */
 export async function stepDownPgliteHost(reason: string): Promise<void> {
-  const engine = g[PGLITE_GLOBAL_KEY];
+  const engine = globalThis.__vibe_pglite_client__;
   if (!engine) {
     return;
   }
@@ -395,7 +393,7 @@ export async function stepDownPgliteHost(reason: string): Promise<void> {
       await engine.close();
     }
   });
-  g[PGLITE_GLOBAL_KEY] = undefined;
+  globalThis.__vibe_pglite_client__ = undefined;
   pgliteClient = null;
   globalThis.__vibePgliteStopHeartbeat?.();
   globalThis.__vibePgliteStopHeartbeat = undefined;
@@ -506,7 +504,7 @@ declare global {
  */
 function schedulePgliteAnalyze(engine: PGlite): void {
   const analyze = async (): Promise<void> => {
-    if (g[PGLITE_GLOBAL_KEY] !== engine) {
+    if (globalThis.__vibe_pglite_client__ !== engine) {
       return;
     }
     const startedAt = Date.now();
@@ -542,7 +540,7 @@ async function ensurePgliteOwner(
     | "idle-recovery"
     | "operation-recovery",
 ): Promise<void> {
-  if (!g[PGLITE_GLOBAL_KEY]) {
+  if (!globalThis.__vibe_pglite_client__) {
     globalThis.__vibePgliteOwnership ??= (async (): Promise<void> => {
       const { tryClaimPgliteOwnership, servePgliteOn } =
         await import("./pglite-server");
@@ -573,7 +571,7 @@ async function ensurePgliteOwner(
           await pinPgliteUtc(fresh);
         }
         servePgliteOn(claimed, fresh);
-        g[PGLITE_GLOBAL_KEY] = fresh;
+        globalThis.__vibe_pglite_client__ = fresh;
         globalThis.__vibePgliteSteppedDownAt = undefined;
         globalThis.__vibePgliteStopHeartbeat?.();
         globalThis.__vibePgliteStopHeartbeat = startHostHeartbeat(
@@ -613,7 +611,7 @@ async function ensurePgliteOwner(
     });
     await globalThis.__vibePgliteOwnership;
   }
-  pgliteClient = g[PGLITE_GLOBAL_KEY] ?? null;
+  pgliteClient = globalThis.__vibe_pglite_client__ ?? null;
 }
 
 /** Replay a read or an explicitly idempotent statement once after transport loss. */
@@ -659,13 +657,18 @@ export let pgliteClient: PGlite | null = null;
  * of S1's 100 connections). Also keeps dev HMR from orphaning the old pool.
  * PGlite mode: pool → TCP loopback served by pglite-server.ts.
  */
-export let pool: Pool | null = isPglite
-  ? null
+export let pool: Pool = isPglite
+  ? (() => {
+      const resolvedUrl = resolvePgliteUrl(DATABASE_URL);
+      return processSharedPool(`pglite:${resolvedUrl}`, () =>
+        createSocketPool(getPglitePort(resolvedUrl), resolvedUrl),
+      );
+    })()
   : processSharedPool(APP_POOL_KEY, createPool);
 
 /** Let the dev host hear its peer disconnect between task pulses. */
 export function retainPgliteIdleConnection(): void {
-  if (isPglite && pool) {
+  if (isPglite) {
     pool.options.min = 1;
   }
 }
@@ -727,9 +730,7 @@ if (isPglite) {
     });
 
   // Keep warm loopback clients when Nitro evaluates this module again.
-  pool = processSharedPool(`pglite:${resolvedUrl}`, () =>
-    createSocketPool(port, resolvedUrl),
-  );
+  // (`pool` is already initialized above with the same processSharedPool key.)
 }
 
 // ─── No-op shims ──────────────────────────────────────────────────────────────
@@ -766,7 +767,7 @@ export async function reinitPgliteClient(): Promise<void> {
 
   const fresh = await openPgliteWithSelfHeal(fileURLToPath(resolvedUrl));
   pgliteClient = fresh;
-  g[PGLITE_GLOBAL_KEY] = fresh;
+  globalThis.__vibe_pglite_client__ = fresh;
 
   const { startPgliteServer } = await import("./pglite-server");
   startPgliteServer(fresh, { port });
@@ -806,7 +807,7 @@ export function getLivePgliteClient(): PGlite | null {
   if (!isPglite) {
     return null;
   }
-  return (g[PGLITE_GLOBAL_KEY] as PGlite | undefined) ?? pgliteClient;
+  return globalThis.__vibe_pglite_client__ ?? pgliteClient;
 }
 
 // ─── Rebuild callbacks ────────────────────────────────────────────────────────
@@ -825,7 +826,7 @@ export function onPoolRebuild(callback: () => void): () => void {
   return () => poolRebuildCallbacks.delete(callback);
 }
 
-export function recreatePool(): Pool | null {
+export function recreatePool(): Pool {
   if (isPglite) {
     return pool;
   }
@@ -900,7 +901,7 @@ export async function healPgliteIfCorrupted(): Promise<void> {
     const dbPath = fileURLToPath(resolvedUrl);
     const fresh = await reopenPgliteAfterAbort(dbPath, parseError(probeError));
     pgliteClient = fresh;
-    g[PGLITE_GLOBAL_KEY] = fresh;
+    globalThis.__vibe_pglite_client__ = fresh;
     const { startPgliteServer } = await import("./pglite-server");
     startPgliteServer(fresh, { port });
     for (const cb of pgliteRebuildCallbacks) {
@@ -960,10 +961,13 @@ export function wrapPgliteQueryFix(raw: PGlite): PGlite {
     // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Proxy get trap return type is too complex to express statically
     get(target, prop) {
       if (prop !== "query") {
-        const val = Reflect.get(target, prop) as
-          | string
-          | ((...a: string[]) => void);
-        return typeof val === "function" ? val.bind(target) : val;
+        const isKey = (k: string | symbol): k is keyof PGlite => k in target;
+        if (!isKey(prop)) {
+          return undefined;
+        }
+        return typeof target[prop] === "function"
+          ? target[prop].bind(target)
+          : target[prop];
       }
       const queryFn = async (
         sql: string,
@@ -988,9 +992,7 @@ export function wrapPgliteQueryFix(raw: PGlite): PGlite {
               inserted.affectedRows ?? Number.MAX_SAFE_INTEGER,
             );
             if (rowCount === 0) {
-              return { rows: [], fields: [] } as Awaited<
-                ReturnType<PGlite["query"]>
-              >;
+              return { rows: [], fields: [] };
             }
             const selectSql = `SELECT * FROM "${tableName}" ORDER BY ctid DESC LIMIT ${rowCount}`;
             const selectResult = await target.query<PgliteRow>(selectSql, [], {
@@ -1001,15 +1003,11 @@ export function wrapPgliteQueryFix(raw: PGlite): PGlite {
               return {
                 ...selectResult,
                 rows: orderedRows.map((row) => Object.values(row)),
-              } as Awaited<ReturnType<PGlite["query"]>>;
+              };
             }
-            return { ...selectResult, rows: orderedRows } as Awaited<
-              ReturnType<PGlite["query"]>
-            >;
+            return { ...selectResult, rows: orderedRows };
           }
-          return { rows: [], fields: [] } as Awaited<
-            ReturnType<PGlite["query"]>
-          >;
+          return { rows: [], fields: [] };
         }
         if (!isArrayMode) {
           return target.query(sql, params, options);
@@ -1021,7 +1019,7 @@ export function wrapPgliteQueryFix(raw: PGlite): PGlite {
         return {
           ...objectResult,
           rows: objectResult.rows.map((row) => Object.values(row)),
-        } as Awaited<ReturnType<PGlite["query"]>>;
+        };
       };
       return queryFn;
     },

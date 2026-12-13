@@ -1,7 +1,6 @@
 import "server-only";
 
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Pool } from "pg";
 
 import { onPgliteReopen, onPoolRebuild, pool } from "./client";
 import { pgDiagnosticQueryLogger } from "./pg-result-diagnostics";
@@ -23,7 +22,7 @@ export function createRelationalDb<
   TSchema extends Record<string, unknown>,
 >(schema: TSchema): NodePgDatabase<TSchema> {
   const buildCurrent = (): NodePgDatabase<TSchema> =>
-    drizzle(pool as Pool, { schema, logger: pgDiagnosticQueryLogger });
+    drizzle(pool, { schema, logger: pgDiagnosticQueryLogger });
 
   let inner = buildCurrent();
 
@@ -36,10 +35,17 @@ export function createRelationalDb<
     inner = buildCurrent();
   });
 
-  return new Proxy({} as NodePgDatabase<TSchema>, {
+  const isKey = (
+    prop: string | symbol,
+  ): prop is keyof NodePgDatabase<TSchema> => prop in inner;
+
+  return new Proxy(inner, {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Proxy trap requires target param
     get(_target, prop) {
-      const value = Reflect.get(inner, prop, inner);
+      if (!isKey(prop)) {
+        return undefined;
+      }
+      const value = inner[prop];
       return typeof value === "function" ? value.bind(inner) : value;
     },
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Proxy trap requires target param

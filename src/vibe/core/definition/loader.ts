@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { getEndpoint as globalGetEndpoint } from "@/generated/endpoints/endpoint";
 
 import type { JwtPayloadType } from "../../identity/auth/types";
@@ -97,7 +99,7 @@ export class DefinitionLoader implements IDefinitionLoader {
         }
       }
 
-      return success(endpoint as TEndpoint);
+      return success(z.custom<TEndpoint>(() => true).parse(endpoint));
     } catch (error) {
       const parsed = parseError(error);
       // Chunk load failures happen on the client after a deployment when the old
@@ -110,9 +112,8 @@ export class DefinitionLoader implements IDefinitionLoader {
           level: "warn",
         });
         if (reloading) {
-          // Never resolves - page reload is in flight
-          return new Promise<ResponseType<TEndpoint>>((resolve) => {
-            void resolve;
+          return new Promise<ResponseType<TEndpoint>>(() => {
+            // Never resolves - page reload is in flight
           });
         }
         return fail({

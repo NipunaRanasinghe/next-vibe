@@ -10,7 +10,7 @@ import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { parse } from "dotenv";
-import type { ZodTypeAny } from "zod";
+import { z, type ZodTypeAny } from "zod";
 
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import type { ResponseType } from "../../core/route/response.schema";
@@ -167,7 +167,7 @@ export class SystemSettingsRepository {
           >;
           // Use examples as the source of all keys so optional fields (undefined in env)
           // are still visible in settings. Fall back to env entries for keys with no example.
-          const examplesList = examples as EnvExample[];
+          const examplesList = examples;
           const allKeys = new Set<string>([
             ...examplesList.map((e) => e.key),
             ...Object.keys(envRecord),
@@ -318,14 +318,14 @@ export class SystemSettingsRepository {
       const exampleMap = new Map<string, EnvExample>();
       const schemaMap = new Map<string, ZodTypeAny>();
       for (const { examples, schema } of Object.values(envModules)) {
-        for (const ex of examples as EnvExample[]) {
+        for (const ex of examples) {
           if (!exampleMap.has(ex.key)) {
             exampleMap.set(ex.key, ex);
           }
         }
         for (const [k, fieldSchema] of Object.entries(schema.shape)) {
           if (!schemaMap.has(k)) {
-            schemaMap.set(k, fieldSchema as ZodTypeAny);
+            schemaMap.set(k, fieldSchema);
           }
         }
       }
@@ -544,6 +544,48 @@ export class SystemSettingsRepository {
    * Get the Zod default value for a key if one exists.
    * Returns undefined if no default is defined.
    */
+  private static readZodDef(s: ZodTypeAny): {
+    defaultValue?:
+      | string
+      | number
+      | boolean
+      | (() => string | number | boolean);
+    innerType?: ZodTypeAny;
+    schema?: ZodTypeAny;
+  } | null {
+    if (!("_def" in s) || typeof s._def !== "object" || s._def === null) {
+      return null;
+    }
+    const def = s._def;
+    const rawDefault = "defaultValue" in def ? def.defaultValue : undefined;
+    const defaultValueParsed = z
+      .union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.custom<() => string | number | boolean>(
+          (val) => typeof val === "function",
+        ),
+      ])
+      .safeParse(rawDefault);
+    const defaultValue = defaultValueParsed.success
+      ? defaultValueParsed.data
+      : undefined;
+    const zodTypeSchema = z.custom<ZodTypeAny>(
+      (val) =>
+        typeof val === "object" && val !== null && val instanceof z.ZodType,
+    );
+    const innerTypeParsed =
+      "innerType" in def ? zodTypeSchema.safeParse(def.innerType) : null;
+    const innerSchemaParsed =
+      "schema" in def ? zodTypeSchema.safeParse(def.schema) : null;
+    return {
+      defaultValue,
+      innerType: innerTypeParsed?.success ? innerTypeParsed.data : undefined,
+      schema: innerSchemaParsed?.success ? innerSchemaParsed.data : undefined,
+    };
+  }
+
   private static getZodDefault(
     key: string,
     schemaMap: Map<string, ZodTypeAny>,
@@ -553,22 +595,23 @@ export class SystemSettingsRepository {
       return undefined;
     }
     // Unwrap ZodOptional/ZodDefault layers to find the inner default
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let schema: any = fieldSchema;
+    let schema: ZodTypeAny | undefined = fieldSchema;
     while (schema) {
-      if (schema._def?.defaultValue !== undefined) {
+      const def = SystemSettingsRepository.readZodDef(schema);
+      if (def?.defaultValue !== undefined) {
         // Zod 4 stores the default as a plain value (a getter), Zod 3 as a
         // function. Calling the Zod 4 value threw and broke every wizard save.
-        const rawDefault = schema._def.defaultValue;
         const defaultVal =
-          typeof rawDefault === "function" ? rawDefault() : rawDefault;
+          typeof def.defaultValue === "function"
+            ? def.defaultValue()
+            : def.defaultValue;
         return defaultVal !== undefined ? String(defaultVal) : undefined;
       }
       // Unwrap ZodOptional, ZodNullable, ZodTransform inner types
-      if (schema._def?.innerType) {
-        schema = schema._def.innerType;
-      } else if (schema._def?.schema) {
-        schema = schema._def.schema;
+      if (def?.innerType) {
+        schema = def.innerType;
+      } else if (def?.schema) {
+        schema = def.schema;
       } else {
         break;
       }

@@ -6,8 +6,7 @@
 import { z } from "zod";
 
 import { createEnumOptions } from "../../unified-ui/_shared/enum";
-import { dateSchema } from "../definition/common.schema";
-import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
+import { dateSchema, translatedValueSchema } from "../definition/common.schema";
 import { scopedTranslation } from "../i18n/shared";
 
 /**
@@ -67,15 +66,11 @@ export const { enum: ChartType, options: ChartTypeOptions } = createEnumOptions(
 export const historicalDataPointSchema = z.object({
   date: dateSchema,
   value: z.coerce.number(),
-  label: z.string().optional() as z.ZodType<TranslatedKeyType | undefined>,
+  label: translatedValueSchema.optional(),
   metadata: z
     .record(
       z.string(),
-      z.union([
-        z.string() as z.ZodType<TranslatedKeyType>,
-        z.coerce.number(),
-        z.boolean(),
-      ]),
+      z.union([translatedValueSchema, z.coerce.number(), z.boolean()]),
     )
     .optional(),
 });

@@ -238,6 +238,10 @@ export function InstallerWidget(): JSX.Element {
           return t("widget.steps.github.title");
         case "server":
           return t("widget.steps.server.title");
+        default: {
+          const exhaustive: never = id;
+          return exhaustive;
+        }
       }
     },
     [t],

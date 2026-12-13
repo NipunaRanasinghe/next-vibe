@@ -15,7 +15,7 @@
  * const entries = objectEntries(colorCounts); // [Color, number][]
  * ```
  */
-export function objectEntries<K extends string | number | symbol, V>(
+export function objectEntries<K extends string, V>(
   obj: Record<K, V>,
 ): Array<[K, V]>;
 
@@ -25,14 +25,21 @@ export function objectEntries<K extends string | number | symbol, V>(
  * @param obj - The partial object to get entries from
  * @returns Array of [key, value] tuples with preserved types, filtered for defined values
  */
-export function objectEntries<K extends string | number | symbol, V>(
+export function objectEntries<K extends string, V>(
   obj: Partial<Record<K, V>>,
 ): Array<[K, V]>;
 
-export function objectEntries<K extends string | number | symbol, V>(
+export function objectEntries<K extends string, V>(
   obj: Record<K, V> | Partial<Record<K, V>>,
 ): Array<[K, V]> {
-  return Object.entries(obj).filter(
-    ([, value]) => value !== undefined,
-  ) as Array<[K, V]>;
+  const result: Array<[K, V]> = [];
+  for (const key in obj) {
+    if (Object.hasOwn(obj, key)) {
+      const value = obj[key];
+      if (value !== undefined) {
+        result.push([key, value]);
+      }
+    }
+  }
+  return result;
 }

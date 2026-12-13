@@ -58,9 +58,9 @@ function fromUserAgent(): PackageManagerValue | null {
 }
 
 /** The only field of package.json this reads. Validated below, not trusted. */
-interface PackageJsonShape {
-  packageManager?: string;
-}
+const packageJsonSchema = z.object({
+  packageManager: z.string().optional(),
+});
 
 /** The corepack `packageManager` field, e.g. `"bun@1.3.12"`. */
 function fromPackageJson(cwd: string): PackageManagerValue | null {
@@ -70,12 +70,14 @@ function fromPackageJson(cwd: string): PackageManagerValue | null {
       continue;
     }
     try {
-      const parsed: PackageJsonShape = JSON.parse(
-        readFileSync(pkgPath, "utf-8"),
-      ) as PackageJsonShape;
-      const field = parsed.packageManager;
-      const name =
-        typeof field === "string" ? field.split("@")[0]?.trim() : undefined;
+      const parsed = packageJsonSchema.safeParse(
+        JSON.parse(readFileSync(pkgPath, "utf-8")),
+      );
+      if (!parsed.success) {
+        continue;
+      }
+      const field = parsed.data.packageManager;
+      const name = field?.split("@")[0]?.trim();
       if (name && isPackageManager(name)) {
         return name;
       }
@@ -196,6 +198,7 @@ export function getPackageRunner(
         shell,
       };
     case PackageManager.NPM:
+    default:
       return { command: "npx", args: [], shell };
   }
 }
@@ -223,6 +226,7 @@ export function getPackageDlxRunner(
         ? { command: "yarn", args: ["dlx"] }
         : { command: "npx", args: ["--yes"] };
     case PackageManager.NPM:
+    default:
       return { command: "npx", args: ["--yes"] };
   }
 }

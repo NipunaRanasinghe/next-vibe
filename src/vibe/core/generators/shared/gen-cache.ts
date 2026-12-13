@@ -21,6 +21,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { z } from "zod";
+
+const genStateSchema = z.record(z.string(), z.string());
+
 /**
  * Per-generator fingerprints stored on disk.
  * Key = generator key (e.g. "endpoints", "seeds").
@@ -40,15 +44,11 @@ export function readGenState(): GenState {
       return {};
     }
     const raw = readFileSync(STATE_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Record<string, string> | null;
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      Array.isArray(parsed)
-    ) {
+    const parsed = genStateSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
       return {};
     }
-    return parsed;
+    return parsed.data;
   } catch {
     return {};
   }

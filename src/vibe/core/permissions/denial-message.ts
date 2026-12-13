@@ -50,7 +50,7 @@ export function resolveEndpointAccessDenial(
   if (denial.cause === "platformDenied") {
     return fail({
       message: t(PLATFORM_DENIAL_KEYS[denial.reason], {
-        platform: String(denial.platform),
+        platform: denial.platform,
       }),
       errorType: ErrorResponseTypes.FORBIDDEN,
     });

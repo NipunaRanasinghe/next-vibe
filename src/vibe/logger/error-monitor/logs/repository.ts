@@ -515,7 +515,7 @@ export class ErrorLogsRepository {
             ).toISOString(),
             windowOccurrences:
               groupPage?.windowByRep.get(row.fingerprint) ??
-              Number(row.windowOccurrences),
+              row.windowOccurrences,
             spark: fillBuckets(
               win.buckets,
               sparkRows
@@ -524,7 +524,7 @@ export class ErrorLogsRepository {
             ),
             affectedUsers: userIds.length,
             affectedLeads: leadIds.length,
-            similar: Number(row.similar),
+            similar: row.similar,
             userIds: userIds.slice(0, ERROR_LOGS_SAMPLE_IDS),
             leadIds: leadIds.slice(0, ERROR_LOGS_SAMPLE_IDS),
           };

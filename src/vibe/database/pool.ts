@@ -374,6 +374,7 @@ export class ResilientPool extends Pool {
         client.release(release);
       });
     })();
+    return undefined;
   }
 }
 

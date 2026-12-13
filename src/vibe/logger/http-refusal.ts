@@ -334,7 +334,9 @@ export function describeHttpCaller(
         ["empty", "document", "iframe", "image", "script", "worker"].find(
           (destination) => destination === fetchDestination,
         ) ?? null,
-      edgeClientHint: /"Microsoft Edge"/.test(headers.get("sec-ch-ua") ?? ""),
+      edgeClientHint: (headers.get("sec-ch-ua") ?? "").includes(
+        '"Microsoft Edge"',
+      ),
       electronUserAgent: /\bElectron\//.test(userAgent ?? ""),
       httpToolUserAgent: HTTP_TOOL_USER_AGENT.test(userAgent ?? ""),
       apiCredentialPresent: hasApiCredential(headers),

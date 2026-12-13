@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+
 import { pathToAliasMap } from "@/generated/endpoints/alias-map";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
@@ -12,8 +14,20 @@ import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import type { Methods } from "../definition/enums";
 import type { CountryLanguage } from "../i18n/core/config";
 import { permissionsRegistry } from "../permissions/registry";
-import type { WidgetData } from "../utils/json";
+import { type WidgetData, WidgetDataSchema } from "../utils/json";
 import { parseError } from "../utils/parse-error";
+
+const exampleRecordMapSchema = z.record(
+  z.string(),
+  z.record(z.string(), WidgetDataSchema),
+);
+
+function parseExampleMap(
+  raw: Parameters<typeof exampleRecordMapSchema.safeParse>[0],
+): Record<string, Record<string, WidgetData>> | undefined {
+  const parsed = exampleRecordMapSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
 
 export interface SerializableToolMetadata {
   name: string;
@@ -196,17 +210,17 @@ export class DefinitionsRegistry implements IDefinitionsRegistry {
     locale: CountryLanguage,
   ): SerializableToolMetadata[] {
     return endpoints.map((definition) => {
-      const { t } = definition.scopedTranslation.scopedT(locale);
+      const translator = definition.scopedTranslation.scopedT(locale);
       const method = definition.method;
       const toolName = endpointToToolName(definition);
 
       return {
         name: toolName,
         method,
-        title: t(definition.title),
-        description: t(definition.description),
+        title: translator.t(definition.title),
+        description: translator.t(definition.description),
         category: definition.category,
-        tags: definition.tags.map((tag) => t(tag)),
+        tags: definition.tags.map((tag) => translator.t(tag)),
         toolName,
         allowedRoles: definition.allowedRoles
           ? [...definition.allowedRoles]
@@ -219,16 +233,10 @@ export class DefinitionsRegistry implements IDefinitionsRegistry {
         examples: definition.examples
           ? {
               inputs: DefinitionsRegistry.mergeExampleInputs(
-                definition.examples.requests as
-                  | Record<string, Record<string, WidgetData>>
-                  | undefined,
-                definition.examples.urlPathParams as
-                  | Record<string, Record<string, WidgetData>>
-                  | undefined,
+                parseExampleMap(definition.examples.requests),
+                parseExampleMap(definition.examples.urlPathParams),
               ),
-              responses: definition.examples.responses as
-                | Record<string, Record<string, WidgetData>>
-                | undefined,
+              responses: parseExampleMap(definition.examples.responses),
             }
           : undefined,
       };

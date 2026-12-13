@@ -52,7 +52,7 @@ function importsFrom(identifier, name, module, context) {
 
 function property(object, key) {
   if (!object?.isObjectExpression()) {
-    return;
+    return undefined;
   }
   return object
     .get("properties")

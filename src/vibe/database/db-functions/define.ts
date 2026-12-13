@@ -39,6 +39,7 @@ import "server-only";
 import { getTableName, sql } from "drizzle-orm";
 import type { PgTableWithColumns } from "drizzle-orm/pg-core";
 import type { QueryResultRow } from "pg";
+import { z } from "zod";
 
 import { parseError } from "../../core/utils/parse-error";
 import type { EndpointLogger } from "../../logger/types";
@@ -170,7 +171,7 @@ function snakeToCamel(
         i === 0 ? part : part[0]?.toUpperCase() + part.slice(1),
       )
       .join("");
-    out[camel] = row[k] as string | number | boolean | null;
+    out[camel] = row[k];
   }
   return out;
 }
@@ -266,8 +267,8 @@ async function callWithoutPlv8(
 
   // PostgreSQL needs one connection to hold row locks until the ledger write
   // commits. PGlite already serializes queries through its loopback pool.
-  const transaction = isPglite ? undefined : await pool!.connect();
-  const client = transaction ?? pool!;
+  const transaction = isPglite ? undefined : await pool.connect();
+  const client = transaction ?? pool;
   try {
     // eslint-disable-next-line @typescript-eslint/no-implied-eval -- intentional: executes serialized logic in async context for PGlite mode
     const fn = new Function("__q", "plv8", "__params", `return ${logicCall};`);
@@ -279,10 +280,10 @@ async function callWithoutPlv8(
     if (transaction) {
       await transaction.query("BEGIN");
     }
-    const result = (await fn(asyncQ, plv8Shim, declaredParams)) as Record<
-      string,
-      string | number | boolean | null
-    >;
+    const rawResult = pgRowSchema.safeParse(
+      await fn(asyncQ, plv8Shim, declaredParams),
+    );
+    const result = rawResult.success ? rawResult.data : undefined;
     if (transaction) {
       await transaction.query("COMMIT");
     }
@@ -319,25 +320,31 @@ export function defineDbFunction<
 >(
   def: DbFunctionDef<TTables, TParams, TReturn, TQueries>,
 ): DbFunction<TParams, TReturn> {
-  const paramEntries = Object.entries(def.params) as [string, PgType][];
-  const returnEntries = Object.entries(def.returns) as [string, PgType][];
+  const paramEntries = Object.entries<PgType>(def.params);
+  const returnEntries = Object.entries<PgType>(def.returns);
 
   // Extract SQL table names from Drizzle table objects
   const tableNames = def.tables.map((t) => getTableName(t));
 
   // Build placeholder proxy: { p_user_id: sql.placeholder("p_user_id"), ... }
-  const placeholderProxy = Object.fromEntries(
-    paramEntries.map(([name]) => [name, sql.placeholder(name)]),
-  ) as PlaceholderProxy<TParams>;
+  const placeholderProxy = z
+    .custom<PlaceholderProxy<TParams>>(
+      (val) => typeof val === "object" && val !== null,
+    )
+    .parse(
+      Object.fromEntries(
+        paramEntries.map(([name]) => [name, sql.placeholder(name)]),
+      ),
+    );
 
   // Compile all queries at definition time
   const queryBuilders = def.queries(placeholderProxy);
   const compiledQueries: Record<string, CompiledQuery> = {};
-  for (const [queryName, builder] of Object.entries(queryBuilders)) {
-    const compiled = (builder as TypedQueryBuilder<never[]>).toSQL();
+  for (const queryName of Object.keys(queryBuilders)) {
+    const compiled = queryBuilders[queryName].toSQL();
     compiledQueries[queryName] = {
       sql: compiled.sql,
-      params: compiled.params as readonly (PlaceholderParam | StaticParam)[],
+      params: compiled.params.map(toCompiledParam),
     };
   }
 
@@ -346,13 +353,17 @@ export function defineDbFunction<
     async: false,
   });
 
+  const validateReturn = z.custom<InferRecord<TReturn>>(
+    (val) => typeof val === "object" && val !== null,
+  );
+
   return {
     name: def.name,
     tableNames,
 
     async call(params, logger) {
       if (!supportsAdvancedSql) {
-        return callWithoutPlv8(
+        const raw = await callWithoutPlv8(
           def.name,
           def.logic,
           compiledQueries,
@@ -363,7 +374,8 @@ export function defineDbFunction<
             Object.entries(params).map(([k, v]) => [k, v ?? null]),
           ),
           logger,
-        ) as Promise<InferRecord<TReturn>>;
+        );
+        return validateReturn.parse(raw);
       }
 
       try {
@@ -371,15 +383,13 @@ export function defineDbFunction<
         const castParts = paramEntries.map(
           ([, type], i) => `$${String(i + 1)}::${type}`,
         );
-        const values = paramEntries.map(
-          ([key]) =>
-            params[key as keyof typeof params] as
-              | string
-              | number
-              | boolean
-              | null
-              | undefined,
-        );
+        const values: (string | number | boolean | null | undefined)[] = [];
+        for (const key in def.params) {
+          if (Object.hasOwn(def.params, key)) {
+            const val = params[key];
+            values.push(val === undefined ? undefined : val);
+          }
+        }
 
         const queryText = `SELECT * FROM ${def.name}(${castParts.join(", ")})`;
 
@@ -387,16 +397,14 @@ export function defineDbFunction<
         const inlinedSql = inlineParams(queryText, values);
         const result = await db.execute(sql.raw(inlinedSql));
 
-        const rows = result.rows as Record<
-          string,
-          string | number | boolean | null
-        >[];
+        const parsedRows = z.array(pgRowSchema).safeParse(result.rows);
+        const rows = parsedRows.success ? parsedRows.data : [];
         if (rows.length === 0) {
           logger.error(`DB function ${def.name} returned no rows`);
-          return buildDefaults(returnEntries) as InferRecord<TReturn>;
+          return validateReturn.parse(buildDefaults(returnEntries));
         }
 
-        return mapRow(rows[0], returnEntries) as InferRecord<TReturn>;
+        return validateReturn.parse(mapRow(rows[0], returnEntries));
       } catch (error) {
         logger.error(`DB function ${def.name} failed`, parseError(error));
         // eslint-disable-next-line restricted/restricted-syntax -- DB function wrapper must propagate DB errors
@@ -499,13 +507,40 @@ function escapeRegex(str: string): string {
 // Helpers
 // ---------------------------------------------------------------------------
 
+const pgCellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const pgRowSchema = z.record(z.string(), pgCellSchema);
+
+const compiledParamSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.object({ name: z.string() }),
+]);
+
+function toCompiledParam(
+  param: Parameters<typeof compiledParamSchema.safeParse>[0],
+): PlaceholderParam | StaticParam {
+  const parsed = compiledParamSchema.safeParse(param);
+  if (parsed.success) {
+    return parsed.data;
+  }
+  if (param === undefined) {
+    return null;
+  }
+  if (typeof param === "object" && param !== null && param instanceof Date) {
+    return param.toISOString();
+  }
+  return JSON.stringify(param);
+}
+
 /** Inline parameter values into a SQL string for sql.raw() */
 function inlineParams(
   queryText: string,
   values: (string | number | boolean | null | undefined)[],
 ): string {
   return queryText.replaceAll(/\$(\d+)::\w+/g, (...args) => {
-    const idx = args[1] as string;
+    const idx = typeof args[1] === "string" ? args[1] : "";
     const value = values[Number(idx) - 1];
     if (value === null || value === undefined) {
       return "NULL";

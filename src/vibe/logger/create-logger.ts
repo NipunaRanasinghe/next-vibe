@@ -48,7 +48,7 @@ function serializeDebugMeta(meta: LoggerMetadata[], pretty: boolean): string {
       try {
         return JSON.stringify(m);
       } catch {
-        return String(m);
+        return Object.prototype.toString.call(m);
       }
     })
     .filter(Boolean)

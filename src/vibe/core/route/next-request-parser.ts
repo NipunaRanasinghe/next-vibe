@@ -7,7 +7,7 @@
 import "server-only";
 
 import type { NextRequest } from "next-vibe/ui/lib/request";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { describeHttpCaller } from "../../logger/http-refusal";
 import {
@@ -30,11 +30,39 @@ type ParsedValue =
   | boolean
   | null
   | ParsedObject
-  | readonly ParsedValue[];
+  | ParsedValue[];
 interface ParsedObject {
   [key: string]: ParsedValue;
 }
-type ParsedArray = readonly ParsedValue[];
+
+const parsedValueSchema: z.ZodType<ParsedValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(parsedValueSchema),
+    z.record(z.string(), parsedValueSchema),
+  ]),
+);
+
+const parsedObjectSchema: z.ZodType<ParsedObject> = z.record(
+  z.string(),
+  parsedValueSchema,
+);
+
+function isParsedObject(value: ParsedValue | undefined): value is ParsedObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isMergedObject(value: MergedValue | undefined): value is MergedObject {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof File)
+  );
+}
 
 /**
  * Path segments that reach a prototype instead of a data property.
@@ -122,9 +150,10 @@ function tryParseValue(
     (value.startsWith("[") && value.endsWith("]"))
   ) {
     try {
-      return JSON.parse(value, dropUnsafeJsonKeys(onUnsafeKey)) as
-        | ParsedObject
-        | ParsedArray;
+      const parsed = parsedValueSchema.safeParse(
+        JSON.parse(value, dropUnsafeJsonKeys(onUnsafeKey)),
+      );
+      return parsed.success ? parsed.data : value;
     } catch {
       // If parsing fails, return original string
       return value;
@@ -197,36 +226,42 @@ export function parseSearchParams(
           for (let i = 0; i < parts.length - 1; i++) {
             const part = parts[i];
             if (part) {
-              if (
-                !hasOwnKey(current, part) ||
-                typeof current[part] !== "object" ||
-                current[part] === null
-              ) {
-                current[part] = {};
+              const existing = hasOwnKey(current, part)
+                ? current[part]
+                : undefined;
+              if (isParsedObject(existing)) {
+                current = existing;
+              } else {
+                const next: ParsedObject = {};
+                current[part] = next;
+                current = next;
               }
-              current = current[part] as ParsedObject;
             }
           }
           const lastPart = parts.at(-1);
           if (lastPart) {
-            if (
-              !hasOwnKey(current, lastPart) ||
-              !Array.isArray(current[lastPart])
-            ) {
-              current[lastPart] = [];
+            const existing = hasOwnKey(current, lastPart)
+              ? current[lastPart]
+              : undefined;
+            if (Array.isArray(existing)) {
+              existing[index] = parsedValue;
+            } else {
+              const arr: ParsedValue[] = [];
+              arr[index] = parsedValue;
+              current[lastPart] = arr;
             }
-            const arr = current[lastPart] as ParsedValue[];
-            arr[index] = parsedValue;
           }
         } else {
-          if (
-            !hasOwnKey(result, arrayKey) ||
-            !Array.isArray(result[arrayKey])
-          ) {
-            result[arrayKey] = [];
+          const existing = hasOwnKey(result, arrayKey)
+            ? result[arrayKey]
+            : undefined;
+          if (Array.isArray(existing)) {
+            existing[index] = parsedValue;
+          } else {
+            const arr: ParsedValue[] = [];
+            arr[index] = parsedValue;
+            result[arrayKey] = arr;
           }
-          const arr = result[arrayKey] as ParsedValue[];
-          arr[index] = parsedValue;
         }
       }
     } else if (key.includes(".")) {
@@ -237,14 +272,14 @@ export function parseSearchParams(
       for (let i = 0; i < parts.length - 1; i++) {
         const part = parts[i];
         if (part) {
-          if (
-            !hasOwnKey(current, part) ||
-            typeof current[part] !== "object" ||
-            current[part] === null
-          ) {
-            current[part] = {};
+          const existing = hasOwnKey(current, part) ? current[part] : undefined;
+          if (isParsedObject(existing)) {
+            current = existing;
+          } else {
+            const next: ParsedObject = {};
+            current[part] = next;
+            current = next;
           }
-          current = current[part] as ParsedObject;
         }
       }
 
@@ -261,37 +296,31 @@ export function parseSearchParams(
   return result;
 }
 
+interface FormDataLike {
+  entries(): IterableIterator<[string, string | File]>;
+  get(name: string): string | File | null;
+}
+
+const formDataLikeSchema = z.custom<FormDataLike>(
+  (val) =>
+    typeof val === "object" &&
+    val !== null &&
+    "entries" in val &&
+    typeof val.entries === "function" &&
+    "get" in val &&
+    typeof val.get === "function",
+);
+
 /**
  * Parse FormData and convert dot notation to nested objects
  * Example: fileUpload.file => { fileUpload: { file: File } }
  * Handles multiple values with same key as arrays (e.g., multiple attachments)
  */
 function parseFormData(
-  // eslint-disable-next-line restricted/restricted-syntax, @typescript-eslint/no-explicit-any -- Infrastructure: FormData type compatibility between Next.js and web standards
-  formData: any,
+  formData: FormDataLike,
   onUnsafeKey?: (key: string) => void,
-): Record<
-  string,
-  | string
-  | number
-  | boolean
-  | null
-  | File
-  | File[]
-  | MergedObject
-  | MergedObject[]
-> {
-  const result: Record<
-    string,
-    | string
-    | number
-    | boolean
-    | null
-    | File
-    | File[]
-    | MergedObject
-    | MergedObject[]
-  > = {};
+): MergedObject {
+  const result: MergedObject = {};
 
   // First pass: collect all values for each key. `key[]` (the array
   // convention OpenAI's SDKs and most form libraries use, e.g. `image[]`)
@@ -337,6 +366,8 @@ function parseFormData(
       const arrayKey = simpleBracketMatch[1];
       const index = parseInt(simpleBracketMatch[2], 10);
       if (arrayKey) {
+        const itemValue: MergedValue =
+          typeof value === "string" ? tryParseValue(value, onUnsafeKey) : value;
         if (arrayKey.includes(".")) {
           // Dot+bracket notation: navigate to nested object first, then index into array
           // e.g. fileUpload.files[0] => result.fileUpload.files[0]
@@ -345,42 +376,42 @@ function parseFormData(
           for (let i = 0; i < parts.length - 1; i++) {
             const part = parts[i];
             if (part) {
-              if (
-                !hasOwnKey(current, part) ||
-                typeof current[part] !== "object" ||
-                current[part] === null ||
-                current[part] instanceof File
-              ) {
-                current[part] = {};
+              const existing = hasOwnKey(current, part)
+                ? current[part]
+                : undefined;
+              if (isMergedObject(existing)) {
+                current = existing;
+              } else {
+                const next: MergedObject = {};
+                current[part] = next;
+                current = next;
               }
-              current = current[part] as MergedObject;
             }
           }
           const lastPart = parts.at(-1);
           if (lastPart) {
-            if (!Array.isArray(current[lastPart])) {
-              current[lastPart] = [];
+            const existing = hasOwnKey(current, lastPart)
+              ? current[lastPart]
+              : undefined;
+            if (Array.isArray(existing)) {
+              existing[index] = itemValue;
+            } else {
+              const arr: MergedValue[] = [];
+              arr[index] = itemValue;
+              current[lastPart] = arr;
             }
-            (current[lastPart] as Array<string | File | File[] | MergedObject>)[
-              index
-            ] =
-              typeof value === "string"
-                ? (tryParseValue(value, onUnsafeKey) as string)
-                : value;
           }
         } else {
-          if (
-            !hasOwnKey(result, arrayKey) ||
-            !Array.isArray(result[arrayKey])
-          ) {
-            result[arrayKey] = [];
+          const existing = hasOwnKey(result, arrayKey)
+            ? result[arrayKey]
+            : undefined;
+          if (Array.isArray(existing)) {
+            existing[index] = itemValue;
+          } else {
+            const arr: MergedValue[] = [];
+            arr[index] = itemValue;
+            result[arrayKey] = arr;
           }
-          (result[arrayKey] as Array<string | File | File[] | MergedObject>)[
-            index
-          ] =
-            typeof value === "string"
-              ? (tryParseValue(value, onUnsafeKey) as string)
-              : value;
         }
       }
     } else if (bracketDotMatch) {
@@ -388,27 +419,39 @@ function parseFormData(
       const index = parseInt(bracketDotMatch[2], 10);
       const propPath = bracketDotMatch[3];
       if (arrayKey) {
-        if (!hasOwnKey(result, arrayKey) || !Array.isArray(result[arrayKey])) {
-          result[arrayKey] = [];
+        const existingArr = hasOwnKey(result, arrayKey)
+          ? result[arrayKey]
+          : undefined;
+        let arr: MergedValue[];
+        if (Array.isArray(existingArr)) {
+          arr = existingArr;
+        } else {
+          arr = [];
+          result[arrayKey] = arr;
         }
-        const arr = result[arrayKey] as MergedObject[];
-        if (!arr[index]) {
-          arr[index] = {};
+        const existingItem = arr[index];
+        let current: MergedObject;
+        if (isMergedObject(existingItem)) {
+          current = existingItem;
+        } else {
+          current = {};
+          arr[index] = current;
         }
         // Handle nested dot notation within the object (e.g. tools[0].nested.prop)
         const propParts = propPath.split(".");
-        let current: MergedObject = arr[index];
         for (let i = 0; i < propParts.length - 1; i++) {
           const part = propParts[i];
           if (part) {
-            if (
-              !hasOwnKey(current, part) ||
-              typeof current[part] !== "object" ||
-              current[part] === null
-            ) {
-              current[part] = {};
+            const existing = hasOwnKey(current, part)
+              ? current[part]
+              : undefined;
+            if (isMergedObject(existing)) {
+              current = existing;
+            } else {
+              const next: MergedObject = {};
+              current[part] = next;
+              current = next;
             }
-            current = current[part] as MergedObject;
           }
         }
         const lastProp = propParts.at(-1);
@@ -427,14 +470,14 @@ function parseFormData(
       for (let i = 0; i < parts.length - 1; i++) {
         const part = parts[i];
         if (part) {
-          if (
-            !hasOwnKey(current, part) ||
-            typeof current[part] !== "object" ||
-            current[part] === null
-          ) {
-            current[part] = {};
+          const existing = hasOwnKey(current, part) ? current[part] : undefined;
+          if (isMergedObject(existing)) {
+            current = existing;
+          } else {
+            const next: MergedObject = {};
+            current[part] = next;
+            current = next;
           }
-          current = current[part] as MergedObject;
         }
       }
 
@@ -460,9 +503,8 @@ type MergedValue =
   | boolean
   | null
   | File
-  | File[]
   | MergedObject
-  | readonly MergedValue[];
+  | MergedValue[];
 interface MergedObject {
   [key: string]: MergedValue;
 }
@@ -482,21 +524,9 @@ function deepMerge(target: MergedObject, source: MergedObject): MergedObject {
     const sourceValue = source[key];
     const targetValue = hasOwnKey(result, key) ? result[key] : undefined;
 
-    if (
-      sourceValue &&
-      typeof sourceValue === "object" &&
-      !Array.isArray(sourceValue) &&
-      !(sourceValue instanceof File) &&
-      targetValue &&
-      typeof targetValue === "object" &&
-      !Array.isArray(targetValue) &&
-      !(targetValue instanceof File)
-    ) {
+    if (isMergedObject(sourceValue) && isMergedObject(targetValue)) {
       // Recursively merge nested objects
-      result[key] = deepMerge(
-        targetValue as MergedObject,
-        sourceValue as MergedObject,
-      );
+      result[key] = deepMerge(targetValue, sourceValue);
     } else {
       // Overwrite with source value
       result[key] = sourceValue;
@@ -528,21 +558,7 @@ export async function parseRequestBody(
   logger: EndpointLogger,
   onUnsafeKey?: (key: string) => void,
   beforeRejectionLog?: () => Promise<void>,
-): Promise<
-  | Record<
-      string,
-      | string
-      | number
-      | boolean
-      | null
-      | File
-      | File[]
-      | MergedObject
-      | MergedObject[]
-    >
-  | typeof MALFORMED_REQUEST_BODY
-  | RequestBodyTooLarge
-> {
+): Promise<MergedObject | typeof MALFORMED_REQUEST_BODY | RequestBodyTooLarge> {
   let bodyStage = "read-body";
   let receivedCharacters: number | null = null;
   let jsonSource: string | null = null;
@@ -586,21 +602,25 @@ export async function parseRequestBody(
     // Handle multipart/form-data (file uploads)
     if (contentTypeFamily === "multipart") {
       bodyStage = "decode-multipart";
-      const formData = await new Response(bodyBytes, {
-        headers: { "content-type": contentType },
-      }).formData();
+      const formData = formDataLikeSchema.parse(
+        await new Response(bodyBytes, {
+          headers: { "content-type": contentType },
+        }).formData(),
+      );
 
       // Check if there's a "data" field with JSON (mixed FormData + JSON pattern)
-      // eslint-disable-next-line restricted/restricted-syntax, @typescript-eslint/no-explicit-any -- Infrastructure: FormData type compatibility
-      const dataField = (formData as any).get("data") as string | File | null;
-      if (dataField && typeof dataField === "string") {
+      const rawDataField = formData.get("data");
+      const dataField = typeof rawDataField === "string" ? rawDataField : null;
+      if (dataField) {
         bodyStage = "decode-multipart-json";
         receivedCharacters = dataField.length;
         jsonSource = dataField;
-        const jsonData = JSON.parse(
-          dataField,
-          dropUnsafeJsonKeys(onUnsafeKey),
-        ) as MergedObject;
+        const parsedJson = parsedObjectSchema.safeParse(
+          JSON.parse(dataField, dropUnsafeJsonKeys(onUnsafeKey)),
+        );
+        const jsonData: MergedObject = parsedJson.success
+          ? parsedJson.data
+          : {};
 
         bodyStage = "merge-multipart";
         const fileFields = parseFormData(formData, onUnsafeKey);
@@ -615,17 +635,7 @@ export async function parseRequestBody(
           mergedFieldCount: Object.keys(merged).length,
         });
 
-        return merged as Record<
-          string,
-          | string
-          | number
-          | boolean
-          | null
-          | File
-          | File[]
-          | MergedObject
-          | MergedObject[]
-        >;
+        return merged;
       }
 
       // Standard FormData parsing (dot notation only)
@@ -687,17 +697,9 @@ export async function parseRequestBody(
     // Parse the JSON body
     bodyStage = "decode-json";
     jsonSource = bodyText;
-    const body = JSON.parse(
-      bodyText,
-      dropUnsafeJsonKeys(onUnsafeKey),
-    ) as Record<
-      string,
-      | string
-      | number
-      | boolean
-      | null
-      | Record<string, string | number | boolean | null>
-    >;
+    const body = parsedValueSchema.parse(
+      JSON.parse(bodyText, dropUnsafeJsonKeys(onUnsafeKey)),
+    );
     detachPrototypes(body);
     recordBody(
       body === null
@@ -708,7 +710,7 @@ export async function parseRequestBody(
             ? "record"
             : "primitive",
     );
-    return body;
+    return z.custom<MergedObject>(() => true).parse(body);
   } catch (error) {
     // Decoder exceptions may include raw input, field names or filenames.
     const firstJsonCharacter = jsonSource?.trimStart()[0];

@@ -3,8 +3,14 @@
  * Common path manipulation functions
  */
 
+import { z } from "zod";
+
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import type { Methods } from "../definition/enums";
+
+const aliasMapModuleSchema = z.object({
+  pathToAliasMap: z.record(z.string(), z.string()),
+});
 
 /**
  * Lazy-loaded alias map. The generated file may not exist during bootstrap
@@ -19,10 +25,11 @@ function getAliasMap(): Record<string, string> {
     let map: Record<string, string> = {};
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- Lazy bootstrap: alias-map is a generated file that may not exist yet during first generator run. Using require() so we can catch the missing-module error gracefully.
-      map = require("@/generated/endpoints/alias-map").pathToAliasMap as Record<
-        string,
-        string
-      >;
+      const parsed = aliasMapModuleSchema.safeParse(
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- Lazy bootstrap
+        require("@/generated/endpoints/alias-map"),
+      );
+      map = parsed.success ? parsed.data.pathToAliasMap : {};
     } catch {
       map = {};
     }
@@ -32,10 +39,13 @@ function getAliasMap(): Record<string, string> {
     // the pulse with "unknown routeId". Statically false in prod bundles.
     if (process.env.NODE_ENV !== "production") {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports -- Same lazy bootstrap as above for the dev-only alias map.
-        const devMap = require("@/generated/endpoints/alias-map-dev")
-          .pathToAliasMap as Record<string, string>;
-        map = { ...map, ...devMap };
+        const parsedDev = aliasMapModuleSchema.safeParse(
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- Same lazy bootstrap as above for the dev-only alias map.
+          require("@/generated/endpoints/alias-map-dev"),
+        );
+        if (parsedDev.success) {
+          map = { ...map, ...parsedDev.data.pathToAliasMap };
+        }
       } catch {
         // dev map not generated yet: prod map only
       }

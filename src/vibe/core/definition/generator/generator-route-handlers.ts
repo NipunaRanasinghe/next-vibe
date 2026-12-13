@@ -7,13 +7,14 @@ import "server-only";
 
 import { readFile, writeFile } from "node:fs/promises";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, VIBE_DIR } from "@/env/paths";
 
 import type { PlatformMarkerValue } from "../../../identity/roles/enum";
 import {
   filterPlatformMarkers,
   PlatformMarker,
-  type UserRoleValue,
 } from "../../../identity/roles/enum";
 import { formatCount, formatWarning } from "../../../logger/formatters";
 import type { EndpointLogger } from "../../../logger/types";
@@ -33,9 +34,29 @@ import {
   toProjectRelativePath,
   writeGeneratedFile,
 } from "../../generators/shared/utils";
-import type { WidgetData } from "../../utils/json";
-import type { ApiSection } from "../endpoint-base";
+import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
 import { WsChannelsGenerator } from "./generator-ws-channels";
+
+const stringArraySchema = z.array(z.string());
+
+const apiSectionModuleSchema = z.custom<{ default?: ApiSection }>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+const aliasesModuleSchema = z.custom<{
+  default?: Record<string, { aliases?: string[] }>;
+}>((val) => typeof val === "object" && val !== null);
+
+function isApiEndpoint(
+  value: CreateApiEndpointAny | ApiSection | undefined,
+): value is CreateApiEndpointAny {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "allowedRoles" in value &&
+    Array.isArray(value.allowedRoles)
+  );
+}
 
 const OUTPUT_FILE = `${GENERATED_DIR}/routes/handlers.ts`;
 const DEV_OUTPUT_FILE = `${GENERATED_DIR}/routes/handlers-dev.ts`;
@@ -66,11 +87,8 @@ function serializePathArray(segments: readonly string[]): string {
 /** Parse a JSON literal into a string[], or null if it isn't one. No `unknown`/`as`. */
 function parseStringArray(literal: string): string[] | null {
   try {
-    const parsed: WidgetData = JSON.parse(literal);
-    if (Array.isArray(parsed) && parsed.every((s) => typeof s === "string")) {
-      return parsed.filter((s): s is string => typeof s === "string");
-    }
-    return null;
+    const parsed = stringArraySchema.safeParse(JSON.parse(literal));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -154,12 +172,10 @@ function routeHasMarker(
     return false;
   }
   for (const method of Object.values(def)) {
-    if (!method || typeof method !== "object" || !("allowedRoles" in method)) {
+    if (!isApiEndpoint(method)) {
       continue;
     }
-    const roles = (method as { allowedRoles: readonly UserRoleValue[] })
-      .allowedRoles;
-    if (filterPlatformMarkers(roles).includes(marker)) {
+    if (filterPlatformMarkers(method.allowedRoles).includes(marker)) {
       return true;
     }
   }
@@ -309,13 +325,13 @@ class RouteHandlersGenerator {
   ): Promise<string[]> {
     const definitionPath = routeFile.replace("/route.ts", "/definition.ts");
     try {
-      const definition = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          definitionPath,
-        )
-      )) as {
-        default?: ApiSection;
-      };
+      const definition = apiSectionModuleSchema.parse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            definitionPath,
+          )
+        ),
+      );
       let defaultExport;
       try {
         defaultExport = definition.default;
@@ -351,13 +367,13 @@ class RouteHandlersGenerator {
   ): Promise<Array<{ alias: string; method: string }>> {
     const definitionPath = routeFile.replace("/route.ts", "/definition.ts");
     try {
-      const definition = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          definitionPath,
-        )
-      )) as {
-        default?: Record<string, { aliases?: string[] }>;
-      };
+      const definition = aliasesModuleSchema.parse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            definitionPath,
+          )
+        ),
+      );
       let defaultExport;
       try {
         defaultExport = definition.default;
@@ -416,13 +432,13 @@ class RouteHandlersGenerator {
 
       let defaultExport: ApiSection | undefined;
       try {
-        const definition = (await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            definitionPath,
-          )
-        )) as {
-          default?: ApiSection;
-        };
+        const definition = apiSectionModuleSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              definitionPath,
+            )
+          ),
+        );
         try {
           defaultExport = definition.default;
         } catch {
@@ -445,10 +461,10 @@ class RouteHandlersGenerator {
       // this is one entry, but we handle each method's literal independently.
       const staleLiterals = new Set<string>();
       for (const endpoint of Object.values(defaultExport)) {
-        const declaredPath = (endpoint as { path?: readonly string[] })?.path;
-        if (!declaredPath) {
+        if (!isApiEndpoint(endpoint)) {
           continue;
         }
+        const declaredPath = endpoint.path;
         // Exact match (including bracket form) means nothing to do.
         if (
           declaredPath.length === routeSegments.length &&

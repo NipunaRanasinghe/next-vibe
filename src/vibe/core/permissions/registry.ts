@@ -1,4 +1,4 @@
-import { VibeMode } from "../../env/env-util";
+import { Environment, VibeMode } from "../../env/env-util";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import {
   filterPlatformMarkers,
@@ -66,7 +66,7 @@ class PermissionsRegistry implements IPermissionsRegistry {
     const platformMarkers = filterPlatformMarkers(allowedRoles);
 
     if (
-      envClient.NODE_ENV === "production" &&
+      envClient.NODE_ENV === Environment.PRODUCTION &&
       envClient.NEXT_PUBLIC_VIBE_MODE === VibeMode.CLOUD &&
       platformMarkers.includes(PlatformMarker.PRODUCTION_OFF)
     ) {
@@ -175,8 +175,7 @@ class PermissionsRegistry implements IPermissionsRegistry {
         }
         break;
       default: {
-        const _exhaustiveCheck: never = platform;
-        void _exhaustiveCheck;
+        this.assertNever(platform);
         break;
       }
     }
@@ -190,7 +189,7 @@ class PermissionsRegistry implements IPermissionsRegistry {
     const platformMarkers = filterPlatformMarkers(allowedRoles);
 
     if (
-      envClient.NODE_ENV === "production" &&
+      envClient.NODE_ENV === Environment.PRODUCTION &&
       envClient.NEXT_PUBLIC_VIBE_MODE === VibeMode.CLOUD &&
       platformMarkers.includes(PlatformMarker.PRODUCTION_OFF)
     ) {
@@ -410,14 +409,14 @@ class PermissionsRegistry implements IPermissionsRegistry {
     platform: Platform,
   ): boolean {
     if (
-      envClient.NODE_ENV === "production" &&
+      envClient.NODE_ENV === Environment.PRODUCTION &&
       envClient.NEXT_PUBLIC_VIBE_MODE === VibeMode.CLOUD &&
       allowedRoles.includes(UserRole.PRODUCTION_OFF)
     ) {
       return true;
     }
 
-    const platformStr = String(platform).toLowerCase();
+    const platformStr = platform.toLowerCase();
 
     switch (platformStr) {
       case "cli":
@@ -438,6 +437,11 @@ class PermissionsRegistry implements IPermissionsRegistry {
       default:
         return false;
     }
+  }
+
+  private assertNever(value: never): never {
+    // Compile-time exhaustiveness check
+    return value;
   }
 
   private isOptOutRole(role: UserRoleValue[number]): boolean {

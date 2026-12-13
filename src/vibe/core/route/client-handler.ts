@@ -4,6 +4,8 @@
  * Mirrors server route handler structure but runs in browser
  */
 
+import { z } from "zod";
+
 import type { JWTPublicPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
@@ -115,21 +117,23 @@ export function clientEndpointsHandler<
       : never;
   };
 
-  const result = {} as ResultType;
+  const result: Record<
+    string,
+    ClientHandlerReturnType<
+      CreateApiEndpointAny["types"]["RequestOutput"],
+      CreateApiEndpointAny["types"]["ResponseOutput"],
+      CreateApiEndpointAny["types"]["UrlVariablesOutput"]
+    >
+  > = {};
 
-  for (const method of Object.keys(handlers)) {
-    const config = handlers[method];
-    if (config) {
-      result[method as keyof T] = clientEndpointHandler(
-        config as ClientHandlerOptions<
-          CreateApiEndpointAny["types"]["RequestOutput"],
-          CreateApiEndpointAny["types"]["ResponseOutput"],
-          CreateApiEndpointAny["types"]["UrlVariablesOutput"],
-          CreateApiEndpointAny
-        >,
-      ) as ResultType[keyof T];
+  for (const method in handlers) {
+    if (Object.hasOwn(handlers, method)) {
+      const config = handlers[method];
+      if (config) {
+        result[method] = clientEndpointHandler(config);
+      }
     }
   }
 
-  return result;
+  return z.custom<ResultType>(() => true).parse(result);
 }

@@ -167,9 +167,7 @@ export class ExportEnvRepository {
             continue;
           }
 
-          const exampleDef = (examples as EnvExample[]).find(
-            (e) => e.key === key,
-          );
+          const exampleDef = examples.find((e) => e.key === key);
           const sensitive = ExportEnvRepository.isSensitiveKey(
             key,
             exampleDef?.sensitive,

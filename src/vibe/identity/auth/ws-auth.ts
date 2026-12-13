@@ -115,7 +115,7 @@ export async function isWsAccountActive(
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    return Boolean(userRow && userRow.isActive && !userRow.isBanned);
+    return userRow !== undefined && userRow.isActive && !userRow.isBanned;
   } catch (error) {
     logger.error("Error checking WS token account", parseError(error));
     return false;

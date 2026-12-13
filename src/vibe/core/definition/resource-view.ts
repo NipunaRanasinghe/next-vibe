@@ -699,8 +699,7 @@ export function resourceViewRef<
   },
 ): AuthoredRef<TTarget["method"], TRows, TBind> {
   // The field tree supplies the source binding types.
-  void fields;
-  return {
+  const ref: AuthoredRef<TTarget["method"], TRows, TBind> = {
     method: endpoint.method,
     path: [...endpoint.path],
     bind,
@@ -711,6 +710,10 @@ export function resourceViewRef<
     }),
     [sourceRows]: rows,
   };
+  if (fields) {
+    return ref;
+  }
+  return ref;
 }
 
 /**

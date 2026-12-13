@@ -74,15 +74,15 @@ export function userAgentFamily(userAgent: string | null): string {
     ? "bot"
     : /curl|wget|python|node|bun|undici|axios|go-http|okhttp/i.test(userAgent)
       ? "script"
-      : /Edg\//.test(userAgent)
+      : userAgent.includes("Edg/")
         ? "edge"
-        : /OPR\//.test(userAgent)
+        : userAgent.includes("OPR/")
           ? "opera"
-          : /Firefox\//.test(userAgent)
+          : userAgent.includes("Firefox/")
             ? "firefox"
             : /Chrome\/|Chromium\//.test(userAgent)
               ? "chrome"
-              : /Safari\//.test(userAgent)
+              : userAgent.includes("Safari/")
                 ? "safari"
                 : "other";
   return /Mobile|Android|iPhone|iPad/.test(userAgent)

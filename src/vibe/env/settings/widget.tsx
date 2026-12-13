@@ -68,7 +68,7 @@ const SettingsWizard = React.lazy(() =>
 type Module = (typeof endpoints.GET.types.ResponseOutput)["modules"][number];
 type Setting = Module["settings"][number];
 
-const MODULE_LABEL_KEYS: Record<string, string> = {
+const MODULE_LABEL_KEYS: Record<string, Parameters<SettingsT>[0]> = {
   env: "widget.moduleLabels.env",
   agent: "widget.moduleLabels.agent",
   leadsCampaigns: "widget.moduleLabels.leadsCampaigns",
@@ -90,6 +90,8 @@ function generateSecret(type: "hex32" | "hex64"): string {
   return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+type SettingsT = ReturnType<typeof useWidgetTranslation<typeof endpoints.GET>>;
+
 function SettingFieldInput({
   setting,
   editedValue,
@@ -99,7 +101,7 @@ function SettingFieldInput({
   setting: Setting;
   editedValue: string | undefined;
   onEdit: (key: string, value: string) => void;
-  t: (key: string) => string;
+  t: SettingsT;
 }): JSX.Element {
   const isEdited = editedValue !== undefined;
   const displayValue = isEdited ? editedValue : setting.value;
@@ -121,7 +123,7 @@ function SettingFieldInput({
             setting.isConfigured ? "••••••••" : ""
           }
           onChange={(e: InputChangeEvent<"password">): void =>
-            onEdit(setting.key, String(e.target.value ?? ""))
+            onEdit(setting.key, e.target.value ?? "")
           }
         />
         {setting.autoGenerate && (
@@ -214,7 +216,7 @@ function SettingFieldInput({
             value={pathValue}
             placeholder=".tmp"
             onChange={(e: InputChangeEvent): void =>
-              onEdit(setting.key, String(e.target.value ?? "") || ".tmp")
+              onEdit(setting.key, (e.target.value ?? "") || ".tmp")
             }
           />
         ) : (
@@ -234,7 +236,7 @@ function SettingFieldInput({
       value={displayValue}
       placeholder={setting.example || setting.comment || ""}
       onChange={(e: InputChangeEvent): void =>
-        onEdit(setting.key, String(e.target.value ?? ""))
+        onEdit(setting.key, e.target.value ?? "")
       }
     />
   );
@@ -251,7 +253,7 @@ function SettingRow({
   isWritable: boolean;
   editedValue: string | undefined;
   onEdit: (key: string, value: string) => void;
-  t: (key: string) => string;
+  t: SettingsT;
 }): JSX.Element {
   return (
     <Div className="flex flex-col gap-1 px-4 py-2 border-b last:border-b-0 text-sm">
@@ -316,7 +318,7 @@ function ModuleCard({
   isWritable: boolean;
   edits: Record<string, string>;
   onEdit: (key: string, value: string) => void;
-  t: (key: string) => string;
+  t: SettingsT;
 }): JSX.Element {
   const [expanded, setExpanded] = useState(true);
   const labelKey = MODULE_LABEL_KEYS[module.name];
@@ -463,7 +465,7 @@ export function SystemSettingsWidget(): JSX.Element {
       );
       setEdits({});
       setPendingRestart(true);
-      endpointMutations?.read?.refetch?.();
+      void endpointMutations?.read?.refetch?.();
     } finally {
       setSaving(false);
     }
@@ -491,8 +493,6 @@ export function SystemSettingsWidget(): JSX.Element {
     }
   }, [user, logger, locale]);
 
-  const tStr = t as (key: string) => string;
-
   return (
     <Div className="flex flex-col gap-0">
       {/* Header */}
@@ -515,7 +515,7 @@ export function SystemSettingsWidget(): JSX.Element {
               onClick={(): void => setShowExport((v) => !v)}
             >
               <Server className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-              {tStr("widget.exportProd")}
+              {t("widget.exportProd")}
             </Button>
           )}
           <Button
@@ -538,8 +538,8 @@ export function SystemSettingsWidget(): JSX.Element {
           >
             <Wand2 className="mr-1.5 h-3.5 w-3.5 shrink-0" />
             {showWizard
-              ? tStr("wizard.viewAllSettings")
-              : tStr("widget.restartWizard")}
+              ? t("wizard.viewAllSettings")
+              : t("widget.restartWizard")}
           </Button>
         </Div>
       </Div>
@@ -612,7 +612,7 @@ export function SystemSettingsWidget(): JSX.Element {
                 isWritable={isWritable}
                 edits={edits}
                 onEdit={handleEdit}
-                t={tStr}
+                t={t}
               />
             ))}
           </Div>

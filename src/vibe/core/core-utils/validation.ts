@@ -16,7 +16,7 @@ import { getLanguageFromLocale } from "../i18n/core/language-utils";
 import { scopedTranslation as sharedScopedTranslation } from "../i18n/shared";
 import type { ResponseType } from "../route/response.schema";
 import { ErrorResponseTypes, fail } from "../route/response.schema";
-import type { WidgetData } from "../utils/json";
+import { type WidgetData, WidgetDataSchema } from "../utils/json";
 import { parseError } from "../utils/parse-error";
 import {
   formatValidationErrorCompact,
@@ -71,13 +71,22 @@ export function validateData<TSchema extends z.ZodType>(
   foreignScriptOutcome: OperationalOutcomeName | null = null,
 ): ResponseType<z.infer<TSchema>> {
   if (isEmptyObjectSchema(schema)) {
-    return { success: true, data: {} as z.infer<TSchema> };
+    const emptyResult = schema.safeParse({});
+    if (emptyResult.success) {
+      return { success: true, data: emptyResult.data };
+    }
   }
-  if (isEmptySchema(schema)) {
-    return { success: true, data: undefined as z.infer<TSchema> };
+  if (schema instanceof z.ZodUndefined || schema instanceof z.ZodVoid) {
+    const emptyResult = schema.safeParse(undefined);
+    if (emptyResult.success) {
+      return { success: true, data: emptyResult.data };
+    }
   }
-  if (isNeverSchema(schema)) {
-    return { success: true, data: undefined as z.infer<TSchema> };
+  if (schema instanceof z.ZodNever || isNeverSchema(schema)) {
+    return {
+      success: true,
+      data: z.custom<z.infer<TSchema>>(() => true).parse(undefined),
+    };
   }
 
   // Not an endpoint handler, so there is no `t` prop to inherit - this is one of
@@ -201,26 +210,25 @@ function translateIssueMessages(
   endpoint: CreateApiEndpointAny,
   locale: CountryLanguage,
 ): ZodIssue[] {
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const translator = endpoint.scopedTranslation.scopedT(locale);
   return issues.map((issue) =>
     TRANSLATION_KEY_PATTERN.test(issue.message)
-      ? { ...issue, message: t(issue.message) }
+      ? { ...issue, message: translator.t(issue.message) }
       : issue,
   );
 }
+
+const inputRecordSchema = z.record(z.string(), WidgetDataSchema);
 
 /**
  * Narrow the payload to the record shape the --interactive hint pre-fills from.
  * Non-object payloads (a bare locale string) have nothing to pre-fill.
  */
 function asInputData(
-  // eslint-disable-next-line restricted/no-unknown -- Mirrors validateData's input, which is untyped until validated
-  data: unknown,
+  data: Parameters<z.ZodType["parse"]>[0],
 ): Record<string, WidgetData> | undefined {
-  return typeof data === "object" && data !== null && !Array.isArray(data)
-    ? // oxlint-disable-next-line restricted/restricted-syntax
-      (data as Record<string, WidgetData>)
-    : undefined;
+  const parsed = inputRecordSchema.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
@@ -390,6 +398,13 @@ function compactIssueMessage(issue: ZodIssue): string {
   return issue.message;
 }
 
+const primitiveLogValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
 /**
  * One log line per issue: path, code, compact message and the received value
  * (primitives verbatim and truncated, objects/arrays as shape only, sensitive
@@ -424,17 +439,12 @@ function summarizeIssueForLog(issue: ZodIssue): string {
     // the discriminator's own value the log can't say WHICH variant was sent.
     const lastSegment = issue.path.at(-1);
     const lastKey = typeof lastSegment === "string" ? lastSegment : null;
-    const keyValue =
+    const parsedKeyValue =
       lastKey !== null && keys.includes(lastKey)
-        ? Reflect.get(input, lastKey)
-        : undefined;
-    if (
-      typeof keyValue === "string" ||
-      typeof keyValue === "number" ||
-      typeof keyValue === "boolean" ||
-      keyValue === null
-    ) {
-      received += ` ${lastKey}=${JSON.stringify(keyValue)}`;
+        ? primitiveLogValueSchema.safeParse(Reflect.get(input, lastKey))
+        : null;
+    if (parsedKeyValue?.success) {
+      received += ` ${lastKey}=${JSON.stringify(parsedKeyValue.data)}`;
     }
   } else {
     received = typeof input;

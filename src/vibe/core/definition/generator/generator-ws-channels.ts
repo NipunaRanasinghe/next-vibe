@@ -15,6 +15,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { VIBE_DIR } from "@/env/paths";
 
 import { formatWarning } from "../../../logger/formatters";
@@ -40,6 +42,39 @@ import { parseError } from "../../utils/parse-error";
 const ENDPOINT_BASE_MODULE = `${VIBE_DIR}/core/definition/endpoint-base.ts`;
 const WS_CHANNEL_REGISTRY_MODULE = `${VIBE_DIR}/realtime/server/ws-channel-registry.ts`;
 const WS_DEFINITION_IMPORT_BATCH_SIZE = 4;
+
+interface WsDefinitionModule {
+  default?: Record<
+    string,
+    {
+      events?: Record<string, { clientDelivery?: false }>;
+      channel?: { scope?: string };
+    }
+  >;
+}
+
+interface RemoteEventDefinitionModule {
+  default?: Record<string, { events?: Record<string, { remoteEvent?: true }> }>;
+}
+
+interface RouteToolsModule {
+  tools?: Record<
+    string,
+    { resolveChannel?: GenericHandlerBase["resolveChannel"] } | undefined
+  >;
+}
+
+const wsDefinitionModuleSchema = z.custom<WsDefinitionModule>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+const remoteEventDefinitionModuleSchema = z.custom<RemoteEventDefinitionModule>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+const routeToolsModuleSchema = z.custom<RouteToolsModule>(
+  (val) => typeof val === "object" && val !== null,
+);
 
 /**
  * Outcome of the realtime generation pass. `failed` carries the aggregated
@@ -123,19 +158,13 @@ class WsChannelsGenerator {
   ): Promise<Array<{ method: string; scope: string | undefined }>> {
     const definitionPath = routeFile.replace("/route.ts", "/definition.ts");
     try {
-      const definition = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          definitionPath,
-        )
-      )) as {
-        default?: Record<
-          string,
-          {
-            events?: Record<string, { clientDelivery?: false }>;
-            channel?: { scope?: string };
-          }
-        >;
-      };
+      const definition = wsDefinitionModuleSchema.parse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            definitionPath,
+          )
+        ),
+      );
       let defaultExport;
       try {
         defaultExport = definition.default;
@@ -196,16 +225,13 @@ class WsChannelsGenerator {
   ): Promise<string[]> {
     const definitionPath = routeFile.replace("/route.ts", "/definition.ts");
     try {
-      const definition = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          definitionPath,
-        )
-      )) as {
-        default?: Record<
-          string,
-          { events?: Record<string, { remoteEvent?: true }> }
-        >;
-      };
+      const definition = remoteEventDefinitionModuleSchema.parse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            definitionPath,
+          )
+        ),
+      );
       let defaultExport;
       try {
         defaultExport = definition.default;
@@ -286,17 +312,13 @@ class WsChannelsGenerator {
         { resolveChannel?: GenericHandlerBase["resolveChannel"] } | undefined
       >;
       try {
-        const routeModule = (await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            routeFile,
-          )
-        )) as {
-          tools?: Record<
-            string,
-            | { resolveChannel?: GenericHandlerBase["resolveChannel"] }
-            | undefined
-          >;
-        };
+        const routeModule = routeToolsModuleSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              routeFile,
+            )
+          ),
+        );
         tools = routeModule.tools ?? {};
       } catch (error) {
         errors.push(

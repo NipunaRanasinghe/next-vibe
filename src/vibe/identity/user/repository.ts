@@ -32,6 +32,7 @@ import {
 import { scopedTranslation as authScopedTranslation } from "../auth/i18n";
 import { hashPassword } from "../auth/password";
 import { AuthRepository } from "../auth/repository";
+import type { JwtPayloadType } from "../auth/types";
 import { LeadAuthRepository } from "../lead/device-auth";
 import { UserRole, type UserRoleValue } from "../roles/enum";
 import { UserRolesRepository } from "../roles/repository";
@@ -78,7 +79,14 @@ export class UserRepository {
     options: Omit<UserFetchOptions, "detailLevel"> & { detailLevel?: T },
     locale: CountryLanguage,
     logger: EndpointLogger,
-  ): Promise<ResponseType<UserType<T>>> {
+  ): Promise<ResponseType<UserType<T>>>;
+  static async getUserByAuth(
+    options: UserFetchOptions,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<
+    ResponseType<JwtPayloadType | StandardUserType | CompleteUserType>
+  > {
     let stage: "verify-session" | "lookup-account" = "verify-session";
     try {
       const {
@@ -87,7 +95,7 @@ export class UserRepository {
       } = options;
 
       logger.debug(
-        `Getting user by auth (roles: ${roles.map(String).join(", ")}, detailLevel: ${String(detailLevel)})`,
+        `Getting user by auth (roles: ${roles.join(", ")}, detailLevel: ${detailLevel})`,
       );
 
       const { t: authT } = authScopedTranslation.scopedT(locale);
@@ -106,7 +114,7 @@ export class UserRepository {
       }
 
       if (detailLevel === UserDetailLevel.MINIMAL) {
-        return success(verifiedUser) as ResponseType<UserType<T>>;
+        return success(verifiedUser);
       }
 
       if (
@@ -124,12 +132,12 @@ export class UserRepository {
       }
 
       stage = "lookup-account";
-      return (await UserRepository.getUserById(
+      return await UserRepository.getUserById(
         verifiedUser.id,
         detailLevel,
         locale,
         logger,
-      )) as ResponseType<UserType<T>>;
+      );
     } catch (error) {
       if (error instanceof ErrorResponseError) {
         const requestEvidence =
@@ -204,10 +212,16 @@ export class UserRepository {
     T extends ExtendedUserDetailLevel = typeof UserDetailLevel.STANDARD,
   >(
     userId: string,
-    detailLevel: T = UserDetailLevel.STANDARD as T,
+    detailLevel: T,
     locale: CountryLanguage,
     logger: EndpointLogger,
-  ): Promise<ResponseType<ExtendedUserType<T>>> {
+  ): Promise<ResponseType<ExtendedUserType<T>>>;
+  static async getUserById(
+    userId: string,
+    detailLevel: ExtendedUserDetailLevel = UserDetailLevel.STANDARD,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<ResponseType<StandardUserType | CompleteUserType>> {
     try {
       const { t } = userScopedTranslation.scopedT(locale);
       const results = await db.select().from(users).where(eq(users.id, userId));
@@ -260,7 +274,7 @@ export class UserRepository {
       };
 
       if (detailLevel === UserDetailLevel.STANDARD) {
-        return success(standardUser) as ResponseType<ExtendedUserType<T>>;
+        return success(standardUser);
       }
 
       const completeUser: CompleteUserType = {
@@ -286,7 +300,7 @@ export class UserRepository {
         avatarUrl: user.avatarUrl,
       };
 
-      return success(completeUser) as ResponseType<ExtendedUserType<T>>;
+      return success(completeUser);
     } catch (error) {
       const parsedError = parseError(error);
       logger.error("Error getting user by ID", {
@@ -313,10 +327,16 @@ export class UserRepository {
     T extends ExtendedUserDetailLevel = typeof UserDetailLevel.STANDARD,
   >(
     email: string,
-    detailLevel: T = UserDetailLevel.STANDARD as T,
+    detailLevel: T,
     locale: CountryLanguage,
     logger: EndpointLogger,
-  ): Promise<ResponseType<ExtendedUserType<T>>> {
+  ): Promise<ResponseType<ExtendedUserType<T>>>;
+  static async getUserByEmail(
+    email: string,
+    detailLevel: ExtendedUserDetailLevel = UserDetailLevel.STANDARD,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<ResponseType<StandardUserType | CompleteUserType>> {
     try {
       const { t } = userScopedTranslation.scopedT(locale);
       const userId = (

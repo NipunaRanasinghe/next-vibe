@@ -6,6 +6,7 @@
 import "server-only";
 
 import type { NextRequest, NextResponse } from "next-vibe/ui/lib/request";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import { Methods } from "../definition/enums";
@@ -118,8 +119,8 @@ export function endpointsHandler<const T extends EndpointDefinitionsConstraint>(
   };
 
   const result: FlexibleResult = {
-    tools: {} as FlexibleResult["tools"],
-  } as FlexibleResult;
+    tools: {},
+  };
 
   // Process GET method
   if (Methods.GET in definitions && Methods.GET in methodConfigs) {
@@ -273,5 +274,5 @@ export function endpointsHandler<const T extends EndpointDefinitionsConstraint>(
     }
   }
 
-  return result as EndpointsHandlerReturn<T>;
+  return z.custom<EndpointsHandlerReturn<T>>(() => true).parse(result);
 }

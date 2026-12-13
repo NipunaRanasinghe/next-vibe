@@ -50,8 +50,9 @@ import {
 import { readEdgeRequestId } from "../../realtime/core/proxy-timing";
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import { Methods } from "../definition/enums";
-import type { CountryLanguage } from "../i18n/core/config";
+import { type CountryLanguage, defaultLocale } from "../i18n/core/config";
 import { scopedTranslation as sharedScopedTranslation } from "../i18n/shared";
+import { WidgetDataSchema } from "../utils/json";
 import { parseError } from "../utils/parse-error";
 import {
   bytesToMegabytes,
@@ -146,6 +147,12 @@ export type NextHandlerReturnType<TResponseOutput, TUrlVariablesInput> = (
   | Response
 >;
 
+const routeParamsSchema = z
+  .object({
+    locale: z.custom<CountryLanguage>((val) => typeof val === "string"),
+  })
+  .catchall(WidgetDataSchema);
+
 /**
  * Create a Next.js route handler
  * Thin wrapper that extracts NextRequest data and delegates to shared generic handler
@@ -176,8 +183,10 @@ export function createNextHandler<T extends CreateApiEndpointAny>(
   ) => {
     const httpReceivedAt = performance.now();
     // Extract Next.js-specific data
-    const { locale, ...resolvedParams } = await params;
-    const urlPathParams = resolvedParams as T["types"]["UrlVariablesOutput"];
+    const parsedParams = routeParamsSchema.safeParse(await params);
+    const { locale, ...urlPathParams } = parsedParams.success
+      ? parsedParams.data
+      : { locale: defaultLocale };
     const requestId = resolveRequestId(request);
     const guardIp = refusalGuardIp(request);
     const retryAfter = refusalGuardRetryAfter(guardIp);
@@ -565,7 +574,7 @@ export function createNextHandler<T extends CreateApiEndpointAny>(
       // Call shared generic handler (does auth, permissions, validation, business logic, email, SMS)
       traceStage = "endpoint";
       const result = await genericHandler({
-        data: requestData as T["types"]["RequestOutput"],
+        data: requestData,
         urlPathParams,
         // Explicit own key: the handler authenticates from the request. A
         // missing key would let a polluted Object.prototype.user skip auth.
@@ -674,11 +683,7 @@ export function createNextHandler<T extends CreateApiEndpointAny>(
 
       // Wrap validated success result in NextResponse
       responseStatus = 200;
-      return wrapSuccessResponse(
-        result.data as T["types"]["ResponseOutput"],
-        200,
-        result.headers,
-      );
+      return wrapSuccessResponse(result.data, 200, result.headers);
     } catch (error) {
       // Handle ErrorResponseError - return the contained proper error response
       if (error instanceof ErrorResponseError) {

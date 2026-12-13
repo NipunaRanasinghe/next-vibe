@@ -5,13 +5,14 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, VIBE_DIR } from "@/env/paths";
 
 import type { PlatformMarkerValue } from "../../../identity/roles/enum";
 import {
   filterPlatformMarkers,
   PlatformMarker,
-  type UserRoleValue,
 } from "../../../identity/roles/enum";
 import { formatWarning } from "../../../logger/formatters";
 import type { EndpointLogger } from "../../../logger/types";
@@ -32,10 +33,25 @@ import {
   toProjectRelativePath,
   writeGeneratedFile,
 } from "../../generators/shared/utils";
-import type { ApiSection } from "../endpoint-base";
+import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
 
 const OUTPUT_FILE = `${GENERATED_DIR}/endpoints/endpoint.ts`;
 const DEV_OUTPUT_FILE = `${GENERATED_DIR}/endpoints/endpoint-dev.ts`;
+
+const definitionModuleSchema = z.custom<{ default?: ApiSection }>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+function isApiEndpoint(
+  value: CreateApiEndpointAny | ApiSection | undefined,
+): value is CreateApiEndpointAny {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "allowedRoles" in value &&
+    Array.isArray(value.allowedRoles)
+  );
+}
 
 /**
  * Where CreateApiEndpointAny actually lives. The emitted import resolves from
@@ -60,12 +76,10 @@ function defHasMarker(
     return false;
   }
   for (const method of Object.values(def)) {
-    if (!method || typeof method !== "object" || !("allowedRoles" in method)) {
+    if (!isApiEndpoint(method)) {
       continue;
     }
-    const roles = (method as { allowedRoles: readonly UserRoleValue[] })
-      .allowedRoles;
-    if (filterPlatformMarkers(roles).includes(marker)) {
+    if (filterPlatformMarkers(method.allowedRoles).includes(marker)) {
       return true;
     }
   }
@@ -178,12 +192,14 @@ class EndpointGenerator {
       const relPath = toProjectRelativePath(defFile);
 
       // Load the actual definition - let TypeScript infer the concrete type
-      let definition;
+      let definition: { default?: ApiSection };
       try {
-        definition = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
+        definition = definitionModuleSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              defFile,
+            )
+          ),
         );
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : String(error);
@@ -193,10 +209,12 @@ class EndpointGenerator {
             setTimeout(resolve, 10);
           });
           try {
-            definition = await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-                defFile,
-              )
+            definition = definitionModuleSchema.parse(
+              await import(
+                /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+                  defFile,
+                )
+              ),
             );
           } catch (retryError) {
             const retryMsg =
@@ -219,7 +237,7 @@ class EndpointGenerator {
           continue;
         }
       }
-      let defaultExport;
+      let defaultExport: ApiSection | undefined;
       try {
         defaultExport = definition.default;
       } catch {
@@ -263,7 +281,7 @@ class EndpointGenerator {
       ];
 
       for (const { method, endpoint } of methodEntries) {
-        if (!endpoint) {
+        if (!isApiEndpoint(endpoint)) {
           continue;
         }
 
@@ -297,12 +315,14 @@ class EndpointGenerator {
 
     for (const defFile of definitionFiles) {
       // Load the actual definition - let TypeScript infer the concrete type
-      let definition;
+      let definition: { default?: ApiSection };
       try {
-        definition = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
+        definition = definitionModuleSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              defFile,
+            )
+          ),
         );
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : String(error);
@@ -312,10 +332,12 @@ class EndpointGenerator {
             setTimeout(resolve, 10);
           });
           try {
-            definition = await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-                defFile,
-              )
+            definition = definitionModuleSchema.parse(
+              await import(
+                /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+                  defFile,
+                )
+              ),
             );
           } catch {
             continue;
@@ -342,7 +364,7 @@ class EndpointGenerator {
       ];
 
       for (const { endpoint } of methodEntries) {
-        if (!endpoint) {
+        if (!isApiEndpoint(endpoint)) {
           continue;
         }
 

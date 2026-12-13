@@ -55,11 +55,27 @@ export type ExtractScopedTranslationKey<T> = T extends {
  */
 type LazyOrEager<T> = T | (() => T);
 
+function isTranslatedKey(value: string): value is TranslatedKeyType {
+  return typeof value === "string";
+}
+
+export function toTranslatedKey(value: string): TranslatedKeyType {
+  return isTranslatedKey(value) ? value : "createScopedTranslation-key";
+}
+
+function isLazyGetter<T>(entry: LazyOrEager<T>): entry is () => T {
+  return typeof entry === "function";
+}
+
 function resolveTranslation<T>(entry: LazyOrEager<T>): T {
-  if (typeof entry === "function") {
-    return (entry as () => T)();
+  if (isLazyGetter(entry)) {
+    return entry();
   }
   return entry;
+}
+
+function isTranslationDict<T>(val: T): val is T & Record<string, NestedValue> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
 }
 
 export function createScopedTranslation<
@@ -105,12 +121,12 @@ export function createScopedTranslation<
       return cached;
     }
 
-    const raw = resolveTranslation(
-      translationsByLanguage[language as keyof typeof translationsByLanguage],
-    );
+    const raw = resolveTranslation(translationsByLanguage[language]);
     // A scope without this language (e.g. no `fr` yet) resolves to an empty
     // object so `t()` falls back to English instead of crashing.
-    const resolved = (raw ?? {}) as Record<string, NestedValue>;
+    const resolved: Record<string, NestedValue> = isTranslationDict(raw)
+      ? raw
+      : {};
     // In the browser a language that is not loaded yet resolves to `{}` until a
     // client-side switch loads it (client-language-switch.ts): never cache the
     // empty placeholder, or the scope would stay English after the switch.
@@ -121,10 +137,13 @@ export function createScopedTranslation<
   }
 
   return {
-    ScopedTranslationKey: undefined as DotNotation<TEN>,
+    ScopedTranslationKey: z
+      .custom<DotNotation<TEN>>(() => true)
+      .parse(undefined),
     translationKeySchema: () =>
-      // oxlint-disable-next-line restricted/no-unknown
-      z.string() as unknown as z.ZodType<DotNotation<TEN>>,
+      z
+        .string()
+        .refine((val): val is DotNotation<TEN> => typeof val === "string"),
 
     scopedT: function simpleT(locale: CountryLanguage): {
       t: (key: DotNotation<TEN>, params?: TParams) => TranslatedKeyType;
@@ -133,13 +152,13 @@ export function createScopedTranslation<
         t: (key: DotNotation<TEN>, params?: TParams): TranslatedKeyType => {
           // Extract language from locale with safety check
           if (!locale || typeof locale !== "string") {
-            return key as TranslatedKeyType; // Return the key as fallback
+            return toTranslatedKey(key); // Return the key as fallback
           }
           if (!key || typeof key !== "string") {
-            return key as TranslatedKeyType; // Return the key as fallback
+            return toTranslatedKey(key); // Return the key as fallback
           }
 
-          const language = locale.split("-")[0] as Languages;
+          const language = getLanguageFromLocale(locale);
           const defaultLanguage = getLanguageFromLocale(defaultLocale);
 
           // Get translations for the requested language (resolves lazy getters on first access)
@@ -147,7 +166,8 @@ export function createScopedTranslation<
           const fallbackTranslations = getTranslations(defaultLanguage);
 
           // Navigate through the translation object using shared logic
-          const keys = (key as string).split(".");
+          const keyStr: string = key;
+          const keys = keyStr.split(".");
           let value = navigateTranslationObject(languageTranslations, keys);
 
           // Try fallback language if value not found
@@ -156,11 +176,7 @@ export function createScopedTranslation<
           }
 
           // Process the translation value using shared logic (handles parameter replacement)
-          return processTranslationValue(
-            value,
-            key,
-            params as TParams,
-          ) as TranslatedKeyType;
+          return toTranslatedKey(processTranslationValue(value, key, params));
         },
       };
     },

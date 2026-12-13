@@ -132,9 +132,11 @@ function renderModuleMcp(module: Module): string {
 
 // ── Main Renderers ───────────────────────────────────────────────────────
 
+type SettingsT = ReturnType<typeof useWidgetTranslation<typeof endpoints.GET>>;
+
 function renderCli(
   value: SystemSettingsGetResponseOutput,
-  t: (key: string) => string,
+  t: SettingsT,
 ): string {
   const lines: string[] = [];
 
@@ -174,7 +176,7 @@ function renderCli(
 
 function renderMcp(
   value: SystemSettingsGetResponseOutput,
-  t: (key: string) => string,
+  t: SettingsT,
 ): string {
   const lines: string[] = [];
 
@@ -244,9 +246,7 @@ function CliEditor({ value, onDone }: EditorProps): JSX.Element {
   const user = useWidgetUser();
   const locale = useWidgetLocale();
   const logger = useWidgetLogger();
-  const t = useWidgetTranslation<typeof endpoints.GET>() as (
-    k: string,
-  ) => string;
+  const t = useWidgetTranslation<typeof endpoints.GET>();
 
   const rows = useMemo(() => buildEditorRows(value.modules), [value.modules]);
   const settingIndices = useMemo(() => buildSettingIndices(rows), [rows]);
@@ -476,6 +476,13 @@ function CliEditor({ value, onDone }: EditorProps): JSX.Element {
 
 // ── CLI Wizard Components ─────────────────────────────────────────────────
 
+const STEP_LABEL_KEYS: Record<string, Parameters<SettingsT>[0]> = {
+  admin: "wizard.steps.admin",
+  database: "wizard.steps.database",
+  security: "wizard.steps.security",
+  ai: "wizard.steps.ai",
+};
+
 const STEP_LABELS: Record<string, string> = {
   admin: "Admin Account",
   database: "Database",
@@ -502,11 +509,7 @@ function buildSettingsMap(modules: Module[]): Map<string, Setting> {
 
 // ── Unbottled CLI Login ─────────────────────────────────────────────────
 
-function UnbottledCliLoginField({
-  t,
-}: {
-  t: (k: string) => string;
-}): JSX.Element {
+function UnbottledCliLoginField({ t }: { t: SettingsT }): JSX.Element {
   const user = useWidgetUser();
   const logger = useWidgetLogger();
   const locale = useWidgetLocale();
@@ -653,9 +656,7 @@ function CliWizard({ value, onDone }: WizardProps): JSX.Element {
   const user = useWidgetUser();
   const locale = useWidgetLocale();
   const logger = useWidgetLogger();
-  const t = useWidgetTranslation<typeof endpoints.GET>() as (
-    k: string,
-  ) => string;
+  const t = useWidgetTranslation<typeof endpoints.GET>();
 
   const { wizardSteps, modules } = value;
   const settingsMap = useMemo(() => buildSettingsMap(modules), [modules]);
@@ -774,11 +775,12 @@ function CliWizard({ value, onDone }: WizardProps): JSX.Element {
     );
   }
 
-  const stepLabel =
-    t(`wizard.steps.${step?.group ?? ""}`) ??
-    STEP_LABELS[step?.group ?? ""] ??
-    step?.group ??
-    "";
+  const resolveStepLabel = (group: string): string => {
+    const key = STEP_LABEL_KEYS[group];
+    return (key ? t(key) : undefined) ?? STEP_LABELS[group] ?? group;
+  };
+
+  const stepLabel = resolveStepLabel(step?.group ?? "");
 
   return (
     <Box flexDirection="column" paddingX={2} paddingY={1}>
@@ -804,7 +806,7 @@ function CliWizard({ value, onDone }: WizardProps): JSX.Element {
           >
             {i > 0 ? " › " : ""}
             {i < stepIdx ? "✓" : i === stepIdx ? "●" : "○"}{" "}
-            {t(`wizard.steps.${s.group}`) ?? STEP_LABELS[s.group] ?? s.group}
+            {resolveStepLabel(s.group)}
           </Text>
         ))}
       </Box>
@@ -966,8 +968,7 @@ export function SystemSettingsWidget({ field }: CliWidgetProps): JSX.Element {
     if (!value || !Array.isArray(value.modules)) {
       return "";
     }
-    const tStr = t as (key: string) => string;
-    return isMcp ? renderMcp(value, tStr) : renderCli(value, tStr);
+    return isMcp ? renderMcp(value, t) : renderCli(value, t);
   }, [value, isMcp, t]);
 
   if (!output) {
@@ -991,9 +992,7 @@ export function SystemSettingsPatchWidget(): JSX.Element {
   const locale = useWidgetLocale();
   const logger = useWidgetLogger();
   const { isRawModeSupported } = useStdin();
-  const t = useWidgetTranslation<typeof endpoints.GET>() as (
-    k: string,
-  ) => string;
+  const t = useWidgetTranslation<typeof endpoints.GET>();
 
   const [data, setData] = useState<SystemSettingsGetResponseOutput | null>(
     null,

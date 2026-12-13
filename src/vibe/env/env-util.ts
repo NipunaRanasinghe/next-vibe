@@ -61,12 +61,12 @@ export function validateEnv<TSchema extends z.ZodType>(
         "Environment variable validation failed. Check logs above.",
       );
     }
-    return result.data as z.infer<TSchema>;
+    return result.data;
   }
 
   // Fallback for generated env files (no hints)
-  const validationResult = validateData<TSchema>(
-    envForValidation as z.input<TSchema>,
+  const validationResult = validateData(
+    envForValidation,
     envSchema,
     logger,
     Platform.NEXT_API,
@@ -96,7 +96,7 @@ export function validateEnv<TSchema extends z.ZodType>(
       "Environment variable validation failed. Check logs above.",
     );
   }
-  return validationResult.data as z.infer<TSchema>;
+  return validationResult.data;
 }
 
 /**
@@ -179,7 +179,8 @@ export enum VibeMode {
   DEV = "dev",
 }
 
-export const VibeModeValues = Object.values(VibeMode) as [
-  VibeMode,
-  ...VibeMode[],
+export const VibeModeValues: [VibeMode, ...VibeMode[]] = [
+  VibeMode.AGENT,
+  VibeMode.CLOUD,
+  VibeMode.DEV,
 ];

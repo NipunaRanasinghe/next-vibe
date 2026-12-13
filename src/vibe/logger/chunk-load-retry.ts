@@ -39,8 +39,13 @@ export interface ChunkRetryEnvironment {
   watchReadiness: (onChange: () => void) => () => void;
 }
 
+function isNotExplicitlyFalse(value: boolean | undefined): boolean {
+  return value !== false;
+}
+
 const browserEnvironment: ChunkRetryEnvironment = {
-  isReady: () => getVisibilityState() === "visible" && isOnline() !== false,
+  isReady: () =>
+    getVisibilityState() === "visible" && isNotExplicitlyFalse(isOnline()),
   watchReadiness: (onChange) => {
     const stopVisibility = addDocumentListener("visibilitychange", onChange);
     const stopOnline = addWindowListener("online", onChange);

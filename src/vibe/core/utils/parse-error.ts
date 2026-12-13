@@ -96,36 +96,31 @@ export function parseError(error: unknown): Error {
   // Handle other objects
   if (typeof error === "object" && error !== null) {
     // Extract meaningful error info from objects without console.error pollution
-    // eslint-disable-next-line restricted/no-unknown -- Error parsing requires type assertion for object property access
-    const errorObj = error as Record<string, unknown>;
-    const errorMessage =
-      errorObj.error || errorObj.message || "An unknown error occurred";
-    return new Error(String(errorMessage));
+    const rawError = "error" in error ? error.error : undefined;
+    const rawMessage = "message" in error ? error.message : undefined;
+    const candidate = rawError || rawMessage;
+    if (typeof candidate === "string") {
+      return new Error(candidate);
+    }
+    if (typeof candidate === "number" || typeof candidate === "boolean") {
+      return new Error(String(candidate));
+    }
+    if (candidate instanceof Error) {
+      return new Error(candidate.message);
+    }
+    if (candidate) {
+      try {
+        return new Error(JSON.stringify(candidate));
+      } catch {
+        return new Error("An unknown error occurred");
+      }
+    }
+    return new Error("An unknown error occurred");
   }
 
   // Handle string errors
   if (typeof error === "string") {
     return new Error(error);
-  }
-
-  // Handle objects with message property
-  if (typeof error === "object" && error !== null && "message" in error) {
-    // eslint-disable-next-line restricted/no-unknown -- Error parsing requires type assertion for object property access
-    const errorObj = error as Record<string, unknown>;
-    const message = errorObj.message;
-    if (typeof message === "string") {
-      return new Error(message);
-    }
-  }
-
-  // Handle objects with error property
-  if (typeof error === "object" && error !== null && "error" in error) {
-    // eslint-disable-next-line restricted/no-unknown -- Error parsing requires type assertion for object property access
-    const errorObj = error as Record<string, unknown>;
-    const errorMessage = errorObj.error;
-    if (typeof errorMessage === "string") {
-      return new Error(errorMessage);
-    }
   }
 
   // Handle null/undefined
@@ -144,9 +139,10 @@ export function parseError(error: unknown): Error {
  * @param values - The values to insert into the strings
  * @returns The formatted strings
  */
-export function format<
-  T extends Record<string, string | number | boolean | null | undefined>,
->(strings: string[], values: T): string[] {
+export function format(
+  strings: string[],
+  values: Record<string, string | number | boolean | null | undefined>,
+): string[] {
   return strings.map((part) =>
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Required by replace() API
     part.replaceAll(/{(\w+)}/g, (match, key: string) => {

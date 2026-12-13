@@ -29,7 +29,7 @@ import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import type { Methods } from "../definition/enums";
 import type { CountryLanguage } from "../i18n/core/config";
 import { scopedTranslation as sharedScopedTranslation } from "../i18n/shared";
-import type { WidgetData } from "../utils/json";
+import { type WidgetData, WidgetDataSchema } from "../utils/json";
 import { parseError } from "../utils/parse-error";
 import { repairBlankOptionalFields } from "./blank-optional-repair";
 import { repairEnumShorthands } from "./enum-shorthand-repair";
@@ -104,9 +104,14 @@ export function deepParseJsonStrings(
       }
       try {
         // Drop own `__proto__` keys like the HTTP body parser does.
-        return JSON.parse(trimmed, (key: string, parsed: WidgetData) =>
-          key === "__proto__" ? undefined : parsed,
-        ) as WidgetData;
+        const parsed = WidgetDataSchema.safeParse(
+          JSON.parse(trimmed, (key: string, parsedValue: WidgetData) =>
+            key === "__proto__" ? undefined : parsedValue,
+          ),
+        );
+        if (parsed.success) {
+          return parsed.data;
+        }
       } catch {
         // not valid JSON, return as-is
       }
@@ -316,17 +321,17 @@ export function validateHandlerRequestData<
     // data and must not have their string values auto-parsed.
     const isLenientCaller =
       isAgentPlatform(platform) || isCliPlatform(platform);
-    let normalizedRequestData = isLenientCaller
-      ? deepParseJsonStrings(
-          context.requestData as WidgetData,
-          endpoint.requestSchema,
-        )
-      : (context.requestData as WidgetData);
+    let normalizedRequestData: Parameters<TRequestSchema["parse"]>[0] =
+      context.requestData;
     // AI/CLI callers send enum shorthands ("BRAVE" for "enums.provider.BRAVE");
     // map an unambiguous one to the real value instead of failing the call.
     if (isLenientCaller) {
+      let lenientData = deepParseJsonStrings(
+        lenientRequestDataSchema.parse(context.requestData),
+        endpoint.requestSchema,
+      );
       const enumRepair = repairEnumShorthands(
-        normalizedRequestData,
+        lenientData,
         endpoint.requestSchema,
       );
       if (enumRepair.repaired.length > 0) {
@@ -334,12 +339,12 @@ export function validateHandlerRequestData<
           endpoint: context.endpointPath,
           fields: enumRepair.repaired.join(", "),
         });
-        normalizedRequestData = enumRepair.data;
+        lenientData = enumRepair.data;
       }
       // Models fill unneeded optional fields with "": drop a blank value the
       // field rejects but would accept as absent (blank-optional-repair.ts).
       const blankRepair = repairBlankOptionalFields(
-        normalizedRequestData,
+        lenientData,
         endpoint.requestSchema,
       );
       if (blankRepair.removed.length > 0) {
@@ -347,8 +352,9 @@ export function validateHandlerRequestData<
           endpoint: context.endpointPath,
           fields: blankRepair.removed.join(", "),
         });
-        normalizedRequestData = blankRepair.data;
+        lenientData = blankRepair.data;
       }
+      normalizedRequestData = lenientData;
     }
 
     // Now validate the final merged data
@@ -437,6 +443,8 @@ export function validateHandlerRequestData<
   }
 }
 
+const lenientRequestDataSchema = z.custom<WidgetData>(() => true);
+
 /**
  * Validate response data against endpoint schema
  * Returns validated data or error
@@ -444,7 +452,7 @@ export function validateHandlerRequestData<
 export function validateResponseData<TResponseOutput>(
   // eslint-disable-next-line restricted/no-unknown -- Schema validation: Response data can be any type until validated against schema, so unknown is correct.
   data: unknown,
-  schema: z.ZodTypeAny,
+  schema: z.ZodType<TResponseOutput>,
   logger: EndpointLogger,
   locale: CountryLanguage,
   platform: Platform,
@@ -477,6 +485,6 @@ export function validateResponseData<TResponseOutput>(
 
   return {
     success: true,
-    data: validation.data as TResponseOutput,
+    data: validation.data,
   };
 }

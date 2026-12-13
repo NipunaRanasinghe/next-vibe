@@ -101,12 +101,13 @@ export class AuthRepository {
    */
   private static createPublicUser<TRoles extends readonly UserRoleValue[]>(
     leadId: string,
-  ): InferUserType<TRoles> {
+  ): InferUserType<TRoles>;
+  private static createPublicUser(leadId: string): JwtPayloadType {
     return {
       isPublic: true,
       leadId,
       roles: [UserPermissionRole.PUBLIC],
-    } as InferUserType<TRoles>;
+    };
   }
 
   /**
@@ -161,13 +162,18 @@ export class AuthRepository {
     userId: string,
     leadId: string,
     roles: (typeof UserPermissionRole)[keyof typeof UserPermissionRole][],
-  ): InferUserType<TRoles> {
+  ): InferUserType<TRoles>;
+  private static createPrivateUser(
+    userId: string,
+    leadId: string,
+    roles: (typeof UserPermissionRole)[keyof typeof UserPermissionRole][],
+  ): JwtPayloadType {
     return {
       isPublic: false,
       id: userId,
       leadId,
       roles,
-    } as InferUserType<TRoles>;
+    };
   }
   /**
    * Update lead ID cookie (for API routes only, not pages)
@@ -676,7 +682,7 @@ export class AuthRepository {
       if (!newPublicLeadId) {
         logger.error("Failed to retrieve new public lead id after insert");
         const { t: tErr } = scopedTranslation.scopedT(locale);
-        throwErrorResponse(
+        return throwErrorResponse(
           tErr("errors.failed_to_create_lead"),
           ErrorResponseTypes.INTERNAL_ERROR,
         );
@@ -687,7 +693,7 @@ export class AuthRepository {
     } catch (error) {
       logger.error("Error getting public lead ID", parseError(error));
       const { t } = scopedTranslation.scopedT(locale);
-      throwErrorResponse(
+      return throwErrorResponse(
         t("errors.failed_to_create_lead"),
         ErrorResponseTypes.INTERNAL_ERROR,
       );
@@ -730,11 +736,11 @@ export class AuthRepository {
         logger,
         locale,
       );
-      return AuthRepository.createPrivateUser(
+      return AuthRepository.createPrivateUser<TRoles>(
         userId,
         leadId,
         filterUserPermissionRoles(userRoles),
-      ) as InferUserType<TRoles>;
+      );
     }
 
     // Check if endpoint only allows PUBLIC role (no authenticated users allowed)
@@ -765,11 +771,11 @@ export class AuthRepository {
 
     // Customer role is allowed for any authenticated user
     if (permissionRoles.includes(UserPermissionRole.CUSTOMER)) {
-      return AuthRepository.createPrivateUser(
+      return AuthRepository.createPrivateUser<TRoles>(
         userId,
         leadId,
         filterUserPermissionRoles(userRoles),
-      ) as InferUserType<TRoles>;
+      );
     }
 
     // For other roles (ADMIN, etc.), check the user's roles
@@ -788,20 +794,20 @@ export class AuthRepository {
         });
         // If CUSTOMER role is in permission roles, return authenticated user
         if (permissionRoles.includes(UserPermissionRole.CUSTOMER)) {
-          return AuthRepository.createPrivateUser(
+          return AuthRepository.createPrivateUser<TRoles>(
             userId,
             leadId,
             filterUserPermissionRoles(userRoles),
-          ) as InferUserType<TRoles>;
+          );
         }
         // If PUBLIC role is in permission roles (mixed with other roles), return authenticated user
         // (authenticated users can access PUBLIC endpoints when mixed with other roles)
         if (permissionRoles.includes(UserPermissionRole.PUBLIC)) {
-          return AuthRepository.createPrivateUser(
+          return AuthRepository.createPrivateUser<TRoles>(
             userId,
             leadId,
             filterUserPermissionRoles(userRoles),
-          ) as InferUserType<TRoles>;
+          );
         }
         // Otherwise, user doesn't have required roles
         logger.debug("User does not have required permission roles", {
@@ -819,11 +825,11 @@ export class AuthRepository {
       );
 
       if (hasRequiredRole) {
-        return AuthRepository.createPrivateUser(
+        return AuthRepository.createPrivateUser<TRoles>(
           userId,
           leadId,
           filterUserPermissionRoles(userRoles),
-        ) as InferUserType<TRoles>;
+        );
       }
 
       // User doesn't have required roles
@@ -834,11 +840,11 @@ export class AuthRepository {
         // User is authenticated but doesn't have the specific role
         // However, since PUBLIC is allowed (mixed with other roles), we can return the authenticated user
         // as they have at least CUSTOMER role (all authenticated users have CUSTOMER)
-        return AuthRepository.createPrivateUser(
+        return AuthRepository.createPrivateUser<TRoles>(
           userId,
           leadId,
           filterUserPermissionRoles(userRoles),
-        ) as InferUserType<TRoles>;
+        );
       }
 
       // User doesn't have required roles and PUBLIC is not allowed
@@ -866,11 +872,11 @@ export class AuthRepository {
           logger,
           locale,
         );
-        return AuthRepository.createPrivateUser(
+        return AuthRepository.createPrivateUser<TRoles>(
           userId,
           leadId,
           filterUserPermissionRoles(errorUserRoles),
-        ) as InferUserType<TRoles>;
+        );
       }
       // Otherwise, return public user (will be rejected by endpoint handler)
       return AuthRepository.createPublicUser<TRoles>(leadId);
@@ -1385,7 +1391,7 @@ export class AuthRepository {
       // If public user, return immediately if PUBLIC role is allowed
       if (jwtPayload.isPublic) {
         if (roles.includes(UserRole.PUBLIC)) {
-          return jwtPayload as InferUserType<TRoles>;
+          return AuthRepository.createPublicUser<TRoles>(jwtPayload.leadId);
         }
         logger.debug("Public user not allowed for this endpoint", {
           roles: JSON.stringify(roles),

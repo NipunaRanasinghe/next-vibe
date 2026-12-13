@@ -321,5 +321,9 @@ export function errorSourceTag(result: ErrorSourceResult): string | null {
     case "third-party-script":
     case "inline-or-unknown":
       return null;
+    default: {
+      const exhaustive: never = result.errorSource;
+      return exhaustive;
+    }
   }
 }

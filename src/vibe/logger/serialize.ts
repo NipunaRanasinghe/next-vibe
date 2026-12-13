@@ -88,7 +88,7 @@ function toLogValue(
     return value.toString();
   }
   if (typeof value !== "object") {
-    return String(value);
+    return Object.prototype.toString.call(value);
   }
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString();
@@ -146,7 +146,7 @@ function serializeObject(
 
 /** JSON-safe copy of a log value: Errors become plain, readable objects. */
 export function serializeLogValue(value: LoggerMetadata): LoggerMetadata {
-  return toLogValue(value, new WeakSet<WeakKey>(), 0);
+  return toLogValue(value, new WeakSet(), 0);
 }
 
 /** JSON-safe copy of a log metadata record. */
@@ -154,7 +154,7 @@ export function serializeLogRecord(record: { [key: string]: LoggerMetadata }): {
   [key: string]: LoggerMetadata;
 } {
   const out: { [key: string]: LoggerMetadata } = {};
-  const seen = new WeakSet<WeakKey>();
+  const seen = new WeakSet();
   for (const [key, value] of Object.entries(record)) {
     out[key] = toLogValue(value, seen, 0, key);
   }

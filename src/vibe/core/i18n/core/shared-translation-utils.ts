@@ -11,17 +11,21 @@ import type { TParams, TranslationElement } from "./static-types";
 /**
  * Nested translation value type supporting deep nesting
  */
-export type NestedValue = string | { [key: string]: NestedValue };
+export type NestedValue =
+  | string
+  | number
+  | string[]
+  | { readonly [key: string]: NestedValue };
 
 /**
  * Navigate through a translation object using an array of keys
  * This is the core navigation logic shared between global and scoped translations
  */
 export function navigateTranslationObject(
-  startValue: TranslationElement,
+  startValue: TranslationElement | Record<string, NestedValue>,
   keys: string[],
 ): NestedValue | undefined {
-  let value: NestedValue | undefined = startValue as NestedValue;
+  let value: NestedValue | undefined = startValue;
 
   for (const k of keys) {
     if (value === undefined || value === null) {
@@ -32,7 +36,7 @@ export function navigateTranslationObject(
     if (Array.isArray(value)) {
       const index = Number(k);
       if (!Number.isNaN(index) && index >= 0 && index < value.length) {
-        value = value[index] as NestedValue;
+        value = value[index];
       } else {
         value = undefined;
         break;
@@ -40,7 +44,7 @@ export function navigateTranslationObject(
     }
     // Handle object access
     else if (typeof value === "object" && k in value) {
-      value = (value as Record<string, NestedValue>)[k];
+      value = value[k];
     } else {
       value = undefined;
       break;
@@ -54,9 +58,9 @@ export function navigateTranslationObject(
  * Process translation value and handle parameters
  * Shared logic for parameter replacement in translation strings
  */
-export function processTranslationValue<K extends string>(
+export function processTranslationValue(
   value: TranslationElement | NestedValue | undefined,
-  key: K,
+  key: string,
   params?: TParams,
 ): string {
   // If value is undefined, return the key as fallback
@@ -94,7 +98,7 @@ export function processTranslationValue<K extends string>(
         return translationValue;
       }
 
-      return params ? `${key} (${Object.keys(params).join(", ")})` : `${key}`;
+      return params ? `${key} (${Object.keys(params).join(", ")})` : key;
     }
     return translationValue;
   }

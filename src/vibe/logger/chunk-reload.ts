@@ -399,10 +399,56 @@ function readRecord(logger: EndpointLogger): ChunkReloadRecord | null {
     return null;
   }
   try {
-    const value: Partial<ChunkReloadRecord> | number | null = JSON.parse(raw);
-    // An older build stored a bare timestamp.
-    const parsed = typeof value === "number" ? { at: value } : value;
-    if (typeof parsed?.at !== "number" || !Number.isFinite(parsed.at)) {
+    const rawParsed = z
+      .union([
+        z.number(),
+        z
+          .object({
+            at: z.number(),
+            reloadRequestedAt: z.number().nullable().optional(),
+            source: z.string().optional(),
+            path: z.string().nullable().optional(),
+            level: z.string().optional(),
+            buildId: z.string().nullable().optional(),
+            chunkId: z.string().nullable().optional(),
+            chunkUrl: z.string().nullable().optional(),
+            failKind: z.string().nullable().optional(),
+            responseStatus: z.number().nullable().optional(),
+            edgeRequestId: z.string().nullable().optional(),
+            edgeTimingNode: z.string().nullable().optional(),
+            resourceStartedAtMs: z.number().nullable().optional(),
+            outcome: z.string().nullable().optional(),
+            report: z.string().nullable().optional(),
+            reported: z.boolean().optional(),
+          })
+          .passthrough(),
+      ])
+      .safeParse(JSON.parse(raw));
+    if (!rawParsed.success) {
+      return null;
+    }
+    const parsed =
+      typeof rawParsed.data === "number"
+        ? {
+            at: rawParsed.data,
+            reloadRequestedAt: undefined,
+            source: undefined,
+            path: undefined,
+            level: undefined,
+            buildId: undefined,
+            chunkId: undefined,
+            chunkUrl: undefined,
+            failKind: undefined,
+            responseStatus: undefined,
+            edgeRequestId: undefined,
+            edgeTimingNode: undefined,
+            resourceStartedAtMs: undefined,
+            outcome: undefined,
+            report: undefined,
+            reported: undefined,
+          }
+        : rawParsed.data;
+    if (!Number.isFinite(parsed.at)) {
       return null;
     }
     return {
@@ -461,9 +507,11 @@ function detectBuildId(): string | null {
   try {
     const nextData = getElementById("__NEXT_DATA__")?.textContent;
     if (nextData) {
-      const data: { buildId?: string } | null = JSON.parse(nextData);
-      if (typeof data?.buildId === "string") {
-        return data.buildId;
+      const parsed = z
+        .object({ buildId: z.string().optional() })
+        .safeParse(JSON.parse(nextData));
+      if (parsed.success && parsed.data.buildId) {
+        return parsed.data.buildId;
       }
     }
     // App Router publishes the deployment id in asset URLs when configured.
@@ -485,19 +533,33 @@ function detectBuildId(): string | null {
       if (!call?.[1]) {
         continue;
       }
-      const [, data]: [number, string] = JSON.parse(call[1]);
+      const parsedPush = z
+        .tuple([z.number(), z.string()])
+        .safeParse(JSON.parse(call[1]));
+      if (!parsedPush.success) {
+        continue;
+      }
+      const [, data] = parsedPush.data;
       const rows = (tail + data).split("\n");
       tail = rows.pop() ?? "";
       const root = rows.find((row) => row.startsWith("0:{"));
       if (root) {
-        const payload: { b?: string } = JSON.parse(root.slice(2));
-        return typeof payload.b === "string" ? payload.b : null;
+        const parsedRoot = z
+          .object({ b: z.string().optional() })
+          .safeParse(JSON.parse(root.slice(2)));
+        return parsedRoot.success && parsedRoot.data.b
+          ? parsedRoot.data.b
+          : null;
       }
     }
   } catch {
     // Optional build diagnostics must never interrupt the error report.
   }
   return null;
+}
+
+function isNotExplicitlyFalse(value: boolean | undefined): boolean {
+  return value !== false;
 }
 
 function logChunk(
@@ -1384,7 +1446,10 @@ export function handleChunkLoadFailure(
     if (pendingReload !== record || reloadRequestedAt !== null) {
       return;
     }
-    if (isOnline() === false || getVisibilityState() === "hidden") {
+    if (
+      !isNotExplicitlyFalse(isOnline()) ||
+      getVisibilityState() === "hidden"
+    ) {
       // Calling location.reload() while offline or hidden fails, gets aborted,
       // or turns into a delayed non-reload navigation on mobile browsers (prod
       // i5c9gjjj6JmPi7rh, ViM8aiSxAFAeDp64). Wait for the browser to return
@@ -1418,7 +1483,7 @@ export function handleChunkLoadFailure(
     }
     if (
       getVisibilityState() === "visible" &&
-      isOnline() !== false &&
+      isNotExplicitlyFalse(isOnline()) &&
       Date.now() >= record.at + CHUNK_RELOAD_DELAY_MS
     ) {
       requestReload();
@@ -1426,7 +1491,7 @@ export function handleChunkLoadFailure(
   });
   const stopWatchingOnline = addWindowListener("online", () => {
     if (
-      isOnline() !== false &&
+      isNotExplicitlyFalse(isOnline()) &&
       getVisibilityState() === "visible" &&
       Date.now() >= record.at + CHUNK_RELOAD_DELAY_MS
     ) {

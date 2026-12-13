@@ -4,6 +4,8 @@
  * Mirrors server multi.ts structure
  */
 
+import { z } from "zod";
+
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import { Methods } from "../definition/enums";
 import type {
@@ -94,7 +96,14 @@ type ClientEndpointsHandlerReturn<
 export function clientEndpointsHandler<
   T extends ClientEndpointDefinitionsConstraint,
 >(config: ClientEndpointHandlerConfig<T>): ClientEndpointsHandlerReturn<T> {
-  const result = {} as ClientEndpointsHandlerReturn<T>;
+  const result: Record<
+    string,
+    ClientHandlerReturnType<
+      CreateApiEndpointAny["types"]["RequestOutput"],
+      CreateApiEndpointAny["types"]["ResponseOutput"],
+      CreateApiEndpointAny["types"]["UrlVariablesOutput"]
+    >
+  > = {};
 
   // Iterate through all possible HTTP methods
   for (const method of Object.values(Methods)) {
@@ -103,12 +112,12 @@ export function clientEndpointsHandler<
 
     if (methodConfig && endpoint) {
       // Create handler for this method
-      result[method as keyof T] = clientEndpointHandler({
+      result[method] = clientEndpointHandler({
         endpoint,
         handler: methodConfig.handler,
-      }) as ClientEndpointsHandlerReturn<T>[keyof T];
+      });
     }
   }
 
-  return result;
+  return z.custom<ClientEndpointsHandlerReturn<T>>(() => true).parse(result);
 }

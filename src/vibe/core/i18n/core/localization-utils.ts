@@ -123,7 +123,7 @@ export function formatSimpleDate(
   date: z.output<typeof dateSchema>,
   locale: CountryLanguage,
 ): string {
-  const dateObj = dateSchema.parse(date) as Date;
+  const dateObj = dateSchema.parse(date);
   const localeString = getLocaleString(locale);
 
   return dateObj.toLocaleDateString(localeString, {

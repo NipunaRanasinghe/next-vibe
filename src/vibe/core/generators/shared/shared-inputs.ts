@@ -13,6 +13,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { getApiDir } from "@/env/paths";
 
 import type { EndpointLogger } from "../../../logger/types";
@@ -171,6 +173,10 @@ interface DefinitionModuleShape {
   default?: ApiSection;
 }
 
+const definitionModuleNamespaceSchema = z.custom<DefinitionModuleShape>(
+  (val) => typeof val === "object" && val !== null,
+);
+
 const yieldMacrotask = (): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, 10);
@@ -182,15 +188,22 @@ const readDefault = (mod: DefinitionModuleShape): DefinitionDefault =>
 async function importDefaultWithRetry(
   absPath: string,
 ): Promise<DefinitionDefault> {
-  const load = async (): Promise<DefinitionModuleShape> =>
-    (await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ toImportUrl(
-        absPath,
-      )
-    )) as DefinitionModuleShape;
+  const load = async (): Promise<DefinitionModuleShape | null> => {
+    const parsed = definitionModuleNamespaceSchema.safeParse(
+      await import(
+        /* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ toImportUrl(
+          absPath,
+        )
+      ),
+    );
+    return parsed.success ? parsed.data : null;
+  };
 
   try {
     const mod = await load();
+    if (!mod) {
+      return null;
+    }
     try {
       return readDefault(mod);
     } catch {
@@ -204,7 +217,8 @@ async function importDefaultWithRetry(
     }
     await yieldMacrotask();
     try {
-      return readDefault(await load());
+      const mod = await load();
+      return mod ? readDefault(mod) : null;
     } catch {
       return null;
     }

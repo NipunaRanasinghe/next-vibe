@@ -15,15 +15,12 @@
 
 import { decryptEnvObject, loadOrCreateKey } from "./env-crypto";
 
-let cachedEnv: NodeJS.ProcessEnv | undefined;
+let cachedEnv: Record<string, string | undefined> | undefined;
 
 /** Process env with `vibe:enc:*` values decrypted. Memoized. */
-export function getRawEnv(): NodeJS.ProcessEnv {
+export function getRawEnv(): Record<string, string | undefined> {
   if (!cachedEnv) {
-    cachedEnv = decryptEnvObject(
-      process.env as Record<string, string | undefined>,
-      loadOrCreateKey(),
-    ) as NodeJS.ProcessEnv;
+    cachedEnv = decryptEnvObject(process.env, loadOrCreateKey());
   }
   return cachedEnv;
 }

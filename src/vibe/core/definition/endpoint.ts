@@ -152,14 +152,16 @@ export type InferSchemaFromField<F, Usage extends FieldUsage> =
 // assignable to CreateApiEndpointAny. A narrow empty shape would NOT accept
 // concrete shapes and would break that assignability.
 
-// An empty Zod shape — a concrete usage that contributes no fields resolves to
-// z.ZodNever (not a z.ZodObject). Spelled as a Record so it satisfies
-// z.ZodRawShape and intersects cleanly without tripping the empty-object lint.
-type EmptyZodShape = Record<never, z.ZodTypeAny>;
-// Extract a z.ZodObject's shape, defaulting to the empty shape for a non-object
-// (z.ZodNever for an absent usage on a concrete endpoint).
-type ShapeOfSchema<S> =
-  S extends z.ZodObject<infer TShape> ? TShape : EmptyZodShape;
+// Merge the shapes of two per-usage schemas, dropping a non-object (z.ZodNever)
+// arm so absent usages do not produce `{}` or `never`.
+type MergeObjectShapes<S1, S2> =
+  S1 extends z.ZodObject<infer TShape1>
+    ? S2 extends z.ZodObject<infer TShape2>
+      ? TShape1 & TShape2
+      : TShape1
+    : S2 extends z.ZodObject<infer TShape2>
+      ? TShape2
+      : Record<string, never>;
 // The merged form schema type. Overlap on data&urlPathParams fields is
 // consistent: the same field carries the same schema in both usages, so the
 // shape intersection collapses to that single member.
@@ -167,15 +169,13 @@ export type InferFormSchema<TFields> =
   IsAbstractField<TFields> extends true
     ? z.ZodObject<z.ZodRawShape>
     : z.ZodObject<
-        ShapeOfSchema<
-          _InferSchemaFromFieldImpl<Normalize<TFields>, FieldUsage.RequestData>
-        > &
-          ShapeOfSchema<
-            _InferSchemaFromFieldImpl<
-              Normalize<TFields>,
-              FieldUsage.RequestUrlParams
-            >
+        MergeObjectShapes<
+          _InferSchemaFromFieldImpl<Normalize<TFields>, FieldUsage.RequestData>,
+          _InferSchemaFromFieldImpl<
+            Normalize<TFields>,
+            FieldUsage.RequestUrlParams
           >
+        >
       >;
 
 // The flat form VALUE type: request-data output ∪ url-path-params output. A pure

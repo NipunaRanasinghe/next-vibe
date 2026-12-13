@@ -107,5 +107,7 @@ export class UserRolesRepository {
 }
 
 // Compile-time type check
-const _typeCheck: UserRolesRepositoryType = UserRolesRepository;
-void _typeCheck;
+export type UserRolesRepositoryTypeCheck =
+  typeof UserRolesRepository extends UserRolesRepositoryType
+    ? UserRolesRepositoryType
+    : never;

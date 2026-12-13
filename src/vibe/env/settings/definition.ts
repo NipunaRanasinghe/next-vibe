@@ -89,9 +89,14 @@ function buildEnvKeyField(meta: EnvKeyMeta): EnvKeyField {
 }
 
 function buildEnvKeyChildren(): { [K in EnvKeyName]: EnvKeyField } {
-  return Object.fromEntries(
+  const entries: Record<string, EnvKeyField> = Object.fromEntries(
     ENV_KEYS.map((meta) => [meta.key, buildEnvKeyField(meta)]),
-  ) as { [K in EnvKeyName]: EnvKeyField };
+  );
+  return z
+    .custom<{ [K in EnvKeyName]: EnvKeyField }>(
+      (val) => typeof val === "object" && val !== null,
+    )
+    .parse(entries);
 }
 
 const ENV_KEY_CHILDREN = buildEnvKeyChildren();

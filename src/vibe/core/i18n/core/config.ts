@@ -1,6 +1,8 @@
 // ----------------
 // TYPES
 
+import { z } from "zod";
+
 import { languageConfig, languageDefaults } from "..";
 import { countryOptions } from "./regions";
 
@@ -57,18 +59,18 @@ export const LanguagesOptions = [
 ];
 
 // Create a proper enum-like object for CountryLanguageValues that works with z.enum()
-export const CountryLanguageValues = Object.values(
-  languageConfig.languages,
-).reduce(
-  (acc, language) => {
-    Object.keys(languageConfig.countries).forEach((country) => {
-      const key: CountryLanguage = `${language as Languages}-${String(country) as Countries}`;
-      (acc as Record<string, CountryLanguage>)[key] = key;
-    });
-    return acc;
-  },
-  {} as { [K in CountryLanguage]: K },
-);
+const countryLanguageList: [CountryLanguage, ...CountryLanguage[]] = [
+  `${languageDefaults.language}-${languageDefaults.country}`,
+];
+for (const language of languageConfig.languagesArr) {
+  for (const country of languageConfig.countriesArr) {
+    const key: CountryLanguage = `${language}-${country}`;
+    if (key !== countryLanguageList[0]) {
+      countryLanguageList.push(key);
+    }
+  }
+}
+export const CountryLanguageValues = z.enum(countryLanguageList).enum;
 
 // Other useful exports
 export const currencyByCountry = languageConfig.mappings.currencyByCountry;

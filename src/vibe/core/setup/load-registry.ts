@@ -18,6 +18,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { getApiDir, getGeneratedDir } from "@/env/paths";
 
 import type { EndpointLogger } from "../../logger/types";
@@ -29,6 +31,12 @@ import { parseError } from "../utils/parse-error";
 import { isSetupFile, type SetupEntry, setupKeyFor } from "./types";
 
 const REQUIRED_EXPORTS = ["description", "install", "uninstall"] as const;
+
+const setupModuleSchema = z.object({
+  description: z.string(),
+  install: z.custom<SetupEntry["install"]>((v) => typeof v === "function"),
+  uninstall: z.custom<SetupEntry["uninstall"]>((v) => typeof v === "function"),
+});
 
 function hasRequiredExports(absPath: string): boolean {
   const content = readFileSync(absPath, "utf-8");
@@ -57,8 +65,11 @@ export async function loadSetupRegistry(
       if (!hasRequiredExports(absPath)) {
         continue;
       }
-      const mod: Pick<SetupEntry, "description" | "install" | "uninstall"> =
-        loadDiscoveredSetup(absPath);
+      const parsed = setupModuleSchema.safeParse(loadDiscoveredSetup(absPath));
+      if (!parsed.success) {
+        continue;
+      }
+      const mod = parsed.data;
       entries.push({
         key: setupKeyFor(stripProjectRoot(absPath)),
         description: mod.description,

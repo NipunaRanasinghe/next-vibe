@@ -241,5 +241,5 @@ export class AuthRepository {
 }
 
 // Compile-time type check
-const _typeCheck: AuthRepositoryType = AuthRepository;
-void _typeCheck;
+export type AuthRepositoryTypeCheck =
+  typeof AuthRepository extends AuthRepositoryType ? AuthRepositoryType : never;

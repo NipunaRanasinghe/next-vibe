@@ -11,12 +11,15 @@
  */
 
 import type { ZodIssue } from "zod";
+import { z } from "zod";
 
 import { CLI_BINARY_NAME } from "../../platforms/cli/types/cli-target";
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
 import type { scopedTranslation as sharedScopedTranslation } from "../i18n/shared";
-import type { WidgetData } from "../utils/json";
+import { type WidgetData, WidgetDataSchema } from "../utils/json";
+
+const exampleRecordSchema = z.record(z.string(), WidgetDataSchema);
 
 type SharedT = ReturnType<typeof sharedScopedTranslation.scopedT>["t"];
 
@@ -25,6 +28,25 @@ type SharedT = ReturnType<typeof sharedScopedTranslation.scopedT>["t"];
  */
 function camelToKebab(str: string): string {
   return str.replaceAll(/([A-Z])/g, "-$1").toLowerCase();
+}
+
+function stringifyFlagValue(value: WidgetData): string {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    return value.map(stringifyFlagValue).join(",");
+  }
+  return JSON.stringify(value);
 }
 
 /**
@@ -40,10 +62,10 @@ function serializeFlag(key: string, value: WidgetData): string {
       return `--${kebabKey}.KEY="value"`;
     }
     return entries
-      .map(([k, v]) => `--${kebabKey}.${k}="${String(v)}"`)
+      .map(([k, v]) => `--${kebabKey}.${k}="${stringifyFlagValue(v)}"`)
       .join(" ");
   }
-  return `--${kebabKey}="${String(value)}"`;
+  return `--${kebabKey}="${stringifyFlagValue(value)}"`;
 }
 
 /**
@@ -92,13 +114,16 @@ function buildValidationData(
       : endpoint.path.join("-")
     : null;
 
-  const exampleValues =
+  const parsedExample =
     endpoint?.examples?.requests &&
     typeof endpoint.examples.requests === "object"
-      ? ((Object.values(
-          endpoint.examples.requests as Record<string, Record<string, string>>,
-        )[0] ?? {}) as Record<string, WidgetData>)
-      : {};
+      ? exampleRecordSchema.safeParse(
+          Object.values(endpoint.examples.requests)[0],
+        )
+      : null;
+  const exampleValues: Record<string, WidgetData> = parsedExample?.success
+    ? parsedExample.data
+    : {};
 
   return {
     count: issues.length,
@@ -118,7 +143,7 @@ export function formatValidationErrorDetails(
   issues: ZodIssue[],
   endpoint: CreateApiEndpointAny | null | undefined,
   /** Already-provided input values - used to pre-fill the --interactive hint */
-  inputData?: Record<string, WidgetData> | undefined,
+  inputData?: Record<string, WidgetData>,
 ): TranslatedKeyType {
   const {
     count,

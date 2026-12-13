@@ -1,11 +1,20 @@
-import { languageNames } from "..";
+import { objectEntries } from "../../utils/object";
+import { languageDefaults, languageNames } from "..";
 import type {
   Countries,
   CountryInfo,
   CountryLanguage,
   Languages,
 } from "./config";
-import { availableCountries } from "./config";
+import { availableCountries, CountriesArr, LanguagesArr } from "./config";
+
+const LANGUAGE_MAP: ReadonlyMap<string, Languages> = new Map(
+  LanguagesArr.map((lang) => [lang, lang]),
+);
+
+const COUNTRY_MAP: ReadonlyMap<string, Countries> = new Map(
+  CountriesArr.map((country) => [country, country]),
+);
 
 // ================================================================================
 // TYPES
@@ -102,10 +111,7 @@ class LanguageMapper {
   ][] {
     if (this._uniqueLanguages === null) {
       const languageGroupMap = this.getLanguageGroupMap();
-      this._uniqueLanguages = Object.entries(languageGroupMap) as [
-        Languages,
-        { name: string; countries: CountryInfo[] },
-      ][];
+      this._uniqueLanguages = objectEntries(languageGroupMap);
     }
     return this._uniqueLanguages;
   }
@@ -177,16 +183,18 @@ export const getUniqueLanguages = (): [
  * Extract country code from locale string
  */
 export function getCountryFromLocale(locale: CountryLanguage): Countries {
-  const parts = locale.split("-");
-  return parts[1] as Countries;
+  const part = locale.split("-")[1];
+  return (part ? COUNTRY_MAP.get(part) : undefined) ?? languageDefaults.country;
 }
 
 /**
  * Extract language code from locale string
  */
 export function getLanguageFromLocale(locale: CountryLanguage): Languages {
-  const parts = locale.split("-");
-  return parts[0] as Languages;
+  const part = locale.split("-")[0];
+  return (
+    (part ? LANGUAGE_MAP.get(part) : undefined) ?? languageDefaults.language
+  );
 }
 
 /**
@@ -196,10 +204,9 @@ export function getLanguageAndCountryFromLocale(locale: CountryLanguage): {
   language: Languages;
   country: Countries;
 } {
-  const parts = locale.split("-");
   return {
-    language: parts[0] as Languages,
-    country: parts[1] as Countries,
+    language: getLanguageFromLocale(locale),
+    country: getCountryFromLocale(locale),
   };
 }
 
@@ -207,7 +214,7 @@ export function getLocaleFromLanguageAndCountry(
   language: Languages,
   country: Countries,
 ): CountryLanguage {
-  return `${language}-${country}` as CountryLanguage;
+  return `${language}-${country}`;
 }
 
 /** Keep a visitor's language in multilingual regions. */

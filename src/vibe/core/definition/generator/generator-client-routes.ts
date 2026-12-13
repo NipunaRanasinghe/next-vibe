@@ -5,6 +5,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { GENERATED_DIR } from "@/env/paths";
 
 import type { EndpointLogger } from "../../../logger/types";
@@ -23,6 +25,15 @@ import type { WidgetData } from "../../utils/json";
 import { parseError } from "../../utils/parse-error";
 
 const OUTPUT_FILE = `${GENERATED_DIR}/routes/client.ts`;
+
+const moduleRecordSchema = z.custom<Record<string, WidgetData>>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+const endpointPathEntrySchema = z.object({
+  path: z.array(z.string()).readonly().optional(),
+  method: z.string().optional(),
+});
 
 /**
  * Generate the client routes index (route-handlers-client.ts). Consumes the shared
@@ -86,10 +97,12 @@ class ClientRoutesGenerator {
     let lastMessage = "unknown error";
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       try {
-        const mod: Record<string, WidgetData> = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            file,
-          )
+        const mod = moduleRecordSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              file,
+            )
+          ),
         );
         return { mod };
       } catch (error) {
@@ -160,22 +173,29 @@ class ClientRoutesGenerator {
     if ("error" in result) {
       return result;
     }
-    const definitions = result.mod.default as
-      | Record<string, { path?: readonly string[]; method?: string }>
-      | undefined;
+    const rawDefault = result.mod.default;
     const keys: Record<string, string> = {};
-    if (definitions) {
-      for (const endpoint of Object.values(definitions)) {
-        if (!endpoint?.path || !endpoint.method) {
+    if (
+      rawDefault &&
+      typeof rawDefault === "object" &&
+      !Array.isArray(rawDefault)
+    ) {
+      for (const rawEndpoint of Object.values(rawDefault)) {
+        const parsed = endpointPathEntrySchema.safeParse(rawEndpoint);
+        if (!parsed.success) {
+          continue;
+        }
+        const { path, method } = parsed.data;
+        if (!path || !method) {
           continue;
         }
         // toolName includes the method suffix; strip it to get the path portion.
-        const toolName = pathSegmentsToToolName(endpoint.path, endpoint.method);
+        const toolName = pathSegmentsToToolName(path, method);
         const pathOnly = toolName.slice(
           0,
-          -(endpoint.method.length + PATH_SEPARATOR.length),
+          -(method.length + PATH_SEPARATOR.length),
         );
-        keys[endpoint.method] = pathOnly;
+        keys[method] = pathOnly;
       }
     }
     return { keys };

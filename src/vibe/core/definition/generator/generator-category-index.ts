@@ -13,12 +13,11 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, VIBE_DIR } from "@/env/paths";
 
-import type {
-  CategoryDefinition,
-  SubcategoryDefinition,
-} from "../../../help-tool/category-types";
+import type { CategoryDefinition } from "../../../help-tool/category-types";
 import { UserPermissionRole } from "../../../identity/roles/enum";
 import type {
   GeneratorContext,
@@ -42,6 +41,10 @@ const OUTPUT_FILE = `${GENERATED_DIR}/categories/registry.ts`;
  * the type-only import above) and pointed outside src/ entirely.
  */
 const CATEGORY_TYPES_MODULE = `${VIBE_DIR}/help-tool/category-types.ts`;
+
+const categoryModuleSchema = z.custom<Record<string, CategoryDefinition>>(
+  (val) => typeof val === "object" && val !== null,
+);
 
 function serializeAdminPlacement(
   placement: Pick<CategoryDefinition, "adminPaths" | "adminPathPrefixes">,
@@ -83,10 +86,12 @@ async function extractCategories(
         continue;
       }
 
-      const mod = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */
-        toImportUrl(catFile)
-      )) as Record<string, CategoryDefinition>;
+      const mod = categoryModuleSchema.parse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */
+          toImportUrl(catFile)
+        ),
+      );
       const def = mod["category"];
 
       if (!def?.key || !def.group || !def.icon) {
@@ -178,13 +183,8 @@ function generateContent(
 
       const subcatLines = subcategories
         ? Object.entries(subcategories)
-            .toSorted(
-              (a, b) =>
-                ((a[1] as SubcategoryDefinition).order ?? 0) -
-                ((b[1] as SubcategoryDefinition).order ?? 0),
-            )
-            .map(([k, v]) => {
-              const sv = v as SubcategoryDefinition;
+            .toSorted((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0))
+            .map(([k, sv]) => {
               const subcatLabelRecord =
                 typeof sv.label === "object" ? sv.label : {};
               const subcatLabelFallback =
@@ -233,14 +233,14 @@ function generateContent(
         : "";
 
       const defaultEntryPart = defaultEntryAlias
-        ? `\n    defaultEntryAlias: "${String(defaultEntryAlias)}",`
+        ? `\n    defaultEntryAlias: "${defaultEntryAlias}",`
         : "";
       const searchPart = c.def.recordSearch
         ? `\n    recordSearch: ${jsonToTs({ ...c.def.recordSearch }, 2, "    recordSearch: ".length)},`
         : "";
 
       const overviewPart = c.def.catalogOverview
-        ? `\n    catalogOverview: "${String(c.def.catalogOverview)}",`
+        ? `\n    catalogOverview: "${c.def.catalogOverview}",`
         : "";
 
       const landing = c.def.landing

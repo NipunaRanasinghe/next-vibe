@@ -241,13 +241,24 @@ export function TranslationProvider({
       value={{
         language,
         country,
-        setLanguage,
-        setCountry,
+        setLanguage: (lang: Languages): void => {
+          void setLanguage(lang);
+        },
+        setCountry: (newCountry: Countries): void => {
+          void setCountry(newCountry);
+        },
         locale: `${language}-${country}`,
         countries: availableCountries,
         currentCountry,
-        changeLocale,
-        setLocale,
+        changeLocale: (
+          newCountry: Countries,
+          preferredLanguage?: Languages,
+        ): void => {
+          void changeLocale(newCountry, preferredLanguage);
+        },
+        setLocale: (newLocale: CountryLanguage): void => {
+          void setLocale(newLocale);
+        },
       }}
     >
       {children}

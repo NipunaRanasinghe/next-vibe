@@ -178,6 +178,10 @@ function readReasonClass(
  * WebKit/Safari DOMExceptions and DOM Events stringify to "{}" via JSON.stringify
  * because their descriptive properties live on prototypes or are non-enumerable.
  */
+function isNotExplicitlyFalse(value: boolean | undefined): boolean {
+  return value !== false;
+}
+
 export function describeNonErrorRejection(
   reason: NonErrorRejectionReason,
 ): NonErrorRejectionDetails {
@@ -1142,7 +1146,7 @@ function whenResourceRetryReady(
       done ||
       !networkBack ||
       getVisibilityState() !== "visible" ||
-      isOnline() === false
+      !isNotExplicitlyFalse(isOnline())
     ) {
       return;
     }
@@ -2627,17 +2631,9 @@ function describeActiveElement(): string | null {
 
 function handleUnhandledRejection(
   logger: EndpointLogger,
-  event: PromiseRejectionEvent,
+  event: { readonly reason?: Error | NonErrorRejectionReason },
 ): void {
-  // PromiseRejectionEvent.reason is typed `any`; narrow before use.
-  const reason:
-    | Error
-    | string
-    | number
-    | boolean
-    | null
-    | undefined
-    | Record<string, string> = event.reason;
+  const { reason } = event;
   if (reason instanceof Error) {
     if (!claimErrorReport(reason)) {
       return;

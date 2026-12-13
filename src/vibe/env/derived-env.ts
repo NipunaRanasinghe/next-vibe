@@ -20,8 +20,14 @@
  * (plus the unchanged `.env` values, which its own vibe reloads anyway).
  */
 
+import { z } from "zod";
+
 /** Comma-separated names of env keys a vibe process derived and wrote. */
 export const DERIVED_ENV_KEYS_VAR = "VIBE_DERIVED_ENV_KEYS";
+
+const processEnvSchema = z.custom<NodeJS.ProcessEnv>(
+  (val) => typeof val === "object" && val !== null,
+);
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -63,7 +69,7 @@ export function externalProcessEnv(env: Env): NodeJS.ProcessEnv {
   const derived = readDerivedEnvKeys(env);
   // Hosts augment `NodeJS.ProcessEnv` with required keys (NODE_ENV); the
   // child gets exactly the keys copied here.
-  const out: NodeJS.ProcessEnv = Object.create(null);
+  const entries: [string, string][] = [];
   for (const [key, value] of Object.entries(env)) {
     if (
       value === undefined ||
@@ -72,7 +78,7 @@ export function externalProcessEnv(env: Env): NodeJS.ProcessEnv {
     ) {
       continue;
     }
-    out[key] = value;
+    entries.push([key, value]);
   }
-  return out;
+  return processEnvSchema.parse(Object.fromEntries(entries));
 }

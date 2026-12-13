@@ -163,7 +163,7 @@ export class ClientLogRepository {
       const tabId = extractTabId(data.metadata);
       if (tabId) {
         const metaObj = metadata.length > 0 ? { metadata } : undefined;
-        void clientFileLog(tabId, message, metaObj);
+        clientFileLog(tabId, message, metaObj);
       }
     }
 

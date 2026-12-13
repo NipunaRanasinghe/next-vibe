@@ -62,13 +62,12 @@ export function parseTrustedJwtPayload(
   if (!Array.isArray(value.roles)) {
     return { ok: false, reason: "rolesNotArray" };
   }
-  if (value.isPublic === false && !Object.hasOwn(value, "id")) {
+  if (!value.isPublic && !Object.hasOwn(value, "id")) {
     return { ok: false, reason: "inheritedField" };
   }
-  const parsed =
-    value.isPublic === true
-      ? trustedPublicPayloadSchema.safeParse(value)
-      : trustedPrivatePayloadSchema.safeParse(value);
+  const parsed = value.isPublic
+    ? trustedPublicPayloadSchema.safeParse(value)
+    : trustedPrivatePayloadSchema.safeParse(value);
   if (!parsed.success) {
     return { ok: false, reason: "schemaMismatch" };
   }

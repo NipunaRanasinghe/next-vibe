@@ -48,7 +48,7 @@ function toPrimitive(v: LoggerMetadata): string | number | boolean | null {
   try {
     return JSON.stringify(serializeLogValue(v));
   } catch {
-    return String(v);
+    return Object.prototype.toString.call(v);
   }
 }
 
@@ -278,7 +278,7 @@ function transmit(payload: ReportPayload): void {
           message: payload.message.slice(0, 500),
           metadata: payload.metadata.length > 0 ? payload.metadata : undefined,
         },
-        pathParams: undefined as never,
+        pathParams: undefined,
         locale: payload.locale,
         user: publicUser,
       });

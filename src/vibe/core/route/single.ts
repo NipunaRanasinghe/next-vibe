@@ -5,6 +5,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import type { CreateApiEndpointAny } from "../definition/endpoint-base";
 import type { ApiHandlerOptions, GenericHandlerReturnType } from "./handler";
 // TYPE-ONLY on purpose. ./next-handler pulls the Next.js request/response layer
@@ -78,11 +80,13 @@ export function endpointHandler<T extends CreateApiEndpointAny>(
   });
   const method = options.endpoint.method;
 
-  return {
-    [method]: nextHandler,
-    tools: {
-      [method]: genericHandler,
-    },
-    definitions: options.endpoint,
-  } as EndpointHandlerReturn<T>;
+  return z
+    .custom<EndpointHandlerReturn<T>>(() => true)
+    .parse({
+      [method]: nextHandler,
+      tools: {
+        [method]: genericHandler,
+      },
+      definitions: options.endpoint,
+    });
 }

@@ -56,16 +56,16 @@ interface RawPoolShim {
 
 // pool is non-null at this point: isPglite initialises pool in client.ts,
 // standard mode initialises pool in client.ts.
-export let db: NodePgDatabase<Record<string, never>> = drizzle(pool as Pool, {
+export let db: NodePgDatabase = drizzle(pool, {
   logger: pgDiagnosticQueryLogger,
 });
 
-export let rawPool: RawPoolShim = pool as Pool;
+export let rawPool: RawPoolShim = pool;
 
 export function describeAppPoolCheckouts(): ReturnType<
   typeof describePgPoolCheckouts
 > {
-  return pool ? describePgPoolCheckouts(pool) : undefined;
+  return describePgPoolCheckouts(pool);
 }
 
 // In PGlite mode, after reopenPgliteAfterMigrations() the server restarts on
@@ -81,7 +81,7 @@ if (isPglite) {
 // ─── Long-running pool ───────────────────────────────────────────────────────
 
 let longRunningPool: Pool | null = null;
-let longRunningDb: NodePgDatabase<Record<string, never>> | null = null;
+let longRunningDb: NodePgDatabase | null = null;
 
 /**
  * Drizzle client for work whose single statements may legitimately run past
@@ -90,7 +90,7 @@ let longRunningDb: NodePgDatabase<Record<string, never>> | null = null;
  * DATABASE_LONG_STATEMENT_TIMEOUT_MS, so a long job never starves the request
  * pool. Created lazily on first use. PGlite: the normal `db` (no timeouts).
  */
-export function getLongRunningDb(): NodePgDatabase<Record<string, never>> {
+export function getLongRunningDb(): NodePgDatabase {
   if (isPglite) {
     return db;
   }
@@ -223,8 +223,8 @@ export function reopenDatabase(): void {
     return;
   }
   const newPool = recreatePool();
-  db = drizzle(newPool as Pool, { logger: pgDiagnosticQueryLogger });
-  rawPool = newPool as Pool;
+  db = drizzle(newPool, { logger: pgDiagnosticQueryLogger });
+  rawPool = newPool;
   databaseClosed = false;
   databaseClosing = false;
 }

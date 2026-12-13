@@ -12,7 +12,7 @@
  * - Support for all 5 interfaces
  */
 
-import type { z } from "zod";
+import { z } from "zod";
 
 import type {
   CategoryKey,
@@ -48,7 +48,10 @@ import type {
 } from "../../unified-ui/hooks/types";
 import type { IconKey } from "../../unified-ui/widgets/form-fields/icon-field/icons";
 import type { CountryLanguage } from "../i18n/core/config";
-import type { TranslatedKeyType } from "../i18n/core/scoped-translation";
+import {
+  toTranslatedKey,
+  type TranslatedKeyType,
+} from "../i18n/core/scoped-translation";
 import type { TParams } from "../i18n/core/static-types";
 import {
   buildDefinitionSchemas,
@@ -56,8 +59,6 @@ import {
 } from "./definition-schemas";
 import type {
   EndpointExamples,
-  ExtractInput,
-  ExtractOutput,
   InferFormSchema,
   InferSchemaFromField,
   MergeFormValues,
@@ -113,8 +114,7 @@ export type ChannelConfigField<TResponse, TRequest, TUrl, TEvents, TChannel> =
 const NO_TRANSLATION = {
   ScopedTranslationKey: "",
   scopedT: (): { t: (key: string) => TranslatedKeyType } => ({
-    // oxlint-disable-next-line restricted/restricted-syntax
-    t: (key: string): TranslatedKeyType => key as TranslatedKeyType,
+    t: (key: string): TranslatedKeyType => toTranslatedKey(key),
   }),
 };
 
@@ -570,7 +570,7 @@ type InferObjectType<C, Usage extends FieldUsage> =
       string,
       z.ZodTypeAny,
       FieldUsageConfig,
-      AnyChildrenConstrain<string, FieldUsageConfig> | never
+      AnyChildrenConstrain<string, FieldUsageConfig>
     >
   >
     ? {
@@ -875,8 +875,8 @@ export function buildEndpoint<
     admin: config.admin,
     navigation: config.navigation,
     ui: config.ui,
-    events: config.events as TEvents | undefined,
-    channel: config.channel as TChannel,
+    events: config.events,
+    channel: config.channel,
     icon: config.icon,
     dynamicIcon: config.dynamicIcon,
     options: config.options,
@@ -886,68 +886,43 @@ export function buildEndpoint<
     formSchema,
     requiresAuthentication,
     types: {
-      RequestInput: undefined! as ExtractInput<
-        InferSchemaFromField<TFields, FieldUsage.RequestData>
-      >,
-      RequestOutput: undefined! as ExtractOutput<
-        InferSchemaFromField<TFields, FieldUsage.RequestData>
-      >,
-      ResponseInput: undefined! as ExtractInput<
-        InferSchemaFromField<TFields, FieldUsage.ResponseData>
-      >,
-      ResponseOutput: undefined! as ExtractOutput<
-        InferSchemaFromField<TFields, FieldUsage.ResponseData>
-      >,
-      UrlVariablesInput: undefined! as ExtractInput<
-        InferSchemaFromField<TFields, FieldUsage.RequestUrlParams>
-      >,
-      UrlVariablesOutput: undefined! as ExtractOutput<
-        InferSchemaFromField<TFields, FieldUsage.RequestUrlParams>
-      >,
-      FormValues: undefined! as MergeFormValues<
-        ExtractOutput<InferSchemaFromField<TFields, FieldUsage.RequestData>>,
-        ExtractOutput<
-          InferSchemaFromField<TFields, FieldUsage.RequestUrlParams>
-        >
-      >,
-      Fields: undefined! as TFields,
-      Method: undefined! as TMethod,
-      UserRoleValue: undefined! as TUserRoleValue,
-      ScopedTranslationKey: undefined! as TScopedTranslationKey,
-      Events: undefined! as TEvents,
-      Channel: undefined! as TChannel,
-      EventPayloads: undefined! as EventPayloads<TEvents>,
-      EventResponsePayloads: undefined! as EventResponsePayloads<
-        InferResponseOutput<TFields>,
-        TEvents
-      >,
-      EventRequestPayloads: undefined! as EventRequestPayloads<
-        InferRequestOutput<TFields>,
-        TEvents
-      >,
-      EventUrlPayloads: undefined! as EventUrlPayloads<
-        InferUrlVariablesOutput<TFields>,
-        TEvents
-      >,
-      EventEmitUrlPayloads: undefined! as EventEmitUrlPayloads<
-        InferUrlVariablesOutput<TFields>,
-        TEvents
-      >,
-      EventPayloadTypes: undefined! as EventPayloadTypes<TEvents>,
-      EventTypes: undefined! as EventTypes<TEvents>,
+      RequestInput: undefined!,
+      RequestOutput: undefined!,
+      ResponseInput: undefined!,
+      ResponseOutput: undefined!,
+      UrlVariablesInput: undefined!,
+      UrlVariablesOutput: undefined!,
+      FormValues: undefined!,
+      Fields: undefined!,
+      Method: undefined!,
+      UserRoleValue: undefined!,
+      ScopedTranslationKey: undefined!,
+      Events: undefined!,
+      Channel: undefined!,
+      EventPayloads: undefined!,
+      EventResponsePayloads: undefined!,
+      EventRequestPayloads: undefined!,
+      EventUrlPayloads: undefined!,
+      EventEmitUrlPayloads: undefined!,
+      EventPayloadTypes: undefined!,
+      EventTypes: undefined!,
     },
   };
 
-  return {
-    [config.method]: endpointDefinition,
-  } as CreateEndpointReturnInMethod<
-    TMethod,
-    TUserRoleValue,
-    TScopedTranslationKey,
-    TFields,
-    TEvents,
-    TChannel
-  >;
+  return z
+    .custom<
+      CreateEndpointReturnInMethod<
+        TMethod,
+        TUserRoleValue,
+        TScopedTranslationKey,
+        TFields,
+        TEvents,
+        TChannel
+      >
+    >(() => true)
+    .parse({
+      [config.method]: endpointDefinition,
+    });
 }
 
 /** Source-specific UI checks apply at authoring without changing the endpoint instance type. */

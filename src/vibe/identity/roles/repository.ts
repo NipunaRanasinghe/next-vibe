@@ -21,8 +21,8 @@ import type { EndpointLogger } from "../../logger/types";
 import { createDefaultCliUser } from "../../platforms/cli/auth/cli-user";
 import type { NewUserRole, UserRole } from "../user/db";
 import { insertUserRoleSchema, userRoles } from "../user/db";
-import type { UserRole as UserRoleEnum, UserRoleDB } from "./enum";
-import { type UserPermissionRoleValue } from "./enum";
+import type { UserRole as UserRoleEnum } from "./enum";
+import { type UserPermissionRoleValue, UserRoleDB } from "./enum";
 import { scopedTranslation } from "./i18n";
 
 /**
@@ -107,15 +107,19 @@ export class UserRolesRepository {
         });
       }
 
+      const dbRole = UserRoleDB.find((r) => r === role);
+      if (!dbRole) {
+        const { t } = scopedTranslation.scopedT(locale);
+        return fail({
+          message: t("errors.not_found", { userId, role }),
+          errorType: ErrorResponseTypes.NOT_FOUND,
+        });
+      }
+
       const results = await db
         .select()
         .from(userRoles)
-        .where(
-          and(
-            eq(userRoles.userId, userId),
-            eq(userRoles.role, role as (typeof UserRoleDB)[number]),
-          ),
-        );
+        .where(and(eq(userRoles.userId, userId), eq(userRoles.role, dbRole)));
 
       if (results.length === 0) {
         const { t } = scopedTranslation.scopedT(locale);
@@ -220,14 +224,14 @@ export class UserRolesRepository {
     try {
       logger.debug("Removing role from user", { userId, role });
 
+      const dbRole = UserRoleDB.find((r) => r === role);
+      if (!dbRole) {
+        return success(false);
+      }
+
       const results = await db
         .delete(userRoles)
-        .where(
-          and(
-            eq(userRoles.userId, userId),
-            eq(userRoles.role, role as (typeof UserRoleDB)[number]),
-          ),
-        )
+        .where(and(eq(userRoles.userId, userId), eq(userRoles.role, dbRole)))
         .returning({ id: userRoles.id });
 
       return success(results.length > 0);
@@ -338,10 +342,7 @@ export class UserRolesRepository {
       }
 
       // Database only contains permission roles (platform markers are never stored)
-      // Safe to cast as UserPermissionRoleValue since UserRoleDB only contains permission roles
-      const roleValues = rolesResult.data.map(
-        (r) => r.role as typeof UserPermissionRoleValue,
-      );
+      const roleValues = rolesResult.data.map((r) => r.role);
       return success(roleValues);
     } catch (error) {
       logger.error("Error getting user permission roles", parseError(error));

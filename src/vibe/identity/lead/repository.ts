@@ -797,7 +797,7 @@ export class LeadsRepository {
     } catch (error) {
       logger.error("Error fetching lead referral history", {
         leadId,
-        ...parseError(error),
+        error: parseError(error).message,
       });
       return [];
     }
@@ -1663,7 +1663,7 @@ export class LeadsRepository {
 
       logger.debug("Leads exported successfully", {
         totalRecords: leadsData.length,
-        format: String(query.format),
+        format: query.format,
         fileName,
       });
 
@@ -1812,8 +1812,8 @@ export class LeadsRepository {
         currentCampaignStage,
         source,
         updates,
-        dryRun = false,
-        maxRecords = 1000,
+        dryRun,
+        maxRecords,
       } = data;
 
       logger.debug("Starting batch update", {

@@ -405,4 +405,5 @@ async function linkLeadsByIp(
       return Promise.reject(error);
     }
   }
+  return undefined;
 }

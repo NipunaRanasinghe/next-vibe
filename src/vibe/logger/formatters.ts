@@ -145,7 +145,7 @@ export function formatConfig(
   key: string,
   value: string | number | boolean,
 ): string {
-  const formattedKey = key ? `${key}` : "";
+  const formattedKey = key || "";
   const formattedValue = maybeColorize(bold(String(value)), semantic.success);
   return key ? `${formattedKey}: ${formattedValue}` : formattedValue;
 }

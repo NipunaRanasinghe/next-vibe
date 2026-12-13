@@ -356,9 +356,7 @@ async function withBoundedCheckout<T>(
 export function withLeadLookupDeadline<T>(
   pool: Pool | null,
   deadlineMs: number,
-  lookup: (
-    db: Pick<NodePgDatabase<Record<string, never>>, "select">,
-  ) => Promise<T>,
+  lookup: (db: Pick<NodePgDatabase, "select">) => Promise<T>,
 ): Promise<T> {
   return withBoundedCheckout(pool, deadlineMs, (client, setPhase) => {
     setPhase("lookup");
@@ -372,13 +370,11 @@ export function withLeadDatabaseDeadline<T>(
   pool: Pool | null,
   deadlineMs: number,
   work: (
-    db: NodePgDatabase<Record<string, never>>,
+    db: NodePgDatabase,
     setStep: (step: LeadProvisionStep) => void,
     isExpired: () => boolean,
   ) => Promise<T>,
-  findReusable?: (
-    db: Pick<NodePgDatabase<Record<string, never>>, "select">,
-  ) => Promise<T | undefined>,
+  findReusable?: (db: Pick<NodePgDatabase, "select">) => Promise<T | undefined>,
 ): Promise<T> {
   return withBoundedCheckout(
     pool,

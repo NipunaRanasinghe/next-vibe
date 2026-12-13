@@ -127,6 +127,10 @@ export class ErrorLogsSeriesRepository {
         return [eq(errorLogs.level, "warn")];
       case ErrorLogsLevelFilter.ALL:
         return [];
+      default: {
+        const exhaustive: never = level;
+        return exhaustive;
+      }
     }
   }
 
@@ -234,8 +238,6 @@ export class ErrorLogsSeriesRepository {
           ...ErrorLogsSeriesRepository.levelCondition(level),
         ),
       );
-    return [
-      { timestamp: lastBucket.timestamp, value: Number(row?.value ?? 0) },
-    ];
+    return [{ timestamp: lastBucket.timestamp, value: row?.value ?? 0 }];
   }
 }

@@ -16,6 +16,8 @@ import "server-only";
 
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, VIBE_DIR } from "@/env/paths";
 
 import { filterUserPermissionRoles } from "../../../identity/roles/enum";
@@ -38,11 +40,11 @@ import {
   writeGeneratedFile,
 } from "../../generators/shared/utils";
 import type { CountryLanguage } from "../../i18n/core/config";
-import type { WidgetData } from "../../utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../utils/json";
 import { parseError } from "../../utils/parse-error";
 import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
 import type { EndpointMeta } from "../endpoints-meta";
-import type { Methods } from "../enums";
+import { ALL_METHODS, type Methods } from "../enums";
 import { resolveResourceView } from "../resource-view-resolver";
 import {
   endpointUiMetaSchema,
@@ -60,6 +62,22 @@ const OUTPUT_DIR = `${GENERATED_DIR}/endpoints/meta`;
 const ENDPOINTS_META_MODULE = `${VIBE_DIR}/core/definition/endpoints-meta.ts`;
 /** Entries per typed array literal in a generated locale file (see renderFile). */
 const META_CHUNK_SIZE = 200;
+
+const definitionModuleSchema = z.custom<{ default?: ApiSection }>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+const exampleRecordMapSchema = z.record(
+  z.string(),
+  z.record(z.string(), WidgetDataSchema),
+);
+
+function parseExampleMap(
+  raw: Parameters<typeof exampleRecordMapSchema.safeParse>[0],
+): Record<string, Record<string, WidgetData>> | undefined {
+  const parsed = exampleRecordMapSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -116,15 +134,7 @@ class EndpointsMetaGenerator {
     "id-ID": "id",
   };
 
-  private static readonly HTTP_METHODS: Methods[] = [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "HEAD",
-    "OPTIONS",
-  ] as Methods[];
+  private static readonly HTTP_METHODS: readonly Methods[] = ALL_METHODS;
 
   static async run(
     ctx: GeneratorContext,
@@ -238,11 +248,13 @@ class EndpointsMetaGenerator {
   ): Promise<ApiSection | null> {
     const tryImport = async (): Promise<{ default?: ApiSection } | null> => {
       try {
-        return (await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
-        )) as { default?: ApiSection };
+        return definitionModuleSchema.parse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              defFile,
+            )
+          ),
+        );
       } catch (error) {
         const msg = parseError(error).message;
         if (msg.includes("before initialization")) {
@@ -250,13 +262,13 @@ class EndpointsMetaGenerator {
             setTimeout(resolve, 10);
           });
           try {
-            return (await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-                defFile,
-              )
-            )) as {
-              default?: ApiSection;
-            };
+            return definitionModuleSchema.parse(
+              await import(
+                /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+                  defFile,
+                )
+              ),
+            );
           } catch (retryError) {
             logger.warn(
               `Could not load definition: ${defFile} - ${parseError(retryError).message}`,
@@ -401,19 +413,19 @@ class EndpointsMetaGenerator {
   ): EndpointMeta[] {
     const entries: EndpointMetaDraft[] = loaded.map((loadedEndpoint) => {
       const { definition, ui, uiHints } = loadedEndpoint;
-      const { t } = definition.scopedTranslation.scopedT(locale);
+      const translator = definition.scopedTranslation.scopedT(locale);
 
       // Translate title & description via the endpoint's own scoped i18n
-      const title = t(definition.title);
-      const titleShort = t(definition.titleShort as Parameters<typeof t>[0]);
-      const description = t(definition.description);
+      const title = translator.t(definition.title);
+      const titleShort = translator.t(definition.titleShort);
+      const description = translator.t(definition.description);
       const category: string = definition.category;
       const subCategory: string = definition.subCategory ?? "";
 
       // Translate tags via scoped i18n
       const tags = (definition.tags ?? []).map((tag: string) => {
         try {
-          return t(tag);
+          return translator.t(tag);
         } catch {
           return tag;
         }
@@ -421,7 +433,7 @@ class EndpointsMetaGenerator {
 
       const toolName = getPreferredToolName(definition);
       const canonicalName = pathSegmentsToToolName(
-        definition.path as string[],
+        definition.path,
         definition.method,
       );
       // aliases = all aliases except the first (which is the preferred/toolName)
@@ -431,31 +443,25 @@ class EndpointsMetaGenerator {
       const aliases = rawAliases.length > 1 ? rawAliases.slice(1) : [];
 
       // Merge example requests + urlPathParams into flat inputs map
-      const examplesRaw = definition.examples as
-        | {
-            requests?: Record<string, Record<string, WidgetData>>;
-            urlPathParams?: Record<string, Record<string, WidgetData>>;
-            responses?: Record<string, Record<string, WidgetData>>;
-          }
-        | undefined;
       let examples: EndpointMeta["examples"];
-      if (examplesRaw) {
+      if (definition.examples) {
+        const requestsMap = parseExampleMap(definition.examples.requests);
+        const urlParamsMap = parseExampleMap(definition.examples.urlPathParams);
+        const responsesMap = parseExampleMap(definition.examples.responses);
         const allKeys = new Set([
-          ...Object.keys(examplesRaw.requests ?? {}),
-          ...Object.keys(examplesRaw.urlPathParams ?? {}),
+          ...Object.keys(requestsMap ?? {}),
+          ...Object.keys(urlParamsMap ?? {}),
         ]);
         const inputs: Record<string, Record<string, WidgetData>> = {};
         for (const key of allKeys) {
           inputs[key] = {
-            ...examplesRaw.requests?.[key],
-            ...examplesRaw.urlPathParams?.[key],
+            ...requestsMap?.[key],
+            ...urlParamsMap?.[key],
           };
         }
         examples = {
           ...(allKeys.size > 0 ? { inputs } : {}),
-          ...(examplesRaw.responses
-            ? { responses: examplesRaw.responses }
-            : {}),
+          ...(responsesMap ? { responses: responsesMap } : {}),
         };
         if (!examples.inputs && !examples.responses) {
           examples = undefined;
@@ -465,8 +471,8 @@ class EndpointsMetaGenerator {
       return {
         toolName,
         canonicalName,
-        method: definition.method as string,
-        path: [...(definition.path as string[])],
+        method: definition.method,
+        path: [...definition.path],
         // Copy verbatim. The previous `.map(String)` was a runtime no-op (these are
         // already the role enum's string values) that only widened the type to
         // string[], which made permissionsRegistry's typed API uncallable from meta.
@@ -485,8 +491,8 @@ class EndpointsMetaGenerator {
         category,
         subCategory,
         tags,
-        ...(definition.credits && (definition.credits as number) > 0
-          ? { credits: definition.credits as number }
+        ...(definition.credits && definition.credits > 0
+          ? { credits: definition.credits }
           : {}),
         ...(definition.requiresConfirmation
           ? { requiresConfirmation: true }

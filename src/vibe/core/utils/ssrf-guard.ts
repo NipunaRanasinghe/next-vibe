@@ -58,7 +58,7 @@ export function allowsPrivateTargets(): boolean {
   return (
     coreEnv.NODE_ENV === Environment.DEVELOPMENT ||
     coreEnv.NODE_ENV === Environment.TEST ||
-    coreEnv.IS_PREVIEW_MODE === true
+    coreEnv.IS_PREVIEW_MODE
   );
 }
 

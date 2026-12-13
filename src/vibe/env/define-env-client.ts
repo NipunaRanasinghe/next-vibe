@@ -79,13 +79,21 @@ export function defineEnvClient<T extends Fields>(
   envClient: InferEnv<T>;
   schema: z.ZodObject<{ [K in keyof T]: T[K]["schema"] }>;
   examples: EnvExample[];
+};
+export function defineEnvClient(
+  fields: Fields,
+  options?: {
+    name?: string;
+  },
+): {
+  envClient: Record<string, z.infer<z.ZodTypeAny>>;
+  schema: z.ZodObject<Record<string, z.ZodTypeAny>>;
+  examples: EnvExample[];
 } {
-  const schemaShape = Object.fromEntries(
+  const schemaShape: Record<string, z.ZodTypeAny> = Object.fromEntries(
     Object.entries(fields).map(([key, def]) => [key, def.schema]),
   );
-  const schema = zod.object(schemaShape) as z.ZodObject<{
-    [K in keyof T]: T[K]["schema"];
-  }>;
+  const schema = zod.object(schemaShape);
 
   const values = Object.fromEntries(
     Object.entries(fields).map(([key, def]) => {
@@ -133,7 +141,7 @@ export function defineEnvClient<T extends Fields>(
       return [k, undefined];
     }),
   );
-  const envClient = schema.parse(valuesForParse) as InferEnv<T>;
+  const envClient = schema.parse(valuesForParse);
 
   const examples: EnvExample[] = Object.entries(fields).map(([key, def]) => ({
     key,

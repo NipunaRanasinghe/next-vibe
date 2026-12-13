@@ -7,6 +7,8 @@ import "server-only";
 
 import { dirname, join } from "node:path";
 
+import { z } from "zod";
+
 import {
   GENERATED_DIR,
   getApiDir,
@@ -451,7 +453,7 @@ class EnvGeneratorRepository {
     // Generate schema merge chain for server - check full single line length first
     const singleLineServerChain = aliasedModules
       .map((m, i) =>
-        i === 0 ? `${m.localSchemaName}` : `.merge(${m.localSchemaName})`,
+        i === 0 ? m.localSchemaName : `.merge(${m.localSchemaName})`,
       )
       .join("");
     const fullServerDeclaration = `export const envSchema = ${singleLineServerChain}`;
@@ -461,7 +463,7 @@ class EnvGeneratorRepository {
       // Use multiline format with newlines before each merge
       serverSchemaChain = aliasedModules
         .map((m, i) =>
-          i === 0 ? `${m.localSchemaName}` : `\n  .merge(${m.localSchemaName})`,
+          i === 0 ? m.localSchemaName : `\n  .merge(${m.localSchemaName})`,
         )
         .join("");
     } else {
@@ -627,7 +629,7 @@ export function getEnvModuleNames(): (keyof typeof envModules)[] {
     // Generate schema merge chain for client - check full single line length first
     const singleLineClientChain = aliasedModules
       .map((m, i) =>
-        i === 0 ? `${m.localSchemaName}` : `.merge(${m.localSchemaName})`,
+        i === 0 ? m.localSchemaName : `.merge(${m.localSchemaName})`,
       )
       .join("");
     const fullClientDeclaration = `export const envClientSchema = ${singleLineClientChain}`;
@@ -637,7 +639,7 @@ export function getEnvModuleNames(): (keyof typeof envModules)[] {
       // Use multiline chained format: schema\n  .merge(next)\n  .merge(next2)
       schemaChain = aliasedModules
         .map((m, i) =>
-          i === 0 ? `${m.localSchemaName}` : `\n  .merge(${m.localSchemaName})`,
+          i === 0 ? m.localSchemaName : `\n  .merge(${m.localSchemaName})`,
         )
         .join("");
     } else {
@@ -729,18 +731,28 @@ export function getEnvClientModuleNames(): (keyof typeof envClientModules)[] {
     }
     const keyOwner = new Map<string, KeyOwner>();
 
+    const exampleEntrySchema = z.object({
+      key: z.string(),
+      example: z.union([z.string(), z.literal(false)]),
+      comment: z.string().optional(),
+      commented: z.boolean().optional(),
+    });
+    const moduleExportsSchema = z.record(
+      z.string(),
+      z.array(exampleEntrySchema).optional(),
+    );
+
     for (const mod of modules) {
-      const moduleImport = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          mod.filePath,
-        )
+      const parsedMod = moduleExportsSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            mod.filePath,
+          )
+        ),
       );
-      const examples = moduleImport[mod.examplesExportName] as Array<{
-        key: string;
-        example: string | false;
-        comment?: string;
-        commented?: boolean;
-      }>;
+      const examples = parsedMod.success
+        ? parsedMod.data[mod.examplesExportName]
+        : undefined;
       if (!examples) {
         continue;
       }
@@ -767,17 +779,16 @@ export function getEnvClientModuleNames(): (keyof typeof envClientModules)[] {
     const emittedKeys = new Set<string>();
 
     for (const mod of modules) {
-      const moduleImport = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          mod.filePath,
-        )
+      const parsedMod = moduleExportsSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            mod.filePath,
+          )
+        ),
       );
-      const examples = moduleImport[mod.examplesExportName] as Array<{
-        key: string;
-        example: string | false;
-        comment?: string;
-        commented?: boolean;
-      }>;
+      const examples = parsedMod.success
+        ? parsedMod.data[mod.examplesExportName]
+        : undefined;
       if (!examples) {
         continue;
       }
@@ -1052,16 +1063,30 @@ async function generateEnvKeys(
   // Import each validated env module's `examples` export straight from SOURCE — not
   // from the just-written @/generated/env/index — so a single run always sees fresh
   // data (no ESM-cache staleness, no second pass).
+  const envExampleRecordSchema = z.record(
+    z.string(),
+    z
+      .array(
+        z.custom<EnvExample>(
+          (val) => typeof val === "object" && val !== null && "key" in val,
+        ),
+      )
+      .optional(),
+  );
   const moduleExamples = await Promise.all(
     modules.map(async (m) => {
-      const mod = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          m.filePath,
-        )
-      )) as Record<string, EnvExample[]>;
+      const parsedMod = envExampleRecordSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            m.filePath,
+          )
+        ),
+      );
       return {
         moduleName: m.moduleName,
-        examples: mod[m.examplesExportName] ?? [],
+        examples: parsedMod.success
+          ? (parsedMod.data[m.examplesExportName] ?? [])
+          : [],
       };
     }),
   );

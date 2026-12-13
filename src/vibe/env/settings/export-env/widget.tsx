@@ -46,12 +46,10 @@ export function ExportEnvWidget(): JSX.Element {
     downloadFile(value.filename ?? ".env.prod", value.content, "text/plain");
   };
 
-  const tStr = t as (key: string) => string;
-
   return (
     <WidgetShell layout="page" className="gap-3">
       <Div className="text-xs text-muted-foreground">
-        {tStr("get.widget.instructions")}
+        {t("get.widget.instructions")}
       </Div>
 
       <Div className="flex gap-2">
@@ -61,11 +59,11 @@ export function ExportEnvWidget(): JSX.Element {
           ) : (
             <Copy className="h-3.5 w-3.5 mr-1.5" />
           )}
-          {copied ? tStr("get.widget.copied") : tStr("get.widget.copy")}
+          {copied ? t("get.widget.copied") : t("get.widget.copy")}
         </Button>
         <Button size="sm" variant="outline" onClick={handleDownload}>
           <Download className="h-3.5 w-3.5 mr-1.5" />
-          {tStr("get.widget.download")}
+          {t("get.widget.download")}
         </Button>
       </Div>
 

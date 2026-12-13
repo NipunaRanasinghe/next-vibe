@@ -58,7 +58,7 @@ export class DatabaseMigrationRepository {
         // the race entirely rather than depending on that failure behaving
         // any particular way.
         await pgliteReady;
-        const client = pool!;
+        const client = pool;
 
         // Ensure migration tracking table exists
         await client.query(`

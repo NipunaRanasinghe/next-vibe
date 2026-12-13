@@ -226,7 +226,13 @@ export function recordStatusRef<
     },
 ): ResourceViewRef {
   // The field tree and the path supply the binding types.
-  void fields;
-  void field;
-  return { method: endpoint.method, path: [...endpoint.path], bind };
+  const result: ResourceViewRef = {
+    method: endpoint.method,
+    path: [...endpoint.path],
+    bind,
+  };
+  if (fields && field) {
+    return result;
+  }
+  return result;
 }
