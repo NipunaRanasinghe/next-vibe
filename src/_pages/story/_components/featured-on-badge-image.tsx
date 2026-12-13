@@ -3,6 +3,7 @@
 import { recordExternalImageFallback } from "next-vibe/logger/client-context";
 import { Image } from "next-vibe/ui/components/image";
 import { Span } from "next-vibe/ui/components/span";
+import { useThemeToggle } from "next-vibe/ui/components/theme-provider";
 import { getElementById } from "next-vibe/ui/lib/dom";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 
@@ -32,6 +33,7 @@ export function FeaturedOnBadgeImage({
   height: number;
   className: string;
 }): JSX.Element {
+  const { theme, isMounted } = useThemeToggle();
   const wrapperId = useId();
   const [fallenBack, setFallenBack] = useState<Record<Variant, boolean>>({
     light: false,
@@ -84,8 +86,11 @@ export function FeaturedOnBadgeImage({
     };
 
   const lightSrc = fallenBack.light ? (fallbackFor("light") ?? img) : img;
+  // Keep the local dark copy available for first paint. Its hotlink is needed
+  // only after the browser resolves the theme and displays the dark badge.
+  const useDarkCopy = fallenBack.dark || !isMounted || theme !== "dark";
   const darkSrc =
-    imgDark && fallenBack.dark ? (fallbackFor("dark") ?? imgDark) : imgDark;
+    imgDark && useDarkCopy ? (fallbackFor("dark") ?? imgDark) : imgDark;
 
   return (
     <Span id={wrapperId} className="inline-flex items-center">
@@ -105,7 +110,9 @@ export function FeaturedOnBadgeImage({
           width={width}
           height={height}
           unoptimized
-          onErrorEvent={fallbackImg ? onFailure("dark") : undefined}
+          onErrorEvent={
+            fallbackImg && darkSrc === imgDark ? onFailure("dark") : undefined
+          }
           className={`${className} hidden dark:block`}
         />
       ) : null}
