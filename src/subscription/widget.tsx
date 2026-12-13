@@ -34,6 +34,8 @@ import {
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
 import type { JSX } from "react";
 
+import { resolveCheckoutMethodVisibility } from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { PaymentProvider } from "@/payment/enum";
 import { useCustomerPortal } from "@/payment/portal/hooks";
 import { scopedTranslation as productsScopedTranslation } from "@/products/i18n";
@@ -95,6 +97,11 @@ export function SubscriptionOverviewContainer(_props: {
   }
 
   const { status, billingInterval, currentPeriodStart } = subscription;
+  const checkoutVisibility = resolveCheckoutMethodVisibility({
+    checkoutProviders: subscription.checkoutProviders,
+    nowPaymentsAcceptsCards: subscription.nowPaymentsAcceptsCards === true,
+    cardPaymentsBlocked: subscription.cardPaymentsBlocked === true,
+  });
 
   if (!subscription.hasSubscription || !status || !billingInterval) {
     return (
@@ -113,7 +120,13 @@ export function SubscriptionOverviewContainer(_props: {
             </CardTitle>
             <CardDescription>{t("noSubscription.description")}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-3">
+            {checkoutVisibility.cardPaymentsBlocked && (
+              <CardPaymentsBlockedNotice
+                locale={locale}
+                cryptoAvailable={checkoutVisibility.showCryptoOption}
+              />
+            )}
             <Button
               type="button"
               onClick={() => {
@@ -349,6 +362,8 @@ export function SubscriptionOverviewContainer(_props: {
               retryPaymentUrl={subscription.retryPaymentUrl}
               cardCountry={subscription.cardCountry}
               switchAvailable={moveOfferLive}
+              cardPaymentsBlocked={checkoutVisibility.cardPaymentsBlocked}
+              cryptoAvailable={checkoutVisibility.showCryptoOption}
               onUpdatePaymentMethod={handleManageSubscription}
             />
           )}

@@ -1,7 +1,8 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
-  guardianConsent: "Si vous avez moins de 18 ans, il vous faut l’accord de votre représentant légal pour acheter ou souscrire un abonnement.",
+  guardianConsent:
+    "Si vous avez moins de 18 ans, il vous faut l’accord de votre représentant légal pour acheter ou souscrire un abonnement.",
   // Main checkout titles and descriptions
   title: "Créer un paiement d'abonnement",
   titleShort: "Paiement",
@@ -205,6 +206,11 @@ export const translations: typeof enTranslations = {
       "Le paiement par carte est suspendu pour le moment. La crypto fonctionne tout de suite.",
     cardPausedError:
       "Le paiement par carte est suspendu pour le moment. Choisissez la crypto pour finaliser l'achat.",
+    cardBlocked:
+      "Les paiements par carte sont désactivés sur ce compte pour protéger contre la fraude aux cartes volées. Vous pouvez toujours payer en crypto.",
+    cardBlockedNoCrypto:
+      "Les paiements par carte sont désactivés sur ce compte pour protéger contre la fraude aux cartes volées.",
+    cardBlockedAppeal: "Contester cette décision",
     nowpaymentsCardLabel: "Carte ou crypto (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay ou Bitcoin, Ethereum et plus encore",
@@ -231,8 +237,7 @@ export const translations: typeof enTranslations = {
       other: "Le paiement a été refusé.",
     },
     retryCard: "Réessayer par carte",
-    retryCardHint:
-      "Une autre carte fonctionne sur la même page.",
+    retryCardHint: "Une autre carte fonctionne sur la même page.",
     payCrypto: "Payer en crypto",
     payCryptoHint:
       "Bitcoin, USDT, Ethereum et plus de 100 cryptos. Sans banque au milieu.",

@@ -32,6 +32,7 @@ export function fail({
   emailConfirmationFailed,
   allowance,
   inferenceAccess,
+  cardPaymentAccess,
   gone,
 }: {
   message: TranslatedKeyType;
@@ -52,6 +53,7 @@ export function fail({
   /** A daily allowance refused the request (see AllowanceRefusal). */
   allowance?: AllowanceRefusal;
   inferenceAccess?: InferenceAccessRefusal;
+  cardPaymentAccess?: CardPaymentAccessRefusal;
   /** The resource was deleted for good (see ErrorResponseType.gone). */
   gone?: true;
 }): ErrorResponseType {
@@ -65,6 +67,7 @@ export function fail({
     ...(emailConfirmationFailed ? { emailConfirmationFailed } : {}),
     ...(allowance ? { allowance } : {}),
     ...(inferenceAccess ? { inferenceAccess } : {}),
+    ...(cardPaymentAccess ? { cardPaymentAccess } : {}),
     ...(gone ? { gone } : {}),
   };
 }
@@ -370,6 +373,8 @@ export type ErrorResponseType<
   allowance?: AllowanceRefusal;
   /** Shared card-payment restriction on programmatic inference. */
   inferenceAccess?: InferenceAccessRefusal;
+  /** Account-level restriction on card checkout. */
+  cardPaymentAccess?: CardPaymentAccessRefusal;
   /**
    * The 404 names something this server deleted for good, not something that
    * may still appear (a new thread the stream has not written yet). Clients
@@ -417,6 +422,14 @@ export const inferenceAccessRefusalSchema = z.object({
 
 export type InferenceAccessRefusal = z.infer<
   typeof inferenceAccessRefusalSchema
+>;
+
+export const cardPaymentAccessRefusalSchema = z.object({
+  reason: z.literal("CARD_PAYMENTS_BLOCKED"),
+});
+
+export type CardPaymentAccessRefusal = z.infer<
+  typeof cardPaymentAccessRefusalSchema
 >;
 
 export interface SuccessResponseType<TResponseData> {

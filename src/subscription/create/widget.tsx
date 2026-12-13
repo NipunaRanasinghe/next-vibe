@@ -44,6 +44,7 @@ import {
   useWidgetLocale,
   useWidgetLogger,
   useWidgetOnSubmit,
+  useWidgetResponse,
   useWidgetTranslation,
   useWidgetUser,
   useWidgetValue,
@@ -61,6 +62,11 @@ import publicCapDefinitions from "@/credits/public-cap/definition";
 import { scopedTranslation as publicCapScopedTranslation } from "@/credits/public-cap/i18n";
 import purchaseDefinitions from "@/credits/purchase/definition";
 import { scopedTranslation as purchaseScopedTranslation } from "@/credits/purchase/i18n";
+import {
+  isCardPaymentsBlockedError,
+  resolveCheckoutMethodVisibility,
+} from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { CryptoCheckoutOption } from "@/payment/checkout/crypto-checkout-option";
 import {
   CRYPTO_FALLBACK_MIN_USD,
@@ -68,7 +74,6 @@ import {
 } from "@/payment/checkout/crypto-coins";
 import { scopedTranslation as checkoutScopedTranslation } from "@/payment/checkout/i18n";
 import { PaymentProvider, type PaymentProviderValue } from "@/payment/enum";
-import { resolveCardCheckoutProvider } from "@/payment/providers/card-provider";
 import { ProductIds, productsRepository } from "@/products/platform-products";
 import {
   getPricingParams,
@@ -114,6 +119,7 @@ export function SubscriptionCreateContainer(): JSX.Element {
   const form = useWidgetForm();
   const onSubmit = useWidgetOnSubmit();
   const subSubmitting = useWidgetIsSubmitting();
+  const subResponse = useWidgetResponse();
   const subValue = useWidgetValue<typeof definition.POST>();
 
   const { locale: currentLocale } = useTranslation();
@@ -151,10 +157,12 @@ export function SubscriptionCreateContainer(): JSX.Element {
   const [checkingSubscription, setCheckingSubscription] = useState(false);
   const [subscriptionCheckError, setSubscriptionCheckError] = useState("");
   const [isPackProviderModalOpen, setIsPackProviderModalOpen] = useState(false);
+  const [cardBlockedFromError, setCardBlockedFromError] = useState(false);
   // Providers from the re-check on subscribe; fresher than the cached read.
   const [liveCheckout, setLiveCheckout] = useState<{
     providers: (typeof PaymentProviderValue)[];
     nowPaymentsAcceptsCards: boolean;
+    cardPaymentsBlocked: boolean | undefined;
     cryptoMinUsd: number | undefined;
   } | null>(null);
   const checkoutProviders =
@@ -168,15 +176,6 @@ export function SubscriptionCreateContainer(): JSX.Element {
     (liveCheckout
       ? liveCheckout.cryptoMinUsd
       : currentSubscription?.cryptoMinUsd) ?? CRYPTO_FALLBACK_MIN_USD;
-  // Unknown (older server, read still loading) means card stays offered; the
-  // server refuses a paused provider anyway.
-  // Whop takes over card checkout while Stripe is paused.
-  const cardProvider = resolveCardCheckoutProvider(checkoutProviders);
-  const isCardCheckoutPaused = cardProvider === null;
-  const whopAvailable =
-    checkoutProviders?.includes(PaymentProvider.WHOP) === true;
-  const showStripeOption =
-    cardProvider === PaymentProvider.STRIPE || !whopAvailable;
 
   // Crypto plans are one-off invoices, checked against the crypto floor.
   const pendingTierProductId = pendingPlan
@@ -225,10 +224,17 @@ export function SubscriptionCreateContainer(): JSX.Element {
         setSubscriptionCheckError(fresh.message);
         return undefined;
       }
-      if (fresh.data.checkoutProviders) {
+      if (
+        fresh.data.checkoutProviders ||
+        fresh.data.cardPaymentsBlocked !== undefined
+      ) {
         setLiveCheckout({
-          providers: fresh.data.checkoutProviders,
+          providers:
+            fresh.data.checkoutProviders ??
+            currentSubscription?.checkoutProviders ??
+            [],
           nowPaymentsAcceptsCards: fresh.data.nowPaymentsAcceptsCards === true,
+          cardPaymentsBlocked: fresh.data.cardPaymentsBlocked,
           cryptoMinUsd: fresh.data.cryptoMinUsd,
         });
       }
@@ -366,24 +372,48 @@ export function SubscriptionCreateContainer(): JSX.Element {
     void packSubmit?.();
   };
 
+  const subBlockedError = isCardPaymentsBlockedError(subResponse);
+  const packBlockedError = isCardPaymentsBlockedError(packResponse);
+  const cardPaymentsBlocked =
+    cardBlockedFromError ||
+    subBlockedError ||
+    packBlockedError ||
+    (liveCheckout?.cardPaymentsBlocked ??
+      currentSubscription?.cardPaymentsBlocked) === true;
+  const packVisibility = resolveCheckoutMethodVisibility({
+    checkoutProviders,
+    nowPaymentsAcceptsCards,
+    cardPaymentsBlocked,
+  });
+
   useEffect(() => {
     if (packValue?.checkoutUrl) {
       assignUrl(packValue.checkoutUrl);
     }
   }, [packValue?.checkoutUrl]);
   const packError =
-    packResponse?.success === false ? packResponse.message : null;
+    packResponse?.success === false && !packBlockedError
+      ? packResponse.message
+      : null;
 
   const checkoutRetry = isAuthenticated ? (
     <CheckoutRetry locale={locale} user={user} logger={logger} />
   ) : null;
 
-  const cardTip = currentSubscription?.recentCardAuthFailure ? (
-    <CheckoutCardTip
-      locale={locale}
-      cardCountry={currentSubscription.cardCountry}
+  const cardBlockedNotice = cardPaymentsBlocked ? (
+    <CardPaymentsBlockedNotice
+      locale={currentLocale}
+      cryptoAvailable={packVisibility.showCryptoOption}
     />
   ) : null;
+
+  const cardTip =
+    !cardPaymentsBlocked && currentSubscription?.recentCardAuthFailure ? (
+      <CheckoutCardTip
+        locale={locale}
+        cardCountry={currentSubscription.cardCountry}
+      />
+    ) : null;
 
   const planPicker = (
     <PlanPicker
@@ -398,12 +428,15 @@ export function SubscriptionCreateContainer(): JSX.Element {
         subSubmitting === true ||
         Boolean(subValue?.checkoutUrl)
       }
+      cardPaymentsBlocked={cardPaymentsBlocked}
+      cryptoAvailable={packVisibility.showCryptoOption}
+      onCardPaymentsBlocked={() => setCardBlockedFromError(true)}
       startError={
         subscriptionCheckError ? (
           <Div role="alert" className="text-sm text-destructive">
             {subscriptionCheckError}
           </Div>
-        ) : (
+        ) : subBlockedError ? null : (
           <FormAlertWidget field={{}} />
         )
       }
@@ -479,7 +512,11 @@ export function SubscriptionCreateContainer(): JSX.Element {
             className="h-11 w-full"
             data-testid="pack-buy"
             onClick={handlePackBuy}
-            disabled={packIsSubmitting || Boolean(packValue?.checkoutUrl)}
+            disabled={
+              packIsSubmitting ||
+              Boolean(packValue?.checkoutUrl) ||
+              (cardPaymentsBlocked && !packVisibility.showCryptoOption)
+            }
           >
             {packIsSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {packQty > 1
@@ -531,6 +568,7 @@ export function SubscriptionCreateContainer(): JSX.Element {
         locale={currentLocale}
         checkoutProviders={checkoutProviders}
         nowPaymentsAcceptsCards={nowPaymentsAcceptsCards}
+        cardPaymentsBlocked={cardPaymentsBlocked}
         cryptoMinUsd={cryptoMinUsd}
         amountUsd={pendingPlanUsd}
         onSelect={handleSubProviderSelect}
@@ -550,7 +588,13 @@ export function SubscriptionCreateContainer(): JSX.Element {
             </DialogDescription>
           </DialogHeader>
           <Div className="grid gap-4 py-4">
-            {isCardCheckoutPaused && (
+            {packVisibility.cardPaymentsBlocked && (
+              <CardPaymentsBlockedNotice
+                locale={currentLocale}
+                cryptoAvailable={packVisibility.showCryptoOption}
+              />
+            )}
+            {packVisibility.showCardPausedNotice && (
               <Div
                 data-testid="card-checkout-paused"
                 className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/15 p-3 text-sm text-warning"
@@ -559,7 +603,7 @@ export function SubscriptionCreateContainer(): JSX.Element {
                 {tCheckout("availability.cardPaused")}
               </Div>
             )}
-            {whopAvailable && (
+            {packVisibility.showWhopOption && (
               <Button
                 type="button"
                 variant="outline"
@@ -578,16 +622,16 @@ export function SubscriptionCreateContainer(): JSX.Element {
                 </Div>
               </Button>
             )}
-            {showStripeOption && (
+            {packVisibility.showStripeOption && (
               <Button
                 type="button"
                 variant="outline"
                 className={cn(
                   "h-auto p-4 justify-start whitespace-normal",
-                  isCardCheckoutPaused && "order-last",
+                  packVisibility.showCardPausedNotice && "order-last",
                 )}
                 onClick={() => handlePackProviderSelect(PaymentProvider.STRIPE)}
-                disabled={isCardCheckoutPaused}
+                disabled={packVisibility.showCardPausedNotice}
               >
                 <CreditCard className="h-6 w-6 text-primary mr-3" />
                 <Div className="min-w-0 text-left">
@@ -600,28 +644,30 @@ export function SubscriptionCreateContainer(): JSX.Element {
                 </Div>
               </Button>
             )}
-            <CryptoCheckoutOption
-              amountUsd={packUsd * packQty}
-              minimumUsd={cryptoMinUsd}
-              acceptsCards={nowPaymentsAcceptsCards}
-              title={
-                nowPaymentsAcceptsCards
-                  ? tCheckout("availability.nowpaymentsCardLabel")
-                  : tPurchase("post.provider.nowpayments")
-              }
-              description={
-                nowPaymentsAcceptsCards
-                  ? tCheckout("availability.nowpaymentsCardDescription")
-                  : tPurchase("post.provider.nowpaymentsDescription")
-              }
-              belowMinimumNotice={tPurchase(
-                "post.provider.cryptoMinimumDisabled",
-                { min: minCryptoPacks },
-              )}
-              onSelect={() =>
-                handlePackProviderSelect(PaymentProvider.NOWPAYMENTS)
-              }
-            />
+            {packVisibility.showCryptoOption && (
+              <CryptoCheckoutOption
+                amountUsd={packUsd * packQty}
+                minimumUsd={cryptoMinUsd}
+                acceptsCards={packVisibility.cryptoAcceptsCards}
+                title={
+                  packVisibility.cryptoAcceptsCards
+                    ? tCheckout("availability.nowpaymentsCardLabel")
+                    : tPurchase("post.provider.nowpayments")
+                }
+                description={
+                  packVisibility.cryptoAcceptsCards
+                    ? tCheckout("availability.nowpaymentsCardDescription")
+                    : tPurchase("post.provider.nowpaymentsDescription")
+                }
+                belowMinimumNotice={tPurchase(
+                  "post.provider.cryptoMinimumDisabled",
+                  { min: minCryptoPacks },
+                )}
+                onSelect={() =>
+                  handlePackProviderSelect(PaymentProvider.NOWPAYMENTS)
+                }
+              />
+            )}
           </Div>
         </DialogContent>
       </Dialog>
@@ -855,6 +901,7 @@ export function SubscriptionCreateContainer(): JSX.Element {
             {tCheckout("guardianConsent")}
           </P>
           {checkoutRetry}
+          {cardBlockedNotice}
           {cardTip}
           {packCard}
           {planPicker}
@@ -865,6 +912,7 @@ export function SubscriptionCreateContainer(): JSX.Element {
             {tCheckout("guardianConsent")}
           </P>
           {checkoutRetry}
+          {cardBlockedNotice}
           {cardTip}
           {planPicker}
           <Div

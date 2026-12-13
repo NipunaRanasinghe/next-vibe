@@ -42,8 +42,12 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import purchaseDefinitions from "@/credits/purchase/definition";
+import {
+  isCardPaymentsBlockedError,
+  resolveCheckoutMethodVisibility,
+} from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { PaymentProvider } from "@/payment/enum";
-import { resolveCardCheckoutProvider } from "@/payment/providers/card-provider";
 import { scopedTranslation as productsScopedTranslation } from "@/products/i18n";
 import {
   getPricingParams,
@@ -111,6 +115,7 @@ export function CreditOffers({
   const [pending, setPending] = useState<Pending>(null);
   const [confirmUpgrade, setConfirmUpgrade] = useState(false);
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
+  const [cardBlockedFromError, setCardBlockedFromError] = useState(false);
 
   if (!resolvedUser || resolvedUser.isPublic) {
     return null;
@@ -147,19 +152,31 @@ export function CreditOffers({
       return;
     }
     setPending(null);
+    if (isCardPaymentsBlockedError(result)) {
+      setCardBlockedFromError(true);
+      setNotice({ kind: "none" });
+      return;
+    }
     setNotice({
       kind: "error",
       message: result.success ? t("quickCheckout.error") : result.message,
     });
   };
 
-  // Card checkout paused (e.g. Stripe account on hold): the quick tiles open
-  // the buy page, which offers the providers that still work.
-  // Whop takes over the quick card checkout while Stripe is paused.
-  const cardProvider = resolveCardCheckoutProvider(
-    subscriptionRead?.data?.checkoutProviders,
-  );
+  const cardPaymentsBlocked =
+    cardBlockedFromError ||
+    subscriptionRead?.data?.cardPaymentsBlocked === true;
+  const visibility = resolveCheckoutMethodVisibility({
+    checkoutProviders: subscriptionRead?.data?.checkoutProviders,
+    nowPaymentsAcceptsCards:
+      subscriptionRead?.data?.nowPaymentsAcceptsCards === true,
+    cardPaymentsBlocked,
+  });
+  // Card checkout paused or blocked: quick tiles route to the buy page when
+  // crypto is available, or hide when no checkout rail is open.
+  const cardProvider = visibility.cardProvider;
   const cardCheckoutPaused = cardProvider === null;
+  const showOfferTiles = !cardPaymentsBlocked || visibility.showCryptoOption;
   const openBuyPage = (pendingKey: Pending): void => {
     setPending(pendingKey);
     assignUrl(`/${locale}/subscription/buy`);
@@ -222,6 +239,11 @@ export function CreditOffers({
     if (result.success) {
       setNotice({ kind: "done", message: result.data.message });
       await refreshAfterTierChange(logger);
+      return;
+    }
+    if (isCardPaymentsBlockedError(result)) {
+      setCardBlockedFromError(true);
+      setNotice({ kind: "none" });
       return;
     }
     setNotice({ kind: "error", message: result.message });
@@ -316,15 +338,23 @@ export function CreditOffers({
       data-testid="credit-offers"
       className={cn("@container/offers flex flex-col gap-2", className)}
     >
-      <Div
-        className={cn(
-          "grid grid-cols-1 gap-2",
-          tiles.length > 1 && "@md/offers:grid-cols-2",
-        )}
-      >
-        {tiles}
-      </Div>
-      {confirmUpgrade && upgradeTier && (
+      {cardPaymentsBlocked && (
+        <CardPaymentsBlockedNotice
+          locale={locale}
+          cryptoAvailable={visibility.showCryptoOption}
+        />
+      )}
+      {showOfferTiles && (
+        <Div
+          className={cn(
+            "grid grid-cols-1 gap-2",
+            tiles.length > 1 && "@md/offers:grid-cols-2",
+          )}
+        >
+          {tiles}
+        </Div>
+      )}
+      {showOfferTiles && confirmUpgrade && upgradeTier && (
         <Div
           data-testid="credit-offer-upgrade-confirm"
           className="flex flex-col gap-2.5 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 @md/offers:flex-row @md/offers:items-center @md/offers:justify-between"

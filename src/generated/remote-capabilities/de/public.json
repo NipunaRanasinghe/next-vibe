@@ -11590,6 +11590,26 @@
           },
           "schemaType": "primitive"
         },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Kartenzahlungen gesperrt",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "cryptoMinUsd": {
           "type": "text",
           "label": "Krypto-Mindestbetrag (USD)",

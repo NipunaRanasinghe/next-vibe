@@ -39,6 +39,7 @@ import {
   useWidgetForm,
   useWidgetLogger,
   useWidgetOnSubmit,
+  useWidgetResponse,
   useWidgetTranslation,
   useWidgetUser,
   useWidgetValue,
@@ -48,6 +49,11 @@ import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/n
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
 
+import {
+  isCardPaymentsBlockedError,
+  resolveCheckoutMethodVisibility,
+} from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { CryptoCheckoutOption } from "@/payment/checkout/crypto-checkout-option";
 import {
   CRYPTO_FALLBACK_MIN_USD,
@@ -55,7 +61,6 @@ import {
 } from "@/payment/checkout/crypto-coins";
 import { scopedTranslation as checkoutScopedTranslation } from "@/payment/checkout/i18n";
 import { PaymentProvider, type PaymentProviderValue } from "@/payment/enum";
-import { resolveCardCheckoutProvider } from "@/payment/providers/card-provider";
 import {
   getPricingParams,
   ProductIds,
@@ -93,6 +98,7 @@ export function CreditsPurchaseContainer({
   field,
 }: CustomWidgetProps): JSX.Element {
   const t = useWidgetTranslation<typeof definition.POST>();
+  const postResponse = useWidgetResponse();
   const value = useWidgetValue<typeof definition.POST>();
   const { locale } = useTranslation();
   const user = useWidgetUser();
@@ -121,19 +127,14 @@ export function CreditsPurchaseContainer({
 
   const [isProviderModalOpen, setIsProviderModalOpen] = useState(false);
   const { t: tCheckout } = checkoutScopedTranslation.scopedT(locale);
-  // Unknown (older server, read still loading) keeps card offered; the
-  // server refuses a paused provider anyway.
-  // Whop takes over card checkout while Stripe is paused.
-  const cardProvider = resolveCardCheckoutProvider(
-    subscription?.checkoutProviders,
-  );
-  const isCardCheckoutPaused = cardProvider === null;
-  const whopAvailable =
-    subscription?.checkoutProviders?.includes(PaymentProvider.WHOP) === true;
-  const showStripeOption =
-    cardProvider === PaymentProvider.STRIPE || !whopAvailable;
-  const nowPaymentsAcceptsCards =
-    subscription?.nowPaymentsAcceptsCards === true;
+  const postBlockedError = isCardPaymentsBlockedError(postResponse);
+  const cardPaymentsBlocked =
+    postBlockedError || subscription?.cardPaymentsBlocked === true;
+  const visibility = resolveCheckoutMethodVisibility({
+    checkoutProviders: subscription?.checkoutProviders,
+    nowPaymentsAcceptsCards: subscription?.nowPaymentsAcceptsCards === true,
+    cardPaymentsBlocked,
+  });
 
   function setQuantity(next: number): void {
     const clamped = Math.max(MIN_QTY, next);
@@ -175,7 +176,13 @@ export function CreditsPurchaseContainer({
             </DialogDescription>
           </DialogHeader>
           <Div className="grid gap-4 py-4">
-            {isCardCheckoutPaused && (
+            {visibility.cardPaymentsBlocked && (
+              <CardPaymentsBlockedNotice
+                locale={locale}
+                cryptoAvailable={visibility.showCryptoOption}
+              />
+            )}
+            {visibility.showCardPausedNotice && (
               <Div
                 data-testid="card-checkout-paused"
                 className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/15 p-3 text-sm text-warning"
@@ -184,7 +191,7 @@ export function CreditsPurchaseContainer({
                 {tCheckout("availability.cardPaused")}
               </Div>
             )}
-            {whopAvailable && (
+            {visibility.showWhopOption && (
               <Button
                 type="button"
                 variant="outline"
@@ -203,16 +210,16 @@ export function CreditsPurchaseContainer({
                 </Div>
               </Button>
             )}
-            {showStripeOption && (
+            {visibility.showStripeOption && (
               <Button
                 type="button"
                 variant="outline"
                 className={cn(
                   "h-auto p-4 justify-start whitespace-normal",
-                  isCardCheckoutPaused && "order-last",
+                  visibility.showCardPausedNotice && "order-last",
                 )}
                 onClick={() => handleProviderSelect(PaymentProvider.STRIPE)}
-                disabled={isCardCheckoutPaused}
+                disabled={visibility.showCardPausedNotice}
               >
                 <CreditCard className="h-6 w-6 text-primary mr-3" />
                 <Div className="min-w-0 text-left">
@@ -225,25 +232,29 @@ export function CreditsPurchaseContainer({
                 </Div>
               </Button>
             )}
-            <CryptoCheckoutOption
-              amountUsd={packUsd * quantity}
-              minimumUsd={cryptoMinUsd}
-              acceptsCards={nowPaymentsAcceptsCards}
-              title={
-                nowPaymentsAcceptsCards
-                  ? tCheckout("availability.nowpaymentsCardLabel")
-                  : t("post.provider.nowpayments")
-              }
-              description={
-                nowPaymentsAcceptsCards
-                  ? tCheckout("availability.nowpaymentsCardDescription")
-                  : t("post.provider.nowpaymentsDescription")
-              }
-              belowMinimumNotice={t("post.provider.cryptoMinimumDisabled", {
-                min: minCryptoPacks,
-              })}
-              onSelect={() => handleProviderSelect(PaymentProvider.NOWPAYMENTS)}
-            />
+            {visibility.showCryptoOption && (
+              <CryptoCheckoutOption
+                amountUsd={packUsd * quantity}
+                minimumUsd={cryptoMinUsd}
+                acceptsCards={visibility.cryptoAcceptsCards}
+                title={
+                  visibility.cryptoAcceptsCards
+                    ? tCheckout("availability.nowpaymentsCardLabel")
+                    : t("post.provider.nowpayments")
+                }
+                description={
+                  visibility.cryptoAcceptsCards
+                    ? tCheckout("availability.nowpaymentsCardDescription")
+                    : t("post.provider.nowpaymentsDescription")
+                }
+                belowMinimumNotice={t("post.provider.cryptoMinimumDisabled", {
+                  min: minCryptoPacks,
+                })}
+                onSelect={() =>
+                  handleProviderSelect(PaymentProvider.NOWPAYMENTS)
+                }
+              />
+            )}
           </Div>
         </DialogContent>
       </Dialog>
@@ -313,7 +324,13 @@ export function CreditsPurchaseContainer({
             </Div>
           ) : isAuthenticated ? (
             <Div className="flex flex-col gap-4">
-              <FormAlertWidget field={{}} />
+              {cardPaymentsBlocked && (
+                <CardPaymentsBlockedNotice
+                  locale={locale}
+                  cryptoAvailable={visibility.showCryptoOption}
+                />
+              )}
+              {!postBlockedError && <FormAlertWidget field={{}} />}
 
               {/* Quantity Stepper */}
               <Div className="flex flex-col gap-2">
@@ -377,6 +394,10 @@ export function CreditsPurchaseContainer({
                   className="flex-1"
                   size="lg"
                   onClick={handleBuy}
+                  disabled={
+                    subscriptionLoading ||
+                    (cardPaymentsBlocked && !visibility.showCryptoOption)
+                  }
                 >
                   {t("post.submit.text")}
                 </Button>

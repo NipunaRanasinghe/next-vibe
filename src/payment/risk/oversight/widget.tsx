@@ -40,6 +40,7 @@ import { SegmentGroup } from "@/payment/processor/list-controls";
 
 import { RefundAppealStatus } from "../appeal/enum";
 import { scopedTranslation as appealTranslation } from "../appeal/i18n";
+import { scopedTranslation as cardBlockTranslation } from "../card-block/i18n";
 import { PaymentRiskLevel } from "../enum";
 import { scopedTranslation as riskTranslation } from "../i18n";
 import { scopedTranslation as idCheckTranslation } from "../id-check/i18n";
@@ -75,6 +76,7 @@ export function PaymentRiskOversightWidget(): JSX.Element {
   const { t: idAppealT } = apiUnlockTranslation.scopedT(locale);
   const { t: refundAppealT } = appealTranslation.scopedT(locale);
   const { t: idCheckT } = idCheckTranslation.scopedT(locale);
+  const { t: cardBlockT } = cardBlockTranslation.scopedT(locale);
   const { t: protectiveRefundT } = protectiveRefundTranslation.scopedT(locale);
   const intlLocale = toIntlLocale(locale);
   const number = new Intl.NumberFormat(intlLocale);
@@ -100,6 +102,10 @@ export function PaymentRiskOversightWidget(): JSX.Element {
   const openManualIdCheck = async (): Promise<void> => {
     const { default: hold } = await import("../id-check/definition");
     navigation.push(hold.POST);
+  };
+  const openCardBlock = async (): Promise<void> => {
+    const { default: block } = await import("../card-block/definition");
+    navigation.push(block.POST);
   };
   const openProtectiveRefund = async (paymentId?: string): Promise<void> => {
     const { default: refund } = await import("../protective-refund/definition");
@@ -147,6 +153,14 @@ export function PaymentRiskOversightWidget(): JSX.Element {
                 onClick={() => void openManualIdCheck()}
               >
                 {idCheckT("title")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void openCardBlock()}
+              >
+                {cardBlockT("title")}
               </Button>
               {view === OversightView.PAYMENTS && (
                 <Button

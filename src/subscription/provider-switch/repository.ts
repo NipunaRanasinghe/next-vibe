@@ -37,6 +37,10 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import type { CreditsT } from "../../credits/i18n";
 import { CreditRepository } from "../../credits/repository";
+import {
+  filterProvidersForCardBlock,
+  isCardPaymentsBlockedError,
+} from "../../payment/checkout/card-access";
 import { PaymentProvider, type PaymentProviderValue } from "../../payment/enum";
 import { getPaymentProvider } from "../../payment/providers";
 import {
@@ -45,6 +49,7 @@ import {
 } from "../../payment/providers/availability";
 import { getCryptoMinimumUsd } from "../../payment/providers/nowpayments/min-amounts";
 import { StripeProvider } from "../../payment/providers/stripe/repository";
+import { checkCardCheckout } from "../../payment/risk/card-block/state";
 import {
   getPlanForTierProduct,
   getTierCredits,
@@ -162,6 +167,7 @@ export class ProviderSwitchRepository {
 
   static async getOffer(
     user: JwtPrivatePayloadType,
+    locale: CountryLanguage,
     logger: EndpointLogger,
     t: SubscriptionProviderSwitchT,
   ): Promise<ResponseType<ProviderSwitchGetResponseOutput>> {
@@ -186,16 +192,33 @@ export class ProviderSwitchRepository {
         now,
       });
       const deadline = resolveSwitchDeadline(subscription);
+      const nowPaymentsCard = nowPaymentsAcceptsCards();
+      const [allProviders, cryptoMinUsd, cardPaymentsBlocked] =
+        await Promise.all([
+          getCheckoutProviders(logger),
+          getCryptoMinimumUsd(logger),
+          ProviderSwitchRepository.readCardPaymentsBlocked(
+            user.id,
+            locale,
+            logger,
+          ),
+        ]);
+      const switchProviders = allProviders.filter((entry) =>
+        getActiveSwitchTargets().some((option) => option.provider === entry),
+      );
       return success({
         offer: candidate.planSupported
           ? SwitchOfferState.AVAILABLE
           : SwitchOfferState.PLAN_NOT_SUPPORTED,
         targetProvider: target.provider,
-        providers: (await getCheckoutProviders(logger)).filter((entry) =>
-          getActiveSwitchTargets().some((option) => option.provider === entry),
+        providers: filterProvidersForCardBlock(
+          switchProviders,
+          cardPaymentsBlocked,
+          nowPaymentsCard,
         ),
-        nowPaymentsAcceptsCards: nowPaymentsAcceptsCards(),
-        cryptoMinUsd: await getCryptoMinimumUsd(logger),
+        nowPaymentsAcceptsCards: nowPaymentsCard,
+        cardPaymentsBlocked,
+        cryptoMinUsd,
         plan: subscription.planId,
         billingInterval: subscription.billingInterval,
         pastDue: subscription.status === SubscriptionStatus.PAST_DUE,
@@ -210,6 +233,28 @@ export class ProviderSwitchRepository {
         message: t("errors.server.description"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
       });
+    }
+  }
+
+  private static async readCardPaymentsBlocked(
+    userId: string,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<boolean> {
+    try {
+      const denied = await checkCardCheckout(
+        userId,
+        PaymentProvider.WHOP,
+        locale,
+        logger,
+      );
+      return isCardPaymentsBlockedError(denied);
+    } catch (error) {
+      logger.error("Failed to read card payment block state", {
+        error: parseError(error),
+        userId,
+      });
+      return false;
     }
   }
 
@@ -338,6 +383,10 @@ export class ProviderSwitchRepository {
       locale,
       logger,
     } = params;
+    const denied = await checkCardCheckout(userId, toProvider, locale, logger);
+    if (denied) {
+      return denied;
+    }
     const account = await UserRepository.getUserById(
       userId,
       UserDetailLevel.STANDARD,

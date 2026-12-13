@@ -508144,6 +508144,122 @@
     "credits": 0
   },
   {
+    "toolName": "set-card-payments-blocked",
+    "title": "Blocage des paiements par carte",
+    "titleShort": "Blocage des paiements par carte",
+    "description": "Bloquez les paiements par carte pour un compte ou levez le blocage.",
+    "fields": {
+      "usage": {
+        "request": "data",
+        "response": true
+      },
+      "children": {
+        "userId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "Identifiant du compte",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "blocked": {
+          "type": "form_field",
+          "fieldType": "boolean",
+          "label": "Bloquer les paiements par carte",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "reason": {
+          "type": "form_field",
+          "fieldType": "textarea",
+          "label": "Motif interne",
+          "schema": {
+            "def": {
+              "type": "string",
+              "checks": [{}, {}, {}]
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "submit": {
+          "schemaType": "widget",
+          "usage": {
+            "request": "data"
+          },
+          "type": "submit_button",
+          "text": "save",
+          "loadingText": "save",
+          "variant": "default",
+          "size": "default"
+        },
+        "auditId": {
+          "type": "text",
+          "label": "Identifiant de suivi",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Paiements par carte",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        }
+      },
+      "type": "custom-widget",
+      "schemaType": "object"
+    },
+    "executionMode": "via-execute-route",
+    "isAsync": true,
+    "instanceId": "local",
+    "category": "payments",
+    "tags": ["Blocage des paiements par carte"],
+    "aliases": ["set-card-payments-blocked"],
+    "credits": 0
+  },
+  {
     "toolName": "require-api-id-check",
     "title": "Exiger un contrôle d’identité",
     "titleShort": "Exiger un contrôle d’identité",
@@ -606169,6 +606285,26 @@
           },
           "schemaType": "primitive"
         },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Paiements par carte bloqués",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "cryptoMinUsd": {
           "type": "text",
           "label": "Minimum crypto (USD)",
@@ -606841,6 +606977,26 @@
         "nowPaymentsAcceptsCards": {
           "type": "text",
           "label": "Paiements par carte via NOWPayments",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Paiements par carte bloqués",
           "schema": {
             "def": {
               "type": "optional",
@@ -1059753,6 +1059909,28 @@
                                 },
                                 "type": "optional"
                               },
+                              "cardPaymentAccess": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "reason": {
+                                          "def": {
+                                            "type": "literal",
+                                            "values": ["CARD_PAYMENTS_BLOCKED"]
+                                          },
+                                          "type": "literal",
+                                          "values": {}
+                                        }
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
                               "gone": {
                                 "def": {
                                   "type": "optional",
@@ -1060174,6 +1060352,28 @@
                                           "protocol": {}
                                         },
                                         "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "cardPaymentAccess": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "reason": {
+                                        "def": {
+                                          "type": "literal",
+                                          "values": ["CARD_PAYMENTS_BLOCKED"]
+                                        },
+                                        "type": "literal",
+                                        "values": {}
                                       }
                                     }
                                   },

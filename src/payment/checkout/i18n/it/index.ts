@@ -1,7 +1,8 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
-  guardianConsent: "Se hai meno di 18 anni, puoi fare acquisti o attivare abbonamenti solo con il consenso di un genitore o di chi ti rappresenta per legge.",
+  guardianConsent:
+    "Se hai meno di 18 anni, puoi fare acquisti o attivare abbonamenti solo con il consenso di un genitore o di chi ti rappresenta per legge.",
   // Main checkout titles and descriptions
   title: "Crea il pagamento per l’abbonamento",
   titleShort: "Pagamento",
@@ -205,6 +206,11 @@ export const translations: typeof enTranslations = {
       "I pagamenti con carta sono sospesi per ora. Con le criptovalute paghi subito.",
     cardPausedError:
       "I pagamenti con carta sono sospesi per ora. Scegli le criptovalute per completare l'acquisto.",
+    cardBlocked:
+      "I pagamenti con carta sono disattivati su questo account per proteggere dalle frodi con carte rubate. Puoi comunque pagare in criptovalute.",
+    cardBlockedNoCrypto:
+      "I pagamenti con carta sono disattivati su questo account per proteggere dalle frodi con carte rubate.",
+    cardBlockedAppeal: "Fai ricorso contro questa decisione",
     nowpaymentsCardLabel: "Carta o criptovalute (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay oppure Bitcoin, Ethereum e altre",
@@ -230,8 +236,7 @@ export const translations: typeof enTranslations = {
       other: "Il pagamento è stato rifiutato.",
     },
     retryCard: "Riprova con la carta",
-    retryCardHint:
-      "Un'altra carta funziona sulla stessa pagina.",
+    retryCardHint: "Un'altra carta funziona sulla stessa pagina.",
     payCrypto: "Paga in cripto",
     payCryptoHint:
       "Bitcoin, USDT, Ethereum e oltre 100 monete. Nessuna banca in mezzo.",

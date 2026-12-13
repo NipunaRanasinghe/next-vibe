@@ -146,6 +146,13 @@ const { GET } = createEndpoint({
         label: "response.nowPaymentsAcceptsCards",
         schema: z.boolean().optional(),
       }),
+      // True when card checkout is blocked on this viewer's account (boolean
+      // only; internal reason and other accounts are never exposed).
+      cardPaymentsBlocked: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        label: "response.cardPaymentsBlocked",
+        schema: z.boolean().optional(),
+      }),
       // Lowest amount (USD list price) any crypto coin accepts, from the live
       // NOWPayments minimums. Below it the buy dialogs switch crypto off; the
       // coin itself is picked on the NOWPayments page.

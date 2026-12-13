@@ -1,7 +1,8 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
-  guardianConsent: "Jeśli nie masz ukończonych 18 lat, na zakup lub subskrypcję potrzebujesz zgody rodzica lub opiekuna prawnego.",
+  guardianConsent:
+    "Jeśli nie masz ukończonych 18 lat, na zakup lub subskrypcję potrzebujesz zgody rodzica lub opiekuna prawnego.",
   // Main checkout titles and descriptions
   title: "Utwórz płatność subskrypcji",
   titleShort: "Kasa",
@@ -205,6 +206,11 @@ export const translations: typeof enTranslations = {
       "Płatności kartą są chwilowo wstrzymane. Krypto działa od ręki.",
     cardPausedError:
       "Płatności kartą są chwilowo wstrzymane. Wybierz krypto, żeby dokończyć zakup.",
+    cardBlocked:
+      "Płatności kartą na tym koncie są wyłączone dla ochrony przed oszustwami z użyciem skradzionych kart. Nadal możesz zapłacić krypto.",
+    cardBlockedNoCrypto:
+      "Płatności kartą na tym koncie są wyłączone dla ochrony przed oszustwami z użyciem skradzionych kart.",
+    cardBlockedAppeal: "Odwołaj się od tej decyzji",
     nowpaymentsCardLabel: "Karta lub krypto (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay albo Bitcoin, Ethereum i inne",
@@ -230,8 +236,7 @@ export const translations: typeof enTranslations = {
       other: "Płatność została odrzucona.",
     },
     retryCard: "Spróbuj ponownie kartą",
-    retryCardHint:
-      "Inna karta działa na tej samej stronie.",
+    retryCardHint: "Inna karta działa na tej samej stronie.",
     payCrypto: "Zapłać krypto",
     payCryptoHint:
       "Bitcoin, USDT, Ethereum i ponad 100 innych coinów. Bez banku po drodze.",

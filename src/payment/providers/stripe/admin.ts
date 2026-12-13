@@ -21,7 +21,7 @@ import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { paymentTransactions } from "../../db";
-import { InvoiceStatus } from "../../enum";
+import { InvoiceStatus, PaymentProvider } from "../../enum";
 import type {
   PaymentInvoiceRequestOutput,
   PaymentInvoiceResponseOutput,
@@ -39,6 +39,7 @@ import type {
 } from "../../refund/definition";
 import { canStartStripeRefund } from "../../refund/eligibility";
 import { scopedTranslation as refundScopedTranslation } from "../../refund/i18n";
+import { checkCardCheckout } from "../../risk/card-block/state";
 import { scopedTranslation as stripeScopedTranslation } from "./i18n";
 import { StripeProvider } from "./repository";
 
@@ -135,13 +136,6 @@ export class StripeAdminToolsImpl implements StripeAdminTools {
   ): Promise<ResponseType<PaymentInvoiceResponseOutput>> {
     const { t: tInvoice } = invoiceScopedTranslation.scopedT(locale);
     const { t: tStripe } = stripeScopedTranslation.scopedT(locale);
-    const stripeClient = StripeProvider.getStripe();
-    if (!stripeClient) {
-      return fail({
-        message: tStripe("errors.notConfigured.title"),
-        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-      });
-    }
     try {
       logger.debug("Creating invoice", {
         userId,
@@ -157,6 +151,24 @@ export class StripeAdminToolsImpl implements StripeAdminTools {
           .where(eq(users.stripeCustomerId, data.customerId))
           .limit(1);
         invoiceUserId = customer?.id ?? "";
+      }
+      if (invoiceUserId) {
+        const denied = await checkCardCheckout(
+          invoiceUserId,
+          PaymentProvider.STRIPE,
+          locale,
+          logger,
+        );
+        if (denied) {
+          return denied;
+        }
+      }
+      const stripeClient = StripeProvider.getStripe();
+      if (!stripeClient) {
+        return fail({
+          message: tStripe("errors.notConfigured.title"),
+          errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        });
       }
       const stripeCustomerId = invoiceUserId
         ? await this.findStripeCustomerByUserId(invoiceUserId, logger)

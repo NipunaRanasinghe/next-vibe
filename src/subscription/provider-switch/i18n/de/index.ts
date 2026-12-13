@@ -35,6 +35,7 @@ export const translations: typeof enTranslations = {
     targetProvider: "Neuer Anbieter",
     providers: "Zahlungsarten",
     nowPaymentsAcceptsCards: "Kartenzahlung über NOWPayments",
+    cardPaymentsBlocked: "Kartenzahlungen gesperrt",
     cryptoMinUsd: "Niedrigster Krypto-Betrag (USD)",
     plan: "Plan",
     billingInterval: "Abrechnungsintervall",

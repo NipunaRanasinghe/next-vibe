@@ -42,6 +42,12 @@ import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/sub
 import { type JSX, useState } from "react";
 
 import {
+  filterProvidersForCardBlock,
+  isCardPaymentsBlockedError,
+  resolveCheckoutMethodVisibility,
+} from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
+import {
   CRYPTO_FALLBACK_MIN_USD,
   cryptoAmountUsd,
 } from "@/payment/checkout/crypto-coins";
@@ -93,6 +99,7 @@ function ProviderSwitchCheckout(): JSX.Element {
 
 function ProviderSwitchStart(): JSX.Element {
   const t = useWidgetTranslation<typeof definitions.POST>();
+  const locale = useWidgetLocale();
   const form = useWidgetForm<typeof definitions.POST>();
   const logger = useWidgetLogger();
   const user = useWidgetUser();
@@ -104,7 +111,13 @@ function ProviderSwitchStart(): JSX.Element {
   });
   const provider = definitions.POST.fields.children.provider;
   const target = offer.data?.targetProvider;
-  const providers = offer.data?.providers ?? (target ? [target] : []);
+  const rawProviders = offer.data?.providers ?? (target ? [target] : []);
+  const cardPaymentsBlocked = offer.data?.cardPaymentsBlocked === true;
+  const providers = filterProvidersForCardBlock(
+    rawProviders,
+    cardPaymentsBlocked,
+    offer.data?.nowPaymentsAcceptsCards === true,
+  );
   const options = provider.options.filter(
     (option) =>
       option.value !== PaymentProvider.STRIPE &&
@@ -120,6 +133,14 @@ function ProviderSwitchStart(): JSX.Element {
         title={t("post.title")}
         subtitle={t("post.description")}
       />
+      {cardPaymentsBlocked && (
+        <CardPaymentsBlockedNotice
+          locale={locale}
+          cryptoAvailable={options.some(
+            (option) => option.value === PaymentProvider.NOWPAYMENTS,
+          )}
+        />
+      )}
       {offer.isLoading ? (
         <LoadingBlock />
       ) : offer.isError ? (
@@ -162,6 +183,7 @@ function ProviderSwitchCard(): JSX.Element {
   const mutation = useApiMutation(definitions.POST, logger, user);
   const [error, setError] = useState<string | null>(null);
   const [choiceOpen, setChoiceOpen] = useState(false);
+  const [cardBlockedFromError, setCardBlockedFromError] = useState(false);
 
   if (
     !data ||
@@ -181,6 +203,15 @@ function ProviderSwitchCard(): JSX.Element {
       )
     : 0;
 
+  const cardPaymentsBlocked =
+    cardBlockedFromError || data.cardPaymentsBlocked === true;
+  const visibility = resolveCheckoutMethodVisibility({
+    checkoutProviders: data.providers,
+    nowPaymentsAcceptsCards: data.nowPaymentsAcceptsCards === true,
+    cardPaymentsBlocked,
+    allowStripe: false,
+  });
+
   const handleMove = async (
     provider: typeof PaymentProviderValue,
   ): Promise<void> => {
@@ -189,6 +220,10 @@ function ProviderSwitchCard(): JSX.Element {
     const result = await mutation.mutateAsync({ requestData: { provider } });
     if (result.success) {
       assignUrl(result.data.checkoutUrl);
+      return;
+    }
+    if (isCardPaymentsBlockedError(result)) {
+      setCardBlockedFromError(true);
       return;
     }
     setError(result.message);
@@ -257,6 +292,13 @@ function ProviderSwitchCard(): JSX.Element {
           </P>
         )}
 
+        {cardPaymentsBlocked && (
+          <CardPaymentsBlockedNotice
+            locale={locale}
+            cryptoAvailable={visibility.showCryptoOption}
+          />
+        )}
+
         {error && (
           <Div className="flex items-start gap-2 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -265,19 +307,20 @@ function ProviderSwitchCard(): JSX.Element {
         )}
 
         <Div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {data.offer === SwitchOfferState.AVAILABLE && (
-            <Button
-              type="button"
-              onClick={() => {
-                setChoiceOpen(true);
-              }}
-              disabled={mutation.isPending}
-              className="h-auto min-h-10 whitespace-normal"
-            >
-              {mutation.isPending ? t("widget.ctaLoading") : t("widget.cta")}
-              {!mutation.isPending && <ArrowRight className="ml-2 h-4 w-4" />}
-            </Button>
-          )}
+          {data.offer === SwitchOfferState.AVAILABLE &&
+            (!cardPaymentsBlocked || visibility.showCryptoOption) && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setChoiceOpen(true);
+                }}
+                disabled={mutation.isPending}
+                className="h-auto min-h-10 whitespace-normal"
+              >
+                {mutation.isPending ? t("widget.ctaLoading") : t("widget.cta")}
+                {!mutation.isPending && <ArrowRight className="ml-2 h-4 w-4" />}
+              </Button>
+            )}
         </Div>
 
         <PlanProviderDialog
@@ -286,6 +329,7 @@ function ProviderSwitchCard(): JSX.Element {
           locale={locale}
           checkoutProviders={data.providers}
           nowPaymentsAcceptsCards={data.nowPaymentsAcceptsCards === true}
+          cardPaymentsBlocked={cardPaymentsBlocked}
           cryptoMinUsd={data.cryptoMinUsd ?? CRYPTO_FALLBACK_MIN_USD}
           amountUsd={planUsd}
           allowStripe={false}

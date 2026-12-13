@@ -16,6 +16,10 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { apiUnlockVerifications } from "@/api-keys/unlock/db";
 import { paymentTransactions } from "@/payment/db";
+import {
+  cardPaymentBlockReasons,
+  setCardPaymentsBlock,
+} from "@/payment/risk/card-block/state";
 import { paymentRiskAssessments } from "@/payment/risk/db";
 import { PaymentRiskAction } from "@/payment/risk/enum";
 
@@ -137,39 +141,56 @@ export class RefundAppealReviewRepository {
         data.decision === RefundAppealDecision.APPROVE
           ? RefundAppealStatus.APPROVED
           : RefundAppealStatus.REJECTED;
-      const [decided] = await db
-        .update(paymentRiskAppeals)
-        .set({
-          status,
-          reviewNote: data.reviewNote,
-          decidedAt: new Date(),
-          decidedBy: reviewer.id,
-        })
-        .where(
-          and(
-            eq(paymentRiskAppeals.id, data.appealId),
-            eq(paymentRiskAppeals.status, RefundAppealStatus.PENDING),
-            ne(paymentRiskAppeals.userId, reviewer.id),
-            exists(
-              db
-                .select({ id: paymentRiskAssessments.paymentTransactionId })
-                .from(paymentRiskAssessments)
-                .where(
-                  and(
-                    eq(
-                      paymentRiskAssessments.paymentTransactionId,
-                      paymentRiskAppeals.paymentTransactionId,
-                    ),
-                    eq(
-                      paymentRiskAssessments.action,
-                      PaymentRiskAction.REFUNDED,
+      const decided = await db.transaction(async (tx) => {
+        const approvalTime = sql`transaction_timestamp()`;
+        const [row] = await tx
+          .update(paymentRiskAppeals)
+          .set({
+            status,
+            reviewNote: data.reviewNote,
+            decidedAt: sql`${approvalTime} AT TIME ZONE 'UTC'`,
+            decidedBy: reviewer.id,
+          })
+          .where(
+            and(
+              eq(paymentRiskAppeals.id, data.appealId),
+              eq(paymentRiskAppeals.status, RefundAppealStatus.PENDING),
+              ne(paymentRiskAppeals.userId, reviewer.id),
+              exists(
+                tx
+                  .select({ id: paymentRiskAssessments.paymentTransactionId })
+                  .from(paymentRiskAssessments)
+                  .where(
+                    and(
+                      eq(
+                        paymentRiskAssessments.paymentTransactionId,
+                        paymentRiskAppeals.paymentTransactionId,
+                      ),
+                      eq(
+                        paymentRiskAssessments.action,
+                        PaymentRiskAction.REFUNDED,
+                      ),
                     ),
                   ),
-                ),
+              ),
             ),
-          ),
-        )
-        .returning(this.auditFields);
+          )
+          .returning(this.auditFields);
+        if (row?.userId && status === RefundAppealStatus.APPROVED) {
+          await setCardPaymentsBlock(
+            {
+              userId: row.userId,
+              blocked: false,
+              reason: cardPaymentBlockReasons.refundAppealApproval,
+              actorUserId: reviewer.id,
+              sourceId: row.id,
+              decidedAt: approvalTime,
+            },
+            tx,
+          );
+        }
+        return row;
+      });
       if (decided) {
         logger.info("Protective refund appeal decided", {
           appealId: decided.id,

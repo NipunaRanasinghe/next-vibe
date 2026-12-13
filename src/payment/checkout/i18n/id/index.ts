@@ -206,6 +206,11 @@ export const translations: typeof enTranslations = {
       "Pembayaran dengan kartu sedang dijeda. Anda bisa langsung membayar dengan kripto.",
     cardPausedError:
       "Pembayaran dengan kartu sedang dijeda. Pilih kripto untuk menyelesaikan pembayaran.",
+    cardBlocked:
+      "Pembayaran dengan kartu dinonaktifkan pada akun ini untuk melindungi dari penipuan kartu curian. Anda tetap bisa membayar dengan kripto.",
+    cardBlockedNoCrypto:
+      "Pembayaran dengan kartu dinonaktifkan pada akun ini untuk melindungi dari penipuan kartu curian.",
+    cardBlockedAppeal: "Ajukan banding atas keputusan ini",
     nowpaymentsCardLabel: "Kartu atau kripto (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay, atau Bitcoin, Ethereum, dan lainnya",

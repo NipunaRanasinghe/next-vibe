@@ -431,6 +431,7 @@ export const translations: typeof enTranslations = {
     recentCardAuthFailure: "हाल में कार्ड ऑथेंटिकेशन फेल हुआ",
     checkoutProviders: "उपलब्ध पेमेंट तरीके",
     nowPaymentsAcceptsCards: "क्रिप्टो चेकआउट में कार्ड चलता है",
+    cardPaymentsBlocked: "कार्ड पेमेंट बंद है",
     cryptoMinUsd: "क्रिप्टो न्यूनतम राशि (USD)",
     unpaidCheckout: "अधूरा चेकआउट",
     trialStart: "ट्रायल शुरू होने की तारीख़",

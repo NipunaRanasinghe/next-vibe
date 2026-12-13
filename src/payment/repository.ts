@@ -150,6 +150,17 @@ export class PaymentRepository {
         });
       }
 
+      const { checkCardCheckout } = await import("./risk/card-block/state");
+      const denied = await checkCardCheckout(
+        user.id,
+        PaymentProvider.STRIPE,
+        locale,
+        logger,
+      );
+      if (denied) {
+        return denied;
+      }
+
       logger.debug("Creating payment session", {
         userId: user.id,
         priceId: data.priceId,
@@ -1299,6 +1310,9 @@ export class PaymentRepository {
     if (!recorded.success || !recorded.data.transactionId) {
       return recorded.success ? success() : recorded;
     }
+    if (recorded.data.cardPaymentBlocked) {
+      return success();
+    }
     await whopAttempts?.settleWhopRenewalAttempt(
       recorded.data.transactionId,
       data,
@@ -1746,6 +1760,29 @@ export class PaymentRepository {
           amount: minorToDecimal(paid.amountMinor),
           currency: paid.currency,
         };
+      }
+
+      if (
+        transaction.provider === PaymentProvider.WHOP ||
+        transaction.provider === PaymentProvider.STRIPE
+      ) {
+        const { admitVerifiedCardPurchase } =
+          await import("./risk/card-identity/admission");
+        const admission = await admitVerifiedCardPurchase({
+          payment: transaction,
+          userId: transactionUserId,
+          providerPaymentId: data.payment_intent,
+          providerMembershipId: data.subscription,
+          settlement,
+          locale: userLocale,
+          logger,
+        });
+        if (!admission.success) {
+          return admission;
+        }
+        if (admission.data.blocked) {
+          return success();
+        }
       }
 
       let creditGrantPeriod: { startMs: number; endMs: number } | undefined;

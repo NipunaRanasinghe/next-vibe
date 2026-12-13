@@ -14,6 +14,7 @@ import {
 } from "@/api-keys/unlock/enum";
 import { paymentTransactions } from "@/payment/db";
 import { PaymentStatus } from "@/payment/enum";
+import { cardPaymentBlockDecisions } from "@/payment/risk/card-block/db";
 import { paymentRiskAssessments } from "@/payment/risk/db";
 import {
   PaymentRiskAction,
@@ -21,6 +22,7 @@ import {
   PaymentRiskLevel,
 } from "@/payment/risk/enum";
 
+import type * as CardBlock from "../card-block/state";
 import { paymentRiskAppeals } from "./db";
 import { RefundAppealDecision, RefundAppealStatus } from "./enum";
 import { scopedTranslation } from "./i18n";
@@ -33,6 +35,7 @@ void mock.module("next-vibe/database", () => ({ db: testDb }));
 
 let RefundAppealRepository: typeof CustomerRepository;
 let RefundAppealReviewRepository: typeof ReviewRepository;
+let cardBlock: typeof CardBlock;
 
 const logger = createEndpointLogger(false, defaultLocale);
 const { t } = scopedTranslation.scopedT(defaultLocale);
@@ -40,6 +43,7 @@ const { t } = scopedTranslation.scopedT(defaultLocale);
 beforeAll(async () => {
   ({ RefundAppealRepository } = await import("./repository"));
   ({ RefundAppealReviewRepository } = await import("./review/repository"));
+  cardBlock = await import("../card-block/state");
   await pg.exec(`
     CREATE TABLE users (id uuid PRIMARY KEY);
     CREATE TABLE payment_transactions (
@@ -48,7 +52,7 @@ beforeAll(async () => {
     );
     CREATE TABLE payment_risk_assessments (
       payment_transaction_id uuid PRIMARY KEY REFERENCES payment_transactions(id),
-      level text, action text, score integer, signals jsonb, rules_version integer,
+      level text, action text, score integer, signals jsonb, attempt_activity jsonb, rules_version integer,
       assessed_at timestamp DEFAULT now()
     );
     CREATE TABLE payment_risk_appeals (
@@ -64,9 +68,66 @@ beforeAll(async () => {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid REFERENCES users(id),
       kind text, status text, created_at timestamp DEFAULT now()
     );
+    CREATE TABLE card_payment_block_decisions (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+      deleted_user_ref text,
+      actor_user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+      deleted_actor_user_ref text,
+      blocked boolean NOT NULL, reason text NOT NULL, source_id uuid UNIQUE,
+      decided_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
   `);
 });
 afterAll(() => pg.close());
+
+test("an approved protective refund appeal clears the account and audits the reviewer", async () => {
+  const buyer = await account(UserRole.CUSTOMER);
+  const reviewer = await account(UserRole.ADMIN);
+  const transaction = await payment(buyer.id, PaymentRiskAction.REFUNDED);
+  await cardBlock.setCardPaymentsBlock({
+    userId: buyer.id,
+    blocked: true,
+    reason: cardBlock.cardPaymentBlockReasons.protectiveRefund,
+    actorUserId: null,
+  });
+  const submitted = await submit(buyer, transaction);
+  expect(submitted.success).toBe(true);
+  if (!submitted.success) {
+    return;
+  }
+  const appealId = submitted.data.appeal.id;
+  const approved = await RefundAppealReviewRepository.decide(
+    reviewer,
+    {
+      appealId,
+      decision: RefundAppealDecision.APPROVE,
+      reviewNote: "Confirmed by buyer.",
+    },
+    logger,
+    t,
+  );
+  expect(approved.success).toBe(true);
+  expect(await cardBlock.loadCardPaymentsBlock(buyer.id)).toEqual({
+    blocked: false,
+  });
+  expect(
+    await testDb
+      .select({
+        blocked: cardPaymentBlockDecisions.blocked,
+        reason: cardPaymentBlockDecisions.reason,
+        actorUserId: cardPaymentBlockDecisions.actorUserId,
+      })
+      .from(cardPaymentBlockDecisions)
+      .where(eq(cardPaymentBlockDecisions.sourceId, appealId)),
+  ).toEqual([
+    {
+      blocked: false,
+      reason: cardBlock.cardPaymentBlockReasons.refundAppealApproval,
+      actorUserId: reviewer.id,
+    },
+  ]);
+});
 
 async function account(
   role: typeof UserRole.CUSTOMER | typeof UserRole.ADMIN,

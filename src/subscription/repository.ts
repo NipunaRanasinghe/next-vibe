@@ -37,6 +37,10 @@ import {
 } from "@/products/repository-client";
 
 import { createTrackingContext } from "../messenger/providers/email/smtp-client/components/tracking_context.email";
+import {
+  filterProvidersForCardBlock,
+  isCardPaymentsBlockedError,
+} from "../payment/checkout/card-access";
 import { scopedTranslation as checkoutScopedTranslation } from "../payment/checkout/i18n";
 import { SubscriptionCheckoutRepository } from "../payment/checkout/repository";
 import {
@@ -48,7 +52,7 @@ import { PaymentProvider, PaymentProviderDB } from "../payment/enum";
 import { paymentEnv } from "../payment/env";
 import { getPaymentProvider } from "../payment/providers";
 import {
-  checkCheckoutProviderAvailable,
+  checkBuyerCheckoutAvailable,
   getCheckoutProviders,
   nowPaymentsAcceptsCards,
 } from "../payment/providers/availability";
@@ -468,16 +472,55 @@ export class SubscriptionRepository {
     if (!result.success || options.syncWithProvider === false) {
       return result;
     }
+    const acceptsCardsViaNowPayments = nowPaymentsAcceptsCards();
+    const [allProviders, cryptoMinUsd, unpaidCheckout, cardPaymentsBlocked] =
+      await Promise.all([
+        getCheckoutProviders(logger),
+        getCryptoMinimumUsd(logger),
+        SubscriptionRepository.readUnpaidCheckout(userId, logger),
+        SubscriptionRepository.readCardPaymentsBlocked(userId, locale, logger),
+      ]);
+    const checkoutProviders = filterProvidersForCardBlock(
+      allProviders,
+      cardPaymentsBlocked === true,
+      acceptsCardsViaNowPayments,
+    );
     return success({
       ...result.data,
-      checkoutProviders: await getCheckoutProviders(logger),
-      nowPaymentsAcceptsCards: nowPaymentsAcceptsCards(),
-      cryptoMinUsd: await getCryptoMinimumUsd(logger),
-      unpaidCheckout: await SubscriptionRepository.readUnpaidCheckout(
-        userId,
-        logger,
-      ),
+      checkoutProviders,
+      nowPaymentsAcceptsCards: acceptsCardsViaNowPayments,
+      cryptoMinUsd,
+      unpaidCheckout,
+      ...(cardPaymentsBlocked !== undefined ? { cardPaymentsBlocked } : {}),
     });
+  }
+
+  /** Viewer-only card block flag (direct + linked anchors); never exposes reasons or peers. */
+  private static async readCardPaymentsBlocked(
+    userId: string | undefined,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<boolean | undefined> {
+    if (!userId) {
+      return undefined;
+    }
+    try {
+      const { checkCardCheckout } =
+        await import("../payment/risk/card-block/state");
+      const denied = await checkCardCheckout(
+        userId,
+        PaymentProvider.WHOP,
+        locale,
+        logger,
+      );
+      return isCardPaymentsBlockedError(denied);
+    } catch (error) {
+      logger.error("Failed to read card payment block state", {
+        error: parseError(error),
+        userId,
+      });
+      return undefined;
+    }
   }
 
   /** Retry-screen data; a failed read only hides the screen. */
@@ -1161,6 +1204,21 @@ export class SubscriptionRepository {
             ? "upgrade"
             : "downgrade";
 
+      const writesPlanNow = kind === "upgrade" || kind === "interval";
+      if (writesPlanNow) {
+        // Upgrades charge the prorated difference now; a paused Stripe
+        // account would refuse it. Downgrades charge nothing and still run.
+        const unavailable = await checkBuyerCheckoutAvailable(
+          subscription.userId,
+          PaymentProvider.STRIPE,
+          locale,
+          logger,
+        );
+        if (unavailable) {
+          return unavailable;
+        }
+      }
+
       const { stripePriceManager } =
         await import("../payment/providers/stripe/prices");
       const price = await stripePriceManager.ensurePrice(
@@ -1173,19 +1231,6 @@ export class SubscriptionRepository {
         return price;
       }
 
-      const writesPlanNow = kind === "upgrade" || kind === "interval";
-      if (writesPlanNow) {
-        // Upgrades charge the prorated difference now; a paused Stripe
-        // account would refuse it. Downgrades charge nothing and still run.
-        const unavailable = await checkCheckoutProviderAvailable(
-          PaymentProvider.STRIPE,
-          locale,
-          logger,
-        );
-        if (unavailable) {
-          return unavailable;
-        }
-      }
       if (writesPlanNow) {
         await db
           .update(subscriptions)

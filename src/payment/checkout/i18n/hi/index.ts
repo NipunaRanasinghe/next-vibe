@@ -1,7 +1,8 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
-  guardianConsent: "अगर आपकी उम्र 18 साल से कम है, तो खरीदारी या सदस्यता के लिए माता-पिता या कानूनी अभिभावक की सहमति चाहिए।",
+  guardianConsent:
+    "अगर आपकी उम्र 18 साल से कम है, तो खरीदारी या सदस्यता के लिए माता-पिता या कानूनी अभिभावक की सहमति चाहिए।",
   title: "सब्सक्रिप्शन चेकआउट बनाएँ",
   titleShort: "चेकआउट",
   description: "सब्सक्रिप्शन के लिए Stripe चेकआउट सेशन बनाएँ",
@@ -193,6 +194,11 @@ export const translations: typeof enTranslations = {
     cardPaused: "कार्ड पेमेंट अभी कुछ समय के लिए बंद है। क्रिप्टो से तुरंत पेमेंट करें।",
     cardPausedError:
       "कार्ड पेमेंट अभी कुछ समय के लिए बंद है। खरीदारी पूरी करने के लिए क्रिप्टो चुनें।",
+    cardBlocked:
+      "चोरी हुए कार्ड से होने वाली धोखाधड़ी से बचाव के लिए इस खाते पर कार्ड पेमेंट बंद है। आप अभी भी क्रिप्टो से पेमेंट कर सकते हैं।",
+    cardBlockedNoCrypto:
+      "चोरी हुए कार्ड से होने वाली धोखाधड़ी से बचाव के लिए इस खाते पर कार्ड पेमेंट बंद है।",
+    cardBlockedAppeal: "इस निर्णय के खिलाफ अपील करें",
     nowpaymentsCardLabel: "कार्ड या क्रिप्टो (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay या Bitcoin, Ethereum और दूसरे",

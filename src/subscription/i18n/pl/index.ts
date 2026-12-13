@@ -455,6 +455,7 @@ export const translations: typeof enTranslations = {
     recentCardAuthFailure: "Niedawno nieudane potwierdzenie karty",
     checkoutProviders: "Dostępne metody płatności",
     nowPaymentsAcceptsCards: "Checkout krypto przyjmuje karty",
+    cardPaymentsBlocked: "Płatności kartą zablokowane",
     cryptoMinUsd: "Minimalna kwota krypto (USD)",
     unpaidCheckout: "Niedokończony checkout",
     trialStart: "Początek okresu próbnego",

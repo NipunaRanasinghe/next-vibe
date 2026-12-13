@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { VibeTranslationKey } from "../i18n/shared";
 import {
   allowanceRefusalSchema,
+  cardPaymentAccessRefusalSchema,
   ErrorResponseTypes,
   inferenceAccessRefusalSchema,
   translatedMessageSchema,
@@ -29,6 +30,7 @@ export const errorResponseSchema = z.object({
   emailConfirmationFailed: z.literal(true).optional(),
   allowance: allowanceRefusalSchema.optional(),
   inferenceAccess: inferenceAccessRefusalSchema.optional(),
+  cardPaymentAccess: cardPaymentAccessRefusalSchema.optional(),
   gone: z.literal(true).optional(),
   errorType: z.object({
     errorKey: z.custom<VibeTranslationKey>(

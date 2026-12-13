@@ -309638,6 +309638,26 @@
           },
           "schemaType": "primitive"
         },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Pembayaran kartu diblokir",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "cryptoMinUsd": {
           "type": "text",
           "label": "Minimum pembayaran kripto (USD)",
@@ -310310,6 +310330,26 @@
         "nowPaymentsAcceptsCards": {
           "type": "text",
           "label": "Pembayaran kartu via NOWPayments",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Pembayaran kartu diblokir",
           "schema": {
             "def": {
               "type": "optional",

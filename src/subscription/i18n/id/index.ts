@@ -455,6 +455,7 @@ export const translations: typeof enTranslations = {
     recentCardAuthFailure: "Gagal autentikasi kartu baru-baru ini",
     checkoutProviders: "Metode pembayaran yang tersedia",
     nowPaymentsAcceptsCards: "Pembayaran kripto menerima kartu",
+    cardPaymentsBlocked: "Pembayaran kartu diblokir",
     cryptoMinUsd: "Minimum pembayaran kripto (USD)",
     unpaidCheckout: "Pembayaran belum selesai",
     trialStart: "Tanggal mulai uji coba",

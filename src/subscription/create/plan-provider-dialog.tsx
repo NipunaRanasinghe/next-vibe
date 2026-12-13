@@ -23,10 +23,11 @@ import { Info } from "next-vibe/ui/components/icons/Info";
 import { cn } from "next-vibe/unified-ui/_shared/cn";
 import type { JSX } from "react";
 
+import { resolveCheckoutMethodVisibility } from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { CryptoCheckoutOption } from "@/payment/checkout/crypto-checkout-option";
 import { scopedTranslation as checkoutScopedTranslation } from "@/payment/checkout/i18n";
 import { PaymentProvider, type PaymentProviderValue } from "@/payment/enum";
-import { resolveCardCheckoutProvider } from "@/payment/providers/card-provider";
 
 import { scopedTranslation } from "../i18n";
 
@@ -37,6 +38,8 @@ interface PlanProviderDialogProps {
   /** Providers open for new checkouts; undefined = unknown (all offered). */
   checkoutProviders: readonly (typeof PaymentProviderValue)[] | undefined;
   nowPaymentsAcceptsCards: boolean;
+  /** True when card payments are blocked on the viewer's account. */
+  cardPaymentsBlocked?: boolean;
   cryptoMinUsd: number;
   /** US list price of the plan being bought (crypto floor check). */
   amountUsd: number;
@@ -50,6 +53,7 @@ export function PlanProviderDialog({
   locale,
   checkoutProviders,
   nowPaymentsAcceptsCards,
+  cardPaymentsBlocked = false,
   cryptoMinUsd,
   amountUsd,
   allowStripe = true,
@@ -58,17 +62,12 @@ export function PlanProviderDialog({
   const { t } = scopedTranslation.scopedT(locale);
   const { t: tCheckout } = checkoutScopedTranslation.scopedT(locale);
 
-  const cardProvider = resolveCardCheckoutProvider(checkoutProviders);
-  const whopAvailable =
-    checkoutProviders?.includes(PaymentProvider.WHOP) === true;
-  const cryptoAvailable =
-    checkoutProviders === undefined ||
-    checkoutProviders.includes(PaymentProvider.NOWPAYMENTS);
-  const isCardCheckoutPaused = allowStripe
-    ? cardProvider === null
-    : !whopAvailable;
-  const showStripeOption =
-    allowStripe && (cardProvider === PaymentProvider.STRIPE || !whopAvailable);
+  const visibility = resolveCheckoutMethodVisibility({
+    checkoutProviders,
+    nowPaymentsAcceptsCards,
+    cardPaymentsBlocked,
+    allowStripe,
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,11 +75,18 @@ export function PlanProviderDialog({
         <DialogHeader>
           <DialogTitle>{t("checkout.form.fields.provider.label")}</DialogTitle>
           <DialogDescription>
-            {t("checkout.form.fields.provider.description")}{" "}{tCheckout("guardianConsent")}
+            {t("checkout.form.fields.provider.description")}{" "}
+            {tCheckout("guardianConsent")}
           </DialogDescription>
         </DialogHeader>
         <Div className="grid gap-4 py-4">
-          {isCardCheckoutPaused && (
+          {visibility.cardPaymentsBlocked && (
+            <CardPaymentsBlockedNotice
+              locale={locale}
+              cryptoAvailable={visibility.showCryptoOption}
+            />
+          )}
+          {visibility.showCardPausedNotice && (
             <Div
               data-testid="card-checkout-paused"
               className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/15 p-3 text-sm text-warning"
@@ -89,7 +95,7 @@ export function PlanProviderDialog({
               {tCheckout("availability.cardPaused")}
             </Div>
           )}
-          {whopAvailable && (
+          {visibility.showWhopOption && (
             <Button
               type="button"
               variant="outline"
@@ -108,16 +114,16 @@ export function PlanProviderDialog({
               </Div>
             </Button>
           )}
-          {showStripeOption && (
+          {visibility.showStripeOption && (
             <Button
               type="button"
               variant="outline"
               className={cn(
                 "h-auto p-4 justify-start whitespace-normal",
-                isCardCheckoutPaused && "order-last",
+                visibility.showCardPausedNotice && "order-last",
               )}
               onClick={() => onSelect(PaymentProvider.STRIPE)}
-              disabled={isCardCheckoutPaused}
+              disabled={visibility.showCardPausedNotice}
             >
               <CreditCard className="h-6 w-6 text-primary mr-3" />
               <Div className="min-w-0 text-left">
@@ -128,18 +134,18 @@ export function PlanProviderDialog({
               </Div>
             </Button>
           )}
-          {cryptoAvailable && (
+          {visibility.showCryptoOption && (
             <CryptoCheckoutOption
               amountUsd={amountUsd}
               minimumUsd={cryptoMinUsd}
-              acceptsCards={nowPaymentsAcceptsCards}
+              acceptsCards={visibility.cryptoAcceptsCards}
               title={
-                nowPaymentsAcceptsCards
+                visibility.cryptoAcceptsCards
                   ? tCheckout("availability.nowpaymentsCardLabel")
                   : t("buy.provider.nowpayments")
               }
               description={
-                nowPaymentsAcceptsCards
+                visibility.cryptoAcceptsCards
                   ? tCheckout("availability.nowpaymentsCardDescription")
                   : t("buy.provider.nowpaymentsDescription")
               }

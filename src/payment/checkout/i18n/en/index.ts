@@ -1,5 +1,6 @@
 export const translations = {
-  guardianConsent: "If you’re under 18, you need a parent or legal guardian’s consent for purchases and subscriptions.",
+  guardianConsent:
+    "If you’re under 18, you need a parent or legal guardian’s consent for purchases and subscriptions.",
   // Main checkout titles and descriptions
   title: "Create subscription checkout",
   titleShort: "Checkout",
@@ -201,6 +202,11 @@ export const translations = {
     cardPaused: "Card payments are paused for now. Crypto works right away.",
     cardPausedError:
       "Card payments are paused for now. Pick crypto to finish checkout.",
+    cardBlocked:
+      "Card payments are turned off on this account to protect against stolen-card fraud. You can still pay with crypto.",
+    cardBlockedNoCrypto:
+      "Card payments are turned off on this account to protect against stolen-card fraud.",
+    cardBlockedAppeal: "Appeal this decision",
     nowpaymentsCardLabel: "Card or crypto (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay, or Bitcoin, Ethereum and more",
@@ -232,8 +238,7 @@ export const translations = {
       "Bitcoin, USDT, Ethereum and 100+ coins. No bank in between.",
     localMethods:
       "Card keeps failing? Where Whop supports it, the same page offers local methods for packs, like M-Pesa, UPI, PIX or GCash.",
-    planMethods:
-      "Plans renew every period, so they need a card or crypto.",
+    planMethods: "Plans renew every period, so they need a card or crypto.",
     seePlans: "See plans",
     seePacks: "Buy credits",
     dismiss: "Not now",

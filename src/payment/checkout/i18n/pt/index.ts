@@ -206,6 +206,11 @@ export const translations: typeof enTranslations = {
       "O pagamento com cartão está pausado. Você pode pagar com criptomoedas agora.",
     cardPausedError:
       "O pagamento com cartão está pausado. Para concluir, escolha criptomoedas.",
+    cardBlocked:
+      "Os pagamentos com cartão estão desativados nesta conta para proteger contra fraudes com cartões roubados. Você ainda pode pagar com criptomoedas.",
+    cardBlockedNoCrypto:
+      "Os pagamentos com cartão estão desativados nesta conta para proteger contra fraudes com cartões roubados.",
+    cardBlockedAppeal: "Contestar esta decisão",
     nowpaymentsCardLabel: "Cartão ou criptomoedas (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay ou criptomoedas como Bitcoin e Ethereum",

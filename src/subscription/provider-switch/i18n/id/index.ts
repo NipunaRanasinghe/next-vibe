@@ -35,6 +35,7 @@ export const translations: typeof enTranslations = {
     targetProvider: "Penyedia baru",
     providers: "Metode pembayaran",
     nowPaymentsAcceptsCards: "Pembayaran kartu via NOWPayments",
+    cardPaymentsBlocked: "Pembayaran kartu diblokir",
     cryptoMinUsd: "Minimum pembayaran kripto (USD)",
     plan: "Paket langganan",
     billingInterval: "Siklus penagihan",

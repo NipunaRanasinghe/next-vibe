@@ -117,6 +117,7 @@ export interface RenewalRecordResult {
   transactionId: string | null;
   /** Commission base in USD cents (null when not booked) */
   revenueUsdCents: number | null;
+  cardPaymentBlocked?: true;
 }
 
 export class PaymentRenewalRepository {
@@ -316,7 +317,7 @@ export class PaymentRenewalRepository {
 
       // Link the payment intent. Read AFTER the insert: if invoice_payment.paid
       // was handled before this row existed, its event is already in the log.
-      const paymentIntentId =
+      let paymentIntentId =
         invoice.paymentIntentId ??
         (await PaymentRenewalRepository.paymentIntentFromWebhookLog(
           invoice.invoiceId,
@@ -327,6 +328,51 @@ export class PaymentRenewalRepository {
           paymentIntentId,
           logger,
         );
+      }
+
+      if (options.referralPayout !== false && userId) {
+        const [recordedPayment] = await db
+          .select()
+          .from(paymentTransactions)
+          .where(eq(paymentTransactions.id, transactionId))
+          .limit(1);
+        if (recordedPayment) {
+          const { admitVerifiedCardPurchase, stripePaymentIntentForInvoice } =
+            await import("../risk/card-identity/admission");
+          if (
+            !paymentIntentId &&
+            recordedPayment.provider === PaymentProvider.STRIPE
+          ) {
+            paymentIntentId = await stripePaymentIntentForInvoice(
+              invoice.invoiceId,
+            );
+            if (paymentIntentId) {
+              await PaymentRenewalRepository.linkInvoicePaymentIntent(
+                invoice.invoiceId,
+                paymentIntentId,
+                logger,
+              );
+            }
+          }
+          const admission = await admitVerifiedCardPurchase({
+            payment: recordedPayment,
+            userId,
+            providerPaymentId: paymentIntentId,
+            providerMembershipId: invoice.subscriptionId,
+            locale,
+            logger,
+          });
+          if (!admission.success) {
+            return admission;
+          }
+          if (admission.data.blocked) {
+            return success({
+              transactionId,
+              revenueUsdCents: null,
+              cardPaymentBlocked: true,
+            });
+          }
+        }
       }
 
       const revenueUsdCents = paidMinorToUsdCents(amountPaidMinor, currency);

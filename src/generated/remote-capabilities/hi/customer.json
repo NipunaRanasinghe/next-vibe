@@ -309638,6 +309638,26 @@
           },
           "schemaType": "primitive"
         },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "कार्ड पेमेंट बंद है",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "cryptoMinUsd": {
           "type": "text",
           "label": "क्रिप्टो न्यूनतम राशि (USD)",
@@ -310310,6 +310330,26 @@
         "nowPaymentsAcceptsCards": {
           "type": "text",
           "label": "NOWPayments के जरिए कार्ड भुगतान",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "कार्ड पेमेंट बंद है",
           "schema": {
             "def": {
               "type": "optional",

@@ -20,42 +20,38 @@ const expiryError = new Stripe.errors.StripeAPIError({
   statusCode: 503,
 });
 let expireFails = false;
-const expire = mock(async (_sessionId: string): Promise<void> => {
-  if (expireFails) {
-    return Promise.reject(expiryError);
-  }
+const expire = mock<(id: string) => Promise<void>>().mockImplementation(() =>
+  expireFails ? Promise.reject(expiryError) : Promise.resolve(),
+);
+const limit = mock<
+  () => Promise<{ email: string; publicName: string }[]>
+>().mockResolvedValue([{ email: "buyer@example.com", publicName: "Buyer" }]);
+const where = mock<() => { limit: typeof limit }>().mockReturnValue({ limit });
+const from = mock<() => { where: typeof where }>().mockReturnValue({ where });
+const select = mock<() => { from: typeof from }>().mockReturnValue({ from });
+const customer = success({ customerId: "customer-fixture" });
+const ensureCustomer =
+  mock<() => Promise<typeof customer>>().mockResolvedValue(customer);
+const create = mock<() => Promise<{ id: string }>>().mockResolvedValue({
+  id: sessionId,
 });
+const stripe = { checkout: { sessions: { create, expire } } };
 
-mock.module("next-vibe/database", () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: async () => [
-            { email: "buyer@example.com", publicName: "Buyer" },
-          ],
-        }),
-      }),
-    }),
-  },
-}));
-mock.module("../providers/index", () => ({
-  getPaymentProvider: () => ({
-    ensureCustomer: async () => success({ customerId: "customer-fixture" }),
+void mock.module("next-vibe/database", () => ({ db: { select } }));
+void mock.module("../providers/index", () => ({
+  getPaymentProvider: (): { ensureCustomer: typeof ensureCustomer } => ({
+    ensureCustomer,
   }),
 }));
-mock.module("../providers/stripe/admin", () => ({ stripeAdminTools: {} }));
-mock.module("../providers/stripe/repository", () => ({
-  StripeProvider: {
-    getStripe: () => ({
-      checkout: {
-        sessions: { create: async () => ({ id: sessionId }), expire },
-      },
-    }),
-  },
+void mock.module("../providers/stripe/admin", () => ({ stripeAdminTools: {} }));
+void mock.module("../providers/stripe/repository", () => ({
+  StripeProvider: { getStripe: (): typeof stripe => stripe },
 }));
-mock.module("./transaction", () => ({
-  ensureCheckoutTransaction: () => Promise.reject(dbError),
+void mock.module("./transaction", () => ({
+  ensureCheckoutTransaction: (): Promise<never> => Promise.reject(dbError),
+}));
+void mock.module("../risk/card-block/state", () => ({
+  checkCardCheckout: async (): Promise<null> => null,
 }));
 
 test.each([false, true])(

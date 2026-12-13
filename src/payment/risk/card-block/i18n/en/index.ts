@@ -1,0 +1,20 @@
+export const translations = {
+  title: "Set card payment block",
+  description: "Block or restore card payments for an account.",
+  account: "Account ID",
+  block: "Block card payments",
+  reason: "Internal reason",
+  save: "Save decision",
+  saved: "Card payment decision saved.",
+  audit: "Audit ID",
+  state: "Card payments",
+  blocked: "Blocked",
+  cleared: "Allowed",
+  errors: {
+    forbidden: "Administrator access required.",
+    missing: "Account not found.",
+    validation: "Enter an account ID, choose a state and give a reason.",
+    failed: "The card payment decision could not be saved.",
+    checkoutBlocked: "Card payments are blocked for this account.",
+  },
+};

@@ -1,7 +1,8 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
-  guardianConsent: "Bist du unter 18, brauchst du für Käufe und Abos die Zustimmung deiner Eltern oder eines anderen gesetzlichen Vertreters.",
+  guardianConsent:
+    "Bist du unter 18, brauchst du für Käufe und Abos die Zustimmung deiner Eltern oder eines anderen gesetzlichen Vertreters.",
   // Main checkout titles and descriptions
   title: "Abonnement-Checkout erstellen",
   titleShort: "Kasse",
@@ -205,6 +206,11 @@ export const translations: typeof enTranslations = {
       "Kartenzahlung ist gerade pausiert. Krypto funktioniert sofort.",
     cardPausedError:
       "Kartenzahlung ist gerade pausiert. Wähle Krypto, um den Kauf abzuschließen.",
+    cardBlocked:
+      "Kartenzahlungen sind für dieses Konto zum Schutz vor Betrug mit gestohlenen Karten deaktiviert. Du kannst weiterhin mit Krypto bezahlen.",
+    cardBlockedNoCrypto:
+      "Kartenzahlungen sind für dieses Konto zum Schutz vor Betrug mit gestohlenen Karten deaktiviert.",
+    cardBlockedAppeal: "Einspruch einlegen",
     nowpaymentsCardLabel: "Karte oder Krypto (NOWPayments)",
     nowpaymentsCardDescription:
       "Visa, Mastercard, Apple Pay, Google Pay oder Bitcoin, Ethereum u.v.m.",
@@ -230,8 +236,7 @@ export const translations: typeof enTranslations = {
       other: "Die Zahlung wurde abgelehnt.",
     },
     retryCard: "Erneut mit Karte zahlen",
-    retryCardHint:
-      "Eine andere Karte geht auf derselben Seite.",
+    retryCardHint: "Eine andere Karte geht auf derselben Seite.",
     payCrypto: "Mit Krypto zahlen",
     payCryptoHint:
       "Bitcoin, USDT, Ethereum und über 100 weitere Coins. Ohne Bank dazwischen.",

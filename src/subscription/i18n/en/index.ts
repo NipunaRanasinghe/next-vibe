@@ -452,6 +452,7 @@ export const translations = {
     recentCardAuthFailure: "Recent Card Authentication Failure",
     checkoutProviders: "Available Payment Methods",
     nowPaymentsAcceptsCards: "Crypto Checkout Takes Cards",
+    cardPaymentsBlocked: "Card Payments Blocked",
     cryptoMinUsd: "Crypto Minimum (USD)",
     unpaidCheckout: "Unfinished Checkout",
     trialStart: "Trial Start Date",

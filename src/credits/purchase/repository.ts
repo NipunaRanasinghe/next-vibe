@@ -34,6 +34,7 @@ import {
   getCheckoutProviders,
 } from "../../payment/providers/availability";
 import type { CheckoutSessionResult } from "../../payment/providers/types";
+import { checkCardCheckout } from "../../payment/risk/card-block/state";
 import type {
   CreditsPurchasePostRequestOutput,
   CreditsPurchasePostResponseOutput,
@@ -71,6 +72,16 @@ export class CreditPurchaseRepository {
         locale,
       });
 
+      const denied = await checkCardCheckout(
+        userId,
+        data.provider,
+        locale,
+        logger,
+      );
+      if (denied) {
+        return denied;
+      }
+
       logger.debug("About to get user by ID");
 
       const userResult = await UserRepository.getUserById(
@@ -99,7 +110,6 @@ export class CreditPurchaseRepository {
         });
       }
 
-      // A paused provider (e.g. Stripe with charges disabled) opens no session.
       const unavailable = await checkCheckoutProviderAvailable(
         data.provider,
         locale,

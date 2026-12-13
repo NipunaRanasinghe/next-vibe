@@ -33,6 +33,7 @@ export const translations = {
     targetProvider: "New provider",
     providers: "Payment methods",
     nowPaymentsAcceptsCards: "Card payments via NOWPayments",
+    cardPaymentsBlocked: "Card payments blocked",
     cryptoMinUsd: "Lowest crypto amount (USD)",
     plan: "Plan",
     billingInterval: "Billing interval",

@@ -32,7 +32,7 @@ import { BillingInterval } from "../../subscription/enum";
 import { PaymentProvider, type PaymentProviderValue } from "../enum";
 import { getPaymentProvider } from "../providers";
 import {
-  checkCheckoutProviderAvailable,
+  checkBuyerCheckoutAvailable,
   getCheckoutProviders,
 } from "../providers/availability";
 import type { CheckoutSessionResult } from "../providers/types";
@@ -72,8 +72,8 @@ export class SubscriptionCheckoutRepository {
         locale,
       });
 
-      // A paused provider (e.g. Stripe with charges disabled) opens no session.
-      const unavailable = await checkCheckoutProviderAvailable(
+      const unavailable = await checkBuyerCheckoutAvailable(
+        user.id,
         data.provider,
         locale,
         logger,

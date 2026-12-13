@@ -43,6 +43,8 @@ import { useApiMutation } from "next-vibe/unified-ui/hooks/use-api-mutation";
 import type { JSX } from "react";
 import { useState } from "react";
 
+import { isCardPaymentsBlockedError } from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { scopedTranslation as productsScopedTranslation } from "@/products/i18n";
 import {
   getSubscriptionTiers,
@@ -79,6 +81,12 @@ interface PlanPickerProps {
   onStart: (plan: typeof SubscriptionPlanValue, interval: PlanInterval) => void;
   /** Checkout is opening (keeps the button busy). */
   startPending: boolean;
+  /** True when card checkout is blocked on this account. */
+  cardPaymentsBlocked?: boolean;
+  /** True when crypto-only checkout is available. */
+  cryptoAvailable?: boolean;
+  /** Called if a tier-change request hits the typed card-block refusal. */
+  onCardPaymentsBlocked?: () => void;
   /** Checkout error to show under the action. */
   startError?: JSX.Element | null;
 }
@@ -95,6 +103,9 @@ export function PlanPicker({
   modelCount,
   onStart,
   startPending,
+  cardPaymentsBlocked = false,
+  cryptoAvailable = true,
+  onCardPaymentsBlocked,
   startError,
 }: PlanPickerProps): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
@@ -168,6 +179,10 @@ export function PlanPicker({
     if (response.success) {
       setResult({ kind: "done", message: response.data.message });
       await refreshAfterTierChange(logger);
+      return;
+    }
+    if (isCardPaymentsBlockedError(response)) {
+      onCardPaymentsBlocked?.();
       return;
     }
     setResult({ kind: "error", message: response.message });
@@ -285,6 +300,8 @@ export function PlanPicker({
             changeKind={changeKind}
             planName={planName}
             startPending={startPending}
+            cardPaymentsBlocked={cardPaymentsBlocked}
+            cryptoAvailable={cryptoAvailable}
             onStart={(): void => onStart(tier.planId, effectiveInterval)}
             onChange={(): void => setConfirmOpen(true)}
           />
@@ -297,14 +314,20 @@ export function PlanPicker({
         creditsLabel={tier.creditsLabel}
       />
 
-      {state.mode === "plans" && (
-        <Div className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
-          <Info className="mt-px h-3.5 w-3.5 shrink-0" />
-          <Span>
-            {t("quickCheckout.secure")} {t("tiers.cryptoHint")}
-          </Span>
-        </Div>
-      )}
+      {state.mode === "plans" &&
+        (!cardPaymentsBlocked ? (
+          <Div className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
+            <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+            <Span>
+              {t("quickCheckout.secure")} {t("tiers.cryptoHint")}
+            </Span>
+          </Div>
+        ) : cryptoAvailable ? (
+          <Div className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
+            <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+            <Span>{t("tiers.cryptoHint")}</Span>
+          </Div>
+        ) : null)}
       {startError}
       {result.kind === "done" && (
         <Div
@@ -491,6 +514,8 @@ interface PlanActionProps {
   changeKind: TierChangeKind | null;
   planName: string;
   startPending: boolean;
+  cardPaymentsBlocked: boolean;
+  cryptoAvailable: boolean;
   onStart: () => void;
   onChange: () => void;
 }
@@ -502,6 +527,8 @@ function PlanAction({
   changeKind,
   planName,
   startPending,
+  cardPaymentsBlocked,
+  cryptoAvailable,
   onStart,
   onChange,
 }: PlanActionProps): JSX.Element {
@@ -532,7 +559,7 @@ function PlanAction({
         type="button"
         size="lg"
         data-testid="plan-start"
-        disabled={startPending}
+        disabled={startPending || (cardPaymentsBlocked && !cryptoAvailable)}
         onClick={onStart}
         className={buttonClass}
       >
@@ -553,6 +580,18 @@ function PlanAction({
 
   const blocked = changeBlockedReason(state.changePath);
   if (blocked) {
+    if (
+      cardPaymentsBlocked &&
+      blocked === "errors.tierChange.cardUnavailable"
+    ) {
+      return (
+        <CardPaymentsBlockedNotice
+          locale={locale}
+          cryptoAvailable={cryptoAvailable}
+          className="max-w-sm"
+        />
+      );
+    }
     // Never a dead button: say why, and what works instead.
     return (
       <Div

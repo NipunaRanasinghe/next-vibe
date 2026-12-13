@@ -35,6 +35,7 @@ import {
   type PaymentProviderValue,
 } from "../enum";
 import { paymentEnv } from "../env";
+import { checkCardCheckout } from "../risk/card-block/state";
 import { StripeProvider } from "./stripe/repository";
 import { isWhopConfigured } from "./whop/config";
 
@@ -198,4 +199,17 @@ export async function checkCheckoutProviderAvailable(
     // direct API caller, so it is a client error, not a provider outage.
     errorType: ErrorResponseTypes.BAD_REQUEST,
   });
+}
+
+/** Buyer policy takes precedence over a temporary provider pause. */
+export async function checkBuyerCheckoutAvailable(
+  userId: string,
+  provider: typeof PaymentProviderValue,
+  locale: CountryLanguage,
+  logger: EndpointLogger,
+): Promise<ErrorResponseType | null> {
+  return (
+    (await checkCardCheckout(userId, provider, locale, logger)) ??
+    (await checkCheckoutProviderAvailable(provider, locale, logger))
+  );
 }

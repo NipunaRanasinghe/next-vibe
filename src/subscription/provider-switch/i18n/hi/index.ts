@@ -34,6 +34,7 @@ export const translations: typeof enTranslations = {
     targetProvider: "नया प्रोवाइडर",
     providers: "भुगतान के तरीके",
     nowPaymentsAcceptsCards: "NOWPayments के जरिए कार्ड भुगतान",
+    cardPaymentsBlocked: "कार्ड पेमेंट बंद है",
     cryptoMinUsd: "न्यूनतम क्रिप्टो राशि (USD)",
     plan: "प्लान",
     billingInterval: "बिलिंग अवधि",

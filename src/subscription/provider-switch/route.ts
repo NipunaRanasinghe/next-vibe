@@ -14,8 +14,8 @@ import { ProviderSwitchRepository } from "./repository";
 export const { GET, POST, tools } = endpointsHandler({
   endpoint: endpoints,
   [Methods.GET]: {
-    handler: ({ user, logger, t }) =>
-      ProviderSwitchRepository.getOffer(user, logger, t),
+    handler: ({ user, locale, logger, t }) =>
+      ProviderSwitchRepository.getOffer(user, locale, logger, t),
   },
   [Methods.POST]: {
     handler: ({ data, user, locale, logger, t }) =>

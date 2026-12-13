@@ -26,6 +26,11 @@ import type { JSX } from "react";
 import { useEffect, useState } from "react";
 
 import purchaseDefinitions from "@/credits/purchase/definition";
+import {
+  isCardPaymentsBlockedError,
+  resolveCheckoutMethodVisibility,
+} from "@/payment/checkout/card-access";
+import { CardPaymentsBlockedNotice } from "@/payment/checkout/card-blocked-notice";
 import { CryptoCheckoutOption } from "@/payment/checkout/crypto-checkout-option";
 import {
   CRYPTO_FALLBACK_MIN_USD,
@@ -34,7 +39,6 @@ import {
 import { declineReason } from "@/payment/checkout/decline-reason";
 import { scopedTranslation as checkoutScopedTranslation } from "@/payment/checkout/i18n";
 import { PaymentProvider, type PaymentProviderValue } from "@/payment/enum";
-import { resolveCardCheckoutProvider } from "@/payment/providers/card-provider";
 import { ProductIds } from "@/products/platform-products";
 import { getTierProductForPlan } from "@/products/repository-client";
 
@@ -78,13 +82,15 @@ export function CheckoutRetry({
   );
   const packResponse = packEndpoint.create?.response;
   const planResponse = planEndpoint.create?.response;
+  const packBlockedError = isCardPaymentsBlockedError(packResponse);
+  const planBlockedError = isCardPaymentsBlockedError(planResponse);
   const checkoutUrl =
     (packResponse?.success === true ? packResponse.data.checkoutUrl : null) ??
     (planResponse?.success === true ? planResponse.data.checkoutUrl : null);
   const submitError =
-    packResponse?.success === false
+    packResponse?.success === false && !packBlockedError
       ? packResponse.message
-      : planResponse?.success === false
+      : planResponse?.success === false && !planBlockedError
         ? planResponse.message
         : null;
   const submitting =
@@ -98,7 +104,12 @@ export function CheckoutRetry({
     }
   }, [checkoutUrl]);
 
-  if (user.isPublic || dismissed || (!unpaid && !returnStatus)) {
+  if (
+    user.isPublic ||
+    dismissed ||
+    (subscription.read?.isLoading && !data) ||
+    (!unpaid && !returnStatus)
+  ) {
     return null;
   }
 
@@ -113,7 +124,14 @@ export function CheckoutRetry({
   // A plan retry needs the plan it was for; without it the buttons go to
   // the buy page instead.
   const canResubmit = kind === "credits" || Boolean(planId && tierProductId);
-  const cardProvider = resolveCardCheckoutProvider(data?.checkoutProviders);
+  const cardPaymentsBlocked =
+    packBlockedError || planBlockedError || data?.cardPaymentsBlocked === true;
+  const visibility = resolveCheckoutMethodVisibility({
+    checkoutProviders: data?.checkoutProviders,
+    nowPaymentsAcceptsCards: data?.nowPaymentsAcceptsCards === true,
+    cardPaymentsBlocked,
+  });
+  const cardProvider = visibility.cardProvider;
   const amountUsd =
     kind === "credits"
       ? cryptoAmountUsd(ProductIds.CREDIT_PACK, "one_time") * quantity
@@ -166,43 +184,54 @@ export function CheckoutRetry({
         </Div>
       </Div>
 
+      {cardPaymentsBlocked && (
+        <CardPaymentsBlockedNotice
+          locale={locale}
+          cryptoAvailable={visibility.showCryptoOption}
+        />
+      )}
+
       {canResubmit ? (
-        <Div className="grid gap-3 sm:grid-cols-2">
-          {cardProvider !== null && (
-            <Button
-              type="button"
-              variant="outline"
-              data-testid="checkout-retry-card"
-              className="h-auto justify-start whitespace-normal p-4"
-              disabled={submitting}
-              onClick={() => startCheckout(cardProvider)}
-            >
-              {submitting ? (
-                <Loader2 className="mr-3 h-6 w-6 shrink-0 animate-spin" />
-              ) : (
-                <CreditCard className="mr-3 h-6 w-6 shrink-0 text-primary" />
-              )}
-              <Div className="min-w-0 text-left">
-                <Div className="font-semibold">
-                  {submitting ? t("retry.opening") : t("retry.retryCard")}
+        (cardProvider !== null || visibility.showCryptoOption) && (
+          <Div className="grid gap-3 sm:grid-cols-2">
+            {cardProvider !== null && (
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="checkout-retry-card"
+                className="h-auto justify-start whitespace-normal p-4"
+                disabled={submitting}
+                onClick={() => startCheckout(cardProvider)}
+              >
+                {submitting ? (
+                  <Loader2 className="mr-3 h-6 w-6 shrink-0 animate-spin" />
+                ) : (
+                  <CreditCard className="mr-3 h-6 w-6 shrink-0 text-primary" />
+                )}
+                <Div className="min-w-0 text-left">
+                  <Div className="font-semibold">
+                    {submitting ? t("retry.opening") : t("retry.retryCard")}
+                  </Div>
+                  <Div className="text-sm text-muted-foreground">
+                    {t("retry.retryCardHint")}
+                  </Div>
                 </Div>
-                <Div className="text-sm text-muted-foreground">
-                  {t("retry.retryCardHint")}
-                </Div>
-              </Div>
-            </Button>
-          )}
-          <CryptoCheckoutOption
-            amountUsd={amountUsd}
-            minimumUsd={data?.cryptoMinUsd ?? CRYPTO_FALLBACK_MIN_USD}
-            acceptsCards={data?.nowPaymentsAcceptsCards === true}
-            title={t("retry.payCrypto")}
-            description={t("retry.payCryptoHint")}
-            belowMinimumNotice={t("availability.cryptoAmountBelowMinimum")}
-            onSelect={() => startCheckout(PaymentProvider.NOWPAYMENTS)}
-          />
-        </Div>
-      ) : (
+              </Button>
+            )}
+            {visibility.showCryptoOption && (
+              <CryptoCheckoutOption
+                amountUsd={amountUsd}
+                minimumUsd={data?.cryptoMinUsd ?? CRYPTO_FALLBACK_MIN_USD}
+                acceptsCards={visibility.cryptoAcceptsCards}
+                title={t("retry.payCrypto")}
+                description={t("retry.payCryptoHint")}
+                belowMinimumNotice={t("availability.cryptoAmountBelowMinimum")}
+                onSelect={() => startCheckout(PaymentProvider.NOWPAYMENTS)}
+              />
+            )}
+          </Div>
+        )
+      ) : !cardPaymentsBlocked || visibility.showCryptoOption ? (
         <Link
           href={buyHref}
           className="w-fit text-sm font-medium underline"
@@ -210,7 +239,7 @@ export function CheckoutRetry({
         >
           {t("retry.seePlans")}
         </Link>
-      )}
+      ) : null}
 
       {submitError && (
         <Div role="alert" className="text-sm text-destructive">
@@ -219,11 +248,15 @@ export function CheckoutRetry({
       )}
 
       <Div className="flex flex-wrap items-end justify-between gap-3">
-        <Span className="max-w-prose text-xs text-muted-foreground">
-          {kind === "credits"
-            ? t("retry.localMethods")
-            : t("retry.planMethods")}
-        </Span>
+        {!cardPaymentsBlocked ? (
+          <Span className="max-w-prose text-xs text-muted-foreground">
+            {kind === "credits"
+              ? t("retry.localMethods")
+              : t("retry.planMethods")}
+          </Span>
+        ) : (
+          <Span />
+        )}
         <Button
           type="button"
           variant="ghost"

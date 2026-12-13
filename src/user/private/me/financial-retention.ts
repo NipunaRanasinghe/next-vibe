@@ -18,6 +18,10 @@ import {
 } from "@/payment/db";
 import { paymentRiskAppeals } from "@/payment/risk/appeal/db";
 import {
+  cardPaymentBlockDecisions,
+  cardPaymentBlockReasons,
+} from "@/payment/risk/card-block/db";
+import {
   protectiveRefundCases,
   protectiveRefundMemberships,
 } from "@/payment/risk/protective-refund/db";
@@ -159,6 +163,23 @@ export async function retainDeletedAccountFinances(
     .update(paymentRiskAppeals)
     .set({ userId: null, deletedUserRef, message: "", reviewNote: null })
     .where(eq(paymentRiskAppeals.userId, userId));
+  const retainedCardBlockReason = sql`CASE
+    WHEN ${inArray(cardPaymentBlockDecisions.reason, Object.values(cardPaymentBlockReasons))}
+      THEN ${cardPaymentBlockDecisions.reason}
+    ELSE 'manual_decision'
+  END`;
+  await tx
+    .update(cardPaymentBlockDecisions)
+    .set({ userId: null, deletedUserRef, reason: retainedCardBlockReason })
+    .where(eq(cardPaymentBlockDecisions.userId, userId));
+  await tx
+    .update(cardPaymentBlockDecisions)
+    .set({
+      actorUserId: null,
+      deletedActorUserRef: deletedUserRef,
+      reason: retainedCardBlockReason,
+    })
+    .where(eq(cardPaymentBlockDecisions.actorUserId, userId));
   await tx
     .update(protectiveRefundCases)
     .set({ userId: null, deletedUserRef })

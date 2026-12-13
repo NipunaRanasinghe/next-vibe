@@ -35,6 +35,7 @@ export const translations: typeof enTranslations = {
     targetProvider: "Nový poskytovateľ",
     providers: "Spôsoby platby",
     nowPaymentsAcceptsCards: "Platby kartou cez NOWPayments",
+    cardPaymentsBlocked: "Platby kartou zablokované",
     cryptoMinUsd: "Najnižšia suma v krypte (USD)",
     plan: "Plán",
     billingInterval: "Fakturačné obdobie",

@@ -34,17 +34,19 @@ import {
 } from "@/chart-of-accounts/enum";
 import { postJournalEntry } from "@/chart-of-accounts/shared/auto-post";
 import { lockLedgerCompany } from "@/chart-of-accounts/shared/ledger-write";
+import { contactPartners } from "@/contacts/db";
 import { getInvoiceOpenBalanceParts } from "@/finance/document-balance";
 import {
   companyPaymentSettings,
   paymentInvoiceReceipts,
   paymentInvoices,
 } from "@/payment/db";
-import { InvoiceStatus } from "@/payment/enum";
+import { InvoiceStatus, PaymentProvider } from "@/payment/enum";
 import { scopedTranslation } from "@/payment/invoice/recurring/i18n";
 import { buildInvoiceViewUrl } from "@/payment/invoice/token";
 import { StripeProvider } from "@/payment/providers/stripe/repository";
 import type { WebhookData } from "@/payment/providers/types";
+import { checkCardCheckout } from "@/payment/risk/card-block/state";
 
 export const ERP_INVOICE_CHECKOUT_TYPE = "erp_invoice";
 
@@ -62,6 +64,37 @@ const invoiceMetaStripeSchema = z
     customerEmail: z.email().optional(),
   })
   .loose();
+
+const invoiceCustomerSchema = z.object({ customerId: z.uuid() });
+
+/** Use the invoice's customer, since the invoice owner may be its issuer. */
+async function findInvoiceCardBuyer({
+  companyId,
+  partnerId,
+  metadata,
+}: Pick<
+  typeof paymentInvoices.$inferSelect,
+  "companyId" | "partnerId" | "metadata"
+>): Promise<string | null> {
+  const explicit = invoiceCustomerSchema.safeParse(metadata);
+  if (explicit.success) {
+    return explicit.data.customerId;
+  }
+  if (!companyId || !partnerId) {
+    return null;
+  }
+  const [partner] = await db
+    .select({ userId: contactPartners.userId })
+    .from(contactPartners)
+    .where(
+      and(
+        eq(contactPartners.id, partnerId),
+        eq(contactPartners.companyId, companyId),
+      ),
+    )
+    .limit(1);
+  return partner?.userId ?? null;
+}
 
 export interface PreparedStripeCheckout {
   invoiceId: string;
@@ -108,9 +141,9 @@ export async function prepareInvoiceStripeCheckout(
   try {
     const [observed] = await db
       .select({
-        id: paymentInvoices.id,
         companyId: paymentInvoices.companyId,
-        status: paymentInvoices.status,
+        partnerId: paymentInvoices.partnerId,
+        metadata: paymentInvoices.metadata,
       })
       .from(paymentInvoices)
       .where(eq(paymentInvoices.id, invoiceId))
@@ -123,6 +156,19 @@ export async function prepareInvoiceStripeCheckout(
       });
     }
     const companyId = observed.companyId;
+
+    const buyerId = await findInvoiceCardBuyer(observed);
+    if (buyerId) {
+      const denied = await checkCardCheckout(
+        buyerId,
+        PaymentProvider.STRIPE,
+        locale,
+        logger,
+      );
+      if (denied) {
+        return denied;
+      }
+    }
 
     const prepared = await db.transaction(async (tx) => {
       await lockLedgerCompany(tx, companyId);

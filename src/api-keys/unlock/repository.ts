@@ -9,7 +9,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, count, desc, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm";
 import {
   type CountryLanguage,
   defaultLocale,
@@ -30,6 +30,10 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { scopedTranslation as systemMailboxTranslation } from "@/messenger/system-mailbox/i18n";
 import { deleteMailByMessageId } from "@/messenger/system-mailbox/imap-ops";
 import { SystemMailboxRepository } from "@/messenger/system-mailbox/repository";
+import {
+  cardPaymentBlockReasons,
+  setCardPaymentsBlock,
+} from "@/payment/risk/card-block/state";
 
 import { API_KEYS_PAGE_PATH } from "../constants";
 import { buildPublicOrigin } from "../repository";
@@ -675,34 +679,53 @@ export class ApiUnlockRepository {
       const status = approve
         ? ApiVerificationStatus.APPROVED
         : ApiVerificationStatus.REJECTED;
-      const decidedAt = new Date();
-      // Only a pending check can be decided, exactly once.
-      const [row] = await db
-        .update(apiUnlockVerifications)
-        .set({
-          status,
-          decidedAt,
-          decidedBy: reviewer.id,
-          rejectReason: approve ? null : (data.rejectReason ?? null),
-          updatedAt: decidedAt,
-        })
-        .where(
-          and(
-            eq(apiUnlockVerifications.id, data.verificationId),
-            eq(apiUnlockVerifications.status, ApiVerificationStatus.PENDING),
-          ),
-        )
-        .returning({
-          userId: apiUnlockVerifications.userId,
-          reviewMailId: apiUnlockVerifications.reviewMailId,
-          documentType: apiUnlockVerifications.documentType,
-        });
-      if (!row) {
+      const row = await db.transaction(async (tx) => {
+        const approvalTime = sql`transaction_timestamp()`;
+        const utcTime = sql`${approvalTime} AT TIME ZONE 'UTC'`;
+        // Only a pending check can be decided, exactly once.
+        const [decided] = await tx
+          .update(apiUnlockVerifications)
+          .set({
+            status,
+            decidedAt: utcTime,
+            decidedBy: reviewer.id,
+            rejectReason: approve ? null : (data.rejectReason ?? null),
+            updatedAt: utcTime,
+          })
+          .where(
+            and(
+              eq(apiUnlockVerifications.id, data.verificationId),
+              eq(apiUnlockVerifications.status, ApiVerificationStatus.PENDING),
+            ),
+          )
+          .returning({
+            userId: apiUnlockVerifications.userId,
+            reviewMailId: apiUnlockVerifications.reviewMailId,
+            documentType: apiUnlockVerifications.documentType,
+            decidedAt: apiUnlockVerifications.decidedAt,
+          });
+        if (decided && approve && (!appeal || decided.documentType !== null)) {
+          await setCardPaymentsBlock(
+            {
+              userId: decided.userId,
+              blocked: false,
+              reason: cardPaymentBlockReasons.identityApproval,
+              actorUserId: reviewer.id,
+              sourceId: data.verificationId,
+              decidedAt: approvalTime,
+            },
+            tx,
+          );
+        }
+        return decided;
+      });
+      if (!row?.decidedAt) {
         return fail({
           message: t("review.decide.errors.notPending"),
           errorType: ErrorResponseTypes.NOT_FOUND,
         });
       }
+      const { decidedAt } = row;
       resetApiUnlockCache(row.userId);
 
       let documentDeleted = false;

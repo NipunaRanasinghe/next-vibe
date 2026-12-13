@@ -24,6 +24,11 @@ import { scopedTranslation } from "../../i18n";
 import { decimalToMinor } from "../../money";
 import { PaymentClawbackRepository } from "../../refund/clawback";
 import { recordProviderRefund } from "../../refund/record";
+import {
+  cardPaymentBlockReasons,
+  setCardPaymentsBlock,
+} from "../card-block/state";
+import { hydrateAccountCardIdentities } from "../card-identity/resolver";
 import { paymentRiskAssessments } from "../db";
 import { PaymentRiskAction, PaymentRiskLevel } from "../enum";
 import { PAYMENT_RISK_RULES_VERSION } from "../rules";
@@ -144,6 +149,46 @@ async function lockOwner(tx: Tx, userId: string): Promise<boolean> {
     .where(eq(users.id, userId))
     .for("update");
   return Boolean(user);
+}
+
+/** Only seed signed evidence after the operator's entire selection resolves to one buyer. */
+async function hydrateManualScope(scope: ProtectiveRefundScope): Promise<void> {
+  if (scope.kind === "case") {
+    return;
+  }
+  if (scope.kind === "user") {
+    if (uuid.safeParse(scope.userId).success) {
+      await hydrateAccountCardIdentities(scope.userId);
+    }
+    return;
+  }
+  const ids =
+    scope.kind === "payment"
+      ? [scope.paymentId]
+      : [...new Set(scope.paymentIds)];
+  if (!ids.length || ids.some((id) => !uuid.safeParse(id).success)) {
+    return;
+  }
+  const rows = await db
+    .select({ userId: paymentTransactions.userId })
+    .from(paymentTransactions)
+    .where(
+      and(
+        inArray(paymentTransactions.id, ids),
+        inArray(paymentTransactions.status, [
+          PaymentStatus.SUCCEEDED,
+          PaymentStatus.REFUNDED,
+        ]),
+      ),
+    );
+  const userId = rows[0]?.userId;
+  if (
+    userId &&
+    rows.length === ids.length &&
+    rows.every((row) => row.userId === userId)
+  ) {
+    await hydrateAccountCardIdentities(userId);
+  }
 }
 
 async function claimCase(input: CaseInput): Promise<ResponseType<OwnerCase>> {
@@ -331,6 +376,19 @@ async function claimCase(input: CaseInput): Promise<ResponseType<OwnerCase>> {
         providerSubscriptionId: membershipProviderId(payment),
       })),
     );
+    if (input.actorUserId || input.quarantine) {
+      await setCardPaymentsBlock(
+        {
+          userId,
+          blocked: true,
+          reason: cardPaymentBlockReasons.protectiveRefund,
+          actorUserId: input.actorUserId,
+          sourceId: caseId,
+        },
+        tx,
+      );
+    }
+
     const memberships = selected.flatMap(({ payment }) => {
       const id = membershipProviderId(payment);
       const sameLocal =
@@ -881,6 +939,9 @@ async function run(
   provider: ProtectiveRefundProvider,
 ): Promise<ResponseType<ProtectiveRefundResult>> {
   try {
+    if (input.actorUserId) {
+      await hydrateManualScope(input.scope);
+    }
     const claim = await claimCase(input);
     return claim.success
       ? success(await executeCase(claim.data, provider, logger))

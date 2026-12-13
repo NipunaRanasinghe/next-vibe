@@ -309665,6 +309665,26 @@
           },
           "schemaType": "primitive"
         },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Pagamentos com cartão bloqueados",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "cryptoMinUsd": {
           "type": "text",
           "label": "Valor mínimo em cripto (USD)",
@@ -310337,6 +310357,26 @@
         "nowPaymentsAcceptsCards": {
           "type": "text",
           "label": "Pagamentos com cartão pela NOWPayments",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "cardPaymentsBlocked": {
+          "type": "text",
+          "label": "Pagamentos com cartão bloqueados",
           "schema": {
             "def": {
               "type": "optional",

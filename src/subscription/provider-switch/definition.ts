@@ -126,6 +126,11 @@ const { GET } = createEndpoint({
         label: "response.nowPaymentsAcceptsCards",
         schema: z.boolean().optional(),
       }),
+      cardPaymentsBlocked: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        label: "response.cardPaymentsBlocked",
+        schema: z.boolean().optional(),
+      }),
       cryptoMinUsd: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
         label: "response.cryptoMinUsd",
