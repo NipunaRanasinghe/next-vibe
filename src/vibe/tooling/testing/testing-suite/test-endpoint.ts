@@ -2,7 +2,7 @@
 
 import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type {
   CreateApiEndpoint,
@@ -11,7 +11,9 @@ import type {
   InferUrlVariablesOutput,
 } from "../../../core/definition/create";
 import type { Methods } from "../../../core/definition/enums";
+import type { ResponseType } from "../../../core/route/response.schema";
 import { ErrorResponseTypes } from "../../../core/route/response.schema";
+import type { WidgetData } from "../../../core/utils/json";
 import type {
   JwtPayloadType,
   JwtPrivatePayloadType,
@@ -28,13 +30,11 @@ import type {
   FieldUsageConfig,
 } from "../../../unified-ui/_shared/types";
 import { resolveTestAdminUser } from "./resolve-test-user";
-import { sendTestRequest } from "./send-test-request";
+import { executeTestRequest } from "./send-test-request";
 import type { TestEndpointOptions, TestRunner } from "./types";
 
-/**
- * Type for example entry
- */
-type ExampleEntry<T> = [string, T];
+const widgetDataSchema = z.custom<WidgetData>(() => true);
+const widgetMapSchema = z.record(z.string(), widgetDataSchema);
 
 /**
  * Generate tests for an API endpoint based on its examples and configuration
@@ -97,6 +97,25 @@ export function testEndpoint<
       adminUser = await resolveTestAdminUser();
     });
 
+    const typedResponseSchema = z.custom<
+      ResponseType<InferResponseOutput<TFields>>
+    >(() => true);
+
+    const runRaw = async (params: {
+      data?: WidgetData;
+      urlPathParams?: WidgetData;
+      user?: JwtPayloadType;
+    }): Promise<ResponseType<InferResponseOutput<TFields>>> => {
+      const response = await executeTestRequest({
+        endpoint,
+        data: params.data,
+        urlPathParams: params.urlPathParams,
+        user: params.user,
+        toolExecutionContext: rootlessToolExecutionContext(),
+      });
+      return typedResponseSchema.parse(response);
+    };
+
     // Create a test runner that can be reused
     const testRunner: TestRunner<
       TMethod,
@@ -107,16 +126,14 @@ export function testEndpoint<
     > = {
       endpoint,
       executeWith: async ({ data, urlPathParams, user }) => {
-        return await sendTestRequest({
-          endpoint: endpoint as Parameters<
-            typeof sendTestRequest
-          >[0]["endpoint"],
-          data: data as Parameters<typeof sendTestRequest>[0]["data"],
-          urlPathParams: urlPathParams as Parameters<
-            typeof sendTestRequest
-          >[0]["urlPathParams"],
+        const parsedData = widgetDataSchema.safeParse(data);
+        const parsedUrlParams = widgetDataSchema.safeParse(urlPathParams);
+        return await runRaw({
+          data: parsedData.success ? parsedData.data : undefined,
+          urlPathParams: parsedUrlParams.success
+            ? parsedUrlParams.data
+            : undefined,
           user,
-          toolExecutionContext: rootlessToolExecutionContext(),
         });
       },
     };
@@ -136,25 +153,28 @@ export function testEndpoint<
     }
 
     // Group tests for payload examples
-    const payloads = endpoint.examples.requests;
-    const urlPathParams = endpoint.examples.urlPathParams;
-    type TRequestOutput = typeof endpoint.types.RequestOutput;
-    type TUrlVariablesOutput = typeof endpoint.types.UrlVariablesOutput;
-    if (payloads) {
+    const parsedPayloads = widgetMapSchema.safeParse(
+      endpoint.examples.requests,
+    );
+    const payloadsMap = parsedPayloads.success ? parsedPayloads.data : null;
+    const parsedUrlParamsMap = widgetMapSchema.safeParse(
+      endpoint.examples.urlPathParams,
+    );
+    const urlPathParamsMap = parsedUrlParamsMap.success
+      ? parsedUrlParamsMap.data
+      : null;
+
+    if (payloadsMap) {
       describe("Payload Examples", () => {
         // Test each example payload
-        const payloadEntries = Object.entries(
-          payloads,
-        ) as ExampleEntry<TRequestOutput>[];
+        const payloadEntries = Object.entries(payloadsMap);
 
         payloadEntries.forEach(([exampleName, payload]) => {
           it(
             `should handle ${exampleName} example`,
             async () => {
-              const exampleUrlPathParams = urlPathParams
-                ? (urlPathParams as Record<string, TUrlVariablesOutput>)[
-                    exampleName
-                  ]
+              const exampleUrlPathParams = urlPathParamsMap
+                ? urlPathParamsMap[exampleName]
                 : undefined;
 
               // Use the real admin user for authenticated endpoints
@@ -167,9 +187,9 @@ export function testEndpoint<
                       roles: [UserPermissionRole.PUBLIC],
                     };
 
-              const response = await testRunner.executeWith({
+              const response = await runRaw({
                 data: payload,
-                urlPathParams: exampleUrlPathParams as TUrlVariablesOutput,
+                urlPathParams: exampleUrlPathParams,
                 user: mockUser,
               });
 
@@ -222,25 +242,21 @@ export function testEndpoint<
       describe("Authentication & Authorization", () => {
         // Test with unauthorized user
         it("should reject unauthorized users", async () => {
-          const exampleKey = payloads
-            ? (Object.keys(payloads)[0] as keyof typeof payloads)
+          const exampleKey = payloadsMap
+            ? Object.keys(payloadsMap)[0]
             : undefined;
           // For URL path params, try the request example key first,
           // then fall back to the first urlPathParams key (for GET endpoints with no body)
           const urlParamKey =
             exampleKey ??
-            (urlPathParams
-              ? (Object.keys(urlPathParams)[0] as keyof typeof urlPathParams)
-              : undefined);
-          const response = await testRunner.executeWith({
+            (urlPathParamsMap ? Object.keys(urlPathParamsMap)[0] : undefined);
+          const response = await runRaw({
             data:
-              exampleKey && payloads
-                ? (payloads[exampleKey] as TRequestOutput)
-                : (undefined as TRequestOutput),
+              exampleKey && payloadsMap ? payloadsMap[exampleKey] : undefined,
             urlPathParams:
-              urlParamKey && urlPathParams
-                ? (urlPathParams[urlParamKey] as TUrlVariablesOutput)
-                : (undefined as TUrlVariablesOutput),
+              urlParamKey && urlPathParamsMap
+                ? urlPathParamsMap[urlParamKey]
+                : undefined,
             // Use public user (unauthorized) for this test with valid UUID format
             user: {
               isPublic: true,
@@ -274,7 +290,7 @@ export function testEndpoint<
               errorCode === ErrorResponseTypes.INTERNAL_ERROR.errorCode;
             expect(
               isValidRejection,
-              `Expected auth rejection but got errorCode=${String(errorCode)} message=${String(response.message)}`,
+              `Expected auth rejection but got errorCode=${String(errorCode)} message=${response.message}`,
             ).toBe(true);
           }
         });
@@ -289,26 +305,24 @@ export function testEndpoint<
 
             if (validRoles.length > 0) {
               // Test is only relevant if there are non-public roles
-              const exampleKey = payloads
-                ? (Object.keys(payloads)[0] as keyof typeof payloads)
+              const exampleKey = payloadsMap
+                ? Object.keys(payloadsMap)[0]
                 : undefined;
               const urlParamKey =
                 exampleKey ??
-                (urlPathParams
-                  ? (Object.keys(
-                      urlPathParams,
-                    )[0] as keyof typeof urlPathParams)
+                (urlPathParamsMap
+                  ? Object.keys(urlPathParamsMap)[0]
                   : undefined);
 
-              const response = await testRunner.executeWith({
+              const response = await runRaw({
                 data:
-                  exampleKey && payloads
-                    ? (payloads[exampleKey] as TRequestOutput)
-                    : (undefined as TRequestOutput),
+                  exampleKey && payloadsMap
+                    ? payloadsMap[exampleKey]
+                    : undefined,
                 urlPathParams:
-                  urlParamKey && urlPathParams
-                    ? (urlPathParams[urlParamKey] as TUrlVariablesOutput)
-                    : (undefined as TUrlVariablesOutput),
+                  urlParamKey && urlPathParamsMap
+                    ? urlPathParamsMap[urlParamKey]
+                    : undefined,
                 // Use the real admin user resolved from DB
                 user: adminUser!,
               });

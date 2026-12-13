@@ -16,6 +16,7 @@ import type {
   JSXAttribute,
   JSXIdentifier,
   JSXLiteral,
+  JSXText,
   OxlintASTNode,
   OxlintRuleContext,
 } from "../../../types";
@@ -104,6 +105,72 @@ let configLoader: {
 let cachedConfig: I18nPluginConfig | null = null;
 let cachedMessages: I18nMessages | null = null;
 
+interface FallbackCheckConfig {
+  oxlint?: {
+    rules?: Record<string, string | [string, I18nPluginConfig]>;
+  };
+}
+
+interface FallbackConfigModule {
+  default?: FallbackCheckConfig | (() => FallbackCheckConfig);
+  oxlint?: FallbackCheckConfig["oxlint"];
+}
+
+function validateConfigLoader(mod: typeof configLoader): typeof configLoader {
+  if (
+    mod &&
+    typeof mod === "object" &&
+    typeof mod.loadPluginConfig === "function" &&
+    typeof mod.createPluginMessages === "function"
+  ) {
+    return mod;
+  }
+  return null;
+}
+
+function extractFallbackConfig(
+  mod: FallbackConfigModule | (() => FallbackCheckConfig) | null | undefined,
+): I18nPluginConfig | null {
+  if (!mod) {
+    return null;
+  }
+  const checkConfig = typeof mod === "function" ? mod : (mod.default ?? mod);
+  const exported =
+    typeof checkConfig === "function" ? checkConfig() : checkConfig;
+  const ruleConfig =
+    exported?.oxlint?.rules?.["oxlint-plugin-i18n/no-literal-string"];
+  if (Array.isArray(ruleConfig) && ruleConfig[1]) {
+    return ruleConfig[1];
+  }
+  return null;
+}
+
+function isJSXTextNode(node: OxlintASTNode): node is JSXText {
+  return node.type === "JSXText" && typeof node.value === "string";
+}
+
+function isJSXLiteralNode(node: OxlintASTNode): node is JSXLiteral {
+  return node.type === "Literal";
+}
+
+function isJSXAttributeNode(node: OxlintASTNode): node is JSXAttribute {
+  return node.type === "JSXAttribute";
+}
+
+function isJSXIdentifierNode(node: OxlintASTNode): node is JSXIdentifier {
+  return (
+    (node.type === "JSXIdentifier" || node.type === "Identifier") &&
+    typeof node.name === "string"
+  );
+}
+
+function getJsxAttributeName(nameNode: OxlintASTNode): string | null {
+  if (isJSXIdentifierNode(nameNode)) {
+    return nameNode.name;
+  }
+  return null;
+}
+
 /**
  * Load the shared config loader module
  * Uses dynamic require to handle different runtime environments
@@ -115,7 +182,7 @@ function getConfigLoader(): typeof configLoader {
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin context requires sync loading
-    configLoader = require("../../shared/config-loader") as typeof configLoader;
+    configLoader = validateConfigLoader(require("../../shared/config-loader"));
     return configLoader;
   } catch {
     // Shared loader not available, will use fallback
@@ -152,16 +219,12 @@ function loadI18nConfig(): I18nPluginConfig {
  */
 function loadConfigFallback(): I18nPluginConfig {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment -- Plugin fallback requires dynamic loading
-    const config = require(`${process.cwd()}/check.config.ts`);
-    const checkConfig = config.default ?? config;
-    const exported =
-      typeof checkConfig === "function" ? checkConfig() : checkConfig;
-
-    const ruleConfig =
-      exported?.oxlint?.rules?.["oxlint-plugin-i18n/no-literal-string"];
-    if (Array.isArray(ruleConfig) && ruleConfig[1]) {
-      return ruleConfig[1] as I18nPluginConfig;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin fallback requires dynamic loading
+    const extracted = extractFallbackConfig(
+      require(`${process.cwd()}/check.config.ts`),
+    );
+    if (extracted) {
+      return extracted;
     }
   } catch {
     // Config not available
@@ -285,12 +348,10 @@ const noLiteralStringRule = {
     return {
       // JSX Text nodes
       JSXText(node: OxlintASTNode): void {
-        // Parser value is only trusted after the runtime string check below.
-        const value = (node as { value?: string }).value;
-        if (typeof value !== "string") {
+        if (!isJSXTextNode(node)) {
           return;
         }
-        const trimmed = value.trim();
+        const trimmed = node.value.trim();
 
         if (trimmed && !shouldExcludeString(trimmed)) {
           context.report({
@@ -302,20 +363,21 @@ const noLiteralStringRule = {
 
       // String literals in JSX expressions
       "JSXExpressionContainer > Literal"(node: OxlintASTNode): void {
-        const value = (node as JSXLiteral).value;
+        if (!isJSXLiteralNode(node)) {
+          return;
+        }
+        const value = node.value;
         if (typeof value === "string" && !shouldExcludeString(value)) {
           // Check if this literal is inside a JSXAttribute with an excluded name
           // Walk up the AST to find the parent JSXAttribute
           let parent = node.parent;
           while (parent) {
-            if (parent.type === "JSXAttribute") {
-              const attrNode = parent as JSXAttribute;
-              const nameNode = attrNode.name;
+            if (isJSXAttributeNode(parent)) {
+              const nameNode = parent.name;
               if (nameNode) {
-                const attrName: string =
-                  (nameNode as JSXIdentifier).name ?? String(nameNode);
+                const attrName = getJsxAttributeName(nameNode);
                 // Skip if this is an excluded attribute
-                if (isExcludedAttribute(attrName)) {
+                if (attrName !== null && isExcludedAttribute(attrName)) {
                   return;
                 }
               }
@@ -333,30 +395,31 @@ const noLiteralStringRule = {
 
       // JSX Attribute values
       JSXAttribute(node: OxlintASTNode): void {
-        const attrNode = node as JSXAttribute;
-        const nameNode = attrNode.name;
+        if (!isJSXAttributeNode(node)) {
+          return;
+        }
+        const nameNode = node.name;
 
         if (!nameNode) {
           return;
         }
 
         // Get the attribute name string
-        const attrName: string =
-          (nameNode as JSXIdentifier).name ?? String(nameNode);
+        const attrName = getJsxAttributeName(nameNode);
 
         // Skip ALL excluded attributes
-        if (isExcludedAttribute(attrName)) {
+        if (attrName !== null && isExcludedAttribute(attrName)) {
           return;
         }
 
         // For non-excluded attributes, check if the value is a literal string
-        const valueNode = attrNode.value;
+        const valueNode = node.value;
         if (!valueNode) {
           return;
         }
 
-        if (valueNode.type === "Literal") {
-          const literalValue = (valueNode as JSXLiteral).value;
+        if (isJSXLiteralNode(valueNode)) {
+          const literalValue = valueNode.value;
           if (
             typeof literalValue === "string" &&
             !shouldExcludeString(literalValue)

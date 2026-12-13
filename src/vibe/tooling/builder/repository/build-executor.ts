@@ -59,7 +59,7 @@ export class BuildExecutor {
     // Extract config from configObject (new structure)
     const configObject = data.configObject;
     const profile: BuildProfile =
-      (configObject?.profile as BuildProfile) || "development";
+      configObject?.profile ?? BuildProfileEnum.DEVELOPMENT;
     const dryRun = configObject?.dryRun;
     const verbose = configObject?.verbose;
     const analyze = configObject?.analyze;
@@ -82,9 +82,7 @@ export class BuildExecutor {
         data.configPath,
         {
           foldersToClean: configObject?.foldersToClean,
-          filesToCompile: configObject?.filesToCompile as
-            | FileToCompileWithPlugins[]
-            | undefined,
+          filesToCompile: configObject?.filesToCompile ?? undefined,
           filesOrFoldersToCopy: configObject?.filesOrFoldersToCopy ?? undefined,
           npmPackage: configObject?.npmPackage ?? undefined,
         },

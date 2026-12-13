@@ -7,6 +7,8 @@ import "server-only";
 import { existsSync } from "node:fs";
 import { isAbsolute, posix, resolve } from "node:path";
 
+import { z } from "zod";
+
 import { getInvocationDir } from "@/env/paths";
 
 import { coreEnv } from "../../../core/env";
@@ -99,18 +101,26 @@ interface VibeCheckRequestOutput {
 }
 
 type VibeCheckResponseOutput = SharedResponseOutput;
-type OxlintResponseOutput = SharedResponseOutput;
-type TypecheckResponseOutput = SharedResponseOutput;
 type CheckType = "oxlint" | "eslint" | "typecheck";
 
 interface CheckResult {
   type: CheckType;
-  result:
-    | ResponseType<OxlintResponseOutput>
-    | ResponseType<VibeCheckResponseOutput>
-    | ResponseType<TypecheckResponseOutput>;
+  result: ResponseType<SharedResponseOutput>;
   duration: number;
 }
+
+const checkIssueSchema = z.object({
+  file: z.string(),
+  line: z.number().optional(),
+  column: z.number().optional(),
+  rule: z.string().optional(),
+  severity: z.enum(["error", "warning", "info"]),
+  message: z.string(),
+});
+
+const itemsContainerSchema = z.object({
+  items: z.array(checkIssueSchema),
+});
 
 interface CheckIssue {
   file: string;
@@ -259,14 +269,11 @@ export class VibeCheckRepository {
     result: CheckResult["result"],
   ): CheckIssue[] {
     if (!result.success) {
-      if (
-        "data" in result &&
-        result.data &&
-        typeof result.data === "object" &&
-        "items" in result.data &&
-        Array.isArray(result.data.items)
-      ) {
-        return result.data.items as CheckIssue[];
+      if ("data" in result && result.data) {
+        const parsed = itemsContainerSchema.safeParse(result.data);
+        if (parsed.success) {
+          return parsed.data.items;
+        }
       }
       return [];
     }
@@ -278,7 +285,7 @@ export class VibeCheckRepository {
       "items" in data &&
       Array.isArray(data.items)
     ) {
-      return data.items as CheckIssue[];
+      return data.items;
     }
     return [];
   }
@@ -750,9 +757,7 @@ export class VibeCheckRepository {
           file: `${this.getPerformanceKey(type)} FAILED TO RUN`,
           severity: "error",
           rule: "check/tool-failure",
-          message:
-            `${this.getPerformanceKey(type)} did not complete, so its result is unknown — this is NOT a pass. ` +
-            `${"message" in result && result.message ? result.message : "No further detail was reported."}`,
+          message: `${this.getPerformanceKey(type)} did not complete, so its result is unknown — this is NOT a pass. ${"message" in result && result.message ? result.message : "No further detail was reported."}`,
         });
       }
     }

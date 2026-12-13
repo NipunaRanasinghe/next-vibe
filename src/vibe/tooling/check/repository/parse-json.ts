@@ -1,4 +1,5 @@
 import { parse } from "jsonc-parser";
+import { z } from "zod";
 
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
@@ -23,6 +24,10 @@ interface JsonWithComments {
     | JsonWithComments[];
 }
 
+const jsonWithCommentsSchema = z.custom<JsonWithComments>(
+  (val) => typeof val === "object" && val !== null,
+);
+
 /**
  * Parse JSON with support for comments and trailing commas
  *
@@ -33,17 +38,16 @@ export function parseJsonWithComments(
   jsonString: string,
 ): ResponseType<JsonWithComments> {
   try {
-    const result = parse(jsonString);
-    if (typeof result !== "object" || result === null) {
+    const parsed = jsonWithCommentsSchema.safeParse(parse(jsonString));
+    if (!parsed.success) {
       return failInline({
         message: "Invalid JSON: expected an object",
         errorType: ErrorResponseTypes.INVALID_FORMAT_ERROR,
       });
     }
-    // Type guard: result is an object and matches JsonWithComments structure
     return {
       success: true,
-      data: result,
+      data: parsed.data,
     };
   } catch (error) {
     return failInline({

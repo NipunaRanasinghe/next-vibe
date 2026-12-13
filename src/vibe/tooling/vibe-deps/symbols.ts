@@ -220,8 +220,8 @@ export function buildUsageIndex(
 
     AS_ALIAS_RE.lastIndex = 0;
     while ((m = AS_ALIAS_RE.exec(src)) !== null) {
-      const original = m[1]!;
-      const alias = m[2]!;
+      const original = m[1];
+      const alias = m[2];
       let set = aliasesOf.get(original);
       if (!set) {
         set = new Set();

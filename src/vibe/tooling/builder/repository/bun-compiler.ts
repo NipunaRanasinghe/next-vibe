@@ -174,7 +174,7 @@ class BunCompiler implements IBunCompiler {
         ? "none"
         : profileSettings.sourcemap === true
           ? "external"
-          : (profileSettings.sourcemap as "external" | "inline" | "none"));
+          : profileSettings.sourcemap);
 
     // When output filename differs from input filename, name the entry after
     // the output via `naming.entry` with an `[ext]` placeholder (a plain

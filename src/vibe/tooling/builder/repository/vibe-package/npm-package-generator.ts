@@ -6,6 +6,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+import { z } from "zod";
+
 import type { EndpointLogger } from "../../../../logger/types";
 import type { scopedTranslation } from "../../i18n";
 
@@ -144,8 +146,10 @@ class NpmPackageGenerator implements INpmPackageGenerator {
     try {
       const packageJsonPath = resolve(ROOT_DIR, "package.json");
       const content = readFileSync(packageJsonPath, "utf-8");
-      const mainPackageJson = JSON.parse(content) as { version?: string };
-      return mainPackageJson.version || "0.0.0";
+      const parsed = z
+        .object({ version: z.string().optional() })
+        .safeParse(JSON.parse(content));
+      return (parsed.success ? parsed.data.version : undefined) || "0.0.0";
     } catch {
       return "0.0.0";
     }

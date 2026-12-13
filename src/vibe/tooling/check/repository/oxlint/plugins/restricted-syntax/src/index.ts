@@ -282,6 +282,74 @@ let configLoader: {
 let cachedConfig: RestrictedSyntaxPluginConfig | null = null;
 let cachedMessages: RestrictedSyntaxMessages | null = null;
 
+interface FallbackCheckConfig {
+  oxlint?: {
+    rules?: Record<string, string | [string, RestrictedSyntaxPluginConfig]>;
+  };
+}
+
+interface FallbackConfigModule {
+  default?: FallbackCheckConfig | (() => FallbackCheckConfig);
+  oxlint?: FallbackCheckConfig["oxlint"];
+}
+
+function validateConfigLoader(mod: typeof configLoader): typeof configLoader {
+  if (
+    mod &&
+    typeof mod === "object" &&
+    typeof mod.loadPluginConfig === "function" &&
+    typeof mod.createPluginMessages === "function"
+  ) {
+    return mod;
+  }
+  return null;
+}
+
+function extractFallbackConfig(
+  mod: FallbackConfigModule | (() => FallbackCheckConfig) | null | undefined,
+): RestrictedSyntaxPluginConfig | null {
+  if (!mod) {
+    return null;
+  }
+  const checkConfig = typeof mod === "function" ? mod : (mod.default ?? mod);
+  const exported =
+    typeof checkConfig === "function" ? checkConfig() : checkConfig;
+  const ruleConfig =
+    exported?.oxlint?.rules?.["oxlint-plugin-restricted/no-unknown"];
+  if (Array.isArray(ruleConfig) && ruleConfig[1]) {
+    return ruleConfig[1];
+  }
+  return null;
+}
+
+function isParenthesizedExpressionNode(
+  node: OxlintASTNode,
+): node is ParenthesizedExpression {
+  return node.type === "ParenthesizedExpression";
+}
+
+function isCallExpressionNode(node: OxlintASTNode): node is CallExpression {
+  return node.type === "CallExpression";
+}
+
+function isMemberExpressionNode(node: OxlintASTNode): node is MemberExpression {
+  return node.type === "MemberExpression";
+}
+
+function isTSTypeReferenceNode(node: OxlintASTNode): node is TSTypeReference {
+  return node.type === "TSTypeReference";
+}
+
+function isTSAsExpressionNode(node: OxlintASTNode): node is TSAsExpression {
+  return node.type === "TSAsExpression";
+}
+
+function isExpressionStatementNode(
+  node: OxlintASTNode,
+): node is ExpressionStatement {
+  return node.type === "ExpressionStatement";
+}
+
 /**
  * Load the shared config loader module
  * Uses dynamic require to handle different runtime environments
@@ -293,7 +361,7 @@ function getConfigLoader(): typeof configLoader {
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin context requires sync loading
-    configLoader = require("../../shared/config-loader") as typeof configLoader;
+    configLoader = validateConfigLoader(require("../../shared/config-loader"));
     return configLoader;
   } catch {
     // Shared loader not available, will use fallback
@@ -332,16 +400,12 @@ function loadRestrictedSyntaxConfig(): RestrictedSyntaxPluginConfig {
  */
 function loadConfigFallback(): RestrictedSyntaxPluginConfig {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment -- Plugin fallback requires dynamic loading
-    const config = require(`${process.cwd()}/check.config.ts`);
-    const checkConfig = config.default ?? config;
-    const exported =
-      typeof checkConfig === "function" ? checkConfig() : checkConfig;
-
-    const ruleConfig =
-      exported?.oxlint?.rules?.["oxlint-plugin-restricted/no-unknown"];
-    if (Array.isArray(ruleConfig) && ruleConfig[1]) {
-      return ruleConfig[1] as RestrictedSyntaxPluginConfig;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin fallback requires dynamic loading
+    const extracted = extractFallbackConfig(
+      require(`${process.cwd()}/check.config.ts`),
+    );
+    if (extracted) {
+      return extracted;
     }
   } catch {
     // Config not available
@@ -380,9 +444,7 @@ function getContextFilename(context: RestrictedSyntaxRuleContext): string {
  * Type guard to check if a node is a Property node
  */
 function isProperty(node: OxlintASTNode): node is Property {
-  return (
-    node.type === "Property" && typeof (node as Property).method === "boolean"
-  );
+  return node.type === "Property" && typeof node.method === "boolean";
 }
 
 /**
@@ -492,10 +554,9 @@ function getJsxAllowedProperties(
  * Check if a property key is in the allowlist for JSX values
  */
 function isJSXAllowedKey(
-  prop: OxlintASTNode,
+  property: Property,
   jsxAllowedProperties: Set<string>,
 ): boolean {
-  const property = prop as Property;
   if (property.computed) {
     return false;
   }
@@ -506,13 +567,10 @@ function isJSXAllowedKey(
 
   let keyName: string | null = null;
 
-  if (key.type === "Identifier") {
-    keyName = (key as Identifier).name;
-  } else if (
-    key.type === "Literal" &&
-    typeof (key as Literal).value === "string"
-  ) {
-    keyName = (key as Literal).value as string;
+  if (isIdentifierNode(key)) {
+    keyName = key.name;
+  } else if (isLiteralNode(key) && typeof key.value === "string") {
+    keyName = key.value;
   }
 
   return keyName !== null && jsxAllowedProperties.has(keyName);
@@ -530,8 +588,8 @@ function isJSX(n: OxlintASTNode): boolean {
  */
 function unwrapParen(n: OxlintASTNode): OxlintASTNode {
   let cur = n;
-  while (cur?.type === "ParenthesizedExpression") {
-    const expr = (cur as ParenthesizedExpression).expression;
+  while (cur && isParenthesizedExpressionNode(cur)) {
+    const expr = cur.expression;
     if (!expr) {
       break;
     }
@@ -548,24 +606,23 @@ function unwrapParen(n: OxlintASTNode): OxlintASTNode {
  * `sourceCode.fetch(...)`), which are sanctioned wrappers, not the global.
  */
 function isRawFetchCall(node: OxlintASTNode): boolean {
-  if (node.type !== "CallExpression") {
+  if (!isCallExpressionNode(node)) {
     return false;
   }
-  const callee = (node as CallExpression).callee;
+  const callee = node.callee;
   if (!callee) {
     return false;
   }
   // Bare `fetch(...)`
-  if (callee.type === "Identifier" && (callee as Identifier).name === "fetch") {
+  if (isIdentifierNode(callee) && callee.name === "fetch") {
     return true;
   }
   // `window.fetch(...)` / `globalThis.fetch(...)` / `self.fetch(...)`
-  if (callee.type === "MemberExpression") {
-    const mem = callee as MemberExpression;
-    if (mem.computed || mem.object?.type !== "Identifier") {
+  if (isMemberExpressionNode(callee)) {
+    if (callee.computed || !callee.object || !isIdentifierNode(callee.object)) {
       return false;
     }
-    const objectName = (mem.object as Identifier).name;
+    const objectName = callee.object.name;
     if (
       objectName !== "window" &&
       objectName !== "globalThis" &&
@@ -573,20 +630,14 @@ function isRawFetchCall(node: OxlintASTNode): boolean {
     ) {
       return false;
     }
-    const property = mem.property;
+    const property = callee.property;
     if (!property) {
       return false;
     }
-    if (
-      property.type === "Identifier" &&
-      (property as Identifier).name === "fetch"
-    ) {
+    if (isIdentifierNode(property) && property.name === "fetch") {
       return true;
     }
-    if (
-      property.type === "Literal" &&
-      (property as Literal).value === "fetch"
-    ) {
+    if (isLiteralNode(property) && property.value === "fetch") {
       return true;
     }
   }
@@ -595,12 +646,14 @@ function isRawFetchCall(node: OxlintASTNode): boolean {
 
 /** Return true for the `const` in `as const` (a widening opt-out, not a type assertion). */
 function isConstAssertion(typeAnnotation: OxlintASTNode | undefined): boolean {
-  if (!typeAnnotation || typeAnnotation.type !== "TSTypeReference") {
+  if (!typeAnnotation || !isTSTypeReferenceNode(typeAnnotation)) {
     return false;
   }
-  const typeName = (typeAnnotation as TSTypeReference).typeName;
+  const typeName = typeAnnotation.typeName;
   return (
-    typeName?.type === "Identifier" && (typeName as Identifier).name === "const"
+    typeName !== undefined &&
+    isIdentifierNode(typeName) &&
+    typeName.name === "const"
   );
 }
 
@@ -767,7 +820,7 @@ const noJsxInObjectLiteralRule = createBanRule({
           return;
         }
 
-        const value = (node as Property).value;
+        const value = node.value;
         if (!value) {
           return;
         }
@@ -818,7 +871,7 @@ const noAsAssertionRule = createBanRule({
   isExemptFile: isAllowedPath,
   createVisitors: ({ messages, report }) => ({
     TSAsExpression: (node: OxlintASTNode): void => {
-      if (isConstAssertion((node as TSAsExpression).typeAnnotation)) {
+      if (isTSAsExpressionNode(node) && isConstAssertion(node.typeAnnotation)) {
         return;
       }
       report(node, messages.asAssertion);
@@ -1028,26 +1081,25 @@ function getBrowserGlobal(node: OxlintASTNode): {
   globalName: string;
   propertyName: string | null;
 } | null {
-  if (node.type !== "MemberExpression") {
+  if (!isMemberExpressionNode(node)) {
     return null;
   }
-  const mem = node as MemberExpression;
-  if (!mem.object || mem.object.type !== "Identifier") {
+  if (!node.object || !isIdentifierNode(node.object)) {
     return null;
   }
-  const globalName = (mem.object as Identifier).name;
+  const globalName = node.object.name;
   if (!BROWSER_GLOBALS.has(globalName)) {
     return null;
   }
   let propertyName: string | null = null;
-  if (mem.property && !mem.computed) {
-    if (mem.property.type === "Identifier") {
-      propertyName = (mem.property as Identifier).name;
+  if (node.property && !node.computed) {
+    if (isIdentifierNode(node.property)) {
+      propertyName = node.property.name;
     } else if (
-      mem.property.type === "Literal" &&
-      typeof (mem.property as Literal).value === "string"
+      isLiteralNode(node.property) &&
+      typeof node.property.value === "string"
     ) {
-      propertyName = (mem.property as Literal).value as string;
+      propertyName = node.property.value;
     }
   }
   // Skip universal globals that are available in all environments (setTimeout, fetch, etc.)
@@ -1083,11 +1135,13 @@ function isNextServerEntryFile(context: RestrictedSyntaxRuleContext): boolean {
  * (an ExpressionStatement whose expression is the string literal).
  */
 function isUseClientDirective(stmt: OxlintASTNode): boolean {
-  if (stmt.type !== "ExpressionStatement") {
+  if (!isExpressionStatementNode(stmt)) {
     return false;
   }
-  const expr = (stmt as ExpressionStatement).expression;
-  return expr?.type === "Literal" && (expr as Literal).value === "use client";
+  const expr = stmt.expression;
+  return (
+    expr !== undefined && isLiteralNode(expr) && expr.value === "use client"
+  );
 }
 
 /**
@@ -1095,14 +1149,13 @@ function isUseClientDirective(stmt: OxlintASTNode): boolean {
  * (as a value, not a type).
  */
 function importsEndpointsPage(node: OxlintASTNode): boolean {
-  if (node.type !== "ImportDeclaration") {
+  if (!isImportDeclarationNode(node)) {
     return false;
   }
-  const imp = node as ImportDeclaration;
-  if (imp.importKind === "type") {
+  if (node.importKind === "type") {
     return false;
   }
-  const specifiers = imp.specifiers;
+  const specifiers = node.specifiers;
   if (!specifiers || !Array.isArray(specifiers)) {
     return false;
   }
@@ -1112,15 +1165,17 @@ function importsEndpointsPage(node: OxlintASTNode): boolean {
     }
     const imported = spec.imported;
     if (
-      imported?.type === "Identifier" &&
-      (imported as Identifier).name === "EndpointsPage"
+      imported &&
+      isIdentifierNode(imported) &&
+      imported.name === "EndpointsPage"
     ) {
       return true;
     }
     const local = spec.local;
     return (
-      local?.type === "Identifier" &&
-      (local as Identifier).name === "EndpointsPage"
+      local !== undefined &&
+      isIdentifierNode(local) &&
+      local.name === "EndpointsPage"
     );
   });
 }
@@ -1165,7 +1220,10 @@ const noEndpointsPageInServerEntryRule = createBanRule({
 
     return {
       Program: (node: OxlintASTNode): void => {
-        const body = (node as Program).body;
+        if (!isProgramNode(node)) {
+          return;
+        }
+        const body = node.body;
         if (!body || !Array.isArray(body)) {
           return;
         }

@@ -6,6 +6,8 @@
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { z } from "zod";
+
 import type { ResponseType } from "../../../core/route/response.schema";
 import { success } from "../../../core/route/response.schema";
 import { parseError } from "../../../core/utils/parse-error";
@@ -96,9 +98,34 @@ class AssetZipper implements IAssetZipper {
       try {
         const output = createWriteStream(outputPath);
         const archiverPkg = "archiver";
-        const archiver = (await import(/* webpackIgnore: true */ archiverPkg))
-          .default;
-        const archive = archiver("zip", { zlib: { level: 9 } });
+        interface ArchiverInstance {
+          on(event: string, listener: (err: Error) => void): void;
+          pipe(dest: NodeJS.WritableStream): void;
+          directory(dirpath: string, destpath: string | false): void;
+          finalize(): Promise<void>;
+          pointer(): number;
+        }
+        type ArchiverFactory = (
+          format: string,
+          options: { zlib: { level: number } },
+        ) => ArchiverInstance;
+        const archiverModuleSchema = z.object({
+          default: z.custom<ArchiverFactory>(
+            (val) => typeof val === "function",
+          ),
+        });
+        const parsedArchiver = archiverModuleSchema.safeParse(
+          await import(/* webpackIgnore: true */ archiverPkg),
+        );
+        if (!parsedArchiver.success) {
+          logger.error(MESSAGES.ZIP_FAILED, {
+            error: "archiver module missing default export",
+          });
+          continue;
+        }
+        const archive = parsedArchiver.data.default("zip", {
+          zlib: { level: 9 },
+        });
 
         await new Promise<void>((resolve, reject) => {
           output.on("close", () => {

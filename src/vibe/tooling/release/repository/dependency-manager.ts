@@ -5,6 +5,8 @@
 
 import { execSync } from "node:child_process";
 
+import { z } from "zod";
+
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
@@ -234,9 +236,7 @@ class DependencyManager {
           timeout: TIMEOUTS.DEFAULT,
         });
       } catch (err) {
-        const error = toCatchError(
-          err as Error | { stdout?: string | Buffer; status?: number },
-        );
+        const error = toCatchError(err);
         if ("stdout" in error && error.stdout) {
           output = error.stdout.toString();
         } else {
@@ -331,9 +331,7 @@ class DependencyManager {
         });
       } catch (err) {
         // Audit commands exit with non-zero if vulnerabilities found
-        const error = toCatchError(
-          err as Error | { stdout?: string | Buffer; status?: number },
-        );
+        const error = toCatchError(err);
         if ("stdout" in error && error.stdout) {
           output = error.stdout.toString();
         } else {
@@ -349,11 +347,25 @@ class DependencyManager {
       const vulnerabilities = { critical: 0, high: 0, medium: 0, low: 0 };
 
       try {
-        const parsed = JSON.parse(output);
+        const auditSchema = z.object({
+          metadata: z
+            .object({
+              vulnerabilities: z
+                .object({
+                  critical: z.number().optional(),
+                  high: z.number().optional(),
+                  moderate: z.number().optional(),
+                  low: z.number().optional(),
+                })
+                .optional(),
+            })
+            .optional(),
+        });
+        const parsed = auditSchema.safeParse(JSON.parse(output));
 
         // Handle npm audit format
-        if (parsed.metadata?.vulnerabilities) {
-          const vuln = parsed.metadata.vulnerabilities;
+        if (parsed.success && parsed.data.metadata?.vulnerabilities) {
+          const vuln = parsed.data.metadata.vulnerabilities;
           vulnerabilities.critical = vuln.critical ?? 0;
           vulnerabilities.high = vuln.high ?? 0;
           vulnerabilities.medium = vuln.moderate ?? 0;

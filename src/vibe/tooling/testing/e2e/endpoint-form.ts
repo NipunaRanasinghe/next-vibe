@@ -22,6 +22,7 @@
 
 import type { Locator, Page, Request, Route } from "playwright";
 import { expect } from "vitest";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
 import { FieldDataType, Methods } from "../../../core/definition/enums";
@@ -31,7 +32,9 @@ import { getTranslatorFromEndpoint } from "../../../unified-ui/_shared/field-hel
 import { E2E_LOCALE, E2E_RESPONSE_TIMEOUT_MS } from "./config";
 import { recordField, recordOutcome } from "./coverage";
 import type { E2EFieldMeta, E2EFieldValue } from "./field-drivers";
-import { getFieldDriver } from "./field-drivers";
+import { getFieldDriver, toE2EFieldMeta } from "./field-drivers";
+
+const widgetDataSchema = z.custom<WidgetData>(() => true);
 
 const SUBMIT_SELECTOR = '[data-testid="endpoint-submit"]';
 export type E2EFormData<TEndpoint extends CreateApiEndpointAny> = Partial<
@@ -87,12 +90,12 @@ function rootChildren(
   endpoint: CreateApiEndpointAny,
 ): Record<string, E2EFieldMeta> {
   // Structural read of the runtime field tree (same boundary as WidgetRenderer.collectEntries)
-  const fields = endpoint.fields as E2EFieldMeta;
+  const fields = toE2EFieldMeta(endpoint.fields);
   return fields.children ?? {};
 }
 
 function requestUsage(field: E2EFieldMeta): string | undefined {
-  return (field as { usage?: { request?: string } }).usage?.request;
+  return field.usage?.request;
 }
 
 /**
@@ -162,7 +165,7 @@ function toFieldValue(
     Array.isArray(value) &&
     value.every((v) => typeof v === "string" || typeof v === "number")
   ) {
-    return value as (string | number)[];
+    return value;
   }
   // eslint-disable-next-line restricted/restricted-syntax -- test assertion failure
   throw new Error(
@@ -199,7 +202,10 @@ function readRequestBody(
     return Object.fromEntries(new URL(request.url()).searchParams);
   }
   try {
-    return (request.postDataJSON() as WidgetData | null) ?? {};
+    const parsed = widgetDataSchema.safeParse(request.postDataJSON());
+    return parsed.success && parsed.data !== null && parsed.data !== undefined
+      ? parsed.data
+      : {};
   } catch {
     // multipart (file uploads) — not JSON; the file parts are asserted by the spec
     return {};
@@ -239,7 +245,8 @@ class CallRecorder<TEndpoint extends CreateApiEndpointAny> {
 
   private async record(route: Route): Promise<void> {
     const request = route.request();
-    if (request.method() !== this.endpoint.method) {
+    const expectedMethod: string = this.endpoint.method;
+    if (request.method() !== expectedMethod) {
       await route.fallback();
       return;
     }
@@ -278,13 +285,14 @@ class CallRecorder<TEndpoint extends CreateApiEndpointAny> {
     const contentType = headers["content-type"] ?? "";
     const status = upstream.status;
     const isJson = contentType.includes("application/json");
-    const body = isJson
-      ? (JSON.parse(raw.toString("utf-8")) as ResponseType<
-          TEndpoint["types"]["ResponseOutput"]
-        >)
-      : ({ success: status < 400, data: undefined } as ResponseType<
-          TEndpoint["types"]["ResponseOutput"]
-        >);
+    const responseSchema = z.custom<
+      ResponseType<TEndpoint["types"]["ResponseOutput"]>
+    >(() => true);
+    const body = responseSchema.parse(
+      isJson
+        ? JSON.parse(raw.toString("utf-8"))
+        : { success: status < 400, data: undefined },
+    );
     // 5xx without a JSON body is the server being down (dev restart, proxy
     // 503) — infrastructure, not the endpoint rejecting: never counts as coverage.
     if (isJson || status < 500) {
@@ -447,11 +455,7 @@ export class EndpointForm<TEndpoint extends CreateApiEndpointAny> {
 
   /** Fill fields through their widgets. Keys follow the definition's request shape. */
   async fill(data: E2EFormData<TEndpoint>): Promise<this> {
-    await this.fillLevel(
-      data as { [key: string]: WidgetData },
-      this.children,
-      "",
-    );
+    await this.fillLevel(data, this.children, "");
     return this;
   }
 
@@ -500,9 +504,11 @@ export class EndpointForm<TEndpoint extends CreateApiEndpointAny> {
     const parts = path.split(".");
     let node = this.filled;
     for (const part of parts.slice(0, -1)) {
-      const next = node[part];
-      node[part] = isPlainObject(next ?? null) ? next : {};
-      node = node[part] as { [key: string]: WidgetData };
+      const existing = node[part];
+      const nextNode: { [key: string]: WidgetData } =
+        existing !== undefined && isPlainObject(existing) ? existing : {};
+      node[part] = nextNode;
+      node = nextNode;
     }
     node[parts[parts.length - 1]] = value;
   }

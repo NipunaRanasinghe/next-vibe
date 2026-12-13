@@ -79,6 +79,10 @@ function describeProblem(problem: MigrationJournalProblem): string {
       return `${MIGRATIONS_DIR}/${problem.tag}.sql has no journal entry`;
     case "duplicateTag":
       return `journal lists ${problem.tag} twice`;
+    default: {
+      const exhaustive: never = problem;
+      return exhaustive;
+    }
   }
 }
 

@@ -172,7 +172,7 @@ class QualityRunner implements IQualityRunner {
       logger.vibe(formatSuccess("Lint passed"));
       return success();
     } catch (err) {
-      const error = toCatchError(err as Error | { stdout?: string | Buffer });
+      const error = toCatchError(err);
       const output = hasStdout(error)
         ? error.stdout.toString()
         : parseError(err).message;

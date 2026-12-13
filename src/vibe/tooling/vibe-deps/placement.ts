@@ -214,7 +214,7 @@ export function commonDir(files: ReadonlyArray<string>): string {
   if (files.length === 0) {
     return "";
   }
-  let parts = dirOf(files[0]!).split("/");
+  let parts = dirOf(files[0]).split("/");
   for (const f of files.slice(1)) {
     const fp = dirOf(f).split("/");
     let i = 0;
@@ -304,15 +304,43 @@ export interface UsageProfile {
   usedByLabel: string;
 }
 
+const ALL_FILE_KINDS: readonly FileKind[] = [
+  "route",
+  "repository",
+  "definition",
+  "widget",
+  "hooks",
+  "i18n",
+  "enum",
+  "types",
+  "constants",
+  "test",
+  "util",
+  "other",
+];
+
 export function usageProfile(importers: ReadonlyArray<string>): UsageProfile {
-  const byKind = {} as Record<FileKind, number>;
+  const byKind: Record<FileKind, number> = {
+    route: 0,
+    repository: 0,
+    definition: 0,
+    widget: 0,
+    hooks: 0,
+    i18n: 0,
+    enum: 0,
+    types: 0,
+    constants: 0,
+    test: 0,
+    util: 0,
+    other: 0,
+  };
   for (const imp of importers) {
     const k = fileKind(imp);
-    byKind[k] = (byKind[k] ?? 0) + 1;
+    byKind[k] = byKind[k] + 1;
   }
-  const ranked = (Object.entries(byKind) as Array<[FileKind, number]>).toSorted(
-    (a, b) => b[1] - a[1],
-  );
+  const ranked = ALL_FILE_KINDS.filter((k) => byKind[k] > 0)
+    .map((k): [FileKind, number] => [k, byKind[k]])
+    .toSorted((a, b) => b[1] - a[1]);
   const dominant = ranked[0]?.[0] ?? "other";
   const usedByLabel =
     ranked

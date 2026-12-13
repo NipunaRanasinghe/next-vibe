@@ -17,7 +17,9 @@
  */
 
 import type { Locator, Page } from "playwright";
+import { z } from "zod";
 
+import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
 import { FieldDataType } from "../../../core/definition/enums";
 import type { WidgetData } from "../../../core/utils/json";
 
@@ -37,12 +39,28 @@ export interface E2EFieldMeta {
   hidden?: boolean;
   /** Only rendered for these roles. */
   visibleFor?: readonly string[];
+  usage?: { request?: string };
+  schema?: { isOptional: () => boolean };
+  listEndpoint?: () => Promise<{ path: readonly string[]; method: string }>;
+  labelField?: string;
   children?: Record<string, E2EFieldMeta>;
   options?: ReadonlyArray<{
     value: string | number;
     label: string;
     labelParams?: Record<string, string | number>;
   }>;
+}
+
+const e2eFieldMetaSchema = z.custom<E2EFieldMeta>(
+  (val) => typeof val === "object" && val !== null,
+);
+
+/** Read the runtime field tree of an endpoint as E2EFieldMeta. */
+export function toE2EFieldMeta(
+  fields: CreateApiEndpointAny["fields"],
+): E2EFieldMeta {
+  const parsed = e2eFieldMetaSchema.safeParse(fields);
+  return parsed.success ? parsed.data : {};
 }
 
 export interface FieldDriverContext {
@@ -96,11 +114,15 @@ function expectScalar(
   ctx: FieldDriverContext,
   value: E2EFieldValue,
 ): E2EScalar {
-  if (Array.isArray(value) || value instanceof File) {
-    // eslint-disable-next-line restricted/restricted-syntax -- test assertion failure
-    throw new Error(`[e2e] ${ctx.path}: expected a single scalar value`);
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
   }
-  return value as E2EScalar;
+  // eslint-disable-next-line restricted/restricted-syntax -- test assertion failure
+  throw new Error(`[e2e] ${ctx.path}: expected a single scalar value`);
 }
 
 /** Plain text-like input: type it, then confirm the DOM holds exactly that. */
@@ -223,14 +245,15 @@ const uploadFile: FieldDriver = {
     const names = files.map((file) => file.name);
     await until(
       async () =>
-        await input.evaluate(
-          (el, expected) =>
-            expected.every((name, i) => {
-              const attached = (el as HTMLInputElement).files?.[i];
-              return attached?.name === name;
-            }),
-          names,
-        ),
+        await input.evaluate((el, expected) => {
+          if (!(el instanceof HTMLInputElement)) {
+            return false;
+          }
+          return expected.every((name, i) => {
+            const attached = el.files?.[i];
+            return attached?.name === name;
+          });
+        }, names),
       async () =>
         `[e2e] ${ctx.path}: files ${names.join(", ")} were not attached`,
     );
@@ -254,22 +277,40 @@ const typeRichText: FieldDriver = {
   },
 };
 
-/** Runtime config of an ENTITY_PICKER field (see entity-picker-field/types.ts). */
-interface EntityPickerMeta {
-  listEndpoint?: () => Promise<{ path: readonly string[]; method: string }>;
-  labelField?: string;
-}
-
 interface PickerRow {
   [key: string]: WidgetData;
 }
 
+function isPickerRow(value: WidgetData): value is PickerRow {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toScalarString(value: WidgetData | undefined): string | null {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return null;
+}
+
+const pickerListResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.custom<WidgetData>(() => true).optional(),
+});
+
 /** First array of `{ id }` rows anywhere in a list response's data. */
 function findPickerRows(data: WidgetData | undefined): PickerRow[] {
   if (Array.isArray(data)) {
-    return data.every((row) => typeof row === "object" && row !== null)
-      ? (data as PickerRow[])
-      : [];
+    const rows: PickerRow[] = [];
+    for (const row of data) {
+      if (!isPickerRow(row)) {
+        return [];
+      }
+      rows.push(row);
+    }
+    return rows;
   }
   if (typeof data === "object" && data !== null) {
     for (const child of Object.values(data)) {
@@ -290,7 +331,7 @@ function findPickerRows(data: WidgetData | undefined): PickerRow[] {
 const pickEntity: FieldDriver = {
   enter: async (ctx, value) => {
     const id = String(expectScalar(ctx, value));
-    const meta = ctx.field as EntityPickerMeta;
+    const meta = ctx.field;
     if (!meta.listEndpoint) {
       // eslint-disable-next-line restricted/restricted-syntax -- test assertion failure
       throw new Error(`[e2e] ${ctx.path}: entity picker has no listEndpoint`);
@@ -313,24 +354,25 @@ const pickEntity: FieldDriver = {
     );
     await ctx.scope.getByRole("button").first().click();
 
-    const body = (await (await listResponse).json()) as {
-      success: boolean;
-      data?: WidgetData;
-    };
-    const row = findPickerRows(body.data).find((r) => String(r["id"]) === id);
+    const parsedBody = pickerListResponseSchema.safeParse(
+      await (await listResponse).json(),
+    );
+    const body = parsedBody.success ? parsedBody.data : { success: false };
+    const row = findPickerRows(body.data).find(
+      (r) => toScalarString(r["id"]) === id,
+    );
     if (!row) {
       // eslint-disable-next-line restricted/restricted-syntax -- test assertion failure
       throw new Error(
         `[e2e] ${ctx.path}: "${id}" is not in the picker list (${list.path.join("/")} → ${JSON.stringify(body).slice(0, 300)})`,
       );
     }
-    const label = String(
-      row[meta.labelField ?? "name"] ??
-        row["name"] ??
-        row["title"] ??
-        row["label"] ??
-        id,
-    );
+    const label =
+      toScalarString(row[meta.labelField ?? "name"]) ??
+      toScalarString(row["name"]) ??
+      toScalarString(row["title"]) ??
+      toScalarString(row["label"]) ??
+      id;
     const dialog = ctx.page.getByRole("dialog").last();
     await dialog.getByText(label, { exact: true }).first().click();
 

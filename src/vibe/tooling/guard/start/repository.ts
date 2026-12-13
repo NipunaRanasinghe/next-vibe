@@ -6,6 +6,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import { z } from "zod";
+
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
   ErrorResponseTypes,
@@ -293,7 +295,13 @@ export class GuardStartRepository {
       if (fs.existsSync(settingsPath)) {
         try {
           const existingContent = fs.readFileSync(settingsPath, "utf8");
-          existingSettings = JSON.parse(existingContent);
+          const parsedSettings = z
+            .custom<VSCodeSettings>(
+              (val) =>
+                typeof val === "object" && val !== null && !Array.isArray(val),
+            )
+            .safeParse(JSON.parse(existingContent));
+          existingSettings = parsedSettings.success ? parsedSettings.data : {};
           logger.info(`📖 Loaded existing VSCode settings`);
         } catch {
           logger.info(

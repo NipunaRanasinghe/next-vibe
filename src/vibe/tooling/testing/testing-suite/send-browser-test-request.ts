@@ -12,6 +12,7 @@ import {
   setCookiesViaCDP,
 } from "next-vibe/agent/browser/repository";
 import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
+import { z } from "zod";
 
 import { endpointToUrlSegment } from "../../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
@@ -119,35 +120,36 @@ export async function sendBrowserTestRequest<
     // endpoints are testable too.
     const urlSegment = endpointToUrlSegment(endpoint);
 
-    const urlParams = urlPathParams
-      ? new URLSearchParams(
-          Object.entries(urlPathParams as Record<string, string>).map(
-            ([k, v]) => [k, String(v)],
-          ),
-        ).toString()
-      : "";
+    const urlParamEntries =
+      urlPathParams && typeof urlPathParams === "object"
+        ? Object.entries(urlPathParams).map(([k, v]): [string, string] => [
+            k,
+            typeof v === "string"
+              ? v
+              : typeof v === "number" || typeof v === "boolean"
+                ? String(v)
+                : "",
+          ])
+        : [];
+    const urlParams =
+      urlParamEntries.length > 0
+        ? new URLSearchParams(urlParamEntries).toString()
+        : "";
     const widgetUrl = `http://localhost:${port}/en-US/tools/${urlSegment}${urlParams ? `?${urlParams}` : ""}`;
 
-    // ── 3. Browser tool runner (delegates to sendTestRequest) ──────────────
-    const { sendTestRequest } = await import("./send-test-request");
+    // ── 3. Browser tool runner (delegates to executeTestRequest) ───────────
+    const { executeTestRequest } = await import("./send-test-request");
 
     const browserRun = async <TDef extends CreateApiEndpointAny>(
       def: TDef,
       input: TDef["types"]["RequestOutput"],
-    ): Promise<ResponseType<TDef["types"]["ResponseOutput"]>> => {
-      type SendArgs = Parameters<typeof sendTestRequest<TDef>>[0];
-      // The conditional intersection type on sendTestRequest can't be narrowed for
-      // generic TDef — double-cast is the established pattern (see browser-tools.test.ts)
-      const args = {
+    ): Promise<ResponseType<WidgetData>> =>
+      executeTestRequest({
         endpoint: def,
         data: input,
         user: testUser,
         toolExecutionContext: rootlessToolExecutionContext(),
-      };
-      return sendTestRequest(
-        args as Parameters<typeof sendTestRequest>[0] as SendArgs,
-      );
-    };
+      });
 
     // ── 4. Lazy-import browser tool definitions ────────────────────────────
     const [newPageDefs, evalDefs, closePageDefs] = await Promise.all([
@@ -232,7 +234,7 @@ export async function sendBrowserTestRequest<
           instanceId: sessionId,
         });
         const probeRaw = extractTextFromResponse(
-          probe.success ? (probe.data as WidgetData) : null,
+          probe.success ? probe.data : null,
         );
         const probeText = stripMarkdownCodeBlock(probeRaw);
         const count = parseInt(probeText, 10);
@@ -243,7 +245,7 @@ export async function sendBrowserTestRequest<
       // Use window.__formSetValue (RHF form.setValue) for all fields.
       // This works for both native inputs and custom UI components (Radix Select, etc.)
       // since it directly updates the RHF field state and triggers validation.
-      const flatData = flattenObject(data as WidgetData);
+      const flatData = flattenObject(data);
       const fieldEntries = Object.entries(flatData).filter(
         (entry): entry is [string, FlatLeaf] =>
           entry[1] !== undefined && entry[1] !== null,
@@ -372,7 +374,7 @@ export async function sendBrowserTestRequest<
           });
         }
         const rawText = extractTextFromResponse(
-          evalResult.success ? (evalResult.data as WidgetData) : null,
+          evalResult.success ? evalResult.data : null,
         );
         const text = stripMarkdownCodeBlock(rawText);
         // null/undefined/__queryClient missing → keep polling
@@ -400,17 +402,35 @@ export async function sendBrowserTestRequest<
         });
       }
 
-      let cachedResponse: ResponseType<TEndpoint["types"]["ResponseOutput"]>;
+      let cachedResponse: ResponseType<
+        TEndpoint["types"]["ResponseOutput"]
+      > | null;
       try {
         // chrome-devtools-mcp JSON-encodes the script return value.
         // If it's a quoted string, unwrap one level to get the real JSON.
         let jsonToParse = rawJson;
         if (jsonToParse.startsWith('"') && jsonToParse.endsWith('"')) {
-          jsonToParse = JSON.parse(jsonToParse) as string;
+          const unwrapped = z.string().safeParse(JSON.parse(jsonToParse));
+          if (unwrapped.success) {
+            jsonToParse = unwrapped.data;
+          }
         }
-        cachedResponse = JSON.parse(jsonToParse) as ResponseType<
-          TEndpoint["types"]["ResponseOutput"]
-        >;
+        const parsedResponse = z
+          .custom<ResponseType<TEndpoint["types"]["ResponseOutput"]> | null>(
+            (val) =>
+              val === null ||
+              (typeof val === "object" && val !== null && "success" in val),
+          )
+          .safeParse(JSON.parse(jsonToParse));
+        if (!parsedResponse.success) {
+          return fail({
+            message: t("errors.browser.parseFailed", {
+              raw: rawJson.slice(0, 400),
+            }),
+            errorType: ErrorResponseTypes.INTERNAL_ERROR,
+          });
+        }
+        cachedResponse = parsedResponse.data;
       } catch {
         return fail({
           message: t("errors.browser.parseFailed", {
@@ -459,29 +479,34 @@ function flattenObject(
   obj: WidgetData | null | undefined,
   prefix = "",
 ): Record<string, FlatLeaf> {
-  if (!obj || typeof obj !== "object") {
+  if (!obj || typeof obj !== "object" || obj instanceof Date) {
     return {};
   }
   const result: Record<string, FlatLeaf> = {};
-  for (const [key, value] of Object.entries(obj)) {
+  const entries: Array<[string, WidgetData]> = Array.isArray(obj)
+    ? obj.map((v, i) => [String(i), v])
+    : Object.entries(obj);
+  for (const [key, value] of entries) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
     if (Array.isArray(value)) {
       value.forEach((item, i) => {
-        if (item && typeof item === "object") {
-          Object.assign(
-            result,
-            flattenObject(item as WidgetData, `${fullKey}.${i}`),
-          );
-        } else if (item !== null && item !== undefined) {
-          result[`${fullKey}.${i}`] = item as FlatLeaf;
+        if (item && typeof item === "object" && !(item instanceof Date)) {
+          Object.assign(result, flattenObject(item, `${fullKey}.${i}`));
+        } else if (
+          typeof item === "string" ||
+          typeof item === "number" ||
+          typeof item === "boolean"
+        ) {
+          result[`${fullKey}.${i}`] = item;
         }
       });
     } else if (
       value !== null &&
       value !== undefined &&
-      typeof value === "object"
+      typeof value === "object" &&
+      !(value instanceof Date)
     ) {
-      Object.assign(result, flattenObject(value as WidgetData, fullKey));
+      Object.assign(result, flattenObject(value, fullKey));
     } else if (
       typeof value === "string" ||
       typeof value === "number" ||
@@ -518,6 +543,33 @@ async function waitForHydration(
   }
 }
 
+type TextBlock = {
+  type: "text";
+  text: string;
+};
+
+function isTextBlock(b: WidgetData): b is TextBlock {
+  return (
+    b !== null &&
+    b !== undefined &&
+    typeof b === "object" &&
+    !(b instanceof Date) &&
+    !Array.isArray(b) &&
+    b["type"] === "text" &&
+    typeof b["text"] === "string"
+  );
+}
+
+function extractBlocks(blocks: WidgetData): string {
+  if (!Array.isArray(blocks)) {
+    return "";
+  }
+  return blocks
+    .filter(isTextBlock)
+    .map((b) => b.text)
+    .join("\n");
+}
+
 /** Extract text from any response shape (ContentResponse, string, plain object). */
 function extractTextFromResponse(
   data: WidgetData | FlatLeaf | null | undefined,
@@ -528,27 +580,6 @@ function extractTextFromResponse(
   if (!data || typeof data !== "object") {
     return "";
   }
-
-  interface Block {
-    [key: string]: WidgetData;
-  }
-
-  const extractBlocks = (blocks: WidgetData): string => {
-    if (!Array.isArray(blocks)) {
-      return "";
-    }
-    return (blocks as Block[])
-      .filter(
-        (b) =>
-          b !== null &&
-          b !== undefined &&
-          typeof b === "object" &&
-          b["type"] === "text" &&
-          typeof b["text"] === "string",
-      )
-      .map((b) => b["text"] as string)
-      .join("\n");
-  };
 
   // Browser tool response shape: { success, result: [{type, text}], ... }
   if ("result" in data && Array.isArray(data["result"])) {

@@ -5,6 +5,8 @@
 
 // CLI output messages don't need internationalization
 
+import { z } from "zod";
+
 import type { ResponseType as ApiResponseType } from "../../../core/route/response.schema";
 import {
   ErrorResponseTypes,
@@ -82,11 +84,14 @@ export class TestRepository {
       const duration = Date.now() - startTime;
 
       // exec throws on non-zero exit code - this is normal for failing tests
-      const execError = error as {
-        stdout?: string;
-        stderr?: string;
-        code?: number;
-      };
+      const parsedExecError = z
+        .object({
+          stdout: z.string().optional(),
+          stderr: z.string().optional(),
+          code: z.number().optional(),
+        })
+        .safeParse(error);
+      const execError = parsedExecError.success ? parsedExecError.data : {};
       const hasTestOutput = execError.stdout || execError.stderr;
 
       if (hasTestOutput) {

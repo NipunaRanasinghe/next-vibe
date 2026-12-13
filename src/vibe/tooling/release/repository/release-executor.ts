@@ -133,7 +133,7 @@ export class ReleaseExecutor implements IReleaseExecutor {
 
       // config is always defined here - either from configObject or loaded from file
       // (early return on failure above ensures we never reach here with undefined)
-      const loadedConfig: ReleaseConfig = config!;
+      const loadedConfig: ReleaseConfig = config;
       config = loadedConfig;
 
       // Extract runtime options - request (data) params override config file

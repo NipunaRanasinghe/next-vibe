@@ -22,7 +22,7 @@ const logger = {
   },
   error(message: string, error?: Error | string): void {
     const errorStr = error
-      ? ` ${error instanceof Error ? error.message : String(error)}`
+      ? ` ${error instanceof Error ? error.message : error}`
       : "";
     process.stderr.write(`${message}${errorStr}\n`);
   },

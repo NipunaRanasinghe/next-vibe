@@ -2,38 +2,34 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { parseError } from "../../../../core/utils/parse-error";
 import type { EndpointLogger } from "../../../../logger/types";
 import type { ReleaseState, ReleaseTarget } from "../types/types";
 
-interface ParsedState {
-  targets?: Array<ReleaseTarget>;
-  completed?: Array<string>;
-  failed?: Array<string>;
-  skipped?: Array<string>;
-  currentIndex?: number;
-  startTime?: string;
-  lastUpdated?: string;
-}
-
-/**
- * Type guard to validate if parsed JSON matches ReleaseState structure
- */
-function isReleaseState(value: ParsedState | null): value is ReleaseState {
+const releaseStateSchema = z.custom<ReleaseState>((value) => {
   if (value === null || typeof value !== "object") {
     return false;
   }
 
   return (
+    "targets" in value &&
     Array.isArray(value.targets) &&
+    "completed" in value &&
     Array.isArray(value.completed) &&
+    "failed" in value &&
     Array.isArray(value.failed) &&
+    "skipped" in value &&
     Array.isArray(value.skipped) &&
+    "currentIndex" in value &&
     typeof value.currentIndex === "number" &&
+    "startTime" in value &&
     typeof value.startTime === "string" &&
+    "lastUpdated" in value &&
     typeof value.lastUpdated === "string"
   );
-}
+});
 
 export class StateManager {
   private stateFilePath: string;
@@ -76,9 +72,9 @@ export class StateManager {
 
     try {
       const stateData = readFileSync(this.stateFilePath, "utf-8");
-      const parsedData = JSON.parse(stateData) as ParsedState | null;
+      const parsed = releaseStateSchema.safeParse(JSON.parse(stateData));
 
-      if (!isReleaseState(parsedData)) {
+      if (!parsed.success) {
         logger.error(
           "Invalid state file format - does not match expected structure",
         );
@@ -86,7 +82,7 @@ export class StateManager {
       }
 
       logger.info(`Loaded existing state from ${this.stateFilePath}`);
-      return parsedData;
+      return parsed.data;
     } catch (error) {
       logger.error("Failed to load state file", parseError(error));
       return null;

@@ -11,12 +11,15 @@
 
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { getApiDir } from "@/env/paths";
 
 import {
   endpointToToolName,
   getPreferredToolName,
 } from "../../../../core/core-utils/path";
+import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import {
   findFilesRecursively,
   generateFileHeader,
@@ -45,10 +48,86 @@ interface PackageEndpointGeneratorResult {
 }
 
 // ============================================================================
+// Schemas
+// ============================================================================
+
+const endpointSchema = z.custom<CreateApiEndpointAny>(
+  (val) =>
+    typeof val === "object" &&
+    val !== null &&
+    "path" in val &&
+    Array.isArray(val.path) &&
+    "method" in val &&
+    typeof val.method === "string",
+);
+
+const definitionModuleSchema = z.object({
+  default: z
+    .object({
+      GET: endpointSchema.optional(),
+      POST: endpointSchema.optional(),
+      PUT: endpointSchema.optional(),
+      PATCH: endpointSchema.optional(),
+      DELETE: endpointSchema.optional(),
+      HEAD: endpointSchema.optional(),
+      OPTIONS: endpointSchema.optional(),
+    })
+    .optional(),
+});
+
+type DefinitionDefaultExport = NonNullable<
+  z.infer<typeof definitionModuleSchema>["default"]
+>;
+
+const HTTP_METHODS = [
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+] as const;
+
+// ============================================================================
 // Repository
 // ============================================================================
 
 export class PackageEndpointGeneratorRepository {
+  private static async loadDefinitionDefault(
+    defFile: string,
+    retryOnTdz: boolean,
+  ): Promise<DefinitionDefaultExport | null> {
+    const importOnce = async (): Promise<DefinitionDefaultExport | null> => {
+      const parsed = definitionModuleSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            defFile,
+          )
+        ),
+      );
+      return parsed.success ? (parsed.data.default ?? null) : null;
+    };
+
+    try {
+      return await importOnce();
+    } catch (error) {
+      if (!retryOnTdz) {
+        return null;
+      }
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!msg.includes("before initialization")) {
+        return null;
+      }
+      await Bun.sleep(10);
+      try {
+        return await importOnce();
+      } catch {
+        return null;
+      }
+    }
+  }
+
   // ============================================================================
   // Alias resolution
   // ============================================================================
@@ -62,46 +141,16 @@ export class PackageEndpointGeneratorRepository {
   ): Promise<Set<string>> {
     const identifiers = new Set<string>();
 
-    let definition;
-    try {
-      definition = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          defFile,
-        )
+    const defaultExport =
+      await PackageEndpointGeneratorRepository.loadDefinitionDefault(
+        defFile,
+        true,
       );
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes("before initialization")) {
-        await Bun.sleep(10);
-        try {
-          definition = await import(
-            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-              defFile,
-            )
-          );
-        } catch {
-          return identifiers;
-        }
-      } else {
-        return identifiers;
-      }
-    }
-
-    const defaultExport = definition.default;
     if (!defaultExport) {
       return identifiers;
     }
 
-    const methods = [
-      "GET",
-      "POST",
-      "PUT",
-      "PATCH",
-      "DELETE",
-      "HEAD",
-      "OPTIONS",
-    ];
-    for (const method of methods) {
+    for (const method of HTTP_METHODS) {
       const endpoint = defaultExport[method];
       if (!endpoint) {
         continue;
@@ -192,47 +241,17 @@ export class PackageEndpointGeneratorRepository {
       const routeImportPath =
         PackageEndpointGeneratorRepository.toRouteImportPath(defFile);
 
-      let definition;
-      try {
-        definition = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
+      const defaultExport =
+        await PackageEndpointGeneratorRepository.loadDefinitionDefault(
+          defFile,
+          true,
         );
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        if (msg.includes("before initialization")) {
-          await Bun.sleep(10);
-          try {
-            definition = await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-                defFile,
-              )
-            );
-          } catch {
-            continue;
-          }
-        } else {
-          continue;
-        }
-      }
-
-      const defaultExport = definition.default;
       if (!defaultExport) {
         continue;
       }
 
-      const methodEntries = [
-        { method: "GET" as const, endpoint: defaultExport.GET },
-        { method: "POST" as const, endpoint: defaultExport.POST },
-        { method: "PUT" as const, endpoint: defaultExport.PUT },
-        { method: "PATCH" as const, endpoint: defaultExport.PATCH },
-        { method: "DELETE" as const, endpoint: defaultExport.DELETE },
-        { method: "HEAD" as const, endpoint: defaultExport.HEAD },
-        { method: "OPTIONS" as const, endpoint: defaultExport.OPTIONS },
-      ];
-
-      for (const { method, endpoint } of methodEntries) {
+      for (const method of HTTP_METHODS) {
+        const endpoint = defaultExport[method];
         if (!endpoint) {
           continue;
         }
@@ -261,32 +280,17 @@ export class PackageEndpointGeneratorRepository {
     // Build alias map
     const pathToAliasMap: Record<string, string> = {};
     for (const defFile of filteredDefinitionFiles) {
-      let definition;
-      try {
-        definition = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
+      const defaultExport =
+        await PackageEndpointGeneratorRepository.loadDefinitionDefault(
+          defFile,
+          false,
         );
-      } catch {
-        continue;
-      }
-      const defaultExport = definition.default;
       if (!defaultExport) {
         continue;
       }
 
-      const methodEntries = [
-        { endpoint: defaultExport.GET },
-        { endpoint: defaultExport.POST },
-        { endpoint: defaultExport.PUT },
-        { endpoint: defaultExport.PATCH },
-        { endpoint: defaultExport.DELETE },
-        { endpoint: defaultExport.HEAD },
-        { endpoint: defaultExport.OPTIONS },
-      ];
-
-      for (const { endpoint } of methodEntries) {
+      for (const method of HTTP_METHODS) {
+        const endpoint = defaultExport[method];
         if (!endpoint) {
           continue;
         }

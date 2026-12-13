@@ -6,6 +6,8 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { z } from "zod";
+
 import { toImportUrl } from "../../../core/generators/shared/utils";
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
@@ -22,7 +24,6 @@ import type {
   BuildConfig,
   CopyConfig,
   FileToCompile,
-  FileToCompileWithPlugins,
   NpmPackageConfig,
 } from "../definition";
 import { ROOT_DIR } from "./constants";
@@ -44,6 +45,15 @@ interface InlineConfigInput {
 interface BuildConfigModule {
   default: BuildConfig;
 }
+
+const buildConfigModuleSchema = z.custom<BuildConfigModule>(
+  (val) =>
+    typeof val === "object" &&
+    val !== null &&
+    "default" in val &&
+    typeof val.default === "object" &&
+    val.default !== null,
+);
 
 // ============================================================================
 // Interface
@@ -108,20 +118,22 @@ export class ConfigLoader implements IConfigLoader {
       );
       logger.debug(`📄 Config  ${configPath}`);
 
-      const importedModule = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          fullPath,
-        )
-      )) as BuildConfigModule | Record<string, BuildConfig | undefined>;
+      const parsedModule = buildConfigModuleSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            fullPath,
+          )
+        ),
+      );
 
-      if (!this.isValidBuildConfigModule(importedModule)) {
+      if (!parsedModule.success) {
         return fail({
           message: t("errors.invalidBuildConfig"),
           errorType: ErrorResponseTypes.VALIDATION_ERROR,
         });
       }
 
-      return success(importedModule.default);
+      return success(parsedModule.data.default);
     }
 
     // Use inline configuration
@@ -130,9 +142,10 @@ export class ConfigLoader implements IConfigLoader {
 
     return success({
       foldersToClean: inlineConfig?.foldersToClean,
-      filesToCompile: inlineConfig?.filesToCompile as
-        | FileToCompileWithPlugins[]
-        | undefined,
+      filesToCompile: inlineConfig?.filesToCompile?.map((item) => {
+        const { bunOptions, ...rest } = item;
+        return bunOptions ? { ...rest, bunOptions } : rest;
+      }),
       filesOrFoldersToCopy: inlineConfig?.filesOrFoldersToCopy,
       npmPackage: inlineConfig?.npmPackage,
     });

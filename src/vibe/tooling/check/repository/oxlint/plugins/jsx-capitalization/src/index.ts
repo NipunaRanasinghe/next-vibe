@@ -159,6 +159,61 @@ let configLoader: {
 let cachedConfig: JsxCapitalizationPluginConfig | null = null;
 let cachedMessages: JsxCapitalizationMessages | null = null;
 
+interface FallbackCheckConfig {
+  oxlint?: {
+    rules?: Record<string, string | [string, JsxCapitalizationPluginConfig]>;
+  };
+}
+
+interface FallbackConfigModule {
+  default?: FallbackCheckConfig | (() => FallbackCheckConfig);
+  oxlint?: FallbackCheckConfig["oxlint"];
+}
+
+function validateConfigLoader(mod: typeof configLoader): typeof configLoader {
+  if (
+    mod &&
+    typeof mod === "object" &&
+    typeof mod.loadPluginConfig === "function" &&
+    typeof mod.createPluginMessages === "function"
+  ) {
+    return mod;
+  }
+  return null;
+}
+
+function extractFallbackConfig(
+  mod: FallbackConfigModule | (() => FallbackCheckConfig) | null | undefined,
+): JsxCapitalizationPluginConfig | null {
+  if (!mod) {
+    return null;
+  }
+  const checkConfig = typeof mod === "function" ? mod : (mod.default ?? mod);
+  const exported =
+    typeof checkConfig === "function" ? checkConfig() : checkConfig;
+  const ruleConfig =
+    exported?.oxlint?.rules?.[
+      "oxlint-plugin-jsx-capitalization/jsx-capitalization"
+    ];
+  if (Array.isArray(ruleConfig) && ruleConfig[1]) {
+    return ruleConfig[1];
+  }
+  return null;
+}
+
+function isJSXIdentifierNode(node: OxlintASTNode): node is JSXIdentifier {
+  return (
+    (node.type === "JSXIdentifier" || node.type === "Identifier") &&
+    typeof node.name === "string"
+  );
+}
+
+function isJSXOpeningElementNode(
+  node: OxlintASTNode,
+): node is JSXOpeningElement {
+  return node.type === "JSXOpeningElement";
+}
+
 /**
  * Load the shared config loader module
  * Uses dynamic require to handle different runtime environments
@@ -170,7 +225,7 @@ function getConfigLoader(): typeof configLoader {
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin context requires sync loading
-    configLoader = require("../../shared/config-loader") as typeof configLoader;
+    configLoader = validateConfigLoader(require("../../shared/config-loader"));
     return configLoader;
   } catch {
     // Shared loader not available, will use fallback
@@ -207,18 +262,12 @@ function loadJsxCapitalizationConfig(): JsxCapitalizationPluginConfig {
  */
 function loadConfigFallback(): JsxCapitalizationPluginConfig {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment -- Plugin fallback requires dynamic loading
-    const config = require(`${process.cwd()}/check.config.ts`);
-    const checkConfig = config.default ?? config;
-    const exported =
-      typeof checkConfig === "function" ? checkConfig() : checkConfig;
-
-    const ruleConfig =
-      exported?.oxlint?.rules?.[
-        "oxlint-plugin-jsx-capitalization/jsx-capitalization"
-      ];
-    if (Array.isArray(ruleConfig) && ruleConfig[1]) {
-      return ruleConfig[1] as JsxCapitalizationPluginConfig;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin fallback requires dynamic loading
+    const extracted = extractFallbackConfig(
+      require(`${process.cwd()}/check.config.ts`),
+    );
+    if (extracted) {
+      return extracted;
     }
   } catch {
     // Config not available
@@ -359,8 +408,8 @@ function getElementName(node: JSXOpeningElement): string | null {
   }
 
   // Handle simple identifier (e.g., <div>)
-  if (name.type === "JSXIdentifier") {
-    return (name as JSXIdentifier).name;
+  if (isJSXIdentifierNode(name)) {
+    return name.name;
   }
 
   // Handle member expression (e.g., <Foo.Bar>) - not applicable for HTML elements
@@ -550,8 +599,10 @@ const jsxCapitalizationRule = {
           return;
         }
 
-        const openingElement = node as JSXOpeningElement;
-        const elementName = getElementName(openingElement);
+        if (!isJSXOpeningElementNode(node)) {
+          return;
+        }
+        const elementName = getElementName(node);
 
         // Skip if we couldn't get the element name
         if (!elementName) {

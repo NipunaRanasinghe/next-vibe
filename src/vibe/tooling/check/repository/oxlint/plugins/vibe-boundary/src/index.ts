@@ -114,9 +114,33 @@ function isOutsideVibe(specifier: string, importingFile: string): boolean {
   return !resolvedPath.includes(VIBE_PATH_FRAGMENT);
 }
 
+function isLiteralNode(node: OxlintASTNode): node is LiteralNode {
+  return node.type === "Literal";
+}
+
+function isImportDeclarationNode(
+  node: OxlintASTNode,
+): node is ImportDeclarationNode {
+  return node.type === "ImportDeclaration";
+}
+
+function isImportExpressionNode(
+  node: OxlintASTNode,
+): node is ImportExpressionNode {
+  return node.type === "ImportExpression";
+}
+
+function isCallExpressionNode(node: OxlintASTNode): node is CallExpressionNode {
+  return node.type === "CallExpression";
+}
+
+function isIdentifierNode(node: OxlintASTNode): node is IdentifierNode {
+  return node.type === "Identifier" && typeof node.name === "string";
+}
+
 function getLiteralString(node: OxlintASTNode): string | null {
-  if (node.type === "Literal") {
-    const v = (node as LiteralNode).value;
+  if (isLiteralNode(node)) {
+    const v = node.value;
     if (typeof v === "string") {
       return v;
     }
@@ -193,8 +217,10 @@ const vibeBoundaryRule = {
     return {
       // Static imports: import ... from './outside'
       ImportDeclaration(node: OxlintASTNode): void {
-        const imp = node as ImportDeclarationNode;
-        const src = imp.source?.value;
+        if (!isImportDeclarationNode(node)) {
+          return;
+        }
+        const src = node.source?.value;
         if (typeof src === "string") {
           check(node, src);
         }
@@ -202,11 +228,10 @@ const vibeBoundaryRule = {
 
       // Dynamic imports: import('./outside')
       ImportExpression(node: OxlintASTNode): void {
-        const imp = node as ImportExpressionNode;
-        if (!imp.source) {
+        if (!isImportExpressionNode(node) || !node.source) {
           return;
         }
-        const specifier = getLiteralString(imp.source);
+        const specifier = getLiteralString(node.source);
         if (specifier !== null) {
           check(node, specifier);
         }
@@ -214,15 +239,17 @@ const vibeBoundaryRule = {
 
       // require('./outside')
       CallExpression(node: OxlintASTNode): void {
-        const call = node as CallExpressionNode;
+        if (!isCallExpressionNode(node)) {
+          return;
+        }
         if (
-          !call.callee ||
-          call.callee.type !== "Identifier" ||
-          (call.callee as IdentifierNode).name !== "require"
+          !node.callee ||
+          !isIdentifierNode(node.callee) ||
+          node.callee.name !== "require"
         ) {
           return;
         }
-        const args = call.arguments;
+        const args = node.arguments;
         if (!args || args.length === 0) {
           return;
         }

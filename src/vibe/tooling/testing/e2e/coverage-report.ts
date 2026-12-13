@@ -27,16 +27,34 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { pathToAliasMap } from "@/generated/endpoints/alias-map";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { UserRole } from "../../../identity/roles/enum";
 import { loadEnvironment } from "../../../platforms/cli/runtime/environment";
 import { E2E_COVERAGE_DIR } from "./config";
-import type { E2EOutcome, E2ESuiteCoverage } from "./coverage";
+import type { E2EOutcome } from "./coverage";
 import { e2eEndpointId } from "./endpoint-form";
 import type { E2EFieldMeta } from "./field-drivers";
-import { getFieldDriver } from "./field-drivers";
+import { getFieldDriver, toE2EFieldMeta } from "./field-drivers";
+
+const e2eOutcomeSchema = z.enum([
+  "success",
+  "serverRejected",
+  "clientValidation",
+]);
+
+const e2eSuiteCoverageSchema = z.object({
+  endpoints: z.array(
+    z.object({
+      endpointId: z.string(),
+      outcomes: z.array(e2eOutcomeSchema),
+      fieldTypes: z.array(z.string()),
+    }),
+  ),
+});
 
 interface ScopeEntry {
   endpointId: string;
@@ -52,10 +70,7 @@ function collectRequestFieldTypes(
 ): boolean {
   let required = false;
   for (const child of Object.values(node.children ?? {})) {
-    const { usage, schema } = child as {
-      usage?: { request?: string };
-      schema?: { isOptional: () => boolean };
-    };
+    const { usage, schema } = child;
     if (child.type === "form_field" && usage?.request && child.fieldType) {
       out.add(child.fieldType);
       required ||= schema ? !schema.isOptional() : false;
@@ -81,7 +96,7 @@ async function customerFacingScope(): Promise<ScopeEntry[]> {
     }
     const fieldTypes = new Set<string>();
     const rejectable = collectRequestFieldTypes(
-      endpoint.fields as E2EFieldMeta,
+      toE2EFieldMeta(endpoint.fields),
       fieldTypes,
     );
     if (fieldTypes.size > 0) {
@@ -95,38 +110,37 @@ async function customerFacingScope(): Promise<ScopeEntry[]> {
   return scope.toSorted((a, b) => a.endpointId.localeCompare(b.endpointId));
 }
 
-function loadRecords(): Map<string, Set<E2EOutcome>> & {
+function loadRecords(): {
+  outcomes: Map<string, Set<E2EOutcome>>;
   fieldTypes: Set<string>;
 } {
-  const outcomes = new Map<string, Set<E2EOutcome>>() as Map<
-    string,
-    Set<E2EOutcome>
-  > & {
-    fieldTypes: Set<string>;
-  };
-  outcomes.fieldTypes = new Set();
+  const outcomes = new Map<string, Set<E2EOutcome>>();
+  const fieldTypes = new Set<string>();
   if (!existsSync(E2E_COVERAGE_DIR)) {
-    return outcomes;
+    return { outcomes, fieldTypes };
   }
   for (const file of readdirSync(E2E_COVERAGE_DIR)) {
     if (!file.endsWith(".json")) {
       continue;
     }
-    const suite = JSON.parse(
-      readFileSync(join(E2E_COVERAGE_DIR, file), "utf-8"),
-    ) as E2ESuiteCoverage;
-    for (const rec of suite.endpoints) {
+    const parsed = e2eSuiteCoverageSchema.safeParse(
+      JSON.parse(readFileSync(join(E2E_COVERAGE_DIR, file), "utf-8")),
+    );
+    if (!parsed.success) {
+      continue;
+    }
+    for (const rec of parsed.data.endpoints) {
       const set = outcomes.get(rec.endpointId) ?? new Set<E2EOutcome>();
       for (const outcome of rec.outcomes) {
         set.add(outcome);
       }
       outcomes.set(rec.endpointId, set);
       for (const type of rec.fieldTypes) {
-        outcomes.fieldTypes.add(type);
+        fieldTypes.add(type);
       }
     }
   }
-  return outcomes;
+  return { outcomes, fieldTypes };
 }
 
 function pct(part: number, total: number): string {
@@ -141,12 +155,16 @@ async function main(): Promise<void> {
   const scope = await customerFacingScope();
   const records = loadRecords();
 
+  const icon = { covered: "✓", partial: "◐", uncovered: "·" } as const;
+  type CoverageStatus = keyof typeof icon;
+
   const rows = scope.map((entry) => {
-    const outcomes = records.get(entry.endpointId) ?? new Set<E2EOutcome>();
+    const outcomes =
+      records.outcomes.get(entry.endpointId) ?? new Set<E2EOutcome>();
     const hasSuccess = outcomes.has("success");
     const hasRejection =
       outcomes.has("serverRejected") || outcomes.has("clientValidation");
-    const status =
+    const status: CoverageStatus =
       hasSuccess && (hasRejection || !entry.rejectable)
         ? "covered"
         : outcomes.size > 0
@@ -176,14 +194,13 @@ async function main(): Promise<void> {
   const typesExercised = typeRows.filter((r) => r.exercised).length;
   const typesDriven = typeRows.filter((r) => r.driver).length;
 
-  const icon = { covered: "✓", partial: "◐", uncovered: "·" } as const;
   const lines = [
     "",
     "E2E coverage — customer-facing endpoints (PUBLIC, with form fields)",
     "",
     ...rows.map(
       (r) =>
-        `  ${icon[r.status as keyof typeof icon]} ${r.endpointId}${r.outcomes.length ? `  [${r.outcomes.join(", ")}]` : ""}${r.missing.length ? `  missing: ${r.missing.join(" + ")}` : ""}`,
+        `  ${icon[r.status]} ${r.endpointId}${r.outcomes.length ? `  [${r.outcomes.join(", ")}]` : ""}${r.missing.length ? `  missing: ${r.missing.join(" + ")}` : ""}`,
     ),
     "",
     "Field types in scope",

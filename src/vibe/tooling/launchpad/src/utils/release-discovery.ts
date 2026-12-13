@@ -4,55 +4,26 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { z } from "zod";
+
 import type { ReleaseTarget } from "../types/types";
 
-// Type for release config structure
-interface ReleaseConfig {
-  packages: Array<{
-    release?: {
-      tagPrefix: string;
-    };
-  }>;
-}
+const releaseConfigSchema = z.object({
+  packages: z.array(
+    z.object({
+      release: z
+        .object({
+          tagPrefix: z.string(),
+        })
+        .optional(),
+    }),
+  ),
+});
 
-interface ModuleWithDefault {
-  default: ReleaseConfig;
-}
-
-type LoadedModule =
-  | { default: ReleaseConfig }
-  | ReleaseConfig
-  | Record<
-      string,
-      ReleaseConfig | Array<unknown> | string | number | boolean | null // eslint-disable-line restricted/no-unknown -- Build Infrastructure: Release metadata extraction requires 'unknown'
-    >;
-
-/**
- * Type guard to check if module has a default export with ReleaseConfig
- */
-function hasDefaultReleaseConfig(
-  module: LoadedModule,
-): module is ModuleWithDefault {
-  if (!("default" in module)) {
-    return false;
-  }
-  const defaultExport = module.default;
-  if (typeof defaultExport !== "object" || defaultExport === null) {
-    return false;
-  }
-  return (
-    "packages" in defaultExport &&
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    Array.isArray(defaultExport.packages)
-  );
-}
-
-/**
- * Type guard to check if module is directly a ReleaseConfig
- */
-function isDirectReleaseConfig(module: LoadedModule): module is ReleaseConfig {
-  return "packages" in module && Array.isArray(module.packages);
-}
+const releaseConfigModuleSchema = z.union([
+  z.object({ default: releaseConfigSchema }),
+  releaseConfigSchema,
+]);
 
 /**
  * Discovers all release.config.ts files in the monorepo
@@ -157,20 +128,17 @@ export async function findTargetByGitTag(
     try {
       // Load the release config
       const configPath = pathToFileURL(target.configPath).href;
-      // eslint-disable-next-line eslint-plugin-next/no-assign-module-variable
-      const module = (await import(configPath)) as LoadedModule;
-
-      let config: ReleaseConfig | null = null;
-
-      if (hasDefaultReleaseConfig(module)) {
-        config = module.default;
-      } else if (isDirectReleaseConfig(module)) {
-        config = module;
-      }
-
-      if (!config) {
+      const parsedModule = releaseConfigModuleSchema.safeParse(
+        await import(configPath),
+      );
+      if (!parsedModule.success) {
         continue;
       }
+
+      const config =
+        "default" in parsedModule.data
+          ? parsedModule.data.default
+          : parsedModule.data;
 
       // Check each package in the config
       for (const pkg of config.packages) {

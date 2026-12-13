@@ -6,6 +6,8 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+import { z } from "zod";
+
 import type { EndpointLogger } from "../../../logger/types";
 import type { scopedTranslation } from "../i18n";
 
@@ -80,8 +82,17 @@ class FileCopier implements IFileCopier {
           mkdirSync(destDir, { recursive: true });
         }
         const fsExtraPkg = "fs-extra";
-        const { copy } = await import(/* webpackIgnore: true */ fsExtraPkg);
-        await copy(srcPath, destPath);
+        const fsExtraSchema = z.object({
+          copy: z.custom<(src: string, dest: string) => Promise<void>>(
+            (val) => typeof val === "function",
+          ),
+        });
+        const fsExtra = fsExtraSchema.safeParse(
+          await import(/* webpackIgnore: true */ fsExtraPkg),
+        );
+        if (fsExtra.success) {
+          await fsExtra.data.copy(srcPath, destPath);
+        }
       }
 
       filesCopied.push(fileData.output);

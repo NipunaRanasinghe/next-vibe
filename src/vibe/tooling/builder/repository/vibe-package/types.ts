@@ -40,7 +40,7 @@ export interface PackageManifest {
    * - "source" - inherit version from root package.json at build time
    * - Any semver string - pin this package to that version independently
    */
-  version: "source" | string;
+  version: string;
 
   /**
    * Endpoints included in the package's public surface (CLI + MCP).

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import inquirer from "inquirer";
+import { z } from "zod";
 
 import type { CountryLanguage } from "../../../../core/i18n/core/config";
 import { parseError } from "../../../../core/utils/parse-error";
@@ -151,7 +152,7 @@ export class ReleaseExecutor {
 
     // Handle retry logic
     if (failedTargets.length > 0 && options.allowRetry) {
-      const { retryFailed } = (await inquirer.prompt([
+      const { retryFailed } = await inquirer.prompt<{ retryFailed: boolean }>([
         {
           type: "confirm",
           name: "retryFailed",
@@ -160,7 +161,7 @@ export class ReleaseExecutor {
           }),
           default: true,
         },
-      ])) as { retryFailed: boolean };
+      ]);
 
       if (retryFailed) {
         this.stateManager.resetFailedTargets(state, this.logger);
@@ -440,12 +441,13 @@ export class ReleaseExecutor {
 
       try {
         // Get package name
-        const packageJson = JSON.parse(
-          readFileSync(join(packageDir, "package.json"), "utf8"),
-        ) as {
-          name?: string;
-        };
-        const packageName = packageJson.name || "unknown";
+        const parsedPkg = z
+          .object({ name: z.string().optional() })
+          .safeParse(
+            JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")),
+          );
+        const packageName =
+          (parsedPkg.success ? parsedPkg.data.name : undefined) || "unknown";
 
         this.logger.info(
           `🔍 ${t("releaseExecutor.snyk.monitoring", { packageName })}`,

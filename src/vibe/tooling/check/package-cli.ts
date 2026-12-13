@@ -175,7 +175,8 @@ async function main(): Promise<void> {
         : JSON.parse(rawData),
     );
     if (!request.success) {
-      return check.error(request.error.message);
+      check.error(request.error.message);
+      return;
     }
     if (output === "json") {
       enableMcpSilentMode();
@@ -237,7 +238,8 @@ async function main(): Promise<void> {
         rawData === undefined ? flags : JSON.parse(rawData),
       );
       if (!request.success) {
-        return config.error(request.error.message);
+        config.error(request.error.message);
+        return;
       }
       if (output === "json") {
         enableMcpSilentMode();

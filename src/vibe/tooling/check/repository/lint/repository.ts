@@ -6,6 +6,8 @@
 import { promises as fs } from "node:fs";
 import { dirname, relative } from "node:path";
 
+import { z } from "zod";
+
 import { buildPackageRunnerCommand, coreEnv } from "../../../../core/env";
 import type { ResponseType as ApiResponseType } from "../../../../core/route/response.schema";
 import {
@@ -168,8 +170,8 @@ export class LintRepository {
           ? checkConfig.eslint.nonExtensiveIgnorePatterns
           : undefined;
 
-      const enabledConfig = checkConfig as CheckConfig & {
-        eslint: { enabled: true; configPath: string; cachePath: string };
+      const enabledConfig = {
+        eslint: checkConfig.eslint,
       };
 
       const pathDisplay = Array.isArray(effectiveData.path)
@@ -498,23 +500,39 @@ export class LintRepository {
       return { issues, hasFixableIssues };
     }
 
-    type EslintResult = Array<{
-      filePath: string;
-      messages: Array<{
-        line: number;
-        column: number;
-        ruleId: string | null;
-        severity: 1 | 2;
-        message: string;
-        fix?: { range: [number, number]; text: string };
-      }>;
-      output?: string;
-    }>;
+    const eslintResultSchema = z.array(
+      z.object({
+        filePath: z.string(),
+        messages: z.array(
+          z.object({
+            line: z.number(),
+            column: z.number(),
+            ruleId: z.string().nullable(),
+            severity: z.union([z.literal(1), z.literal(2)]),
+            message: z.string(),
+            fix: z
+              .object({
+                range: z.tuple([z.number(), z.number()]),
+                text: z.string(),
+              })
+              .optional(),
+          }),
+        ),
+        output: z.string().optional(),
+      }),
+    );
 
     try {
-      let parsedResults: EslintResult;
+      let parsedResults: z.infer<typeof eslintResultSchema>;
       try {
-        parsedResults = JSON.parse(stdout) as EslintResult;
+        const parsed = eslintResultSchema.safeParse(JSON.parse(stdout));
+        if (!parsed.success) {
+          logger.warn(
+            `[ESLINT] Unexpected JSON output shape: ${parsed.error.message} (preview: ${stdout.slice(0, 100)}...)`,
+          );
+          return { issues, hasFixableIssues };
+        }
+        parsedResults = parsed.data;
       } catch (parseErr) {
         logger.warn(
           `[ESLINT] Failed to parse JSON output: ${parseErr instanceof Error ? parseErr.message : String(parseErr)} (preview: ${stdout.slice(0, 100)}...)`,

@@ -3,7 +3,10 @@
  * Type guards, retry logic, and helper functions
  */
 
+import { z } from "zod";
+
 import type { WidgetData } from "../../../core/utils/json";
+import type { parseError } from "../../../core/utils/parse-error";
 import type { PackageJson, ParsedVersion, ReleaseConfig } from "../definition";
 
 // ============================================================================
@@ -22,18 +25,32 @@ type CatchError =
       message?: string;
     };
 
-/**
- * Exec sync error type with stdout/stderr
- */
-interface ExecSyncError {
-  stdout?: string | Buffer;
-  stderr?: string | Buffer;
-  status?: number;
-}
-
 // ============================================================================
 // Type Guards
 // ============================================================================
+
+const stringRecordSchema = z.record(z.string(), z.string());
+
+const packageJsonSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  scripts: stringRecordSchema.optional(),
+  dependencies: stringRecordSchema.optional(),
+  devDependencies: stringRecordSchema.optional(),
+  peerDependencies: stringRecordSchema.optional(),
+  optionalDependencies: stringRecordSchema.optional(),
+  updateIgnoreDependencies: z.array(z.string()).nullable().optional(),
+});
+
+const widgetDataSchema = z.custom<WidgetData>(() => true);
+const widgetDataRecordSchema = z.record(z.string(), widgetDataSchema);
+
+const execSyncErrorSchema = z.object({
+  stdout: z.union([z.string(), z.instanceof(Buffer)]).optional(),
+  stderr: z.union([z.string(), z.instanceof(Buffer)]).optional(),
+  status: z.number().optional(),
+  message: z.string().optional(),
+});
 
 /**
  * Check if a parsed JSON value is a valid PackageJson
@@ -42,26 +59,8 @@ interface ExecSyncError {
 export function parsePackageJson(
   value: WidgetData | undefined,
 ): PackageJson | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  const obj = value as Record<string, WidgetData>;
-  if (typeof obj.name === "string" && typeof obj.version === "string") {
-    // Build a properly typed PackageJson object
-    return {
-      name: obj.name,
-      version: obj.version,
-      scripts: obj.scripts as PackageJson["scripts"],
-      dependencies: obj.dependencies as PackageJson["dependencies"],
-      devDependencies: obj.devDependencies as PackageJson["devDependencies"],
-      peerDependencies: obj.peerDependencies as PackageJson["peerDependencies"],
-      optionalDependencies:
-        obj.optionalDependencies as PackageJson["optionalDependencies"],
-      updateIgnoreDependencies:
-        obj.updateIgnoreDependencies as PackageJson["updateIgnoreDependencies"],
-    };
-  }
-  return undefined;
+  const parsed = packageJsonSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
@@ -69,7 +68,22 @@ export function parsePackageJson(
  */
 export function safeJsonParse(text: string): WidgetData | undefined {
   try {
-    return JSON.parse(text) as WidgetData;
+    const parsed = widgetDataSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Safe JSON parse that returns a plain record (guaranteed not array or primitive)
+ */
+export function safeJsonParseObject(
+  text: string,
+): Record<string, WidgetData> | undefined {
+  try {
+    const parsed = widgetDataRecordSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
   }
@@ -79,7 +93,7 @@ export function safeJsonParse(text: string): WidgetData | undefined {
  * Type guard for ReleaseConfig modules
  */
 export function isReleaseConfigModule(
-  module: { default?: ReleaseConfig } | null | undefined,
+  module: Parameters<typeof parseError>[0],
 ): module is { default: ReleaseConfig } {
   if (typeof module !== "object" || module === null) {
     return false;
@@ -102,16 +116,27 @@ export function isReleaseConfigModule(
  * Accepts any value from catch block and converts to CatchError
  */
 export function toCatchError(
-  err: Error | ExecSyncError | string | null | undefined,
+  err: Parameters<typeof parseError>[0],
 ): CatchError {
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    ("stdout" in err || "stderr" in err || "status" in err)
+  ) {
+    const parsed = execSyncErrorSchema.safeParse(err);
+    if (parsed.success) {
+      return parsed.data;
+    }
+  }
   if (err instanceof Error) {
     return err;
   }
   if (typeof err === "string") {
     return new Error(err);
   }
-  if (typeof err === "object" && err !== null) {
-    return err as CatchError;
+  const parsed = execSyncErrorSchema.safeParse(err);
+  if (parsed.success) {
+    return parsed.data;
   }
   return new Error(String(err));
 }
@@ -316,8 +341,8 @@ export function unique<T>(array: T[]): T[] {
 export function pick<T extends Record<string, WidgetData>, K extends keyof T>(
   obj: T,
   keys: K[],
-): Pick<T, K> {
-  const result = {} as Pick<T, K>;
+): Partial<Pick<T, K>> {
+  const result: Partial<Pick<T, K>> = {};
   for (const key of keys) {
     if (key in obj) {
       result[key] = obj[key];
@@ -337,7 +362,7 @@ export function omit<T extends Record<string, WidgetData>, K extends keyof T>(
   for (const key of keys) {
     delete result[key];
   }
-  return result as Omit<T, K>;
+  return result;
 }
 
 // ============================================================================

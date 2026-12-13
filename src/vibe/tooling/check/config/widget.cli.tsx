@@ -33,8 +33,10 @@ interface CliWidgetProps {
   fieldName: string;
 }
 
+type WizardStepKey = keyof typeof STEP_LABELS;
+
 interface WizardStep {
-  key: keyof typeof STEP_LABELS;
+  key: WizardStepKey;
   label: string;
   defaultValue: boolean;
 }
@@ -136,13 +138,15 @@ function renderResult(
 // ── Interactive wizard ─────────────────────────────────────────────────────
 
 interface WizardProps {
-  onSubmit: (answers: Record<string, boolean>) => void;
+  onSubmit: (answers: Partial<Record<WizardStepKey, boolean>>) => void;
 }
 
 function ConfigCreateWizard({ onSubmit }: WizardProps): JSX.Element {
   const { isRawModeSupported } = useStdin();
   const [stepIdx, setStepIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const [answers, setAnswers] = useState<
+    Partial<Record<WizardStepKey, boolean>>
+  >({});
 
   const step = WIZARD_STEPS[stepIdx];
   const isLast = stepIdx === WIZARD_STEPS.length - 1;
@@ -241,7 +245,7 @@ export function ConfigCreateCliWidget({ field }: CliWidgetProps): JSX.Element {
   const ctx = useWidgetContext();
 
   const value = field.value;
-  const interactive = (form?.getValues("interactive") ?? true) !== false;
+  const interactive = form?.getValues("interactive") ?? true;
 
   // Once a result comes back, show it
   if (value) {
@@ -265,10 +269,11 @@ export function ConfigCreateCliWidget({ field }: CliWidgetProps): JSX.Element {
         if (!form) {
           return;
         }
-        for (const [key, val] of Object.entries(answers) as Array<
-          [Parameters<typeof form.setValue>[0], boolean]
-        >) {
-          form.setValue(key, val);
+        for (const step of WIZARD_STEPS) {
+          const val = answers[step.key];
+          if (val !== undefined) {
+            form.setValue(step.key, val);
+          }
         }
         // Mark as non-interactive so repository skips any prompt logic
         form.setValue("interactive", false);

@@ -16,6 +16,15 @@ import type { EndpointLogger } from "../../../logger/types";
 import type { GitInfo, GitOpsConfig, RepoInfo } from "../definition";
 import { scopedTranslation } from "../i18n";
 import { MESSAGES } from "./constants";
+import { hasStderr, toCatchError } from "./utils";
+
+function formatGitStderr(err: Parameters<typeof toCatchError>[0]): string {
+  const error = toCatchError(err);
+  if (hasStderr(error)) {
+    return error.stderr.toString();
+  }
+  return error.message || String(err);
+}
 
 class GitService {
   getInfo(cwd: string, logger: EndpointLogger): GitInfo {
@@ -220,10 +229,7 @@ class GitService {
         logger.debug("git add successful", { cwd });
       } catch (err) {
         // Nothing to stage (e.g. package lives in a gitignored dir) - continue
-        const error = err as { stderr?: Buffer | string; message?: string };
-        const stderr = error.stderr
-          ? error.stderr.toString()
-          : error.message || String(err);
+        const stderr = formatGitStderr(err);
         logger.debug("git add had nothing to stage (continuing)", {
           stderr,
           cwd,
@@ -255,10 +261,7 @@ class GitService {
         logger.debug("git commit successful", { message: finalMessage });
       } catch (err) {
         // May fail if nothing to commit - that's OK
-        const error = err as { stderr?: Buffer | string; message?: string };
-        const stderr = error.stderr
-          ? error.stderr.toString()
-          : error.message || String(err);
+        const stderr = formatGitStderr(err);
         logger.debug("git commit had no changes or failed (continuing)", {
           stderr,
         });
@@ -278,10 +281,7 @@ class GitService {
           });
           logger.info(MESSAGES.GIT_TAG_CREATED, { tag });
         } catch (err) {
-          const error = err as { stderr?: Buffer | string; message?: string };
-          const stderr = error.stderr
-            ? error.stderr.toString()
-            : error.message || String(err);
+          const stderr = formatGitStderr(err);
           logger.error("git tag failed", { stderr, tag, cwd });
           const { t } = scopedTranslation.scopedT(locale);
           return fail({
@@ -304,10 +304,7 @@ class GitService {
           execSync(`git push ${remote}`, { cwd, encoding: "utf8" });
           logger.debug("git push successful", { remote });
         } catch (err) {
-          const error = err as { stderr?: Buffer | string; message?: string };
-          const stderr = error.stderr
-            ? error.stderr.toString()
-            : error.message || String(err);
+          const stderr = formatGitStderr(err);
           logger.error("git push failed", { stderr, remote, cwd });
           const { t: tGit } = scopedTranslation.scopedT(locale);
           return fail({
@@ -322,13 +319,7 @@ class GitService {
             execSync(`git push ${remote} ${tag}`, { cwd, encoding: "utf8" });
             logger.debug("git push tag successful", { remote, tag });
           } catch (err) {
-            const error = err as {
-              stderr?: Buffer | string;
-              message?: string;
-            };
-            const stderr = error.stderr
-              ? error.stderr.toString()
-              : error.message || String(err);
+            const stderr = formatGitStderr(err);
             logger.error("git push tag failed", { stderr, remote, tag, cwd });
             const { t: tPushTag } = scopedTranslation.scopedT(locale);
             return fail({

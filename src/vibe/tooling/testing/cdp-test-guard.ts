@@ -61,22 +61,31 @@ export function protectTestCdpPage(url: string): Promise<WebSocket> {
 
     function receive(event: MessageEvent): void {
       try {
-        const message = JSON.parse(String(event.data));
-        const paused = pausedRequest.safeParse(message);
-        if (paused.success) {
+        const frameSchema = z.union([
+          pausedRequest.transform((data) => ({
+            kind: "paused" as const,
+            data,
+          })),
+          acknowledgement.transform((data) => ({ kind: "ack" as const, data })),
+        ]);
+        const parsed = frameSchema.safeParse(JSON.parse(String(event.data)));
+        if (!parsed.success) {
+          return;
+        }
+        if (parsed.data.kind === "paused") {
           socket.send(
             JSON.stringify({
               id: nextRequestId++,
               method: "Fetch.failRequest",
               params: {
-                requestId: paused.data.params.requestId,
+                requestId: parsed.data.data.params.requestId,
                 errorReason: "BlockedByClient",
               },
             }),
           );
           return;
         }
-        const reply = acknowledgement.parse(message);
+        const reply = parsed.data.data;
         if (reply.id === undefined || reply.id !== commands[commandIndex]?.id) {
           return;
         }

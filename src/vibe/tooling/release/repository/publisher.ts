@@ -7,6 +7,8 @@ import { execSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
@@ -46,13 +48,18 @@ class Publisher {
       command: commandStr,
     });
 
-    const ciEnv: Record<string, string> = {};
+    const ciEnvEntries: Record<string, string | undefined> = {};
     for (const key in process.env) {
       const value = process.env[key];
       if (value !== undefined) {
-        ciEnv[key] = value;
+        ciEnvEntries[key] = value;
       }
     }
+    const ciEnv: NodeJS.ProcessEnv = z
+      .custom<NodeJS.ProcessEnv>(
+        (val) => typeof val === "object" && val !== null,
+      )
+      .parse(ciEnvEntries);
 
     if (envMapping) {
       for (const [key, value] of Object.entries(envMapping)) {
@@ -88,7 +95,7 @@ class Publisher {
       execSync(commandStr, {
         stdio: "inherit",
         cwd,
-        env: ciEnv as NodeJS.ProcessEnv,
+        env: ciEnv,
       });
       logger.info(MESSAGES.CI_COMMAND_SUCCESS, { package: packageName });
       return success();
@@ -121,7 +128,7 @@ class Publisher {
     }
 
     const npmConfig = releaseConfig.npm;
-    if (npmConfig && npmConfig.enabled === false) {
+    if (npmConfig && !npmConfig.enabled) {
       return success();
     }
 
@@ -198,7 +205,7 @@ class Publisher {
     locale: CountryLanguage,
   ): ResponseType<void> {
     const jsrConfig = releaseConfig.jsr;
-    if (!jsrConfig || jsrConfig.enabled === false) {
+    if (!jsrConfig || !jsrConfig.enabled) {
       return success();
     }
 

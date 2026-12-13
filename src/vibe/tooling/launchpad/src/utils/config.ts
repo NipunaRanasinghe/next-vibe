@@ -3,6 +3,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join, parse, resolve } from "node:path";
 
+import { z } from "zod";
+
 import type { LaunchpadT } from "../../i18n";
 import type { LaunchpadConfig } from "../types/types";
 
@@ -57,32 +59,23 @@ function findConfigUp(configFileName: string): string | null {
  * Loads and returns the configuration.
  * @param explicitConfigPath Optional path to the config file
  */
-/**
- * Type guard to validate that an imported module has the expected LaunchpadConfig structure
- */
-function isLaunchpadConfigModule(
-  // eslint-disable-next-line restricted/no-unknown -- Build Infrastructure: Type guard requires 'unknown' for runtime module validation
-  module: unknown,
-): module is { default: LaunchpadConfig } {
-  if (typeof module !== "object" || module === null) {
-    return false;
-  }
-  if (!("default" in module)) {
-    return false;
-  }
-  const defaultExport = module.default as Record<
-    string,
-    Record<string, string>
-  > | null;
-  if (typeof defaultExport !== "object" || defaultExport === null) {
-    return false;
-  }
-  if (!("packages" in defaultExport)) {
-    return false;
-  }
-  const packages = defaultExport.packages as Record<string, string> | null;
-  return typeof packages === "object" && packages !== null;
-}
+const launchpadConfigModuleSchema = z.custom<{ default: LaunchpadConfig }>(
+  (mod) => {
+    if (typeof mod !== "object" || mod === null || !("default" in mod)) {
+      return false;
+    }
+    const defaultExport = mod.default;
+    if (
+      typeof defaultExport !== "object" ||
+      defaultExport === null ||
+      !("packages" in defaultExport)
+    ) {
+      return false;
+    }
+    const packages = defaultExport.packages;
+    return typeof packages === "object" && packages !== null;
+  },
+);
 
 export async function loadConfig(
   t: LaunchpadT,
@@ -121,17 +114,16 @@ export async function loadConfig(
 
   try {
     // const compiledConfigPath = await getCompiledConfigPath(resolvedConfigPath);
-    // eslint-disable-next-line restricted/no-unknown -- Build Infrastructure: Dynamic config import requires 'unknown' for runtime type validation
-    const importedModule: unknown = await import(
-      `file://${resolvedConfigPath}`
+    const parsedModule = launchpadConfigModuleSchema.safeParse(
+      await import(`file://${resolvedConfigPath}`),
     );
 
-    if (!isLaunchpadConfigModule(importedModule)) {
+    if (!parsedModule.success) {
       // eslint-disable-next-line restricted/restricted-syntax -- Build/CLI tool error handling requires throwing to exit with error status
       throw new Error(t("errors.invalidConfigFormat" as const));
     }
 
-    const config = importedModule.default;
+    const config = parsedModule.data.default;
     // cleanCompiledConfig(compiledConfigPath);
 
     return config;

@@ -30,7 +30,12 @@ export default async function setup(
   } catch (error) {
     logger.error("Error during test setup:", parseError(error));
     // Make sure to disconnect Prisma on error
-    await closeDatabase(logger).catch(void logger.error);
+    await closeDatabase(logger).catch((closeErr) => {
+      logger.error(
+        "Error closing database during setup:",
+        parseError(closeErr),
+      );
+    });
     // eslint-disable-next-line restricted/restricted-syntax -- Test infrastructure can throw errors
     throw error;
   }

@@ -10,6 +10,8 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { z } from "zod";
+
 import { getSrcDir, VIBE_IMPORT_ALIAS } from "@/env/paths";
 
 import { toImportUrl, toPosixPath } from "../../core/generators/shared/utils";
@@ -316,7 +318,7 @@ function collectBuildInputs(sources: ReadonlyMap<string, string>): Set<string> {
     let m: RegExpExecArray | null;
     SRC_PATH_LITERAL_RE.lastIndex = 0;
     while ((m = SRC_PATH_LITERAL_RE.exec(src)) !== null) {
-      inputs.add(toPosixPath(m[1]!));
+      inputs.add(toPosixPath(m[1]));
     }
   };
   for (const [key, src] of sources) {
@@ -375,7 +377,7 @@ function collectNamespaceImported(
     let m: RegExpExecArray | null;
     NAMESPACE_IMPORT_RE.lastIndex = 0;
     while ((m = NAMESPACE_IMPORT_RE.exec(src)) !== null) {
-      const key = resolveToKey(m[1]!, importerKey);
+      const key = resolveToKey(m[1], importerKey);
       if (key) {
         result.add(key);
       }
@@ -867,12 +869,20 @@ async function loadConfig(logger: EndpointLogger): Promise<VibeDepsConfig> {
   }
   try {
     // Bun imports the TS config directly; bundlers must leave it to runtime.
-    const required: { default?: VibeDepsConfig } = await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-        configPath,
+    const parsedModule = z
+      .custom<{ default?: VibeDepsConfig }>(
+        (val) => typeof val === "object" && val !== null,
       )
-    );
-    const exported = required.default ?? DEFAULT_CONFIG;
+      .safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            configPath,
+          )
+        ),
+      );
+    const exported =
+      (parsedModule.success ? parsedModule.data.default : undefined) ??
+      DEFAULT_CONFIG;
     if (!Array.isArray(exported.packages)) {
       logger.error("vibe-deps: vibe-deps.config.ts malformed, using default");
       return DEFAULT_CONFIG;
@@ -2119,7 +2129,7 @@ function writeBoundariesJson(
 // Unused i18n keys
 // ============================================================
 
-const EN_TRANSLATIONS_FILE = /\/i18n\/en\/index\.ts$/;
+const EN_TRANSLATIONS_SUFFIX = "/i18n/en/index.ts";
 
 /**
  * Keys of every scoped `i18n/en/index.ts` under `scope` that no non-i18n
@@ -2132,7 +2142,7 @@ function buildUnusedI18n(
   const referenceSources: string[] = [];
   const enFiles: string[] = [];
   for (const file of allFiles) {
-    if (EN_TRANSLATIONS_FILE.test(file)) {
+    if (file.endsWith(EN_TRANSLATIONS_SUFFIX)) {
       if (!isGenerated(file) && (!scope || file.includes(scope))) {
         enFiles.push(file);
       }

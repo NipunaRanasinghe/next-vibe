@@ -191,26 +191,28 @@ export async function forceReleaseCommand(
       { name: "Initialize (-> 1.0.0)", value: "init" },
     ];
 
-    const result = (await inquirer.prompt([
+    const result = await inquirer.prompt<{
+      versionBumpChoice: VersionBumpType;
+    }>([
       {
         type: "list",
         name: "versionBumpChoice",
         message: "Select version bump type:",
         choices: versionBumpChoices,
       },
-    ])) as { versionBumpChoice: VersionBumpType };
+    ]);
     selectedVersionBump = result.versionBumpChoice;
   }
 
   // Confirm the action
-  const confirmResult = (await inquirer.prompt([
+  const confirmResult = await inquirer.prompt<{ confirm: boolean }>([
     {
       type: "confirm",
       name: "confirm",
       message: `Are you sure you want to force release ${validTargets.length} packages with ${selectedVersionBump} version bump?`,
       default: false,
     },
-  ])) as { confirm: boolean };
+  ]);
 
   if (!confirmResult.confirm) {
     logger.info("Operation cancelled");
@@ -243,7 +245,7 @@ export async function continueReleaseCommand(
   logger.info("Previous state found:");
   logger.info(stateManager.getStateSummary(existingState));
 
-  const actionResult = (await inquirer.prompt([
+  const actionResult = await inquirer.prompt<{ action: string }>([
     {
       type: "list",
       name: "action",
@@ -255,7 +257,7 @@ export async function continueReleaseCommand(
         { name: "Cancel", value: "cancel" },
       ],
     },
-  ])) as { action: string };
+  ]);
 
   if (actionResult.action === "cancel") {
     logger.info("Operation cancelled");

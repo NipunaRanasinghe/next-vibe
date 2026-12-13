@@ -12,6 +12,7 @@ import type { Severity } from "../../config/types";
 // Base AST Node interface
 export interface OxlintASTNode {
   type: string;
+  parent?: OxlintASTNode;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
@@ -91,9 +92,7 @@ export interface OxlintRuleContext {
 
 // Type guard helpers for AST nodes
 export function isProperty(node: OxlintASTNode): node is Property {
-  return (
-    node.type === "Property" && typeof (node as Property).method === "boolean"
-  );
+  return node.type === "Property" && typeof node.method === "boolean";
 }
 
 export interface OxlintLabel {

@@ -5,6 +5,8 @@
 
 import { existsSync } from "node:fs";
 
+import { z } from "zod";
+
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
@@ -43,9 +45,11 @@ export class ConfigLoader {
     try {
       // Use dynamic path to avoid static analysis - this is intentionally a runtime config load
       const configUrl = `file://${resolvedConfigPath}`;
-      const importedModule = await import(/* webpackIgnore: true */ configUrl);
+      const parsedModule = z
+        .custom<{ default: ReleaseConfig }>((val) => isReleaseConfigModule(val))
+        .safeParse(await import(/* webpackIgnore: true */ configUrl));
 
-      if (!isReleaseConfigModule(importedModule)) {
+      if (!parsedModule.success) {
         logger.error(MESSAGES.CONFIG_INVALID, { path: resolvedConfigPath });
         return fail({
           message: t("config.invalidFormat"),
@@ -54,10 +58,10 @@ export class ConfigLoader {
       }
 
       logger.debug(MESSAGES.CONFIG_LOADED, { path: resolvedConfigPath });
-      return success(importedModule.default);
+      return success(parsedModule.data.default);
     } catch (error) {
       logger.error(MESSAGES.CONFIG_INVALID, {
-        ...parseError(error),
+        error: parseError(error).message,
         path: resolvedConfigPath,
       });
       return fail({

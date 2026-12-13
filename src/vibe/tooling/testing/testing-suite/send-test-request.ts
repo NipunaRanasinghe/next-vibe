@@ -4,6 +4,7 @@ import {
   makeHeadlessContext,
   type ToolExecutionContext,
 } from "next-vibe/core/execution-context";
+import { z } from "zod";
 
 import {
   isEmptySchema,
@@ -24,6 +25,132 @@ import { UserPermissionRole } from "../../../identity/roles/enum";
 import { createEndpointLogger } from "../../../logger/server";
 import { Platform } from "../../../platforms/platforms";
 import { scopedTranslation } from "../test/i18n";
+
+const widgetRecordSchema = z.record(
+  z.string(),
+  z.custom<WidgetData>(() => true),
+);
+
+/**
+ * Untyped core runner shared by `sendTestRequest` and generic test harnesses
+ * (such as `testEndpoint`) where request/param types are uninstantiated generics.
+ */
+export async function executeTestRequest({
+  endpoint,
+  data,
+  urlPathParams,
+  user,
+  instanceId,
+  toolExecutionContext,
+}: {
+  endpoint: CreateApiEndpointAny;
+  data?: WidgetData;
+  urlPathParams?: WidgetData;
+  user?: JwtPayloadType;
+  instanceId?: string;
+  toolExecutionContext: ToolExecutionContext | undefined;
+}): Promise<ResponseType<WidgetData>> {
+  // Use provided user or resolve the real admin user from DB
+  let testUser: JwtPayloadType;
+  if (user) {
+    testUser = user;
+  } else if (endpoint.requiresAuthentication()) {
+    const { resolveTestAdminUser } = await import("./resolve-test-user");
+    testUser = await resolveTestAdminUser();
+  } else {
+    // Resolve the admin user to get a valid leadId, then create a public variant
+    const { resolveTestAdminUser } = await import("./resolve-test-user");
+    const admin = await resolveTestAdminUser();
+    testUser = {
+      isPublic: true,
+      leadId: admin.leadId,
+      roles: [UserPermissionRole.PUBLIC],
+    };
+  }
+
+  try {
+    // Create a test logger
+    const logger = createEndpointLogger(false, defaultLocale);
+
+    const { runEndpointByName } =
+      await import("../../../execute-tool/repository/run-endpoint-by-name");
+    const rawToolName =
+      endpoint.aliases?.[0] ?? `${endpoint.path.join("_")}_${endpoint.method}`;
+    const toolName = rawToolName.replaceAll(/\[([^\]]+)\]/g, "$1");
+
+    const parsedData = widgetRecordSchema.safeParse(data);
+    const parsedUrlParams = widgetRecordSchema.safeParse(urlPathParams);
+
+    // Execute using the shared route execution infrastructure. The caller's
+    // toolExecutionContext (fixture chain, threadId) rides straight through — the
+    // whole AI/media/remote chain records and replays under it. Non-AI setup
+    // callers pass an explicit thread-less root (makeHeadlessContext(u,u)),
+    // which routes any incidental external call live.
+    const result = await runEndpointByName({
+      toolName,
+      instanceId,
+      input: {
+        ...(parsedData.success ? parsedData.data : {}),
+        ...(parsedUrlParams.success ? parsedUrlParams.data : {}),
+      },
+      user: testUser,
+      locale: defaultLocale,
+      logger,
+      platform: Platform.NEXT_API,
+      toolExecutionContext:
+        toolExecutionContext ??
+        makeHeadlessContext(undefined, undefined, "UTC"),
+    });
+
+    const { t } = scopedTranslation.scopedT(defaultLocale);
+    // Handle streaming responses (convert to error for tests)
+    if (isStreamingResponse(result)) {
+      return fail({
+        message: t("errors.streamingUnsupported"),
+        errorType: ErrorResponseTypes.INTERNAL_ERROR,
+      });
+    }
+
+    // Validate response against endpoint schema if available.
+    // Skip for ContentResponse (mixed content blocks) — it bypasses the typed schema.
+    const isContentData =
+      result.success &&
+      typeof result.data === "object" &&
+      result.data !== null &&
+      "isContentResponse" in result.data &&
+      Boolean(result.data.isContentResponse);
+    // Void endpoints (never/empty response schema) skip validation, exactly
+    // like the route handler's validateData does.
+    if (
+      endpoint.responseSchema &&
+      result.success &&
+      !isContentData &&
+      !isNeverSchema(endpoint.responseSchema) &&
+      !isEmptySchema(endpoint.responseSchema)
+    ) {
+      const parseResult = endpoint.responseSchema.safeParse(result.data);
+      if (!parseResult.success) {
+        return fail({
+          message: t("errors.responseSchemaFailed", {
+            path: endpoint.path.join("/"),
+            issues: parseResult.error.issues
+              .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+              .join(", "),
+          }),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        });
+      }
+    }
+
+    return result;
+  } catch (error) {
+    const { t } = scopedTranslation.scopedT(defaultLocale);
+    return fail({
+      message: t("errors.requestFailed", { detail: parseError(error).message }),
+      errorType: ErrorResponseTypes.INTERNAL_ERROR,
+    });
+  }
+}
 
 /**
  * Call the API handler directly via the vibe runtime executor
@@ -56,100 +183,12 @@ export async function sendTestRequest<TEndpoint extends CreateApiEndpointAny>({
     : { urlPathParams: TEndpoint["types"]["UrlVariablesOutput"] })): Promise<
   ResponseType<TEndpoint["types"]["ResponseOutput"]>
 > {
-  // Use provided user or resolve the real admin user from DB
-  let testUser: JwtPayloadType;
-  if (user) {
-    testUser = user;
-  } else if (endpoint.requiresAuthentication()) {
-    const { resolveTestAdminUser } = await import("./resolve-test-user");
-    testUser = await resolveTestAdminUser();
-  } else {
-    // Resolve the admin user to get a valid leadId, then create a public variant
-    const { resolveTestAdminUser } = await import("./resolve-test-user");
-    const admin = await resolveTestAdminUser();
-    testUser = {
-      isPublic: true,
-      leadId: admin.leadId,
-      roles: [UserPermissionRole.PUBLIC],
-    };
-  }
-
-  try {
-    // Create a test logger
-    const logger = createEndpointLogger(false, defaultLocale);
-
-    const { runEndpointByName } =
-      await import("../../../execute-tool/repository/run-endpoint-by-name");
-    const rawToolName =
-      endpoint.aliases?.[0] ?? `${endpoint.path.join("_")}_${endpoint.method}`;
-    const toolName = rawToolName.replaceAll(/\[([^\]]+)\]/g, "$1");
-
-    // Execute using the shared route execution infrastructure. The caller's
-    // toolExecutionContext (fixture chain, threadId) rides straight through — the
-    // whole AI/media/remote chain records and replays under it. Non-AI setup
-    // callers pass an explicit thread-less root (makeHeadlessContext(u,u)),
-    // which routes any incidental external call live.
-    const result = await runEndpointByName({
-      toolName,
-      instanceId,
-      input: {
-        ...(data as Record<string, WidgetData>),
-        ...(urlPathParams as Record<string, WidgetData>),
-      },
-      user: testUser,
-      locale: defaultLocale,
-      logger,
-      platform: Platform.NEXT_API,
-      toolExecutionContext:
-        toolExecutionContext ??
-        makeHeadlessContext(undefined, undefined, "UTC"),
-    });
-
-    const { t } = scopedTranslation.scopedT(defaultLocale);
-    // Handle streaming responses (convert to error for tests)
-    if (isStreamingResponse(result)) {
-      return fail({
-        message: t("errors.streamingUnsupported"),
-        errorType: ErrorResponseTypes.INTERNAL_ERROR,
-      });
-    }
-
-    // Validate response against endpoint schema if available.
-    // Skip for ContentResponse (mixed content blocks) — it bypasses the typed schema.
-    const { isContentResponse } =
-      await import("../../../core/route/response.schema");
-    const isContentData =
-      result.success &&
-      isContentResponse(result.data as Parameters<typeof isContentResponse>[0]);
-    // Void endpoints (never/empty response schema) skip validation, exactly
-    // like the route handler's validateData does.
-    if (
-      endpoint.responseSchema &&
-      result.success &&
-      !isContentData &&
-      !isNeverSchema(endpoint.responseSchema) &&
-      !isEmptySchema(endpoint.responseSchema)
-    ) {
-      const parseResult = endpoint.responseSchema.safeParse(result.data);
-      if (!parseResult.success) {
-        return fail({
-          message: t("errors.responseSchemaFailed", {
-            path: endpoint.path.join("/"),
-            issues: parseResult.error.issues
-              .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-              .join(", "),
-          }),
-          errorType: ErrorResponseTypes.VALIDATION_ERROR,
-        });
-      }
-    }
-
-    return result;
-  } catch (error) {
-    const { t } = scopedTranslation.scopedT(defaultLocale);
-    return fail({
-      message: t("errors.requestFailed", { detail: parseError(error).message }),
-      errorType: ErrorResponseTypes.INTERNAL_ERROR,
-    });
-  }
+  return executeTestRequest({
+    endpoint,
+    data,
+    urlPathParams,
+    user,
+    instanceId,
+    toolExecutionContext,
+  });
 }

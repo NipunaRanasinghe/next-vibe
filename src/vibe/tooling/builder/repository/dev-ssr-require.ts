@@ -281,12 +281,14 @@ export function createDevSsrRequire(fromFile: string): NodeJS.Require {
       const graphPaths = projectSource
         ? evictChangedDependencyGraph(nativeRequire.cache, resolved)
         : [];
-      const loaded = nativeRequire(specifier);
-      if (projectSource) {
-        recordDependencySignatures(nativeRequire.cache, graphPaths);
-      }
-      fresh.add(specifier);
-      return loaded;
+      const afterLoad = <T>(loaded: T): T => {
+        if (projectSource) {
+          recordDependencySignatures(nativeRequire.cache, graphPaths);
+        }
+        fresh.add(specifier);
+        return loaded;
+      };
+      return afterLoad(nativeRequire(specifier));
     }
     return nativeRequire(specifier);
   };

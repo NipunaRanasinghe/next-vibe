@@ -18,7 +18,7 @@ import type { EndpointLogger } from "../../../logger/types";
 import type { PackageJson, ReleasePackage } from "../definition";
 import { scopedTranslation } from "../i18n";
 import { MESSAGES } from "./constants";
-import { parsePackageJson, safeJsonParse } from "./utils";
+import { parsePackageJson, safeJsonParse, safeJsonParseObject } from "./utils";
 
 class PackageService {
   getPackageJson(
@@ -79,13 +79,9 @@ class PackageService {
     try {
       // Read the raw JSON and preserve all fields, only updating version
       const rawContent = readFileSync(packageJsonPath, "utf8");
-      const rawParsed = safeJsonParse(rawContent);
+      const rawParsed = safeJsonParseObject(rawContent);
 
-      if (
-        typeof rawParsed !== "object" ||
-        rawParsed === null ||
-        Array.isArray(rawParsed)
-      ) {
+      if (!rawParsed) {
         logger.error(MESSAGES.PACKAGE_JSON_INVALID, { path: packageJsonPath });
         return fail({
           message: t("packageJson.invalidFormat", { path: packageJsonPath }),

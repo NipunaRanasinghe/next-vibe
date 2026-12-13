@@ -333,7 +333,7 @@ function CodeQualityIssueList({
     return (
       <Span className="text-success">
         <CheckCircle className={ICON_SIZE} />
-        {` ${"No issues found"}`}
+        {" No issues found"}
       </Span>
     );
   }
@@ -497,14 +497,14 @@ function CodeQualitySummary({
         {/* oxlint-disable-next-line i18n/no-literal-string -- Separator */}
         <Span>──────────────────────────────────────────────────</Span>
         <Div>
-          <Span>{`${"Files"}: ${filesDisplay}`}</Span>
+          <Span>{`Files: ${filesDisplay}`}</Span>
         </Div>
         <Div>
-          <Span>{`${"Issues"}: ${issuesDisplay}`}</Span>
+          <Span>{`Issues: ${issuesDisplay}`}</Span>
         </Div>
         {totalErrors !== undefined && totalErrors > 0 && (
           <Div>
-            <Span>{`${"Errors"}: ${totalErrors}`}</Span>
+            <Span>{`Errors: ${totalErrors}`}</Span>
           </Div>
         )}
       </Div>
@@ -517,22 +517,22 @@ function CodeQualitySummary({
           heading would break the row onto two lines on CLI. */}
       <Div className="flex">
         <BarChart3 className={ICON_SIZE} />
-        <Span className="font-bold">{` ${"Summary"}`}</Span>
+        <Span className="font-bold">{" Summary"}</Span>
       </Div>
       {/* oxlint-disable-next-line i18n/no-literal-string -- Separator */}
       <Span>──────────────────────────────────────────────────</Span>
       <Div className="flex">
         <Folder className={ICON_SIZE} />
-        <Span>{` ${"Files"}: ${filesDisplay}`}</Span>
+        <Span>{` Files: ${filesDisplay}`}</Span>
       </Div>
       <Div className="flex">
         <AlertTriangle className={ICON_SIZE} />
-        <Span>{`  ${"Issues"}: ${issuesDisplay}`}</Span>
+        <Span>{`  Issues: ${issuesDisplay}`}</Span>
       </Div>
       {totalErrors !== undefined && totalErrors > 0 && (
         <Span className="text-destructive">
           <XCircle className={ICON_SIZE} />
-          {` ${"Errors"}: ${totalErrors}`}
+          {` Errors: ${totalErrors}`}
         </Span>
       )}
     </Div>

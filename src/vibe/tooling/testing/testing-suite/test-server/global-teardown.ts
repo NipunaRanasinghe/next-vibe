@@ -17,7 +17,12 @@ export default async function teardown(logger: EndpointLogger): Promise<void> {
   } catch (error) {
     logger.error("Error during test teardown:", parseError(error));
     // Attempt to force disconnect even if there's an error
-    await closeDatabase(logger).catch(void logger.error);
+    await closeDatabase(logger).catch((closeErr) => {
+      logger.error(
+        "Error closing database during teardown:",
+        parseError(closeErr),
+      );
+    });
     process.exit(1);
   }
 }

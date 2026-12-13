@@ -109,11 +109,6 @@ interface ArrowFunctionExpression extends OxlintASTNode {
   params: OxlintASTNode[];
 }
 
-/** AST node for ExpressionStatement */
-interface ExpressionStatement extends OxlintASTNode {
-  type: "ExpressionStatement";
-}
-
 /** Default error messages */
 interface BoilerplateMessages {
   // route-pattern
@@ -208,13 +203,53 @@ let configLoader: {
 let cachedConfig: BoilerplatePluginConfig | null = null;
 let cachedMessages: BoilerplateMessages | null = null;
 
+interface FallbackCheckConfig {
+  oxlint?: {
+    rules?: Record<string, string | [string, BoilerplatePluginConfig]>;
+  };
+}
+
+interface FallbackConfigModule {
+  default?: FallbackCheckConfig | (() => FallbackCheckConfig);
+  oxlint?: FallbackCheckConfig["oxlint"];
+}
+
+function validateConfigLoader(mod: typeof configLoader): typeof configLoader {
+  if (
+    mod &&
+    typeof mod === "object" &&
+    typeof mod.loadPluginConfig === "function" &&
+    typeof mod.createPluginMessages === "function"
+  ) {
+    return mod;
+  }
+  return null;
+}
+
+function extractFallbackConfig(
+  mod: FallbackConfigModule | (() => FallbackCheckConfig) | null | undefined,
+): BoilerplatePluginConfig | null {
+  if (!mod) {
+    return null;
+  }
+  const checkConfig = typeof mod === "function" ? mod : (mod.default ?? mod);
+  const exported =
+    typeof checkConfig === "function" ? checkConfig() : checkConfig;
+  const ruleConfig =
+    exported?.oxlint?.rules?.["oxlint-plugin-boilerplate/route-pattern"];
+  if (Array.isArray(ruleConfig) && ruleConfig[1]) {
+    return ruleConfig[1];
+  }
+  return null;
+}
+
 function getConfigLoader(): typeof configLoader {
   if (configLoader) {
     return configLoader;
   }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin context requires sync loading
-    configLoader = require("../../shared/config-loader") as typeof configLoader;
+    configLoader = validateConfigLoader(require("../../shared/config-loader"));
     return configLoader;
   } catch {
     return null;
@@ -240,15 +275,12 @@ function loadBoilerplateConfig(): BoilerplatePluginConfig {
 
 function loadConfigFallback(): BoilerplatePluginConfig {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment -- Plugin fallback requires dynamic loading
-    const config = require(`${process.cwd()}/check.config.ts`);
-    const checkConfig = config.default ?? config;
-    const exported =
-      typeof checkConfig === "function" ? checkConfig() : checkConfig;
-    const ruleConfig =
-      exported?.oxlint?.rules?.["oxlint-plugin-boilerplate/route-pattern"];
-    if (Array.isArray(ruleConfig) && ruleConfig[1]) {
-      return ruleConfig[1] as BoilerplatePluginConfig;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin fallback requires dynamic loading
+    const extracted = extractFallbackConfig(
+      require(`${process.cwd()}/check.config.ts`),
+    );
+    if (extracted) {
+      return extracted;
     }
   } catch {
     // Config not available
@@ -363,16 +395,46 @@ function isAllowedRouteImport(source: string): boolean {
   return false;
 }
 
-function isEndpointsHandlerCall(node: OxlintASTNode): boolean {
-  if (node.type !== "CallExpression") {
+function isCallExpression(node: OxlintASTNode): node is CallExpression {
+  return node.type === "CallExpression";
+}
+
+function isImportDeclaration(node: OxlintASTNode): node is ImportDeclaration {
+  return node.type === "ImportDeclaration";
+}
+
+function isExportNamedDeclaration(
+  node: OxlintASTNode,
+): node is ExportNamedDeclaration {
+  return node.type === "ExportNamedDeclaration";
+}
+
+function isVariableDeclaration(
+  node: OxlintASTNode,
+): node is VariableDeclaration {
+  return node.type === "VariableDeclaration";
+}
+
+function isObjectExpression(node: OxlintASTNode): node is ObjectExpression {
+  return node.type === "ObjectExpression";
+}
+
+function isPropertyNode(node: OxlintASTNode): node is Property {
+  return node.type === "Property";
+}
+
+function isArrowFunctionExpression(
+  node: OxlintASTNode,
+): node is ArrowFunctionExpression {
+  return node.type === "ArrowFunctionExpression";
+}
+
+function isEndpointsHandlerCall(node: OxlintASTNode): node is CallExpression {
+  if (!isCallExpression(node)) {
     return false;
   }
-  const call = node as CallExpression;
-  const callee = call.callee;
-  if (callee.type === "Identifier") {
-    return (callee as Identifier).name === "endpointsHandler";
-  }
-  return false;
+  const callee = node.callee;
+  return isIdentifier(callee, "endpointsHandler");
 }
 
 /**
@@ -423,11 +485,11 @@ function hasTypeofEnTranslations(declarator: VariableDeclarator): boolean {
 }
 
 function isIdentifier(node: OxlintASTNode, name?: string): node is Identifier {
-  if (node.type !== "Identifier") {
+  if (node.type !== "Identifier" || typeof node.name !== "string") {
     return false;
   }
   if (name !== undefined) {
-    return (node as Identifier).name === name;
+    return node.name === name;
   }
   return true;
 }
@@ -470,8 +532,10 @@ const routePatternRule = {
     return {
       // ── Validate imports ────────────────────────────────────
       ImportDeclaration(node: OxlintASTNode): void {
-        const imp = node as ImportDeclaration;
-        const source = imp.source.value;
+        if (!isImportDeclaration(node)) {
+          return;
+        }
+        const source = node.source.value;
         if (!isAllowedRouteImport(source) && !extraAllowed.has(source)) {
           context.report({ node, message: messages.routeDisallowedImport });
         }
@@ -480,7 +544,9 @@ const routePatternRule = {
       // ── Validate top-level statements (non-import) ─────────
       // We check ExportNamedDeclaration at the program level
       ExportNamedDeclaration(node: OxlintASTNode): void {
-        const exp = node as ExportNamedDeclaration;
+        if (!isExportNamedDeclaration(node)) {
+          return;
+        }
         exportCount++;
 
         if (exportCount > 1) {
@@ -489,63 +555,57 @@ const routePatternRule = {
         }
 
         // Must be: export const { ... } = endpointsHandler({...})
-        const decl = exp.declaration;
-        if (!decl || decl.type !== "VariableDeclaration") {
+        const decl = node.declaration;
+        if (!decl || !isVariableDeclaration(decl)) {
           context.report({ node, message: messages.routeNotEndpointsHandler });
           return;
         }
 
-        const varDecl = decl as VariableDeclaration;
-        if (varDecl.kind !== "const" || varDecl.declarations.length !== 1) {
+        if (decl.kind !== "const" || decl.declarations.length !== 1) {
           context.report({ node, message: messages.routeNotEndpointsHandler });
           return;
         }
 
-        const declarator = varDecl.declarations[0];
+        const declarator = decl.declarations[0];
         if (!declarator.init || !isEndpointsHandlerCall(declarator.init)) {
           context.report({ node, message: messages.routeNotEndpointsHandler });
           return;
         }
 
         // Validate the endpointsHandler call argument
-        const callArgs = (declarator.init as CallExpression).arguments;
-        if (callArgs.length !== 1 || callArgs[0].type !== "ObjectExpression") {
+        const callArgs = declarator.init.arguments;
+        if (callArgs.length !== 1 || !isObjectExpression(callArgs[0])) {
           context.report({ node, message: messages.routeNotEndpointsHandler });
           return;
         }
 
-        const handlerObj = callArgs[0] as ObjectExpression;
+        const handlerObj = callArgs[0];
         for (const prop of handlerObj.properties) {
-          if (prop.type !== "Property") {
+          if (!isPropertyNode(prop)) {
             continue;
           }
-          const property = prop as Property;
 
           // Skip the `endpoint:` property
-          if (
-            isIdentifier(property.key) &&
-            (property.key as Identifier).name === "endpoint"
-          ) {
+          if (isIdentifier(prop.key) && prop.key.name === "endpoint") {
             continue;
           }
 
           // Each method property (computed: [Methods.POST]) or identifier (GET, POST, etc.)
           // must be an object with only `handler` (and optionally `email`) keys
-          if (property.value.type !== "ObjectExpression") {
+          if (!isObjectExpression(prop.value)) {
             continue;
           }
-          const methodObj = property.value as ObjectExpression;
+          const methodObj = prop.value;
 
           for (const methodProp of methodObj.properties) {
-            if (methodProp.type !== "Property") {
+            if (!isPropertyNode(methodProp)) {
               continue;
             }
-            const mp = methodProp as Property;
-            if (!isIdentifier(mp.key)) {
+            if (!isIdentifier(methodProp.key)) {
               continue;
             }
 
-            const keyName = (mp.key as Identifier).name;
+            const keyName = methodProp.key.name;
 
             // Only allow valid MethodHandlerConfig properties
             const ALLOWED_HANDLER_PROPS = new Set([
@@ -568,32 +628,30 @@ const routePatternRule = {
 
             if (keyName === "onRemoteEvent") {
               // onRemoteEvent must be an object literal
-              if (mp.value.type !== "ObjectExpression") {
+              if (!isObjectExpression(methodProp.value)) {
                 context.report({
-                  node: mp.value,
+                  node: methodProp.value,
                   message: messages.routeOnRemoteEventNotObject,
                 });
                 continue;
               }
-              const eventsObj = mp.value as ObjectExpression;
+              const eventsObj = methodProp.value;
               for (const evtProp of eventsObj.properties) {
-                if (evtProp.type !== "Property") {
+                if (!isPropertyNode(evtProp)) {
                   continue;
                 }
-                const ep = evtProp as Property;
                 // Each handler must be an arrow function
-                if (ep.value.type !== "ArrowFunctionExpression") {
+                if (!isArrowFunctionExpression(evtProp.value)) {
                   context.report({
-                    node: ep.value,
+                    node: evtProp.value,
                     message: messages.routeOnRemoteEventHandlerNotArrow,
                   });
                   continue;
                 }
-                const evtArrow = ep.value as ArrowFunctionExpression;
                 // Arrow body must NOT be a block statement
-                if (evtArrow.body.type === "BlockStatement") {
+                if (evtProp.value.body.type === "BlockStatement") {
                   context.report({
-                    node: evtArrow.body,
+                    node: evtProp.value.body,
                     message: messages.routeOnRemoteEventHandlerHasBlock,
                   });
                 }
@@ -606,19 +664,18 @@ const routePatternRule = {
             }
 
             // handler must be an arrow function
-            if (mp.value.type !== "ArrowFunctionExpression") {
+            if (!isArrowFunctionExpression(methodProp.value)) {
               context.report({
-                node: mp.value,
+                node: methodProp.value,
                 message: messages.routeHandlerNotArrow,
               });
               continue;
             }
 
-            const arrow = mp.value as ArrowFunctionExpression;
             // Arrow body must NOT be a block statement - must be a single expression
-            if (arrow.body.type === "BlockStatement") {
+            if (methodProp.value.body.type === "BlockStatement") {
               context.report({
-                node: arrow.body,
+                node: methodProp.value.body,
                 message: messages.routeHandlerHasBlock,
               });
             }
@@ -630,11 +687,10 @@ const routePatternRule = {
       ExpressionStatement(node: OxlintASTNode): void {
         // Only flag top-level expression statements (parent is Program)
         // This catches stray expressions that aren't imports or export const
-        const exp = node as ExpressionStatement;
         // We can't easily check parent in oxlint plugins, but ExpressionStatement
         // at top level in a route.ts is always wrong
         if (isRouteFile(context)) {
-          context.report({ node: exp, message: messages.routeExtraStatement });
+          context.report({ node, message: messages.routeExtraStatement });
         }
       },
     };
@@ -682,9 +738,11 @@ const i18nPatternRule = {
 
       return {
         ImportDeclaration(node: OxlintASTNode): void {
-          const imp = node as ImportDeclaration;
-          const source = imp.source.value;
-          const isTypeImport = imp.importKind === "type";
+          if (!isImportDeclaration(node)) {
+            return;
+          }
+          const source = node.source.value;
+          const isTypeImport = node.importKind === "type";
 
           if (isTypeImport) {
             context.report({ node, message: messages.i18nIndexWrongImport });
@@ -701,13 +759,15 @@ const i18nPatternRule = {
         },
 
         ExportNamedDeclaration(node: OxlintASTNode): void {
-          const exp = node as ExportNamedDeclaration;
+          if (!isExportNamedDeclaration(node)) {
+            return;
+          }
 
           // export type ... declarations are allowed (up to 2)
           if (
-            exp.exportKind === "type" ||
-            (exp.declaration &&
-              exp.declaration.type === "TSTypeAliasDeclaration")
+            node.exportKind === "type" ||
+            (node.declaration &&
+              node.declaration.type === "TSTypeAliasDeclaration")
           ) {
             return;
           }
@@ -722,8 +782,8 @@ const i18nPatternRule = {
           }
 
           // Must be: export const scopedTranslation = createScopedTranslation({...})
-          const decl = exp.declaration;
-          if (!decl || decl.type !== "VariableDeclaration") {
+          const decl = node.declaration;
+          if (!decl || !isVariableDeclaration(decl)) {
             context.report({
               node,
               message: messages.i18nIndexMissingScopedTranslation,
@@ -731,8 +791,7 @@ const i18nPatternRule = {
             return;
           }
 
-          const varDecl = decl as VariableDeclaration;
-          if (varDecl.kind !== "const" || varDecl.declarations.length !== 1) {
+          if (decl.kind !== "const" || decl.declarations.length !== 1) {
             context.report({
               node,
               message: messages.i18nIndexMissingScopedTranslation,
@@ -740,10 +799,10 @@ const i18nPatternRule = {
             return;
           }
 
-          const declarator = varDecl.declarations[0];
+          const declarator = decl.declarations[0];
           if (
             !isIdentifier(declarator.id) ||
-            (declarator.id as Identifier).name !== "scopedTranslation"
+            declarator.id.name !== "scopedTranslation"
           ) {
             context.report({
               node,
@@ -753,7 +812,7 @@ const i18nPatternRule = {
           }
 
           // Init must be a call to createScopedTranslation(...)
-          if (!declarator.init || declarator.init.type !== "CallExpression") {
+          if (!declarator.init || !isCallExpression(declarator.init)) {
             context.report({
               node,
               message: messages.i18nIndexMissingScopedTranslation,
@@ -761,10 +820,9 @@ const i18nPatternRule = {
             return;
           }
 
-          const call = declarator.init as CallExpression;
           if (
-            !isIdentifier(call.callee) ||
-            (call.callee as Identifier).name !== "createScopedTranslation"
+            !isIdentifier(declarator.init.callee) ||
+            declarator.init.callee.name !== "createScopedTranslation"
           ) {
             context.report({
               node,
@@ -787,7 +845,10 @@ const i18nPatternRule = {
     return {
       // ── en: no imports allowed ─────────────────────────────
       ImportDeclaration(node: OxlintASTNode): void {
-        const importSource = (node as ImportDeclaration).source.value;
+        if (!isImportDeclaration(node)) {
+          return;
+        }
+        const importSource = node.source.value;
         // Shared vocabulary of the SAME locale (e.g. the analytics window
         // labels) may be spread into an endpoint's locale file:
         // `.../i18n/de/index.ts` may import `<absolute path>/i18n/de`.
@@ -812,9 +873,8 @@ const i18nPatternRule = {
 
         // de/pl: only allowed import is `import type { translations as enTranslations } from '../en'`
         if (isLang) {
-          const imp = node as ImportDeclaration;
-          const source = imp.source.value;
-          const isTypeImport = imp.importKind === "type";
+          const source = node.source.value;
+          const isTypeImport = node.importKind === "type";
           const isFromEn = source === "../en";
 
           if (!isTypeImport || !isFromEn) {
@@ -825,8 +885,10 @@ const i18nPatternRule = {
 
       // ── Validate export const translations ─────────────────
       ExportNamedDeclaration(node: OxlintASTNode): void {
+        if (!isExportNamedDeclaration(node)) {
+          return;
+        }
         nonImportStatements++;
-        const exp = node as ExportNamedDeclaration;
 
         if (nonImportStatements > 1) {
           context.report({
@@ -840,8 +902,8 @@ const i18nPatternRule = {
 
         // Must be: export const translations = { ... }  (en)
         // or:      export const translations: typeof enTranslations = { ... }  (de/pl)
-        const decl = exp.declaration;
-        if (!decl || decl.type !== "VariableDeclaration") {
+        const decl = node.declaration;
+        if (!decl || !isVariableDeclaration(decl)) {
           context.report({
             node,
             message: isEn
@@ -851,8 +913,7 @@ const i18nPatternRule = {
           return;
         }
 
-        const varDecl = decl as VariableDeclaration;
-        if (varDecl.kind !== "const" || varDecl.declarations.length !== 1) {
+        if (decl.kind !== "const" || decl.declarations.length !== 1) {
           context.report({
             node,
             message: isEn
@@ -862,12 +923,12 @@ const i18nPatternRule = {
           return;
         }
 
-        const declarator = varDecl.declarations[0];
+        const declarator = decl.declarations[0];
 
         // Must be named `translations`
         if (
           !isIdentifier(declarator.id) ||
-          (declarator.id as Identifier).name !== "translations"
+          declarator.id.name !== "translations"
         ) {
           context.report({
             node,

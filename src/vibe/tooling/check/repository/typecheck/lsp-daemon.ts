@@ -36,18 +36,72 @@ import type { Socket } from "node:net";
 import { createConnection, createServer } from "node:net";
 import { dirname, join, relative, resolve as resolvePath } from "node:path";
 
+import { z } from "zod";
+
 // ============================================================
 // LSP framing
 // ============================================================
+
+type LspJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | LspJsonValue[]
+  | { [key: string]: LspJsonValue | undefined };
+
+const lspJsonValueSchema: z.ZodType<LspJsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(lspJsonValueSchema),
+    z.record(z.string(), lspJsonValueSchema.optional()),
+  ]),
+);
+
+const lspMessageSchema = z.object({
+  jsonrpc: z.literal("2.0"),
+  id: z.union([z.number(), z.string()]).optional(),
+  method: z.string().optional(),
+  params: lspJsonValueSchema.optional(),
+  result: lspJsonValueSchema.optional(),
+  error: z.object({ code: z.number(), message: z.string() }).optional(),
+});
+
+const lspDiagnosticItemSchema = z.object({
+  range: z.object({
+    start: z.object({ line: z.number(), character: z.number() }),
+  }),
+  severity: z
+    .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
+    .optional(),
+  code: z.union([z.string(), z.number()]).optional(),
+  message: z.string(),
+});
+
+const lspDiagnosticReportSchema = z.object({
+  kind: z.string().optional(),
+  items: z.array(lspDiagnosticItemSchema).optional(),
+});
+
+const tsconfigExcludeSchema = z.object({
+  exclude: z.array(z.string()).optional(),
+});
+
+function isLspRecord(
+  val: LspJsonValue | undefined,
+): val is { [key: string]: LspJsonValue | undefined } {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
 
 interface LspMessage {
   jsonrpc: "2.0";
   id?: number | string;
   method?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- LSP params are heterogeneous
-  params?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- LSP result is heterogeneous
-  result?: any;
+  params?: LspJsonValue;
+  result?: LspJsonValue;
   error?: { code: number; message: string };
 }
 
@@ -90,9 +144,11 @@ class LspReader {
       const body = this.buf.subarray(sep + 4, sep + 4 + len).toString("utf8");
       this.buf = this.buf.subarray(sep + 4 + len);
       try {
-        const msg = JSON.parse(body) as LspMessage;
-        for (const h of this.handlers) {
-          h(msg);
+        const parsed = lspMessageSchema.safeParse(JSON.parse(body));
+        if (parsed.success) {
+          for (const h of this.handlers) {
+            h(parsed.data);
+          }
         }
       } catch {
         // malformed frame — skip
@@ -111,13 +167,6 @@ export interface LspIssue {
   column?: number;
   rule?: string;
   severity: "error" | "warning" | "info";
-  message: string;
-}
-
-interface LspDiagnosticItem {
-  range: { start: { line: number; character: number } };
-  severity?: 1 | 2 | 3 | 4;
-  code?: string | number;
   message: string;
 }
 
@@ -142,8 +191,7 @@ function runBridge(
   const clients = new Set<Socket>();
 
   // Cached initialize result to replay for new clients
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- LSP InitializeResult is dynamic
-  let initResult: any = null;
+  let initResult: LspJsonValue = null;
   let bridgeInitId: number | string | null = null;
 
   // Queued client initialize requests received before tsrs replied to the bridge's own initialize
@@ -153,8 +201,7 @@ function runBridge(
   const openedUris = new Set<string>();
 
   // Cache of all publishDiagnostics received, keyed by URI — replayed to new clients
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- diagnostic items are heterogeneous
-  const diagCache = new Map<string, any[]>();
+  const diagCache = new Map<string, LspJsonValue[]>();
 
   // Pending responses from tsrs keyed by id — routed back to originating client
   const pending = new Map<
@@ -173,7 +220,7 @@ function runBridge(
 
     // Response to the bridge's own initialize
     if (id !== undefined && id === bridgeInitId) {
-      initResult = msg.result;
+      initResult = msg.result ?? null;
       bridgeInitId = null;
       if (tsrsChild.stdin) {
         tsrsChild.stdin.write(
@@ -201,7 +248,10 @@ function runBridge(
 
     // Server→client requests during handshake — reply on behalf of all clients
     if (method === "workspace/configuration" && id !== undefined) {
-      const items: Array<{ section?: string }> = msg.params?.items ?? [];
+      const items =
+        isLspRecord(msg.params) && Array.isArray(msg.params.items)
+          ? msg.params.items
+          : [];
       if (tsrsChild.stdin) {
         tsrsChild.stdin.write(
           encode({
@@ -234,10 +284,17 @@ function runBridge(
     }
 
     // Cache publishDiagnostics so new clients get replayed the full state
-    if (method === "textDocument/publishDiagnostics") {
-      const uri = msg.params?.uri as string | undefined;
+    if (
+      method === "textDocument/publishDiagnostics" &&
+      isLspRecord(msg.params)
+    ) {
+      const uri =
+        typeof msg.params.uri === "string" ? msg.params.uri : undefined;
       if (uri) {
-        diagCache.set(uri, msg.params?.diagnostics ?? []);
+        const diagnostics = Array.isArray(msg.params.diagnostics)
+          ? msg.params.diagnostics
+          : [];
+        diagCache.set(uri, diagnostics);
       }
     }
 
@@ -328,8 +385,12 @@ function runBridge(
       }
 
       // Track opened URIs for warm-path optimization
-      if (msg.method === "textDocument/didOpen") {
-        const uri = msg.params?.textDocument?.uri as string | undefined;
+      if (msg.method === "textDocument/didOpen" && isLspRecord(msg.params)) {
+        const textDoc = msg.params.textDocument;
+        const uri =
+          isLspRecord(textDoc) && typeof textDoc.uri === "string"
+            ? textDoc.uri
+            : undefined;
         if (uri) {
           openedUris.add(uri);
         }
@@ -428,8 +489,7 @@ export class TsrsDaemon {
 
   private pendingRequests = new Map<
     number,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- LSP results are heterogeneous
-    { resolve: (r: any) => void; reject: (e: Error) => void }
+    { resolve: (r: LspJsonValue) => void; reject: (e: Error) => void }
   >();
 
   /** Resolves when bridge has finished replaying openedUris + diagCache */
@@ -639,7 +699,7 @@ export class TsrsDaemon {
 
     // Response to one of our requests
     if (id !== undefined && id !== null && !method) {
-      const numId = typeof id === "number" ? id : parseInt(String(id), 10);
+      const numId = typeof id === "number" ? id : parseInt(id, 10);
       const pending = this.pendingRequests.get(numId);
       if (pending) {
         this.pendingRequests.delete(numId);
@@ -654,7 +714,10 @@ export class TsrsDaemon {
 
     // Server → client requests we must respond to
     if (method === "workspace/configuration" && id !== undefined) {
-      const items: Array<{ section?: string }> = msg.params?.items ?? [];
+      const items =
+        isLspRecord(msg.params) && Array.isArray(msg.params.items)
+          ? msg.params.items
+          : [];
       this.sendResponse(
         id,
         Array.from({ length: items.length }, () => null),
@@ -715,14 +778,14 @@ export class TsrsDaemon {
     this.send({ jsonrpc: "2.0", id, result });
   }
 
-  private request<T>(
+  private request(
     method: string,
     params: LspMessage["params"],
     timeoutMs = 30_000,
-  ): Promise<T> {
-    let outerResolve!: (r: T) => void;
+  ): Promise<LspJsonValue> {
+    let outerResolve!: (r: LspJsonValue) => void;
     let outerReject!: (e: Error) => void;
-    const promise = new Promise<T>((resolve, reject) => {
+    const promise = new Promise<LspJsonValue>((resolve, reject) => {
       outerResolve = resolve;
       outerReject = reject;
     });
@@ -740,7 +803,7 @@ export class TsrsDaemon {
     this.pendingRequests.set(id, {
       resolve: (r) => {
         clearTimeout(timer);
-        outerResolve(r as T);
+        outerResolve(r);
       },
       reject: (e) => {
         clearTimeout(timer);
@@ -849,8 +912,8 @@ export class TsrsDaemon {
       const raw = readFileSync(join(this.projectRoot, "tsconfig.json"), "utf8");
       // Strip line comments before parsing (tsconfig allows // comments)
       const stripped = raw.replaceAll(/\/\/[^\n]*/g, "");
-      const parsed = JSON.parse(stripped) as { exclude?: string[] };
-      return Array.isArray(parsed.exclude) ? parsed.exclude : [];
+      const parsed = tsconfigExcludeSchema.safeParse(JSON.parse(stripped));
+      return parsed.success && parsed.data.exclude ? parsed.data.exclude : [];
     } catch {
       return [];
     }
@@ -942,12 +1005,14 @@ export class TsrsDaemon {
         const uri = `file://${f}`;
         const displayPath = relative(cwd, f);
         try {
-          const result = await this.request<{
-            kind: string;
-            items: LspDiagnosticItem[];
-          }>("textDocument/diagnostic", { textDocument: { uri } }, 120_000);
-          if (result?.items) {
-            for (const diag of result.items) {
+          const rawResult = await this.request(
+            "textDocument/diagnostic",
+            { textDocument: { uri } },
+            120_000,
+          );
+          const parsedResult = lspDiagnosticReportSchema.safeParse(rawResult);
+          if (parsedResult.success && parsedResult.data.items) {
+            for (const diag of parsedResult.data.items) {
               // severity 4 = hint — skip
               if (diag.severity === 4) {
                 continue;

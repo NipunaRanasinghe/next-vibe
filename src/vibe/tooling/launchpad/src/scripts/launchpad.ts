@@ -204,7 +204,7 @@ async function runInteractiveMode(
   const { t } = launchpadScopedTranslation.scopedT(locale);
   logger.info("🚀 PWE Launchpad");
 
-  const { action } = (await inquirer.prompt([
+  const { action } = await inquirer.prompt<{ action: string }>([
     {
       type: "list",
       name: "action",
@@ -230,7 +230,7 @@ async function runInteractiveMode(
         { name: "Exit", value: "exit" },
       ],
     },
-  ])) as { action: string };
+  ]);
 
   if (action === "exit") {
     logger.info("Goodbye! 👋");

@@ -19,6 +19,7 @@ import type {
   CheckConfig,
   I18nPluginConfig,
   JsxCapitalizationPluginConfig,
+  LintConfigObject,
   LintConfigValue,
   RestrictedSyntaxPluginConfig,
 } from "../../../../config/types";
@@ -80,7 +81,9 @@ let cachedCheckConfig: CheckConfig | null = null;
 let configLoadAttempted = false;
 
 /** Plugin-specific config caches */
-const pluginConfigCache = new Map<string, ConfigLoadResult<LintConfigValue>>();
+const pluginConfigCache: {
+  [K in PluginName]?: ConfigLoadResult<PluginConfigMap[K]>;
+} = {};
 
 // ============================================================
 // Config File Discovery
@@ -124,6 +127,129 @@ function getConfigPaths(): string[] {
 // Config Loading
 // ============================================================
 
+interface CheckConfigModule {
+  default?: CheckConfig | (() => CheckConfig);
+  config?: CheckConfig | (() => CheckConfig);
+}
+
+function extractCheckConfigFromModule(
+  mod: CheckConfigModule | null | undefined,
+): CheckConfig | null {
+  if (!mod || typeof mod !== "object") {
+    return null;
+  }
+  const exportedValue = mod.default ?? mod.config;
+  if (!exportedValue) {
+    return null;
+  }
+  return typeof exportedValue === "function" ? exportedValue() : exportedValue;
+}
+
+function isLintConfigObject(
+  val: LintConfigValue | undefined,
+): val is LintConfigObject {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function toStringArray(val: LintConfigValue | undefined): string[] | undefined {
+  if (!Array.isArray(val)) {
+    return undefined;
+  }
+  const out: string[] = [];
+  for (const item of val) {
+    if (typeof item === "string") {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function parseExcludeObject(
+  val: LintConfigValue | undefined,
+): { exclude?: string[] } | undefined {
+  if (!isLintConfigObject(val)) {
+    return undefined;
+  }
+  return { exclude: toStringArray(val.exclude) };
+}
+
+function parseI18nConfig(raw: LintConfigValue): I18nPluginConfig | null {
+  if (!isLintConfigObject(raw)) {
+    return null;
+  }
+  return {
+    words: parseExcludeObject(raw.words),
+    "jsx-attributes": parseExcludeObject(raw["jsx-attributes"]),
+    "object-properties": parseExcludeObject(raw["object-properties"]),
+  };
+}
+
+function parseJsxCapitalizationConfig(
+  raw: LintConfigValue,
+): JsxCapitalizationPluginConfig | null {
+  if (!isLintConfigObject(raw)) {
+    return null;
+  }
+  return {
+    excludedPaths: toStringArray(raw.excludedPaths),
+    excludedFilePatterns: toStringArray(raw.excludedFilePatterns),
+    typographyElements: toStringArray(raw.typographyElements),
+    standaloneElements: toStringArray(raw.standaloneElements),
+    svgElements: toStringArray(raw.svgElements),
+    imageElements: toStringArray(raw.imageElements),
+    commonUiElements: toStringArray(raw.commonUiElements),
+  };
+}
+
+function parseRestrictedSyntaxConfig(
+  raw: LintConfigValue,
+): RestrictedSyntaxPluginConfig | null {
+  if (!isLintConfigObject(raw)) {
+    return null;
+  }
+  return {
+    jsxAllowedProperties: toStringArray(raw.jsxAllowedProperties),
+    noThrow: typeof raw.noThrow === "boolean" ? raw.noThrow : undefined,
+    noUnknown: typeof raw.noUnknown === "boolean" ? raw.noUnknown : undefined,
+    noObjectType:
+      typeof raw.noObjectType === "boolean" ? raw.noObjectType : undefined,
+    noAsAssertion:
+      typeof raw.noAsAssertion === "boolean" ? raw.noAsAssertion : undefined,
+  };
+}
+
+function parseBoilerplateConfig(
+  raw: LintConfigValue,
+): BoilerplatePluginConfig | null {
+  if (!isLintConfigObject(raw)) {
+    return null;
+  }
+  return {
+    routeAllowedImports: toStringArray(raw.routeAllowedImports),
+  };
+}
+
+const pluginParsers: {
+  [K in PluginName]: (raw: LintConfigValue) => PluginConfigMap[K] | null;
+} = {
+  "oxlint-plugin-i18n/no-literal-string": parseI18nConfig,
+  "oxlint-plugin-jsx-capitalization/jsx-capitalization":
+    parseJsxCapitalizationConfig,
+  "oxlint-plugin-restricted/no-unknown": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-object-type": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-throw": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-jsx-in-object-literal":
+    parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-raw-fetch": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-as-assertion": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-browser-globals": parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-endpoints-page-in-server-entry":
+    parseRestrictedSyntaxConfig,
+  "oxlint-plugin-restricted/no-server-only-in-client":
+    parseRestrictedSyntaxConfig,
+  "oxlint-plugin-boilerplate/route-pattern": parseBoilerplateConfig,
+};
+
 /**
  * Load check.config.ts/js using require (works in Bun and Node)
  * Handles both object and function exports
@@ -145,20 +271,10 @@ function loadCheckConfigSync(): CheckConfig | null {
     try {
       // Use require for synchronous loading (needed for plugin create() functions)
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- Plugin context requires sync loading
-      const configModule = require(configPath) as {
-        default?: CheckConfig | (() => CheckConfig);
-        config?: CheckConfig | (() => CheckConfig);
-      };
-
-      const exportedValue = configModule.default ?? configModule.config;
-
-      if (!exportedValue) {
+      const config = extractCheckConfigFromModule(require(configPath));
+      if (!config) {
         continue;
       }
-
-      // Support both direct object exports and factory functions
-      const config =
-        typeof exportedValue === "function" ? exportedValue() : exportedValue;
 
       cachedCheckConfig = config;
       return config;
@@ -175,10 +291,10 @@ function loadCheckConfigSync(): CheckConfig | null {
  * Extract plugin options from check config rule definition
  * Rule format: ["error", { ...options }]
  */
-function extractPluginOptions<T>(
+function extractPluginOptions<K extends PluginName>(
   checkConfig: CheckConfig,
-  pluginName: PluginName,
-): T | null {
+  pluginName: K,
+): PluginConfigMap[K] | null {
   if (!checkConfig.oxlint.enabled) {
     return null;
   }
@@ -194,7 +310,10 @@ function extractPluginOptions<T>(
   // - string: "error" | "warn" | "off"
   // - array: ["error", { ...options }]
   if (Array.isArray(ruleConfig) && ruleConfig.length >= 2) {
-    return ruleConfig[1] as T;
+    const rawOptions = ruleConfig[1];
+    if (rawOptions !== undefined) {
+      return pluginParsers[pluginName](rawOptions);
+    }
   }
 
   return null;
@@ -221,9 +340,9 @@ export function loadPluginConfig<K extends PluginName>(
   defaultConfig?: PluginConfigMap[K],
 ): ConfigLoadResult<PluginConfigMap[K]> {
   // Check cache first
-  const cached = pluginConfigCache.get(pluginName);
+  const cached = pluginConfigCache[pluginName];
   if (cached) {
-    return cached as ConfigLoadResult<PluginConfigMap[K]>;
+    return cached;
   }
 
   // Try to load check config
@@ -231,10 +350,7 @@ export function loadPluginConfig<K extends PluginName>(
 
   if (checkConfig) {
     // Try to extract plugin options from rule config
-    const pluginOptions = extractPluginOptions<PluginConfigMap[K]>(
-      checkConfig,
-      pluginName,
-    );
+    const pluginOptions = extractPluginOptions(checkConfig, pluginName);
 
     if (pluginOptions) {
       const result: ConfigLoadResult<PluginConfigMap[K]> = {
@@ -242,10 +358,7 @@ export function loadPluginConfig<K extends PluginName>(
         config: pluginOptions,
         source: "rule-config",
       };
-      pluginConfigCache.set(
-        pluginName,
-        result as ConfigLoadResult<LintConfigValue>,
-      );
+      pluginConfigCache[pluginName] = result;
       return result;
     }
   }
@@ -257,10 +370,7 @@ export function loadPluginConfig<K extends PluginName>(
       config: defaultConfig,
       source: "default",
     };
-    pluginConfigCache.set(
-      pluginName,
-      result as ConfigLoadResult<LintConfigValue>,
-    );
+    pluginConfigCache[pluginName] = result;
     return result;
   }
 
@@ -271,10 +381,7 @@ export function loadPluginConfig<K extends PluginName>(
     source: "error",
     error: `No configuration found for ${pluginName}`,
   };
-  pluginConfigCache.set(
-    pluginName,
-    result as ConfigLoadResult<LintConfigValue>,
-  );
+  pluginConfigCache[pluginName] = result;
   return result;
 }
 

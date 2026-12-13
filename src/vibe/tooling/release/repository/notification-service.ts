@@ -234,13 +234,14 @@ const payloadBuilders: Record<
                   : []),
                 ...Object.entries(data.timings)
                   .filter(
-                    ([key]) =>
-                      key !== "total" &&
-                      data.timings?.[key as keyof typeof data.timings],
+                    (entry): entry is [string, number] =>
+                      entry[0] !== "total" &&
+                      typeof entry[1] === "number" &&
+                      entry[1] !== 0,
                   )
                   .map(([key, value]) => ({
                     title: key.charAt(0).toUpperCase() + key.slice(1),
-                    value: formatDuration(value as number),
+                    value: formatDuration(value),
                     short: true,
                   })),
               ],
@@ -279,13 +280,14 @@ const payloadBuilders: Record<
                   : []),
                 ...Object.entries(data.timings)
                   .filter(
-                    ([key]) =>
-                      key !== "total" &&
-                      data.timings?.[key as keyof typeof data.timings],
+                    (entry): entry is [string, number] =>
+                      entry[0] !== "total" &&
+                      typeof entry[1] === "number" &&
+                      entry[1] !== 0,
                   )
                   .map(([key, value]) => ({
                     name: key.charAt(0).toUpperCase() + key.slice(1),
-                    value: formatDuration(value as number),
+                    value: formatDuration(value),
                     inline: true,
                   })),
               ],
@@ -317,13 +319,14 @@ const payloadBuilders: Record<
                   : []),
                 ...Object.entries(data.timings)
                   .filter(
-                    ([key]) =>
-                      key !== "total" &&
-                      data.timings?.[key as keyof typeof data.timings],
+                    (entry): entry is [string, number] =>
+                      entry[0] !== "total" &&
+                      typeof entry[1] === "number" &&
+                      entry[1] !== 0,
                   )
                   .map(([key, value]) => ({
                     name: key.charAt(0).toUpperCase() + key.slice(1),
-                    value: formatDuration(value as number),
+                    value: formatDuration(value),
                   })),
               ]
             : undefined,
@@ -357,13 +360,14 @@ const payloadBuilders: Record<
               title: "Release Details",
               fields: Object.entries(data.timings)
                 .filter(
-                  ([key]) =>
-                    key !== "total" &&
-                    data.timings?.[key as keyof typeof data.timings],
+                  (entry): entry is [string, number] =>
+                    entry[0] !== "total" &&
+                    typeof entry[1] === "number" &&
+                    entry[1] !== 0,
                 )
                 .map(([key, value]) => ({
                   title: key.charAt(0).toUpperCase() + key.slice(1),
-                  value: formatDuration(value as number),
+                  value: formatDuration(value),
                   short: true,
                 })),
             },

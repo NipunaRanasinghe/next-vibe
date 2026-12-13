@@ -56,9 +56,7 @@ export async function resolveTestAdminUser(): Promise<JwtPrivatePayloadType> {
 
   const roles = roleRows
     .map((r) => r.role)
-    .filter((r): r is (typeof UserRoleDB)[number] =>
-      UserRoleDB.includes(r as (typeof UserRoleDB)[number]),
-    );
+    .filter((r): r is (typeof UserRoleDB)[number] => UserRoleDB.includes(r));
 
   cached = {
     isPublic: false,

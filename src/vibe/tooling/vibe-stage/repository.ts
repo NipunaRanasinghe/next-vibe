@@ -41,6 +41,8 @@ import { spawn } from "node:child_process";
 import { existsSync, promises as fsp } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 
+import { z } from "zod";
+
 import { hasCustomDirective } from "../../core/generators/shared/custom-directive";
 import type { ResponseType } from "../../core/route/response.schema";
 import {
@@ -140,11 +142,11 @@ const DEFINITION_FILE_PATTERN = /(?:^|\/)definition\.ts$/;
 const MARKDOWN_FILE_PATTERN = /\.mdx?$/;
 const I18N_LANG_PATTERN =
   /\/i18n\/(?:en|de|pl|fr|it|es|sk|hi|pt|id)\/index\.ts$/;
-const I18N_INDEX_PATTERN = /\/i18n\/index\.ts$/;
+const I18N_INDEX_SUFFIX = "/i18n/index.ts";
 // All generator output now lives under the single top-level src/generated/
-// (was system/generated + app-tanstack + app-native). One pattern covers them all.
-const GENERATED_PATTERN = /^src\/generated\//;
-const FIXTURES_PATTERN = /^src\/generated\/ai-fixtures\//;
+// (was system/generated + app-tanstack + app-native). One prefix covers them all.
+const GENERATED_PREFIX = "src/generated/";
+const FIXTURES_PREFIX = "src/generated/ai-fixtures/";
 // Legacy mirror locations — still matched until app-tanstack/app-native fold into
 // src/generated/{tanstack,native}. Harmless once those dirs no longer exist.
 const APP_TANSTACK_PATTERN = /^src\/(?:generated\/tanstack|app-tanstack)\//;
@@ -1003,9 +1005,9 @@ function isBoilerplateCandidate(filePath: string): boolean {
   return (
     ROUTE_PATTERN.test(filePath) ||
     I18N_LANG_PATTERN.test(filePath) ||
-    I18N_INDEX_PATTERN.test(filePath) ||
-    GENERATED_PATTERN.test(filePath) ||
-    FIXTURES_PATTERN.test(filePath)
+    filePath.endsWith(I18N_INDEX_SUFFIX) ||
+    filePath.startsWith(GENERATED_PREFIX) ||
+    filePath.startsWith(FIXTURES_PREFIX)
   );
 }
 
@@ -1428,7 +1430,10 @@ function collectContentFiles(entries: GitStatusEntry[]): string[] {
 
 /** True for files whose deletion is always safe to auto-stage (generated/fixtures). */
 function isAutoStageableDeletion(filePath: string): boolean {
-  return GENERATED_PATTERN.test(filePath) || FIXTURES_PATTERN.test(filePath);
+  return (
+    filePath.startsWith(GENERATED_PREFIX) ||
+    filePath.startsWith(FIXTURES_PREFIX)
+  );
 }
 
 /** Read a blob's contents from a git tree-ish (e.g. "HEAD:path"). Null if absent. */
@@ -1776,7 +1781,19 @@ async function checkBoilerplateCompliance(
 
       let chunkDiagnostics: OxlintDiagnostic[] = [];
       try {
-        chunkDiagnostics = JSON.parse(output) as OxlintDiagnostic[];
+        const parsed = z
+          .array(z.object({ filename: z.string().optional() }))
+          .safeParse(JSON.parse(output));
+        if (!parsed.success) {
+          logger.warn(
+            `[VIBE-STAGE] Unexpected oxlint output shape: ${output.slice(0, 200)}`,
+          );
+          for (const f of chunk) {
+            allDiagnostics.push({ filename: f });
+          }
+          continue;
+        }
+        chunkDiagnostics = parsed.data;
       } catch {
         logger.warn(
           `[VIBE-STAGE] Could not parse oxlint output: ${output.slice(0, 200)}`,

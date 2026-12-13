@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 import {
   getConnectionCredentials,
@@ -77,15 +78,30 @@ export class ClusterStatusRepository {
 
       if (nodesResult.stdout.trim()) {
         try {
-          const parsed = JSON.parse(nodesResult.stdout) as {
-            items: Array<{
-              metadata: { name: string; labels: Record<string, string> };
-              status: {
-                conditions: Array<{ type: string; status: string }>;
-                addresses: Array<{ type: string; address: string }>;
-              };
-            }>;
-          };
+          const k8sNodesSchema = z.object({
+            items: z.array(
+              z.object({
+                metadata: z.object({
+                  name: z.string(),
+                  labels: z.record(z.string(), z.string()),
+                }),
+                status: z.object({
+                  conditions: z.array(
+                    z.object({ type: z.string(), status: z.string() }),
+                  ),
+                  addresses: z
+                    .array(z.object({ type: z.string(), address: z.string() }))
+                    .optional(),
+                }),
+              }),
+            ),
+          });
+          const parsedResult = k8sNodesSchema.safeParse(
+            JSON.parse(nodesResult.stdout),
+          );
+          const parsed = parsedResult.success
+            ? parsedResult.data
+            : { items: [] };
           for (const node of parsed.items) {
             const readyCondition = node.status.conditions.find(
               (c) => c.type === "Ready",

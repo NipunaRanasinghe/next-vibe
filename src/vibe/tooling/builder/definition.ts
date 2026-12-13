@@ -1474,9 +1474,13 @@ export type SourcemapMode = `${SourcemapModeEnum}`;
 // Type Guards
 // ============================================================================
 
+const BUN_BUILD_TYPES: ReadonlySet<string> = new Set(
+  Object.values(BunBuildTypeEnum),
+);
+
 /** Type guard for Bun builds */
 export function isBunBuildType(type: BuildType): type is BunBuildType {
-  return Object.values(BunBuildTypeEnum).includes(type as BunBuildTypeEnum);
+  return BUN_BUILD_TYPES.has(type);
 }
 
 // ============================================================================

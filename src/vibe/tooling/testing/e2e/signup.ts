@@ -26,21 +26,23 @@ export async function submitAndConfirmSignup(
     (cookie) => cookie.name === LEAD_ID_COOKIE_NAME,
   );
   if (!leadCookie) {
-    return expect.fail("Expected the visitor's lead cookie before signup");
+    expect.fail("Expected the visitor's lead cookie before signup");
   }
   let code = "";
   let intercepted = false;
   const captureSignup = async (route: Route): Promise<void> => {
     const request = route.request();
     if (request.method() !== "POST" || intercepted) {
-      return route.fallback();
+      await route.fallback();
+      return;
     }
     intercepted = true;
     const data = definition.POST.requestSchema.safeParse(
       request.postDataJSON(),
     );
     if (!data.success) {
-      return route.fallback();
+      await route.fallback();
+      return;
     }
     const result = await SignupRepository.registerUser(
       data.data,
