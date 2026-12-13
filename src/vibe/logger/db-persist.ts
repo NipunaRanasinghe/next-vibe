@@ -8,6 +8,7 @@ import { setInterval } from "node:timers";
 
 import type { CountryLanguage } from "../core/i18n/core/config";
 import { resolveEffectiveDatabaseUrl } from "../database/effective-url";
+import { RunningTaskRegistry } from "../tasks/watchdog/registry";
 import {
   errorLogs,
   MAX_MESSAGE_LENGTH,
@@ -321,6 +322,10 @@ async function drainStoredLogs(): Promise<void> {
     return;
   }
   draining = true;
+  const endReplay = RunningTaskRegistry.beginPhase(
+    "error-log:spool-replay",
+    50,
+  );
   try {
     spool ??= openErrorSpool(spoolDirectory());
     for (;;) {
@@ -342,11 +347,16 @@ async function drainStoredLogs(): Promise<void> {
       error instanceof Error ? error : "storage unavailable",
     );
   } finally {
+    endReplay();
     draining = false;
   }
 }
 
 function publishCoalesced(): void {
+  const endPublish = RunningTaskRegistry.beginPhase(
+    "error-log:spool-publish",
+    50,
+  );
   try {
     spool ??= openErrorSpool(spoolDirectory());
     spool.publishCoalesced();
@@ -355,6 +365,8 @@ function publishCoalesced(): void {
       "coalesced queue pending",
       error instanceof Error ? error : "storage unavailable",
     );
+  } finally {
+    endPublish();
   }
   void drainStoredLogs();
 }
