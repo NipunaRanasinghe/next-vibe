@@ -41,6 +41,7 @@ import type { z } from "zod";
 
 import accountsDefinition from "@/chart-of-accounts/account/list/definition";
 import { AccountSubtype, AccountType } from "@/chart-of-accounts/enum";
+import { pickOwnerDrawingAccount } from "@/chart-of-accounts/shared/owner-equity";
 
 import listDefinition from "../list/definition";
 import matchDefinition from "../match/definition";
@@ -190,7 +191,7 @@ function ReconcileLine({
       row.id !== accountId &&
       row.subtype !== AccountSubtype.BANK,
   );
-  const drawing = ownerDrawingAccount(bookable);
+  const drawing = pickOwnerDrawingAccount(bookable);
   const statementCounts = queue?.data?.statementCounts;
   const accountStatus = queue?.data?.reconciliationStatus;
   const total = statementCounts?.total ?? accountStatus?.totalLines ?? 0;
@@ -709,26 +710,4 @@ function ReconcileLine({
       <FormAlertWidget field={{}} />
     </Div>
   );
-}
-
-/** The equity account for private use: named like owner drawings, else the only plain equity one. */
-function ownerDrawingAccount<
-  T extends { id: string; name: string; type: string; subtype: string },
->(accounts: readonly T[]): T | undefined {
-  const equity = accounts.filter(
-    (row) =>
-      row.type === AccountType.EQUITY &&
-      row.subtype !== AccountSubtype.SHARE_CAPITAL &&
-      row.subtype !== AccountSubtype.RETAINED_EARNINGS,
-  );
-  const named = equity.filter(({ name }) =>
-    /privat|drawing|owner|entnahme|prelev|prelievi|retiros|wypłat|výber|prive/iu.test(
-      name,
-    ),
-  );
-  return named.length === 1
-    ? named[0]
-    : equity.length === 1
-      ? equity[0]
-      : undefined;
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const disposition = z.enum(["business", "private"]);
-export const privacyMode = z.enum(["mixed", "business"]);
+export const privacyMode = z.enum(["mixed", "business", "private"]);
 export const retentionDays = z.number().int().min(1).max(30);
 const fieldSchema = z.enum(["counterparty", "iban", "description"]);
 

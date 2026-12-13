@@ -15,15 +15,12 @@ import {
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { accountNodes, journalEntryLines } from "@/chart-of-accounts/db";
-import {
-  AccountSubtype,
-  JournalSourceType,
-  LineType,
-} from "@/chart-of-accounts/enum";
+import { JournalSourceType, LineType } from "@/chart-of-accounts/enum";
 import { postJournalEntry } from "@/chart-of-accounts/shared/auto-post";
 import type { LedgerTransaction } from "@/chart-of-accounts/shared/ledger-write";
 
 import { bankStatementLines, bankStatementLineSplits } from "./db";
+import { resolveBankLineSettlementAccount } from "./private-settlement";
 import { bankUnits } from "./reconciliation-plan";
 
 /** Earlier bookings a counterparty needs before new lines follow them. */
@@ -139,6 +136,15 @@ export async function bookLearnedCounterparties(
     if (!targetId || targetId === line.accountId) {
       continue;
     }
+    const settlement = await resolveBankLineSettlementAccount(
+      tx,
+      scope.companyId,
+      line.accountId,
+      outgoing,
+    );
+    if (!settlement || targetId === settlement.accountId) {
+      continue;
+    }
     const [target] = await tx
       .select()
       .from(accountNodes)
@@ -165,8 +171,8 @@ export async function bookLearnedCounterparties(
         postedByUserId: scope.userId,
         lines: [
           {
-            accountNodeId: line.accountId,
-            subtype: AccountSubtype.BANK,
+            accountNodeId: settlement.accountId,
+            subtype: settlement.subtype,
             type: outgoing ? LineType.CREDIT : LineType.DEBIT,
             amount,
             currency: line.currency,
@@ -194,7 +200,7 @@ export async function bookLearnedCounterparties(
       .where(
         and(
           eq(journalEntryLines.journalEntryId, entryId),
-          eq(journalEntryLines.accountId, line.accountId),
+          eq(journalEntryLines.accountId, settlement.accountId),
         ),
       )
       .limit(1);

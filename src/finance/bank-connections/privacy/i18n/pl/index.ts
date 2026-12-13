@@ -46,9 +46,12 @@ export const translations: typeof enTranslations = {
   expires: "Wygasa {{date}}",
   businessExplanation:
     "W trybie firmowym nowe niedopasowane operacje trafiają do księgowości.",
+  privateExplanation:
+    "Tryb konta prywatnego nie utrzymuje firmowego salda bankowego: zatwierdzone operacje firmowe księgowane są bezpośrednio jako wpłaty lub wypłaty właściciela.",
   modes: {
     mixed: "Konto mieszane",
     business: "Konto wyłącznie firmowe",
+    private: "Konto prywatne (wpłaty/wypłaty właściciela)",
   },
   outcomes: {
     business: "Firmowa",

@@ -47,9 +47,12 @@ export const translations: typeof enTranslations = {
   expires: "Expira em {{date}}",
   businessExplanation:
     "No modo exclusivamente empresarial, novas movimentações sem regra correspondente seguem para a contabilidade.",
+  privateExplanation:
+    "No modo conta pessoal não há saldo bancário empresarial: pagamentos empresariais aprovados são lançados diretamente como aportes ou retiradas do titular.",
   modes: {
     mixed: "Conta de uso misto",
     business: "Conta de uso exclusivamente empresarial",
+    private: "Conta pessoal (aportes/retiradas)",
   },
   outcomes: {
     business: "Empresarial",

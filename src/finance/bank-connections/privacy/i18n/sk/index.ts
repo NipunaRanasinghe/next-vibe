@@ -45,9 +45,12 @@ export const translations: typeof enTranslations = {
   expires: "Platnosť do {{date}}",
   businessExplanation:
     "V režime firemného účtu sa nové pohyby bez pravidla prenášajú do účtovníctva.",
+  privateExplanation:
+    "V režime súkromného účtu sa nevedie firemný bankový zostatok: schválené firemné platby sa účtujú priamo ako súkromné vklady alebo výbery.",
   modes: {
     mixed: "Zmiešaný účet",
     business: "Výlučne firemný účet",
+    private: "Súkromný účet (vklady/výbery)",
   },
   outcomes: {
     business: "Firemný",

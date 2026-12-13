@@ -46,9 +46,12 @@ export const translations: typeof enTranslations = {
   expires: "Scade il {{date}}",
   businessExplanation:
     "In modalità aziendale i nuovi movimenti senza regola entrano in contabilità.",
+  privateExplanation:
+    "In modalità conto privato non viene mantenuto alcun saldo bancario aziendale: i movimenti aziendali approvati sono registrati come apporti o prelievi del titolare.",
   modes: {
     mixed: "Conto misto",
     business: "Conto esclusivamente aziendale",
+    private: "Conto privato (apporti/prelievi)",
   },
   outcomes: {
     business: "Aziendale",

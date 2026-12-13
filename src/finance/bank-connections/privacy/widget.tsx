@@ -822,6 +822,11 @@ export function PrivacyPolicy({
                     {t("businessExplanation")}
                   </P>
                 )}
+                {form?.watch("mode") === "private" && (
+                  <P className="text-sm text-muted-foreground">
+                    {t("privateExplanation")}
+                  </P>
+                )}
               </>
             ) : (
               <>

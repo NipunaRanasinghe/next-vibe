@@ -390,7 +390,7 @@ async function screenRows(
     }
     const matchedOnly =
       input.matchedOnly ||
-      (discardUnmatchedForMixedFiles && policy.mode === "mixed");
+      (discardUnmatchedForMixedFiles && policy.mode !== "business");
     const outcome: ScreenedBankRows = {
       business: [],
       supplierAttribution: new Map(),

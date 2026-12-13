@@ -81,6 +81,39 @@ describe("mixed bank feed rules", () => {
       }),
     ).toBe("private");
   });
+  it("holds unmatched rows in private-account mode and imports explicit business matches", () => {
+    const row = { counterparty: "Cloud Vendor", description: "Monthly hosting" };
+    expect(classifyBankRow("private", [], row)).toBe("review");
+    expect(
+      classifyBankRow(
+        "private",
+        [
+          {
+            field: "counterparty",
+            match: "contains",
+            literal: "Cloud Vendor",
+            result: "business",
+          },
+        ],
+        row,
+      ),
+    ).toBe("business");
+    expect(
+      classifyBankRow(
+        "private",
+        [
+          {
+            field: "description",
+            match: "contains",
+            literal: "Monthly",
+            result: "private",
+          },
+        ],
+        row,
+      ),
+    ).toBe("private");
+  });
+
   it("attributes an explicit alias only when every matching supplier rule agrees", () => {
     const supplierId = "00000000-0000-4000-8000-000000000001";
     const anotherId = "00000000-0000-4000-8000-000000000002";

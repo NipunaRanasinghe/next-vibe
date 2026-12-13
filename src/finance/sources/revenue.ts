@@ -399,6 +399,38 @@ async function loadWebhookRefunds(
   });
 }
 
+/**
+ * Remove company-owner self-purchases (internal test charges/refunds) from
+ * customer revenue events while preserving any real third-party processor fees.
+ */
+export function excludeOwnerSelfPurchaseEvents(
+  events: readonly RevenueEventInput[],
+  ownerExternalIds: ReadonlySet<string>,
+): RevenueEventInput[] {
+  if (ownerExternalIds.size === 0) {
+    return [...events];
+  }
+  const filtered: RevenueEventInput[] = [];
+  for (const event of events) {
+    const isCustomerFlow =
+      event.kind === RevenueEventKind.CHARGE ||
+      event.kind === RevenueEventKind.REFUND;
+    if (!isCustomerFlow || !ownerExternalIds.has(event.externalId)) {
+      filtered.push(event);
+      continue;
+    }
+    if (event.feeUsd > 0) {
+      filtered.push({
+        ...event,
+        kind: RevenueEventKind.FEE,
+        amountUsd: event.feeUsd,
+        feeUsd: 0,
+      });
+    }
+  }
+  return filtered;
+}
+
 /** Local checkout ledger and its refunds. A refunded sale still had a charge. */
 export async function loadLocalLedger(
   since: Date,

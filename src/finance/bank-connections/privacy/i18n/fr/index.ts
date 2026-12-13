@@ -47,9 +47,12 @@ export const translations: typeof enTranslations = {
   expires: "Expire le {{date}}",
   businessExplanation:
     "En mode professionnel, les nouvelles opérations sans règle passent en comptabilité.",
+  privateExplanation:
+    "En mode compte privé, aucun solde bancaire professionnel n'est conservé : les opérations professionnelles validées sont comptabilisées en apports ou prélèvements de l'exploitant.",
   modes: {
     mixed: "Compte mixte",
     business: "Compte exclusivement professionnel",
+    private: "Compte privé (apports/prélèvements)",
   },
   outcomes: {
     business: "Professionnelle",

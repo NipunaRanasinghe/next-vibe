@@ -46,9 +46,12 @@ export const translations: typeof enTranslations = {
   expires: "Vence el {{date}}",
   businessExplanation:
     "En modo empresarial, los nuevos movimientos sin regla pasan a contabilidad.",
+  privateExplanation:
+    "En modo cuenta privada no se mantiene saldo bancario empresarial: los pagos comerciales aprobados se contabilizan como aportaciones o retiros del titular.",
   modes: {
     mixed: "Cuenta mixta",
     business: "Cuenta exclusivamente empresarial",
+    private: "Cuenta privada (aportación/retiro)",
   },
   outcomes: {
     business: "Empresarial",

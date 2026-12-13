@@ -33,7 +33,7 @@ import { bankStatementLines } from "../../bank/db";
 import { bankFeedDays, bankFeedMappings } from "../db";
 import { listEnableBankingAccounts } from "../enable-banking/consent/repository";
 import { scopedTranslation } from "../i18n";
-import { bankPrivacyReview } from "../privacy/db";
+import { bankPrivacyReview, bankPrivacySettings } from "../privacy/db";
 import type {
   BankBalanceCheckInput,
   BankBalanceCheckOutput,
@@ -193,9 +193,14 @@ export async function checkBankBalances(
         accountId: bankFeedMappings.accountId,
         code: accountNodes.code,
         name: accountNodes.name,
+        mode: bankPrivacySettings.mode,
       })
       .from(bankFeedMappings)
       .innerJoin(accountNodes, eq(accountNodes.id, bankFeedMappings.accountId))
+      .leftJoin(
+        bankPrivacySettings,
+        eq(bankPrivacySettings.mappingId, bankFeedMappings.id),
+      )
       .where(
         and(
           eq(bankFeedMappings.companyId, input.companyId),
@@ -205,6 +210,11 @@ export async function checkBankBalances(
       .orderBy(asc(accountNodes.code));
     const feeds: BankBalanceCheckOutput["feeds"] = [];
     for (const mapping of mappings) {
+      // Private owner accounts are not business bank ledger assets; their business
+      // lines settle to owner equity (1890/1800) with no business bank balance.
+      if (mapping.mode === "private") {
+        continue;
+      }
       const known = names.get(mapping.feedId);
       const balanceRows = await db
         .select({

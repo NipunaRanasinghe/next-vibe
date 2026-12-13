@@ -45,9 +45,12 @@ export const translations: typeof enTranslations = {
   expires: "Kedaluwarsa pada {{date}}",
   businessExplanation:
     "Dalam mode khusus bisnis, transaksi baru yang tidak cocok dengan aturan langsung masuk ke pembukuan.",
+  privateExplanation:
+    "Mode rekening pribadi tidak mencatat saldo bank bisnis: transaksi bisnis yang disetujui dibukukan langsung sebagai setoran atau prive pemilik.",
   modes: {
     mixed: "Rekening campuran",
     business: "Rekening khusus bisnis",
+    private: "Rekening pribadi (setoran/prive)",
   },
   outcomes: {
     business: "Bisnis",

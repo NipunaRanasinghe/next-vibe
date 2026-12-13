@@ -42,6 +42,7 @@ import { remainingControlFunctionalUnits } from "@/payment/settlement";
 
 import { bankStatementLines, bankStatementLineSplits } from "./db";
 import { scopedTranslation } from "./i18n";
+import { resolveBankLineSettlementAccount } from "./private-settlement";
 import { bankUnits } from "./reconciliation-plan";
 import type { BankSplitRequest, BankSplitResponse } from "./split/definition";
 
@@ -562,16 +563,43 @@ export class BankSplitRepository {
             }
           }
 
+          const settlement =
+            bankPostingUnits === BigInt(0)
+              ? null
+              : await resolveBankLineSettlementAccount(
+                  tx,
+                  data.companyId,
+                  line.accountId,
+                  bankPostingUnits < BigInt(0),
+                );
+          if (bankPostingUnits !== BigInt(0) && !settlement) {
+            return fail({
+              message: t("adjustment.unavailable"),
+              errorType: ErrorResponseTypes.VALIDATION_ERROR,
+            });
+          }
+          if (
+            settlement?.isPrivateAccount &&
+            counterLines.some(
+              (entry) => entry.accountNodeId === settlement.accountId,
+            )
+          ) {
+            return fail({
+              message: t("check.splitTargetInvalid"),
+              errorType: ErrorResponseTypes.VALIDATION_ERROR,
+            });
+          }
+
           // Always post the document legs, even when they net to zero on the
           // bank (e.g. an invoice offset by a bill): the entry carries the
           // settlement and its period check. Only the bank leg is dropped.
           const journalLines: AutoPostLine[] = [
-            ...(bankPostingUnits === BigInt(0)
+            ...(bankPostingUnits === BigInt(0) || !settlement
               ? []
               : [
                   {
-                    accountNodeId: line.accountId,
-                    subtype: AccountSubtype.BANK,
+                    accountNodeId: settlement.accountId,
+                    subtype: settlement.subtype,
                     type:
                       bankPostingUnits > BigInt(0)
                         ? LineType.DEBIT
@@ -635,14 +663,14 @@ export class BankSplitRepository {
               errorType: ErrorResponseTypes.VALIDATION_ERROR,
             });
           }
-          if (bankPostingUnits !== BigInt(0)) {
+          if (bankPostingUnits !== BigInt(0) && settlement) {
             const [bankLeg] = await tx
               .select({ id: journalEntryLines.id })
               .from(journalEntryLines)
               .where(
                 and(
                   eq(journalEntryLines.journalEntryId, createdJournalEntryId),
-                  eq(journalEntryLines.accountId, line.accountId),
+                  eq(journalEntryLines.accountId, settlement.accountId),
                 ),
               )
               .limit(1);

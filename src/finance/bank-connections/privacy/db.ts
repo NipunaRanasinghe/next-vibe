@@ -15,7 +15,7 @@ export const bankPrivacySettings = pgTable("finance_bank_privacy_settings", {
   mappingId: uuid("mapping_id")
     .primaryKey()
     .references(() => bankFeedMappings.id, { onDelete: "cascade" }),
-  mode: text("mode", { enum: ["mixed", "business"] })
+  mode: text("mode", { enum: ["mixed", "business", "private"] })
     .notNull()
     .default("mixed"),
   retentionDays: integer("retention_days").notNull().default(30),

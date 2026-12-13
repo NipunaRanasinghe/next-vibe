@@ -49,6 +49,7 @@ import {
   bankStatementLineSplits,
 } from "./db";
 import { getBankPaymentBasis } from "./payment-basis";
+import { resolveBankLineSettlementAccount } from "./private-settlement";
 import {
   type BankMatchPlan,
   bankUnits,
@@ -810,13 +811,22 @@ async function settleInvoiceFromBankLine(
   if (!bookedUnits || bookedUnits <= BigInt(0)) {
     return false;
   }
+  const settlement = await resolveBankLineSettlementAccount(
+    tx,
+    params.companyId,
+    params.line.accountId,
+    false,
+  );
+  if (!settlement) {
+    return false;
+  }
   const carryingAmount =
     Number(bookedUnits - params.plan.fee - params.plan.fx) / 10_000;
   const bankAmount = Number(bookedUnits) / 10_000;
   const lines: AutoPostLine[] = [
     {
-      accountNodeId: params.line.accountId,
-      subtype: AccountSubtype.BANK,
+      accountNodeId: settlement.accountId,
+      subtype: settlement.subtype,
       type: LineType.DEBIT,
       amount: bankAmount,
       currency: params.line.currency,
@@ -881,7 +891,7 @@ async function settleInvoiceFromBankLine(
   const bankLegId = await findCreatedBankLeg(
     tx,
     journalEntryId,
-    params.line.accountId,
+    settlement.accountId,
   );
   if (!bankLegId) {
     return false;
@@ -925,6 +935,15 @@ async function settleBillFromBankLine(
   if (!bookedUnits || bookedUnits >= BigInt(0)) {
     return false;
   }
+  const settlement = await resolveBankLineSettlementAccount(
+    tx,
+    params.companyId,
+    params.line.accountId,
+    true,
+  );
+  if (!settlement) {
+    return false;
+  }
   const absBooked = Number(-bookedUnits) / 10_000;
   const carryingUnits = -(bookedUnits - params.plan.fee - params.plan.fx);
   const carryingAmount = Number(carryingUnits) / 10_000;
@@ -936,8 +955,8 @@ async function settleBillFromBankLine(
       currency: params.line.currency,
     },
     {
-      accountNodeId: params.line.accountId,
-      subtype: AccountSubtype.BANK,
+      accountNodeId: settlement.accountId,
+      subtype: settlement.subtype,
       type: LineType.CREDIT,
       amount: absBooked,
       currency: params.line.currency,
@@ -995,7 +1014,7 @@ async function settleBillFromBankLine(
   const bankLegId = await findCreatedBankLeg(
     tx,
     journalEntryId,
-    params.line.accountId,
+    settlement.accountId,
   );
   if (!bankLegId) {
     return false;

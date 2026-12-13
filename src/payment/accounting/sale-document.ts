@@ -92,6 +92,8 @@ export interface ProviderDocumentInput {
   exemptionNotice: string | null;
   /** Refunds: the sale invoice they credit */
   originalInvoiceId: string | null;
+  /** True when the buyer is the sole-proprietor company owner (non-revenue self-purchase). */
+  internalTestPurchase?: boolean;
   locale: CountryLanguage;
   /**
    * Who issued it: the live payment/refund path, or a backfill (the
@@ -192,6 +194,7 @@ export async function issueProviderDocument(
         accountingEvidenceId: input.evidenceId,
         sourceDate: input.sourceDate.toISOString(),
         issuedBy: input.issuedBy,
+        ...(input.internalTestPurchase ? { internalTestPurchase: true } : {}),
         ...(legal.snapshot ? { legal: legal.snapshot } : {}),
         ...(sale && input.exemptionNotice
           ? { taxExemptionNotice: input.exemptionNotice }

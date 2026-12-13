@@ -42,9 +42,12 @@ export const translations = {
   expires: "Expires {{date}}",
   businessExplanation:
     "Business-only mode sends unmatched new movements to accounting.",
+  privateExplanation:
+    "Private account mode keeps no business bank ledger balance: approved business payments book directly as owner contributions or drawings.",
   modes: {
     mixed: "Mixed account",
     business: "Business-only account",
+    private: "Private account (owner equity)",
   },
   outcomes: {
     business: "Business",

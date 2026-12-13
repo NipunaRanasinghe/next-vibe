@@ -48,9 +48,12 @@ export const translations: typeof enTranslations = {
   expires: "Läuft am {{date}} ab",
   businessExplanation:
     "Im Geschäftskontomodus gelangen neue Bewegungen ohne Regel direkt in die Buchhaltung.",
+  privateExplanation:
+    "Im Privatkonto-Modus entsteht kein geschäftlicher Banksaldo: Freigegebene Betriebsbewegungen werden direkt als Privateinlage oder Privatentnahme gebucht.",
   modes: {
     mixed: "Gemischtes Konto",
     business: "Reines Geschäftskonto",
+    private: "Privatkonto (Einlage/Entnahme)",
   },
   outcomes: {
     business: "Geschäftlich",

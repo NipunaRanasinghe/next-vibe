@@ -44,6 +44,10 @@ import {
   type LedgerTransaction,
   lockLedgerCompany,
 } from "@/chart-of-accounts/shared/ledger-write";
+import {
+  isCompanyOwnerUser,
+  loadCompanyOwnerEquityAccounts,
+} from "@/chart-of-accounts/shared/owner-equity-db";
 import { companies } from "@/companies/db";
 import { CompanyMemberRole } from "@/companies/enum";
 import { CompanyAuthRepository } from "@/companies/repository";
@@ -363,11 +367,14 @@ async function resolveAccounts(
   const expense = offer.expenseAccountId
     ? byId.get(offer.expenseAccountId)
     : undefined;
+  const validClearing =
+    (clearing?.type === AccountType.ASSET &&
+      clearing.subtype === AccountSubtype.CURRENT_ASSET) ||
+    clearing?.type === AccountType.EQUITY;
   if (
     receivable?.type !== AccountType.ASSET ||
     receivable.subtype !== AccountSubtype.ACCOUNTS_RECEIVABLE ||
-    clearing?.type !== AccountType.ASSET ||
-    clearing.subtype !== AccountSubtype.CURRENT_ASSET ||
+    !validClearing ||
     consideration?.type !==
       (offer.recognition === "deferred"
         ? AccountType.LIABILITY
@@ -1394,7 +1401,20 @@ export class SalesAccountingRepository {
         if (!accounts || (tax > 0 && !accounts.vat)) {
           return { status: "invalidAccounts" };
         }
+        // Sole-proprietor owner self-purchases (non-taxable Innenumsatz):
+        // book principal to owner contribution equity (e.g. 1890) instead of
+        // customer revenue, while real third-party processor fees still post.
+        const ownerBuyer =
+          tax === 0 &&
+          (await isCompanyOwnerUser(tx, companyId, transaction.userId));
+        const ownerContributionAccount = ownerBuyer
+          ? (await loadCompanyOwnerEquityAccounts(tx, companyId)).contribution
+          : undefined;
+        const internalTestPurchase = Boolean(ownerContributionAccount);
+        const considerationAccount =
+          ownerContributionAccount ?? accounts.consideration;
         const cashRevenue =
+          !internalTestPurchase &&
           offer.recognition === "immediate" &&
           accounts.consideration.code === germanSmallBusinessRevenueCode;
         if (cashRevenue) {
@@ -1417,6 +1437,7 @@ export class SalesAccountingRepository {
         // This path has matched a verified receipt. Other prepaid products
         // require their existing deferred recognition policy.
         if (
+          !internalTestPurchase &&
           (transaction.mode === CheckoutMode.SUBSCRIPTION ||
             prepaidOffer.safeParse(transaction.metadata).success) &&
           offer.recognition !== "deferred" &&
@@ -1453,7 +1474,7 @@ export class SalesAccountingRepository {
           primaryLines.push(credit(accounts.clearing, gross));
           const liability = deferredRefund?.liabilityMinor ?? net;
           if (liability > 0) {
-            primaryLines.push(debit(accounts.consideration, liability));
+            primaryLines.push(debit(considerationAccount, liability));
           }
           for (const { account, minor } of deferredRefund?.revenue ?? []) {
             primaryLines.push(debit(account, minor));
@@ -1466,7 +1487,7 @@ export class SalesAccountingRepository {
             debit(whop ? accounts.clearing : accounts.receivable, gross),
           );
           if (net > 0) {
-            primaryLines.push(credit(accounts.consideration, net));
+            primaryLines.push(credit(considerationAccount, net));
           }
           if (tax > 0 && accounts.vat) {
             primaryLines.push(credit(accounts.vat, tax));
@@ -1604,6 +1625,7 @@ export class SalesAccountingRepository {
             customerName,
             accountingEvidenceId: evidence.id,
             sourceDate: evidence.sourceDate.toISOString(),
+            ...(internalTestPurchase ? { internalTestPurchase: true } : {}),
             ...(providerIssued ? { providerIssued } : {}),
             ...(legal?.snapshot ? { legal: legal.snapshot } : {}),
             ...(sale && regime.exempt && regime.notice
@@ -1682,11 +1704,14 @@ export class SalesAccountingRepository {
             lineTotal: (gross * direction) / 100,
           });
         }
+        const entryDescription = internalTestPurchase
+          ? `Internal test purchase: ${product.name} (${evidence.externalId})`
+          : `${product.name} (${evidence.externalId})`;
         const journalEntryId = await postJournalEntry(
           {
             companyId,
             date: evidence.sourceDate,
-            description: `${product.name} (${evidence.externalId})`,
+            description: entryDescription,
             sourceType: whop
               ? JournalSourceType.AR_PAYMENT
               : JournalSourceType.AR_INVOICE,
@@ -1777,6 +1802,7 @@ export class SalesAccountingRepository {
             originalInvoiceId: original
               ? await findSaleDocument(tx, companyId, original)
               : null,
+            internalTestPurchase,
             locale,
             issuedBy,
           });

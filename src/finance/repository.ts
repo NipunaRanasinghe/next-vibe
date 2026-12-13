@@ -40,6 +40,7 @@ import { db } from "next-vibe/database";
 import { GraphResolution } from "next-vibe/dataflow/enum";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { loadOwnerSelfPurchaseExternalIds } from "@/chart-of-accounts/shared/owner-equity-db";
 import { creditTransactions, creditWallets } from "@/credits/db";
 import { CreditTransactionType } from "@/credits/enum";
 import { notSignupCarryover } from "@/credits/usage-filter";
@@ -138,6 +139,7 @@ import {
 import {
   createNowPaymentsPort,
   createStripePort,
+  excludeOwnerSelfPurchaseEvents,
   loadLocalLedger,
   type NowPaymentsPort,
   pullLocalPaymentLedger,
@@ -172,6 +174,7 @@ export interface FinanceDeps {
   ): DashboardCredentials | null;
   stripePort(): StripeLedgerPort | null;
   nowPaymentsPort(http: FinanceHttp): NowPaymentsPort | null;
+  ownerSelfPurchaseExternalIds?(): Promise<ReadonlySet<string>>;
   /** Our own usage log, for estimating and reconciling provider spend. */
   usageLedger: UsageLedgerPort;
   openUncensoredFundingEvidence?(): string | undefined;
@@ -254,6 +257,8 @@ export const defaultFinanceDeps: FinanceDeps = {
   },
   stripePort: () => createStripePort(),
   nowPaymentsPort: (http) => createNowPaymentsPort(http),
+  ownerSelfPurchaseExternalIds: () =>
+    loadOwnerSelfPurchaseExternalIds(db).then(({ externalIds }) => externalIds),
   usageLedger: {
     async billedCalls(modelIds, dateRange) {
       if (modelIds.length === 0) {
@@ -1629,9 +1634,16 @@ export class FinanceRepository {
     };
     try {
       const pull = await FinanceRepository.pullSource(source, since, logger);
-      const events = pull.events.filter(
-        (event) =>
-          event.occurredAt >= since && (!until || event.occurredAt < until),
+      const ownerExternalIds = FinanceRepository.deps
+        .ownerSelfPurchaseExternalIds
+        ? await FinanceRepository.deps.ownerSelfPurchaseExternalIds()
+        : new Set<string>();
+      const events = excludeOwnerSelfPurchaseEvents(
+        pull.events.filter(
+          (event) =>
+            event.occurredAt >= since && (!until || event.occurredAt < until),
+        ),
+        ownerExternalIds,
       );
       pulled.push(...events);
       if (!dryRun) {
