@@ -6,6 +6,7 @@ export type MediaProviderAttempt = {
   elapsedMs: number;
   outcome?: "content-refusal";
   requestId?: string;
+  upstreamProvider?: string;
   requestCount?: number;
   responseHeadersMs?: number;
   firstBodyMs?: number;

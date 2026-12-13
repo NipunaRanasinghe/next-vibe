@@ -97,6 +97,7 @@ export interface ToolCallWireEvidence {
     | "tool-calls"
     | "length"
     | "stop"
+    | "content-filter"
     | "other-finish"
     | "done"
     | "eof";
@@ -231,6 +232,14 @@ const chunkSchema = z.looseObject({
             content: z.string().nullish(),
             reasoning: z.string().nullish(),
             reasoning_content: z.string().nullish(),
+            reasoning_details: z
+              .array(
+                z.looseObject({
+                  text: z.string().nullish(),
+                  summary: z.string().nullish(),
+                }),
+              )
+              .nullish(),
             tool_calls: z.array(toolCallDeltaSchema).nullish(),
           })
           .nullish(),
@@ -300,6 +309,9 @@ function finishBoundary(
       return "length";
     case "stop":
       return "stop";
+    case "content_filter":
+    case "content-filter":
+      return "content-filter";
     default:
       return "other-finish";
   }
@@ -1446,7 +1458,6 @@ async function* transformEvents(
           !reportedError &&
           !toolCallsForwarded &&
           readProgress.finishBoundary === null &&
-          readProgress.answerChars === 0 &&
           readProgress.toolInputEvents === 0;
         if (
           !failedOver &&
@@ -1643,10 +1654,15 @@ async function* transformEvents(
         continue;
       }
 
+      const reasoningDetailsText = (choice?.delta?.reasoning_details ?? [])
+        .map((part) => part.text ?? part.summary ?? "")
+        .join("");
+      const reasoningText =
+        reasoningDetailsText !== ""
+          ? reasoningDetailsText
+          : (choice?.delta?.reasoning || choice?.delta?.reasoning_content || "");
       readProgress.answerChars += choice?.delta?.content?.length ?? 0;
-      readProgress.reasoningChars +=
-        (choice?.delta?.reasoning || choice?.delta?.reasoning_content)
-          ?.length ?? 0;
+      readProgress.reasoningChars += reasoningText.length;
       if (nonEmpty(choice?.finish_reason)) {
         readProgress.finishBoundary = finishBoundary(choice?.finish_reason);
       }
@@ -1656,10 +1672,7 @@ async function* transformEvents(
       }
       if (nonEmpty(choice?.delta?.content)) {
         reportWireOutput(activeBody, "text");
-      } else if (
-        nonEmpty(choice?.delta?.reasoning) ||
-        nonEmpty(choice?.delta?.reasoning_content)
-      ) {
+      } else if (nonEmpty(reasoningText)) {
         reportWireOutput(activeBody, "reasoning");
       } else if (toolDeltas.length > 0) {
         reportWireOutput(activeBody, "tool-input");
@@ -1668,9 +1681,7 @@ async function* transformEvents(
       }
       if (
         choice?.delta &&
-        (nonEmpty(choice.delta.content) ||
-          nonEmpty(choice.delta.reasoning) ||
-          nonEmpty(choice.delta.reasoning_content))
+        (nonEmpty(choice.delta.content) || nonEmpty(reasoningText))
       ) {
         visibleForwarded = true;
       }

@@ -45,6 +45,7 @@ export function addBridgeProviderTime(
     modelId,
     durationMs,
     upstreamRequestId,
+    upstreamProvider,
     attempt,
     stage,
   } of attempts) {
@@ -64,6 +65,7 @@ export function addBridgeProviderTime(
         model: modelId,
         elapsedMs: durationMs,
         requestId: upstreamRequestId,
+        ...(upstreamProvider && { upstreamProvider }),
         attempt,
         stage,
       });

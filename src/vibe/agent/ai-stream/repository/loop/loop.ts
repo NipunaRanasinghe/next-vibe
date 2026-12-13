@@ -2369,6 +2369,9 @@ export class StreamLoop implements StreamLoopState {
    */
   private onProviderRetry(rule: string): void {
     const { ctx, logger } = this.p;
+    // The dropped attempt's receipt id no longer identifies the stream in
+    // flight; clear it so the replacement attempt's id is captured next.
+    ctx.activeProviderRequestId = null;
     // Discard a half-parsed inline <think> of the dropped attempt.
     ctx.inlineThink.flush();
     ctx.dbWriter.stepAttempt++;
@@ -2379,6 +2382,13 @@ export class StreamLoop implements StreamLoopState {
     const sameMessage = this.stepStart.messageId === messageId;
     const base = sameMessage ? this.stepStart.content : "";
     const providerReasoningOpen = ctx.isInReasoningBlock && !this.stepSawText;
+    this.stepSawText = false;
+    if (base === "") {
+      ctx.stepHasAnswerText = false;
+      if (ctx.tokenStepCount === 0) {
+        ctx.turnHasAnswerText = false;
+      }
+    }
     ctx.currentAssistantContent = providerReasoningOpen
       ? `${base}<think>`
       : base;
@@ -2442,6 +2452,7 @@ export class StreamLoop implements StreamLoopState {
       model: modelConfig.id,
       apiProvider: modelConfig.apiProvider,
       providerModel: modelConfig.providerModel,
+      upstreamProvider: ctx.upstreamProvider ?? null,
       unitLength: loop.unitLength,
       repeats: loop.repeats,
       keptChars: ctx.currentAssistantContent.length,

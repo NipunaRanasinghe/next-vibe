@@ -34,6 +34,8 @@ import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
+import { forwardWireObserver } from "../shared/stream-transport";
+
 import {
   buildGarbledPromptContext,
   GarbledOutputDetector,
@@ -109,6 +111,7 @@ const chunkSchema = z
               .object({
                 content: z.string().nullish(),
                 reasoning: z.string().nullish(),
+                reasoning_content: z.string().nullish(),
                 reasoning_details: z.array(textPartSchema).nullish(),
                 tool_calls: z.array(z.looseObject({})).nullish(),
               })
@@ -118,6 +121,7 @@ const chunkSchema = z
               .object({
                 content: z.string().nullish(),
                 reasoning: z.string().nullish(),
+                reasoning_content: z.string().nullish(),
               })
               .loose()
               .nullish(),
@@ -180,7 +184,9 @@ export function parseSseEvent(raw: string): ChunkInfo {
       text: info.text + (delta?.content ?? ""),
       reasoning:
         info.reasoning +
-        (reasoningDetails !== "" ? reasoningDetails : (delta?.reasoning ?? "")),
+        (reasoningDetails !== ""
+          ? reasoningDetails
+          : (delta?.reasoning ?? delta?.reasoning_content ?? "")),
       toolCall: info.toolCall || (delta?.tool_calls?.length ?? 0) > 0,
       terminal:
         info.terminal ||
@@ -374,6 +380,7 @@ async function* guardStream(
   init: RequestInit | undefined,
   body: JsonRecord,
   opts: GarbledGuardOptions,
+  onRetryBody?: (next: ReadableStream<Uint8Array> | null) => void,
 ): AsyncGenerator<string> {
   const prompt = buildGarbledPromptContext(promptTextOf(body));
   const detector = new GarbledOutputDetector(prompt);
@@ -449,6 +456,7 @@ async function* guardStream(
             yield markerEvent(UPSTREAM_BODY_READ_RETRY_RULE, host);
           }
           const retry = await retryOnOtherHost(url, init, body, host, opts);
+          onRetryBody?.(retry.body);
           yield* retryEvents(
             retry,
             new GarbledOutputDetector(prompt),
@@ -500,6 +508,7 @@ async function* guardStream(
             yield markerEvent(verdict.rule, host);
           }
           const retry = await retryOnOtherHost(url, init, body, host, opts);
+          onRetryBody?.(retry.body);
           yield* retryEvents(
             retry,
             new GarbledOutputDetector(prompt),
@@ -532,6 +541,19 @@ async function* guardStream(
       }
 
       const chars = info.text.length + info.reasoning.length;
+      if (
+        !initialHoldDone &&
+        held.length === 0 &&
+        chars === 0 &&
+        !info.toolCall &&
+        !info.terminal &&
+        raw.trimStart().startsWith(":")
+      ) {
+        // SSE keepalive comments carry no visible text; pass them straight
+        // through so downstream wire-prelude timing records their arrival.
+        yield raw;
+        continue;
+      }
       held.push({ raw, chars });
       heldChars += chars;
       if (chars > 0 && holdStartedAt === undefined) {
@@ -589,22 +611,37 @@ export async function fetchWithGarbledGuard(
     return guardJson(first, url, init, body, opts);
   }
 
-  const events = guardStream(first.body, attempt, url, init, body, opts);
+  let observer: ReturnType<typeof forwardWireObserver> | undefined;
+  const events = guardStream(
+    first.body,
+    attempt,
+    url,
+    init,
+    body,
+    opts,
+    (next) => {
+      observer?.setSource(next);
+    },
+  );
   const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      const next = await events.next();
-      if (next.done) {
-        controller.close();
-        return;
-      }
-      controller.enqueue(encoder.encode(next.value));
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller): Promise<void> {
+        const next = await events.next();
+        if (next.done) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(encoder.encode(next.value));
+      },
+      async cancel(): Promise<void> {
+        attempt.abort();
+        await events.return(undefined);
+      },
     },
-    async cancel(): Promise<void> {
-      attempt.abort();
-      await events.return(undefined);
-    },
-  });
+    { highWaterMark: 0 },
+  );
+  observer = forwardWireObserver(first.body, stream);
   return new Response(stream, {
     status: first.status,
     statusText: first.statusText,

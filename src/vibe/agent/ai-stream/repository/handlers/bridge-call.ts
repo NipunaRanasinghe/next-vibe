@@ -240,6 +240,7 @@ export interface BridgeAttemptRecord {
   upstreamStatus?: number;
   upstreamRetryable?: boolean;
   upstreamRequestId?: string;
+  upstreamProvider?: string;
   upstreamResponse?: ReturnType<typeof describeBridgeResponse>;
   sdkRetryCount?: number;
   errorName?: string;
@@ -436,6 +437,13 @@ async function attemptBridgeModel(params: {
         result.response,
         result.providerMetadata,
       );
+      const rawServingProvider =
+        result.providerMetadata?.[model.apiProvider]?.provider;
+      const upstreamProvider =
+        typeof rawServingProvider === "string" &&
+        /^[a-z0-9][a-z0-9 /_.-]{0,79}$/i.test(rawServingProvider)
+          ? rawServingProvider
+          : undefined;
       if (refusal) {
         attempts.push({
           ...base,
@@ -443,6 +451,7 @@ async function attemptBridgeModel(params: {
           durationMs,
           finishReason: result.finishReason,
           upstreamRequestId,
+          ...(upstreamProvider && { upstreamProvider }),
           error: refusal,
         });
         logger.debug(`[GapFill] ${params.errorLabel} bridge model refused`, {
@@ -461,6 +470,7 @@ async function attemptBridgeModel(params: {
         durationMs,
         finishReason: result.finishReason,
         upstreamRequestId,
+        ...(upstreamProvider && { upstreamProvider }),
       });
       return {
         kind: "ok",

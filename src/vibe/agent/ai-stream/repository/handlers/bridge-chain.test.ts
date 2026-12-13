@@ -142,7 +142,7 @@ describe("runBridgeChain", () => {
       model: gemini,
       resolveFallback: () => null,
       attempt: async (m, attempts: BridgeAttemptRecord[]) => {
-        attempts.push({ modelId: m.id, apiProvider: m.apiProvider, attempt: 1, stage: "ok", durationMs: 5, deadlineMs: 150_000, upstreamRequestId: "fixture-bridge-receipt" });
+        attempts.push({ modelId: m.id, apiProvider: m.apiProvider, attempt: 1, stage: "ok", durationMs: 5, deadlineMs: 150_000, upstreamRequestId: "fixture-bridge-receipt", upstreamProvider: "FixtureHost" });
         return okOutcome();
       },
     }));
@@ -152,6 +152,7 @@ describe("runBridgeChain", () => {
       model: gemini.id,
       elapsedMs: 5,
       requestId: "fixture-bridge-receipt",
+      upstreamProvider: "FixtureHost",
       attempt: 1,
       stage: "ok",
     }]);

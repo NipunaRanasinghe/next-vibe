@@ -58,7 +58,9 @@ function sse(content: string): string {
   })}\n\n`;
 }
 
-function setup(output: "answer" | "reasoning" | "tool" = "answer"): {
+function setup(
+  output: "answer" | "reasoning" | "tool" | "retry-content-filter" = "answer",
+): {
   loop: StreamLoop;
   ctx: stream.ToolExecutionContextImpl;
   pulled: () => number;
@@ -127,6 +129,29 @@ function setup(output: "answer" | "reasoning" | "tool" = "answer"): {
         pull(controller): void {
           if (signal?.aborted) {
             controller.error(signal.reason);
+            return;
+          }
+          if (output === "retry-content-filter") {
+            const events = [
+              `data: ${JSON.stringify({
+                id: "gen-fixture-first",
+                choices: [{ index: 0, delta: { content: "Partial" }, finish_reason: null }],
+              })}\n\n`,
+              `data: ${JSON.stringify({
+                choices: [],
+                unbottled_garbled_retry: { rule: "upstream-body-read", host: "HostA" },
+              })}\n\n`,
+              `data: ${JSON.stringify({
+                id: "gen-fixture-replacement",
+                choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }],
+                usage: { prompt_tokens: 100, completion_tokens: 0 },
+              })}\n\ndata: [DONE]\n\n`,
+            ];
+            for (const event of events) {
+              controller.enqueue(encoder.encode(event));
+            }
+            controller.close();
+            pulledChunks += 1;
             return;
           }
           if (pulledChunks <= LOOP_CHUNKS && output !== "answer") {
@@ -301,4 +326,17 @@ it("stops a looping unexecuted tool without an estimated charge for the step", a
   expect(requestSignal()?.aborted).toBe(true);
   expect(notice.mock.calls[0]?.[0].errorType).toBe(StreamErrorType.REPETITION_LOOP);
   expect(deduction.mock.calls.every(([event]) => event.amount === 0)).toBe(true);
+});
+
+it("clears activeProviderRequestId on provider retry so the replacement attempt id is recorded", async () => {
+  const { loop, ctx } = setup("retry-content-filter");
+  spyOn(ctx.dbWriter, "emitContentReplaced").mockImplementation(() => undefined);
+  spyOn(ctx.dbWriter, "emitErrorMessage").mockResolvedValue(undefined);
+  spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(undefined);
+
+  await loop.run();
+
+  expect(ctx.activeProviderRequestId).toBe("gen-fixture-replacement");
+  expect(ctx.stepHasAnswerText).toBe(false);
+  expect(ctx.turnHasAnswerText).toBe(false);
 });

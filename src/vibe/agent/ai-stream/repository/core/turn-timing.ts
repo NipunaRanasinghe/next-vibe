@@ -87,6 +87,8 @@ export type AttachmentBridgeCall = {
   modality: string;
   /** Bridge model resolved for the modality (a fallback may have answered). */
   bridgeModel: string | null;
+  /** Model that actually succeeded when a fallback replaced `bridgeModel`. */
+  servingModel?: string;
   elapsedMs: number;
   /**
    * Time inside the bridge models' requests (every attempt, fallbacks
@@ -274,7 +276,12 @@ export class TurnTiming {
   >();
   private readonly providerWirePrelude = new WeakMap<
     Attempt,
-    { comments: number; controlFrames: number; lastEventAtMs: number }
+    {
+      comments: number;
+      controlFrames: number;
+      firstEventAtMs: number;
+      lastEventAtMs: number;
+    }
   >();
   private readonly attemptValidationReceipts = new WeakMap<
     Attempt,
@@ -463,18 +470,19 @@ export class TurnTiming {
           }
           return;
         }
-        const lastEventAtMs = this.offset();
+        const eventAtMs = this.offset();
         const observed = this.providerWirePrelude.get(attempt) ?? {
           comments: 0,
           controlFrames: 0,
-          lastEventAtMs,
+          firstEventAtMs: eventAtMs,
+          lastEventAtMs: eventAtMs,
         };
         if (kind === "comment") {
           observed.comments++;
         } else {
           observed.controlFrames++;
         }
-        observed.lastEventAtMs = lastEventAtMs;
+        observed.lastEventAtMs = eventAtMs;
         this.providerWirePrelude.set(attempt, observed);
       },
       observeRead: (bytes, startedAt, result) => {

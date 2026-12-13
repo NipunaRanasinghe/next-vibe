@@ -148,8 +148,14 @@ export class ProviderFactory {
           url: string | Request | URL,
           options?: RequestInit,
         ): Promise<Response> => {
-          // Numbers this SDK request's HTTP attempts (2+ = resend).
-          const requestFetch = generationAttempts.scope(fetchImpl);
+          // Numbers this SDK request's HTTP attempts (2+ = resend). Keep
+          // waitForProviderStream outside generationAttempts.scope so its
+          // wire-observer body flows directly into fetchWithGarbledGuard.
+          const scopedFetch = generationAttempts.scope(rawFetchImpl);
+          const requestFetch =
+            mode === "chat-stream"
+              ? waitForProviderStream(scopedFetch, timing)
+              : scopedFetch;
           // Sort all object keys in request body for stable caching
           let normalizedBody = options?.body;
           if (options?.body && typeof options.body === "string") {

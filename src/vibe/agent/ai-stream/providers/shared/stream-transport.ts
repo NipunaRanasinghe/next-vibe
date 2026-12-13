@@ -89,6 +89,31 @@ export function reportWirePrelude(
   wireOutputObservers.get(body)?.wirePrelude(kind);
 }
 
+export interface WireObserverHandle {
+  setSource: (source: ReadableStream<Uint8Array> | null | undefined) => void;
+}
+
+/**
+ * Forward wire output/prelude reports from a wrapper stream (such as the
+ * OpenRouter garbled-output guard) to the underlying transport stream's
+ * TurnTiming attempt, updating the source if the wrapper switches to a retry.
+ */
+export function forwardWireObserver(
+  source: ReadableStream<Uint8Array> | null | undefined,
+  target: ReadableStream<Uint8Array>,
+): WireObserverHandle {
+  let active = source ? wireOutputObservers.get(source) : undefined;
+  wireOutputObservers.set(target, {
+    wireOutput: (kind) => active?.wireOutput(kind),
+    wirePrelude: (kind) => active?.wirePrelude(kind),
+  });
+  return {
+    setSource: (next) => {
+      active = next ? wireOutputObservers.get(next) : undefined;
+    },
+  };
+}
+
 /**
  * A quiet chat connection can still be healthy. Leave its lifetime to the
  * transport, provider events and the run's abort signal. Keep Bun's ordinary

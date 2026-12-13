@@ -1321,3 +1321,117 @@ describe("host context overflow retry (OpenRouter)", () => {
     expect(body).toContain("exceeds the context window");
   });
 });
+
+describe("content-filter boundary, reasoning_details and NanoGPT malformed stall", () => {
+  it("records content-filter on replacementReceipt when the replacement hits content_filter", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const interrupted = sse([
+      data({
+        id: "gen-fixture-1",
+        provider: "HostA",
+        choices: [{ index: 0, delta: { content: "Partial" } }],
+      }),
+      data({
+        id: "gen-fixture-1",
+        provider: "HostA",
+        error: {
+          code: 502,
+          message: "Upstream connection closed unexpectedly",
+        },
+      }),
+    ]);
+    const filteredReplacement = new Response(
+      [
+        data({
+          id: "gen-fixture-2",
+          provider: "HostB",
+          choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }],
+        }),
+        "data: [DONE]\n\n",
+      ].join(""),
+      {
+        status: 200,
+        headers: {
+          "content-type": "text/event-stream",
+          "x-request-id": "gen-fixture-2",
+        },
+      },
+    );
+    const response = withBufferedToolCalls(interrupted, {
+      provider: "OpenRouter",
+      providerModel: "x-ai/grok-4.7",
+      logger: { ...logger, error },
+      retry: {
+        replaceVisible: true,
+        routesPastHost: true,
+        resend: async () => filteredReplacement,
+      },
+    });
+    await response.text();
+    expect(error).toHaveBeenCalledWith(
+      "[OpenRouter] Upstream reported an interrupted stream",
+      expect.objectContaining({
+        recovered: false,
+        replacementReceipt: expect.objectContaining({
+          providerRequestId: "gen-fixture-2",
+          servingHost: "HostB",
+          finishBoundary: "content-filter",
+        }),
+      }),
+    );
+  });
+
+  it("holds NanoGPT route on explicit malformed_tool_call with zero tool input even after preliminary answer text", async () => {
+    const stalls: Array<{ kind: string }> = [];
+    const malformedAfterText = sse([
+      data({
+        id: "req_fixture_1",
+        choices: [{ index: 0, delta: { content: "Working on it." } }],
+      }),
+      data({
+        id: "req_fixture_1",
+        error: {
+          code: "malformed_tool_call",
+          message: "Malformed tool call",
+        },
+      }),
+    ]);
+    const recovered = sse([
+      data({
+        id: "req_fixture_2",
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_1",
+                  type: "function",
+                  function: { name: "search", arguments: '{"q":"ok"}' },
+                },
+              ],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+      }),
+      "data: [DONE]\n\n",
+    ]);
+    const response = withBufferedToolCalls(malformedAfterText, {
+      provider: "NanoGPT",
+      providerModel: "z-ai/glm-5.3-uncensored",
+      logger,
+      onUpstreamStall: (ev) => {
+        stalls.push({ kind: ev.kind });
+      },
+      retry: {
+        replaceVisible: true,
+        resend: async () => recovered,
+      },
+    });
+    const body = await response.text();
+    expect(body).toContain("call_1");
+    expect(stalls).toEqual([{ kind: "malformed-before-output" }]);
+  });
+});

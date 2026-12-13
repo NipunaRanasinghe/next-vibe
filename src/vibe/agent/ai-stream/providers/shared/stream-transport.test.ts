@@ -17,6 +17,7 @@ import {
 import { createOpenUncensored } from "../openuncensored";
 import { waitForProviderStream } from "./stream-transport";
 import { withBufferedToolCalls } from "./tool-call-delta-buffer";
+import { fetchWithGarbledGuard } from "../openrouter/garbled-guard";
 
 const logger = createEndpointLogger(false, defaultLocale);
 const encoder = new TextEncoder();
@@ -177,7 +178,12 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
               { metric: "inference", duration: 7 },
             ],
           },
-          wirePrelude: { comments: 1, controlFrames: 1, lastEventAtMs: expect.any(Number) },
+          wirePrelude: {
+            comments: 1,
+            controlFrames: 1,
+            firstEventAtMs: expect.any(Number),
+            lastEventAtMs: expect.any(Number),
+          },
           wireOutput: {
             first: { kind: "reasoning", receivedAtMs: expect.any(Number) },
             lastOutputAtMs: expect.any(Number),
@@ -208,6 +214,143 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   expect(snapshot).not.toContain("responseTiming");
   expect(JSON.stringify(warn.mock.calls)).not.toContain("private, fixture; label");
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
+});
+
+it("forwards OpenRouter wirePrelude and wireOutput through fetchWithGarbledGuard including reasoning_details", async () => {
+  let now = 0;
+  const clock = spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const timing = new TurnTiming(now);
+    timing.startStep(0);
+    const enc = new TextEncoder();
+    const comment = enc.encode(": OPENROUTER PROCESSING\n\n");
+    const reasoningPart1 = enc.encode(
+      `data: ${JSON.stringify({
+        id: "gen-fixture-or",
+        provider: "HostA",
+        choices: [
+          {
+            index: 0,
+            delta: {
+              reasoning_details: [
+                {
+                  type: "reasoning.text",
+                  text: "First check the input constraints, verify the available schema fields, compare the two candidate solutions for accuracy and edge cases, and confirm formatting.",
+                },
+              ],
+            },
+          },
+        ],
+      })}\n\n`,
+    );
+    const reasoningPart2 = enc.encode(
+      `data: ${JSON.stringify({
+        id: "gen-fixture-or",
+        provider: "HostA",
+        choices: [
+          {
+            index: 0,
+            delta: {
+              reasoning_details: [
+                {
+                  type: "reasoning.text",
+                  text: " Then prepare a concise final response covering every requested detail without unnecessary filler or extraneous commentary.",
+                },
+              ],
+            },
+          },
+        ],
+      })}\n\n`,
+    );
+    const answer = enc.encode(
+      'data: {"id":"gen-fixture-or","provider":"HostA","choices":[{"index":0,"delta":{"content":"Done."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    );
+    let step = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller): void {
+          if (step === 0) {
+            now = 1_000;
+            controller.enqueue(comment);
+          } else if (step === 1) {
+            now = 25_000;
+            controller.enqueue(reasoningPart1);
+          } else if (step === 2) {
+            now = 25_000;
+            controller.enqueue(reasoningPart2);
+          } else if (step === 3) {
+            now = 26_000;
+            controller.enqueue(answer);
+          } else {
+            controller.close();
+          }
+          step++;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const fetcher = waitForProviderStream(
+      fixtureFetch(async () => {
+        now = 500;
+        return new Response(body, {
+          status: 200,
+          headers: { ...sseHeaders, "x-request-id": "gen-fixture-or" },
+        });
+      }),
+      timing,
+    );
+    const guarded = await fetchWithGarbledGuard(
+      input,
+      { method: "POST" },
+      { model: "moonshotai/kimi-k3", stream: true, messages: [] },
+      {
+        fetchImpl: fetcher,
+        logger,
+        serialize: (payload) => JSON.stringify(payload),
+        replaceAfterRelease: true,
+      },
+    );
+    const consumed = await withBufferedToolCalls(guarded, {
+      provider: "OpenRouter",
+      providerModel: "moonshotai/kimi-k3",
+      logger,
+    }).text();
+    expect(consumed).toContain("Done.");
+    timing.sdkStepEnded(0, 26_000, 26_000, {});
+    const warn = mock<typeof logger.warn>(() => undefined);
+    const info = mock<typeof logger.info>(() => undefined);
+    timing.log(
+      { ...logger, warn, info },
+      ChatModelId.KIMI_K3,
+      "openrouter",
+      undefined,
+    );
+    expect(warn).toHaveBeenCalledWith(
+      "[AI Stream] Slow upstream wait: openrouter",
+      expect.objectContaining({
+        slowTurnTiming: expect.objectContaining({
+          providerAttempts: [
+            expect.objectContaining({
+              requestId: "gen-fixture-or",
+              wirePrelude: {
+                comments: 1,
+                controlFrames: 0,
+                firstEventAtMs: 1_000,
+                lastEventAtMs: 1_000,
+              },
+              wireOutput: expect.objectContaining({
+                first: { kind: "reasoning", receivedAtMs: 25_000 },
+                lastKind: "text",
+                events: 3,
+              }),
+            }),
+          ],
+        }),
+      }),
+    );
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it("retains the slow failed gateway attempt with server header and status even without a request id", async () => {
