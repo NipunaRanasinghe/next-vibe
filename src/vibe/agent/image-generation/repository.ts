@@ -527,25 +527,17 @@ export class ImageGenerationRepository {
       // so a private-thread URL 404s for them); browser uploads already are one.
       let inputMediaUrl: string | undefined;
       if (data.inputMediaUrl) {
-        const resolvedReference = await resolveMediaReference(
-          data.inputMediaUrl,
+        const reference = await this.resolveReference(
+          data,
           user,
           logger,
           locale,
+          t,
         );
-        if (!resolvedReference) {
-          return withHttpFailureSource(
-            logger,
-            fail({
-              message: t("post.errors.referenceUnavailable"),
-              errorType: ErrorResponseTypes.NOT_FOUND,
-            }),
-            "handler-result",
-            "image-reference-unavailable",
-            { model: data.model ?? null, referenceStage: "before-dispatch" },
-          );
+        if (!reference.success) {
+          return reference;
         }
-        inputMediaUrl = resolvedReference;
+        inputMediaUrl = reference.data;
       }
 
       const dispatchedAt = new Date();
@@ -1036,6 +1028,42 @@ export class ImageGenerationRepository {
     }
   }
 
+  private static async resolveReference(
+    data: ImageGenerationPostRequestOutput,
+    user: JwtPayloadType,
+    logger: EndpointLogger,
+    locale: CountryLanguage,
+    t: ImageGenerationT,
+  ): Promise<ResponseType<string>> {
+    let referenceFailure = "unclassified";
+    const resolved = await resolveMediaReference(
+      data.inputMediaUrl ?? "",
+      user,
+      logger,
+      locale,
+      (reason) => {
+        referenceFailure = reason;
+      },
+    );
+    if (resolved) {
+      return success(resolved);
+    }
+    return withHttpFailureSource(
+      logger,
+      fail({
+        message: t("post.errors.referenceUnavailable"),
+        errorType: ErrorResponseTypes.NOT_FOUND,
+      }),
+      "handler-result",
+      "image-reference-unavailable",
+      {
+        model: data.model ?? null,
+        referenceStage: "before-dispatch",
+        referenceFailure,
+      },
+    );
+  }
+
   /**
    * Headless AI runner polyfill for token-based multimodal models (e.g. GPT-5 Image, Gemini).
    * Runs the AI with no tools, no persistence, and a lean image-generation prompt.
@@ -1074,27 +1102,18 @@ export class ImageGenerationRepository {
     let refHint = "";
     let referenceAttachments: File[] | null = null;
     if (data.inputMediaUrl) {
-      const resolvedReference = await resolveMediaReference(
-        data.inputMediaUrl,
+      const reference = await this.resolveReference(
+        data,
         user,
         logger,
         locale,
+        t,
       );
-      const inline = resolvedReference
-        ? parseBase64DataUri(resolvedReference)
-        : null;
-      if (!resolvedReference) {
-        return withHttpFailureSource(
-          logger,
-          fail({
-            message: t("post.errors.referenceUnavailable"),
-            errorType: ErrorResponseTypes.NOT_FOUND,
-          }),
-          "handler-result",
-          "image-reference-unavailable",
-          { model: data.model ?? null, referenceStage: "before-dispatch" },
-        );
+      if (!reference.success) {
+        return reference;
       }
+      const resolvedReference = reference.data;
+      const inline = parseBase64DataUri(resolvedReference);
       if (inline) {
         const extension = inline.mimeType.split("/")[1] ?? "png";
         referenceAttachments = [
