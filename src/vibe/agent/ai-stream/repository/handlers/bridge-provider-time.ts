@@ -9,6 +9,10 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { MediaProviderAttempt } from "../../../shared/media-tool-timing";
+import type { BridgeAttemptRecord } from "./bridge-call";
+
+type BridgeProviderReceipt = MediaProviderAttempt &
+  Pick<BridgeAttemptRecord, "attempt" | "stage">;
 
 export interface BridgeProviderTimeMeter {
   /** Sum of the measured model attempt durations. */
@@ -17,7 +21,7 @@ export interface BridgeProviderTimeMeter {
   attempts: number;
   /** Request time by the provider actually attempted, including fallbacks. */
   byProvider: Map<string, number>;
-  providerReceipts: MediaProviderAttempt[];
+  providerReceipts: BridgeProviderReceipt[];
 }
 
 const meters = new AsyncLocalStorage<BridgeProviderTimeMeter>();
@@ -30,18 +34,20 @@ export function measureBridgeProviderTime<T>(
 }
 
 export function addBridgeProviderTime(
-  attempts: readonly {
-    apiProvider: string;
-    modelId: string;
-    durationMs: number;
-    upstreamRequestId?: string;
-  }[],
+  attempts: readonly BridgeAttemptRecord[],
 ): void {
   const meter = meters.getStore();
   if (!meter) {
     return;
   }
-  for (const { apiProvider, modelId, durationMs, upstreamRequestId } of attempts) {
+  for (const {
+    apiProvider,
+    modelId,
+    durationMs,
+    upstreamRequestId,
+    attempt,
+    stage,
+  } of attempts) {
     meter.ms += durationMs;
     meter.attempts += 1;
     meter.byProvider.set(
@@ -58,6 +64,8 @@ export function addBridgeProviderTime(
         model: modelId,
         elapsedMs: durationMs,
         requestId: upstreamRequestId,
+        attempt,
+        stage,
       });
     }
   }

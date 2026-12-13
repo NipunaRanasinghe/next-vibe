@@ -152,6 +152,8 @@ describe("runBridgeChain", () => {
       model: gemini.id,
       elapsedMs: 5,
       requestId: "fixture-bridge-receipt",
+      attempt: 1,
+      stage: "ok",
     }]);
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
@@ -160,8 +162,14 @@ describe("runBridgeChain", () => {
   test("recovery after content-refusal-only fallbacks is counted at info without warning", async () => {
     const { logger, info, warn, error } = loggerSpies();
     const fallbacks = [mimo, glm];
+    const meter: BridgeProviderTimeMeter = {
+      ms: 0,
+      attempts: 0,
+      byProvider: new Map(),
+      providerReceipts: [],
+    };
     let calls = 0;
-    const chain = await runBridgeChain({
+    const chain = await measureBridgeProviderTime(meter, () => runBridgeChain({
       ...base,
       logger,
       model: gemini,
@@ -176,6 +184,7 @@ describe("runBridgeChain", () => {
             stage: "refusal-reply",
             durationMs: 900,
             deadlineMs: 150_000,
+            upstreamRequestId: `fixture-refused-${calls}`,
             error: "model refused: I cannot",
           });
           return {
@@ -191,11 +200,17 @@ describe("runBridgeChain", () => {
           stage: "ok",
           durationMs: 1200,
           deadlineMs: 150_000,
+          upstreamRequestId: "fixture-described",
         });
         return okOutcome();
       },
-    });
+    }));
     expect(chain.kind === "ok" && chain.model.id).toBe(glm.id);
+    expect(meter.providerReceipts).toMatchObject([
+      { model: gemini.id, requestId: "fixture-refused-1", stage: "refusal-reply" },
+      { model: mimo.id, requestId: "fixture-refused-2", stage: "refusal-reply" },
+      { model: glm.id, requestId: "fixture-described", stage: "ok" },
+    ]);
     expect(error).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledTimes(1);
