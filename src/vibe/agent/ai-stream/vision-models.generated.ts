@@ -105,7 +105,6 @@ export enum ImageVisionModelId {
   GPT_6_2_SOL = "gpt-6.2-sol",
   GPT_6_2_ASTRA = "gpt-6.2-astra",
   GPT_6_3_ASTRA = "gpt-6.3-astra",
-  DEEPSEEK_V4_1_FLASH_CORALBRICKS = "deepseek-v4.1-flash-coralbricks",
   LING_3_2_FLASH_UNCENSORED = "ling-3.2-flash-uncensored",
   QWEN4_UNCENSORED_TEE = "qwen4-35b-a3b-uncensored-tee",
   INKLING_2_SMALL = "inkling-2-small",

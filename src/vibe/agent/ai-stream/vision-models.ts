@@ -333,9 +333,6 @@ const imageVisionModelOptionsIndex: Record<
   [ImageVisionModelId.GPT_6_3_ASTRA]: makeImageVisionOption(
     ImageVisionModelId.GPT_6_3_ASTRA,
   ),
-  [ImageVisionModelId.DEEPSEEK_V4_1_FLASH_CORALBRICKS]: makeImageVisionOption(
-    ImageVisionModelId.DEEPSEEK_V4_1_FLASH_CORALBRICKS,
-  ),
   [ImageVisionModelId.LING_3_2_FLASH_UNCENSORED]: makeImageVisionOption(
     ImageVisionModelId.LING_3_2_FLASH_UNCENSORED,
   ),

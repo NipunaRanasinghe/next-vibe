@@ -5,7 +5,11 @@ import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { z } from "zod";
 
-import { ChatModelId, chatModelOptionsPool } from "../ai-stream/models";
+import {
+  ChatModelId,
+  chatModelOptionsPool,
+  getChatModelById,
+} from "../ai-stream/models";
 import { ProviderFactory } from "../ai-stream/repository/core/infra";
 import { agentEnv } from "../env";
 import { getVideoGenRoutes, VideoGenModelId } from "../video-generation/models";
@@ -23,16 +27,6 @@ const chatRoutes: readonly (readonly [ChatModelId, ApiProvider, string])[] = [
     ChatModelId.QWEN4_DEALIGNAI,
     ApiProvider.NANO_GPT,
     "dealignai/qwen4-35b-a3b-abliterated",
-  ],
-  [
-    ChatModelId.QWEN4_CREEKSIDE,
-    ApiProvider.NANO_GPT,
-    "creekside/qwen4-35b-a3b-uncensored",
-  ],
-  [
-    ChatModelId.DEEPSEEK_V4_1_FLASH_CORALBRICKS,
-    ApiProvider.NANO_GPT,
-    "coralbricks/deepseek-v4.1-flash-abliterated",
   ],
   [
     ChatModelId.LING_3_2_FLASH_UNCENSORED,
@@ -98,6 +92,14 @@ describe("December model catalog routes", () => {
     mock.restore();
     agentEnv.OPENROUTER_API_KEY = openRouterKey;
     agentEnv.VENICE_AI_API_KEY = veniceKey;
+  });
+
+  it.each([
+    ChatModelId.QWEN4_CREEKSIDE,
+    ChatModelId.DEEPSEEK_V4_1_FLASH_CORALBRICKS,
+  ])("retains historical %s without offering the unpriced route", (modelId) => {
+    expect(getChatModelById(modelId).id).toBe(modelId);
+    expect(chatModelOptionsPool.some((route) => route.id === modelId)).toBe(false);
   });
 
   it.each(chatRoutes)(

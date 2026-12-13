@@ -9062,6 +9062,7 @@ export const chatModelDefinitions: Record<ChatModelId, ModelDefinition> = {
     features: { ...defaultFeatures, toolCalling: true },
   },
   [ChatModelId.QWEN4_CREEKSIDE]: {
+    enabled: false, // NanoGPT returned 410 and delisted this route while its launch price is unverified.
     name: "Qwen4 35B Heretic (Creekside)",
     by: "alibaba",
     description: "chat.models.descriptions.qwen4Creekside",
@@ -9095,6 +9096,7 @@ export const chatModelDefinitions: Record<ChatModelId, ModelDefinition> = {
     features: { ...defaultFeatures, toolCalling: true },
   },
   [ChatModelId.DEEPSEEK_V4_1_FLASH_CORALBRICKS]: {
+    enabled: false, // NanoGPT returned 410 and delisted this route while its launch price is unverified.
     name: "DeepSeek V4.1 Flash (CoralBricks)",
     by: "deepSeek",
     description: "chat.models.descriptions.deepSeekV41FlashCoralBricks",
