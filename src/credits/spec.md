@@ -1,6 +1,6 @@
 # Credits System
 
-> **Part of NextVibe Framework** (GPL-3.0) - Located in `src/credits/`
+> **Application credit system** in `src/credits/`, covered by the repository’s [MIT License](../../LICENSE-MIT).
 
 **Pay-Per-Use Credit Management**
 

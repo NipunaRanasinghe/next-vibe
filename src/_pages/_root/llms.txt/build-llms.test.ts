@@ -129,6 +129,7 @@ describe("llms.txt", () => {
     expect(text).toContain("servers in Germany");
     expect(text).toContain("Founded in 2025.");
     expect(text).toContain("MIT for the app, GPL-3.0");
+    expect(text).toContain("`src/vibe/**` is GPL-3.0-only");
     expect(text).toContain("never expire");
     expect(text).toContain("NOWPayments");
     expect(text).toContain(

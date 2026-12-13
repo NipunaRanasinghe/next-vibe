@@ -25,7 +25,7 @@ export const translations: typeof enTranslations = {
     selfHost:
       "Host sendiri: clone repositori, instal dengan Bun, lalu jalankan. Penyiapan dilakukan di browser. Panduan: {{url}}",
     openSource:
-      "Open source: kode aplikasi berlisensi MIT, inti framework next-vibe berlisensi GPL-3.0. Kode sumber: {{repoUrl}}",
+      "Proyek ini bersumber terbuka. Inti next-vibe di `src/vibe/**` hanya memakai lisensi GPL-3.0. Aplikasi dan bagian proyek lainnya memakai lisensi MIT. Kode sumber tersedia di {{repoUrl}}",
     referral:
       "Program referral: komisi berulang {{direct}}% dari pembayaran yang Anda referensikan, plus pool {{upline}}% yang dibagi ke {{levels}} level upline. Dibayar sebagai kredit atau BTC/USDC, pencairan minimum {{minPayout}}.",
     languages:

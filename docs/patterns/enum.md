@@ -1,6 +1,6 @@
 # Enum Patterns
 
-> **Part of NextVibe Framework** (GPL-3.0) - Type-safe enums with scoped i18n translation keys
+> **NextVibe Framework** ([GPL-3.0-only for the core under `src/vibe/`](../../LICENSE)) - Type-safe enums with scoped i18n translation keys
 
 **Golden Rule: All enums use `createEnumOptions(scopedTranslation, {...})`, export `enum`/`options`/`Value`/`DB`, use short scoped translation keys, and use `text()` with enum constraint in Drizzle (never `pgEnum`).**
 

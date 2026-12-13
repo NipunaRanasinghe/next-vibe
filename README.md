@@ -4,8 +4,8 @@
 
 One folder per feature. `definition.ts` defines the contract, `route.ts` wires it up, `widget.tsx` makes it yours. Two required, one you'll always want. 13 platforms. Not generated code that drifts - one living contract that the web UI, CLI, AI agent, MCP server, mobile app, cron system, and dataflow engine all read natively. Change the definition, every platform updates. Delete the folder, the feature ceases to exist everywhere at once.
 
-[![License: GPL-3.0](https://img.shields.io/badge/Framework-GPL--3.0-blue.svg)](LICENSE)
-[![License: MIT](https://img.shields.io/badge/App-MIT-green.svg)](LICENSE)
+[![Framework core: GPL-3.0-only](https://img.shields.io/badge/Framework-GPL--3.0--only-blue.svg)](src/vibe/LICENSE)
+[![License: MIT](https://img.shields.io/badge/App-MIT-green.svg)](LICENSE-MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7_/_TSGO-blue)](https://www.typescriptlang.org/)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-blue)](https://react.dev/)
@@ -405,9 +405,9 @@ Every new platform is a renderer + one permission marker. The definition already
 
 ## License
 
-**GPL-3.0 + MIT** - Framework core is GPL-3.0 (share improvements back). Everything else is MIT.
+**Open source (MIT + GPL-3.0 for the framework core).** The next-vibe framework core under `src/vibe/**` is licensed under [GPL-3.0-only](src/vibe/LICENSE). The rest of the repository, including the unbottled.ai application, is licensed under [MIT](LICENSE-MIT). Separately licensed material retains its existing notices. Copyright Marcus Brandstätter.
 
-[LICENSE](LICENSE) · [CONTRIBUTING.md](CONTRIBUTING.md)
+[License scope](LICENSE) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 `vibe check` must pass with zero errors. Zero `any`, `unknown`, `object`, `@ts-expect-error`, `as`, `eslint-disable`. Then PR.
 

@@ -1,6 +1,6 @@
 # Database Patterns
 
-> **Part of NextVibe Framework** (GPL-3.0) - Drizzle ORM patterns and database architecture
+> **NextVibe Framework** ([GPL-3.0-only for the core under `src/vibe/`](../../LICENSE)) - Drizzle ORM patterns and database architecture
 >
 > **For Developers & AI:** Opinionated patterns for database schemas, enums, and migrations
 

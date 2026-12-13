@@ -25,7 +25,7 @@ export const translations: typeof enTranslations = {
     selfHost:
       "Vlastná inštalácia: naklonuj repozitár, nainštaluj ho cez Bun a spusti. Nastavenie prebehne v prehliadači. Návod: {{url}}",
     openSource:
-      "Otvorený kód: aplikácia používa licenciu MIT a jadro frameworku next-vibe licenciu GPL-3.0. Zdrojový kód: {{repoUrl}}",
+      "Projekt má otvorený zdrojový kód. Na jadro next-vibe v `src/vibe/**` sa vzťahuje výlučne GPL-3.0. Aplikácia aj zvyšok projektu sú pod licenciou MIT. Zdrojový kód nájdeš na {{repoUrl}}",
     referral:
       "Program odporúčaní: za platby odporučených používateľov pravidelne získavaš províziu {{direct}} %. Ďalších {{upline}} % sa rozdeľuje medzi {{levels}} úrovní sprostredkovateľov. Odmenu si môžeš vybrať v kreditoch, BTC alebo USDC. Minimálna suma na výplatu je {{minPayout}}.",
     languages:

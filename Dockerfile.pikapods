@@ -86,7 +86,8 @@ COPY --from=build /app/.next-runtime-env.tar.gz ./
 COPY --from=build /app/src ./src
 COPY --from=build --exclude=**/*.map /app/public ./public
 COPY --from=build --exclude=meta/*_snapshot.json /app/drizzle ./drizzle
-COPY --from=build /app/package.json /app/tsconfig.json /app/next.config.mjs /app/LICENSE ./
+COPY --from=build /app/package.json /app/tsconfig.json /app/next.config.mjs \
+    /app/LICENSE /app/LICENSE-MIT /app/LICENSE-GPL-3.0 ./
 COPY --from=build --chown=bun:bun /app/scripts/pikapods ./scripts/pikapods
 RUN mkdir -p /data/files /data/chat .tmp && ln -s /data/files /app/data && ln -s /data/uploads /app/uploads && ln -s /data/settings.env /app/.env && \
     ln -s /data/chat /app/chat-data && \

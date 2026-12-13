@@ -25,7 +25,7 @@ export const translations: typeof enTranslations = {
     selfHost:
       "Selbst hosten: Repository klonen, mit Bun installieren und starten. Die Einrichtung läuft im Browser. Anleitung: {{url}}",
     openSource:
-      "Open Source: Der App-Code steht unter MIT-Lizenz, der Kern des next-vibe-Frameworks unter GPL-3.0. Quellcode: {{repoUrl}}",
+      "Das Projekt ist Open Source. Für den next-vibe-Kern unter `src/vibe/**` gilt ausschließlich GPL-3.0. Die App und der übrige Projektcode stehen unter MIT. Der Quellcode liegt unter {{repoUrl}}",
     referral:
       "Empfehlungsprogramm: {{direct}} % wiederkehrende Provision auf vermittelte Zahlungen, dazu ein Pool von {{upline}} % über {{levels}} Upline-Ebenen. Auszahlung als Credits oder in BTC/USDC, Mindestauszahlung {{minPayout}}.",
     languages:

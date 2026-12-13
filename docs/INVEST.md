@@ -83,7 +83,7 @@ OpenClaw proved the demand. We built the architecture - for both audiences.
 
 ## Open Source
 
-Framework core under GPL-3.0 - improvements flow back. Everything else under MIT. The code is public on [GitHub](https://github.com/techfreaque/next-vibe). No vendor lock-in for anyone who builds on it.
+The next-vibe framework core under `src/vibe/**` is GPL-3.0-only. The rest of the repository, including unbottled.ai, is MIT, subject to existing notices on separately licensed material. See the [license scope](../LICENSE) and [source code](https://github.com/techfreaque/next-vibe). No vendor lock-in for anyone who builds on it.
 
 ---
 
