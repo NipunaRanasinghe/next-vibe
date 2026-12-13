@@ -49,6 +49,19 @@ describe("compareHydratedText", () => {
     expect(result.differences.map((d) => d.kind)).toEqual(["client-only"]);
   });
 
+  it("reports script changes in short labels without including either text", () => {
+    const result = compareHydratedText(
+      page("<main><a>Terms</a><a>Privacy</a></main>"),
+      page("<main><a>条款</a><a>Privacy 条款</a></main>"),
+    );
+    expect(result.differences.map((difference) => difference.scriptChange)).toEqual([
+      "latin-to-han",
+      undefined,
+    ]);
+    expect(JSON.stringify(result)).not.toContain("Terms");
+    expect(JSON.stringify(result)).not.toContain("条款");
+  });
+
   it("reports changed text before layout nodes the recovery render dropped", () => {
     // A phone loses the desktop sidebar once React re-renders on the client:
     // six server-only labels come first in document order, the real

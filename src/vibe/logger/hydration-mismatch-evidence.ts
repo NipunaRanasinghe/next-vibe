@@ -41,6 +41,7 @@ export interface HydrationTextDifference {
   clientLength: number | null;
   serverShape: TextShape | null;
   clientShape: TextShape | null;
+  scriptChange?: "latin-to-han";
 }
 
 export interface HydrationMismatchEvidence {
@@ -77,6 +78,23 @@ export function textShape(text: string): TextShape {
     return "date-or-time";
   }
   return value.length <= 12 ? "short-word" : "text";
+}
+
+// Short labels can be rewritten by a native translator without an extension
+// marker or a new document lang. Report scripts without retaining the text.
+const LATIN_LABEL =
+  /^[\p{Script=Latin}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
+const HAN_LABEL = /^[\p{Script=Han}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
+
+function isLatinToHanLabel(server: string, client: string): boolean {
+  return (
+    server.length <= 48 &&
+    client.length <= 48 &&
+    /\p{Script=Latin}/u.test(server) &&
+    /\p{Script=Han}/u.test(client) &&
+    LATIN_LABEL.test(server) &&
+    HAN_LABEL.test(client)
+  );
 }
 
 function elementPath(node: Node, root: Element): string {
@@ -144,6 +162,9 @@ function compareTextSnapshots(
       clientLength: live === undefined ? null : live.length,
       serverShape: textShape(text),
       clientShape: live === undefined ? null : textShape(live),
+      ...(live !== undefined && isLatinToHanLabel(text, live)
+        ? { scriptChange: "latin-to-han" }
+        : {}),
     });
   }
   for (const [path, text] of clientText) {
