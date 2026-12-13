@@ -803,6 +803,10 @@ function sourceReport(
       injectedBy: source.injectedBy,
       extensionScheme: source.extensionScheme,
       extensionName: source.extensionName,
+      ...(source.injectedBy === "WebKit user script" &&
+      /\bTwitter for iPhone\//i.test(getUserAgent())
+        ? { embeddedBrowser: "x-ios" }
+        : {}),
       ...(scriptProxy ? { scriptProxy } : {}),
       ...(source.errorSource === "browser-extension"
         ? { extensionFailureKind: browserExtensionFailureKind(message) }
