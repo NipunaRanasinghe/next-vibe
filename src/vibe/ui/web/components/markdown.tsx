@@ -1,8 +1,13 @@
 "use client";
 
-import { isStorageUrl } from "next-vibe/agent/chat/storage/storage-url";
+import {
+  isStorageUrl,
+  parseStorageFileRef,
+} from "next-vibe/agent/chat/storage/storage-url";
 import { scopedTranslation as mediaHistoryTranslation } from "next-vibe/agent/media-studio/history/i18n";
+import { attachmentTargetTag } from "next-vibe/logger/attachment-target";
 import { recordMarkdownImageFallback } from "next-vibe/logger/client-context";
+import { LoggerContext } from "next-vibe/logger/context";
 import { Brain } from "next-vibe/ui/components/icons/Brain";
 import { Check } from "next-vibe/ui/components/icons/Check";
 import { ChevronDown } from "next-vibe/ui/components/icons/ChevronDown";
@@ -10,13 +15,22 @@ import { Copy } from "next-vibe/ui/components/icons/Copy";
 import { ExternalLink } from "next-vibe/ui/components/icons/ExternalLink";
 import { ExternalLink as ExternalLinkComponent } from "next-vibe/ui/components/link";
 import { Video } from "next-vibe/ui/components/video";
+import { getCurrentUrl } from "next-vibe/ui/lib/location";
 import type { JSX } from "react";
-import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  memo,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { nightOwl as atomDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { z } from "zod";
 
 import { useTranslation } from "../../../core/i18n/core/client";
 import { cn } from "../../../unified-ui/_shared/cn";
@@ -29,6 +43,7 @@ import type { StyleType } from "../utils/style-type";
 // Constants for non-translatable values
 const DECORATIVE_QUOTE = String.fromCodePoint(0x201c); // Left double quotation mark
 const CODE_BLOCK_BG_COLOR = "rgb(30 41 59)"; // Slate-800 background
+const attachmentThreadIdSchema = z.uuid();
 
 export type MarkdownProps = {
   content: string;
@@ -766,18 +781,49 @@ const MarkdownImage = memo(function MarkdownImage({
 }): JSX.Element {
   const { locale } = useTranslation();
   const { t } = scopedTranslation.scopedT(locale);
+  const logger = useContext(LoggerContext);
   const [isOpen, setIsOpen] = useState(false);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const pendingFallback = useRef<{ src: string; failures: Event[] } | null>(
     null,
   );
+  const reportedInvalidSrc = useRef<string | null>(null);
 
-  if (!src) {
+  const trimmedSrc = src?.trim() ?? "";
+  const storageRef = trimmedSrc.startsWith("/")
+    ? parseStorageFileRef(trimmedSrc)
+    : null;
+  const invalidStorageThreadLength =
+    storageRef &&
+    !attachmentThreadIdSchema.safeParse(storageRef.threadId).success
+      ? storageRef.threadId.length
+      : null;
+  useEffect(() => {
+    if (invalidStorageThreadLength === null) {
+      reportedInvalidSrc.current = null;
+      return;
+    }
+    if (!logger || reportedInvalidSrc.current === trimmedSrc) {
+      return;
+    }
+    reportedInvalidSrc.current = trimmedSrc;
+    void attachmentTargetTag(trimmedSrc, getCurrentUrl()).then((tag) =>
+      logger.warn("Markdown attachment link has an invalid thread identifier", {
+        attachmentTargetTag: tag,
+        threadIdLength: invalidStorageThreadLength,
+      }),
+    );
+  }, [invalidStorageThreadLength, logger, trimmedSrc]);
+
+  if (!trimmedSrc) {
     return <></>;
   }
 
-  const trimmedSrc = src.trim();
-  if (!isRenderableMarkdownMediaSrc(trimmedSrc) || failedSrc === trimmedSrc) {
+  if (
+    invalidStorageThreadLength !== null ||
+    !isRenderableMarkdownMediaSrc(trimmedSrc) ||
+    failedSrc === trimmedSrc
+  ) {
     const confirmFallback = (placeholder: HTMLSpanElement | null): void => {
       if (
         !placeholder ||
@@ -792,7 +838,8 @@ const MarkdownImage = memo(function MarkdownImage({
       pendingFallback.current = null;
     };
     const label =
-      failedSrc === trimmedSrc && isStorageUrl(trimmedSrc)
+      invalidStorageThreadLength !== null ||
+      (failedSrc === trimmedSrc && isStorageUrl(trimmedSrc))
         ? mediaHistoryTranslation.scopedT(locale).t("delete.unavailable")
         : alt?.trim() || trimmedSrc;
     return label ? (

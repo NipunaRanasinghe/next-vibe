@@ -23,6 +23,21 @@ describe("Markdown media", () => {
     expect(html).not.toContain("<video");
   });
 
+  it("renders an unavailable attachment for an invalid thread identifier", () => {
+    const root = "/api/en-GLOBAL/vibe/agent/chat/threads/files";
+    const thread = "7d3c1e6a-1b2f-4c55-9a0e-2f4b8c1d9e70";
+    const invalid = renderToStaticMarkup(
+      <Markdown content={`![Attachment](${root}/${thread}00/preview.webp)`} />,
+    );
+    const valid = renderToStaticMarkup(
+      <Markdown content={`![Attachment](${root}/${thread}/preview.webp)`} />,
+    );
+
+    expect(invalid).toContain("unavailable");
+    expect(invalid).not.toContain("<img");
+    expect(valid).toContain(`<img src="${root}/${thread}/preview.webp"`);
+  });
+
   it("renders relative and ellipsis placeholder image paths as text instead of broken img requests", () => {
     expect(isRenderableMarkdownMediaSrc("BASE/abc123.webp")).toBe(false);
     expect(isRenderableMarkdownMediaSrc("url")).toBe(false);
