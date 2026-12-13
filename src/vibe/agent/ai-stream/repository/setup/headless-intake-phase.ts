@@ -40,6 +40,10 @@ export interface HeadlessPreCall {
  * Presence of this object (even empty) triggers the intake phase.
  */
 export interface HeadlessIntake {
+  /** Server-created placement, shared by pre-call and ordinary intake. */
+  childFolder?:
+    | { id: string; name: string; threadTitle?: string | undefined }
+    | undefined;
   /**
    * Pre-fetched tool call results to inject as tool messages before the AI
    * runs. Written to the thread DB so they render exactly like regular tool
@@ -62,6 +66,7 @@ export interface HeadlessIntake {
 export async function runHeadlessIntakePhase(params: {
   data: AiStreamPostRequestOutput;
   intake: HeadlessIntake;
+  parentThreadId?: string | undefined;
   /** Revival stream (wakeUp/WAIT resume) — derives "wakeup-resume". */
   isRevival: boolean | undefined;
   /** Revival: explicit parent for history loading (overrides last-by-createdAt). */
@@ -118,7 +123,9 @@ export async function runHeadlessIntakePhase(params: {
       rootFolderId: data.rootFolderId,
       subFolderId: data.subFolderId ?? null,
       userId,
-      leadId: undefined,
+      leadId: user.leadId,
+      childFolder: intake.childFolder,
+      parentThreadId: params.parentThreadId ?? null,
       isIncognito: false,
       allowGuestBackgroundCreation,
       logger,

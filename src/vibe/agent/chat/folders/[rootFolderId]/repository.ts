@@ -40,6 +40,69 @@ import { scopedTranslation } from "./i18n";
  * Chat Folders Repository - Static class pattern
  */
 export class ChatFoldersRepository {
+  static async emitCreated(
+    newFolder: typeof chatFolders.$inferSelect,
+    user: JwtPayloadType,
+    logger: EndpointLogger,
+    locale: CountryLanguage,
+  ): Promise<void> {
+    // Emit WS event so all open tabs see the new folder in the sidebar
+    // immediately — with the FULL renderable item (not a stub). Without the
+    // behavioral props below (`expanded`, `can*`, `roles*`) the merged folder
+    // shows collapsed and misbehaves on click until a refetch.
+    const emitFolderContents = createFolderContentsEmitter(
+      logger,
+      user,
+      newFolder.rootFolderId,
+      { subFolderId: newFolder.parentId },
+    );
+    // Compute the same permission flags the GET builds for a folder item.
+    const newFolderMap = { [newFolder.id]: newFolder };
+    const [
+      canManageFlag,
+      canCreateThreadFlag,
+      canModerateFlag,
+      canDeleteFlag,
+      canManagePermsFlag,
+    ] = await Promise.all([
+      canManageFolder(user, newFolder, logger, locale, newFolderMap),
+      canCreateThreadInFolder(user, newFolder, logger, locale, newFolderMap),
+      canHideFolder(user, newFolder, logger, locale, newFolderMap),
+      canDeleteFolder(user, newFolder, logger, locale, newFolderMap),
+      canManageFolderPermissions(user, newFolder, logger, locale, newFolderMap),
+    ]);
+    emitFolderContents("folder-created", {
+      responseData: {
+        items: [
+          {
+            id: newFolder.id,
+            type: "folder" as const,
+            name: newFolder.name,
+            icon: newFolder.icon,
+            color: newFolder.color,
+            parentId: newFolder.parentId,
+            sortOrder: newFolder.sortOrder,
+            rootFolderId: newFolder.rootFolderId,
+            createdAt: newFolder.createdAt,
+            updatedAt: newFolder.updatedAt,
+            expanded: newFolder.expanded,
+            canManage: canManageFlag,
+            canCreateThread: canCreateThreadFlag,
+            canModerate: canModerateFlag,
+            canDelete: canDeleteFlag,
+            canManagePermissions: canManagePermsFlag,
+            rolesView: newFolder.rolesView ?? [],
+            rolesManage: newFolder.rolesManage ?? [],
+            rolesCreateThread: newFolder.rolesCreateThread ?? [],
+            rolesPost: newFolder.rolesPost ?? [],
+            rolesModerate: newFolder.rolesModerate ?? [],
+            rolesAdmin: newFolder.rolesAdmin ?? [],
+          },
+        ],
+      },
+    });
+  }
+
   /**
    * Get all folders for the authenticated user or anonymous user (lead)
    */
@@ -358,67 +421,7 @@ export class ChatFoldersRepository {
         });
       }
 
-      // Emit WS event so all open tabs see the new folder in the sidebar
-      // immediately — with the FULL renderable item (not a stub). Without the
-      // behavioral props below (`expanded`, `can*`, `roles*`) the merged folder
-      // shows collapsed and misbehaves on click until a refetch.
-      const emitFolderContents = createFolderContentsEmitter(
-        logger,
-        user,
-        newFolder.rootFolderId,
-        { subFolderId: newFolder.parentId },
-      );
-      // Compute the same permission flags the GET builds for a folder item.
-      const newFolderMap = { [newFolder.id]: newFolder };
-      const [
-        canManageFlag,
-        canCreateThreadFlag,
-        canModerateFlag,
-        canDeleteFlag,
-        canManagePermsFlag,
-      ] = await Promise.all([
-        canManageFolder(user, newFolder, logger, locale, newFolderMap),
-        canCreateThreadInFolder(user, newFolder, logger, locale, newFolderMap),
-        canHideFolder(user, newFolder, logger, locale, newFolderMap),
-        canDeleteFolder(user, newFolder, logger, locale, newFolderMap),
-        canManageFolderPermissions(
-          user,
-          newFolder,
-          logger,
-          locale,
-          newFolderMap,
-        ),
-      ]);
-      emitFolderContents("folder-created", {
-        responseData: {
-          items: [
-            {
-              id: newFolder.id,
-              type: "folder" as const,
-              name: newFolder.name,
-              icon: newFolder.icon,
-              color: newFolder.color,
-              parentId: newFolder.parentId,
-              sortOrder: newFolder.sortOrder,
-              rootFolderId: newFolder.rootFolderId,
-              createdAt: newFolder.createdAt,
-              updatedAt: newFolder.updatedAt,
-              expanded: newFolder.expanded,
-              canManage: canManageFlag,
-              canCreateThread: canCreateThreadFlag,
-              canModerate: canModerateFlag,
-              canDelete: canDeleteFlag,
-              canManagePermissions: canManagePermsFlag,
-              rolesView: newFolder.rolesView ?? [],
-              rolesManage: newFolder.rolesManage ?? [],
-              rolesCreateThread: newFolder.rolesCreateThread ?? [],
-              rolesPost: newFolder.rolesPost ?? [],
-              rolesModerate: newFolder.rolesModerate ?? [],
-              rolesAdmin: newFolder.rolesAdmin ?? [],
-            },
-          ],
-        },
-      });
+      await ChatFoldersRepository.emitCreated(newFolder, user, logger, locale);
 
       return success({
         folderId: newFolder.id,

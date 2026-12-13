@@ -659,6 +659,9 @@ interface AiStreamSetupParams {
   excludeMemories: boolean | undefined;
   headless: boolean | undefined;
   allowGuestBackgroundCreation: boolean;
+  childFolder?:
+    | { id: string; name: string; threadTitle?: string | undefined }
+    | undefined;
   subAgentDepth: number;
   /** Whether this is a revival stream (resume-stream after wakeUp task completed). */
   isRevival: boolean | undefined;
@@ -1115,6 +1118,7 @@ async function prepareAiStream(
     leadId,
     isIncognito,
     allowGuestBackgroundCreation: params.allowGuestBackgroundCreation,
+    childFolder: params.childFolder,
     logger,
     user,
     locale,

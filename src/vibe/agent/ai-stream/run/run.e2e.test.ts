@@ -17,7 +17,7 @@ import { useE2E } from "next-vibe/tooling/testing/e2e/harness";
 import type { Locator } from "playwright";
 import { describe, expect } from "vitest";
 
-import { chatThreads } from "../../chat/db";
+import { chatFolders, chatThreads } from "../../chat/db";
 import { ChatModelId } from "../models";
 import { scopedTranslation } from "../stream/i18n";
 import {
@@ -118,11 +118,20 @@ describe("E2E: ai-run", () => {
       .select({
         userId: chatThreads.userId,
         rootFolderId: chatThreads.rootFolderId,
+        parentThreadId: chatThreads.parentThreadId,
+        folderName: chatFolders.name,
+        folderOwner: chatFolders.userId,
+        folderRoot: chatFolders.rootFolderId,
       })
       .from(chatThreads)
+      .leftJoin(chatFolders, eq(chatFolders.id, chatThreads.folderId))
       .where(eq(chatThreads.id, String(run.threadId)));
     expect(thread?.userId).toBe(buyer.user.id);
     expect(thread?.rootFolderId).toBe(DefaultFolderId.BACKGROUND);
+    expect(thread?.parentThreadId).toBeNull();
+    expect(thread?.folderOwner).toBe(buyer.user.id);
+    expect(thread?.folderRoot).toBe(DefaultFolderId.BACKGROUND);
+    expect(thread?.folderName).toBe(PROMPT.slice(0, 100));
   });
 
   e2e.it("refuses a run the balance cannot cover and says why", async ({ page, goto, baseUrl, loginAs, capture, cleanup }) => {

@@ -78,6 +78,7 @@ import type { VideoGenModelSelection } from "../../video-generation/models";
 import { getChatModelById } from "../models";
 import { NativeTurnSession } from "../providers/native-agent/session";
 import { resolveNativeRepository } from "../providers/native-agent/workspace";
+import { headlessPlacement } from "../run/child-placement";
 import { hasAiRunModelSource } from "../run/constants";
 import type {
   AiStreamRunPostRequestOutput,
@@ -522,7 +523,18 @@ export class AiStreamRepository {
     }
 
     try {
-      const rootFolderId = data.rootFolderId ?? DefaultFolderId.BACKGROUND;
+      const placement = headlessPlacement({
+        root: data.rootFolderId ?? DefaultFolderId.BACKGROUND,
+        subFolderId: data.subFolderId,
+        appendThreadId: data.appendThreadId,
+        parentRoot: toolExecutionContext.rootFolderId,
+        parentTool: Boolean(
+          toolExecutionContext.callerToolCallId &&
+          toolExecutionContext.threadId,
+        ),
+        scheduled: Boolean(toolExecutionContext.cronTaskId),
+      });
+      const rootFolderId = placement.root;
 
       // incognito rootFolder → no persistence; existing thread → append; else new.
       const isIncognito = rootFolderId === DefaultFolderId.INCOGNITO;
@@ -706,10 +718,18 @@ export class AiStreamRepository {
       }
       // ai-run is a text one-shot: no voice/audio/attachments inputs exist on
       // the request, so those fields are genuinely empty here (not defaulted).
+      const childFolder = placement.createChildFolder
+        ? {
+            id: crypto.randomUUID(),
+            name:
+              prompt.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
+              getChatModelById(resolvedForRun.data.model).name,
+          }
+        : undefined;
       const syntheticData: AiStreamPostRequestOutput = {
         operation: "send",
         rootFolderId,
-        subFolderId: data.subFolderId ?? null,
+        subFolderId: childFolder?.id ?? data.subFolderId ?? null,
         threadId: data.appendThreadId ?? crypto.randomUUID(),
         userMessageId: null,
         parentMessageId: null,
@@ -748,6 +768,7 @@ export class AiStreamRepository {
         t: aiStreamT,
         awaitResult: true,
         headlessIntake: {
+          childFolder,
           preCalls: headlessPreCalls.length > 0 ? headlessPreCalls : undefined,
           operationOverride: "send",
         },
@@ -1052,6 +1073,7 @@ export class AiStreamRepository {
       const intakeResult = await runHeadlessIntakePhase({
         data,
         intake: effectiveHeadlessIntake,
+        parentThreadId,
         isRevival,
         explicitParentMessageId,
         deferredWakeUpPayload,
@@ -1202,6 +1224,7 @@ export class AiStreamRepository {
       request,
       headless: awaitResult,
       allowGuestBackgroundCreation,
+      childFolder: effectiveHeadlessIntake?.childFolder,
       subAgentDepth,
       isRevival,
       relayReceiver,
