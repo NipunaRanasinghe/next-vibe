@@ -35,6 +35,21 @@ export type VeniceUpscaleOutcome =
   | { ok: true; image: Buffer; providerJobId: string | undefined }
   | { ok: false; kind: "contentRejected" | "failed"; message: string };
 
+type VeniceUpscaleFailureEvidence = {
+  model: string;
+  factor: UpscaleFactor;
+  status: number;
+  message: string;
+  inputBytes: number;
+  providerJobId: string | null;
+  retryAfter: string | null;
+  requestLimit: string | null;
+  requestRemaining: string | null;
+  requestResetAt: string | null;
+  failedRequestRemaining: string | null;
+  failedRequestResetAt: string | null;
+};
+
 function readError(text: string): { message: string; receipt?: string } {
   try {
     const body = errorBodySchema.safeParse(JSON.parse(text)).data;
@@ -51,6 +66,14 @@ function readError(text: string): { message: string; receipt?: string } {
   return { message: text.slice(0, 200) };
 }
 
+function readReceipt(headers: Headers): string | undefined {
+  return extractHeaderRequestId(headers, [
+    "x-venice-request-id",
+    "x-request-id",
+    "request-id",
+  ]);
+}
+
 export async function upscaleWithVenice(params: {
   providerModel: string;
   image: Buffer;
@@ -61,9 +84,9 @@ export async function upscaleWithVenice(params: {
   abortSignal?: AbortSignal;
 }): Promise<ResponseType<VeniceUpscaleOutcome>> {
   const { providerModel, image, factor, logger, fetchImpl, abortSignal } = params;
-  const receipt = (headers: Headers): string | undefined =>
-    extractHeaderRequestId(headers, ["x-venice-request-id", "x-request-id", "request-id"]);
-  const failureEvidence = async (response: Response) => {
+  const failureEvidence = async (
+    response: Response,
+  ): Promise<VeniceUpscaleFailureEvidence> => {
     const { message, receipt: bodyReceipt } = readError(await response.text());
     return {
       model: providerModel,
@@ -71,7 +94,7 @@ export async function upscaleWithVenice(params: {
       status: response.status,
       message,
       inputBytes: image.length,
-      providerJobId: receipt(response.headers) ?? bodyReceipt ?? null,
+      providerJobId: readReceipt(response.headers) ?? bodyReceipt ?? null,
       retryAfter: response.headers.get("retry-after"),
       requestLimit: response.headers.get("x-ratelimit-limit-requests"),
       requestRemaining: response.headers.get("x-ratelimit-remaining-requests"),
@@ -80,7 +103,7 @@ export async function upscaleWithVenice(params: {
       failedRequestResetAt: response.headers.get("x-ratelimit-resets"),
     };
   };
-  let firstFailure: Awaited<ReturnType<typeof failureEvidence>> | undefined;
+  let firstFailure: VeniceUpscaleFailureEvidence | undefined;
   let retryDelayMs: number | null = null;
   try {
     const body = JSON.stringify({ image: image.toString("base64"), scale: factor });
@@ -119,7 +142,7 @@ export async function upscaleWithVenice(params: {
         }
       }
     }
-    const providerJobId = receipt(response.headers);
+    const providerJobId = readReceipt(response.headers);
     if (firstFailure && response.ok) {
       logger.error("[Upscale] Venice upscale failed", {
         ...firstFailure,
