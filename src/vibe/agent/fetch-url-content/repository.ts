@@ -46,6 +46,7 @@ import { stripInlineImageData } from "./inline-image-data";
 import { proxyCountryForHost } from "./proxy-country";
 import { fetchUrlRejection, PUBLIC_FETCH_URL_HINT } from "./public-url";
 import {
+  describeSupplierAccessRefusal,
   describeSupplierError,
   type TargetNetworkFailure,
   targetNetworkFailure,
@@ -119,6 +120,7 @@ interface ScrapeResponseEvidence {
   proxySessionId?: string;
   proxyErrorCode?: string;
   supplierError?: ReturnType<typeof describeSupplierError>;
+  supplierAccessRefusal?: ReturnType<typeof describeSupplierAccessRefusal>;
   supplierRedirected?: boolean;
   proxyReportedElapsedMs?: number;
   /** Anti-bot vendor the supplier detected in front of the target. */
@@ -239,6 +241,7 @@ export interface ScrapeAttempt extends ScrapeResponseEvidence {
   providerStepEvidence?: {
     peerHeadersDuringAttempt?: Record<ScrapeMode, number>;
     supplierError?: ReturnType<typeof describeSupplierError>;
+    supplierAccessRefusal?: ReturnType<typeof describeSupplierAccessRefusal>;
     command: typeof SCRAPPEY_REQUEST_COMMAND;
     requestTypeField: "request" | "omitted";
     /** Scrappey exit country the request lane asked for (ccTLD host). */
@@ -1586,6 +1589,7 @@ class FetchUrlService {
         : {
             peerHeadersDuringAttempt,
             supplierError: result.supplierError,
+            supplierAccessRefusal: result.supplierAccessRefusal,
             command: SCRAPPEY_REQUEST_COMMAND,
             requestTypeField: mode === "request" ? "request" : "omitted",
             proxyCountry: this.requestLaneProxyCountry(url, mode),
@@ -1770,6 +1774,10 @@ class FetchUrlService {
       };
 
       if (!response.ok) {
+        const supplierAccessRefusal =
+          response.status === 401 || response.status === 402 || response.status === 403
+            ? describeSupplierAccessRefusal(raw, envelope?.status?.error)
+            : undefined;
         const target = evidence.targetStatusCode
           ? `Target HTTP ${evidence.targetStatusCode}.`
           : "No target HTTP status reported.";
@@ -1779,6 +1787,7 @@ class FetchUrlService {
             : "";
         return {
           ...failure,
+          supplierAccessRefusal,
           ok: false,
           // eslint-disable-next-line i18next/no-literal-string
           error: `Scrappey HTTP ${response.status}. ${target}${verification}`,

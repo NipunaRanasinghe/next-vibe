@@ -65,6 +65,37 @@ export function describeSupplierError(error: string): {
   };
 }
 
+/** Small supplier access refusals can arrive outside the JSON envelope. */
+export function describeSupplierAccessRefusal(
+  raw: string | undefined,
+  envelopeMessage: string | undefined,
+): {
+  bodyKind: "unread" | "empty" | "json" | "markup" | "text";
+  reportedReason: "credential" | "credits" | "ip-restriction" | null;
+} {
+  const prefix = raw?.slice(0, 512).trimStart();
+  const bodyKind = prefix === undefined
+    ? "unread"
+    : prefix === ""
+      ? "empty"
+      : prefix.startsWith("{") || prefix.startsWith("[")
+        ? "json"
+        : prefix.startsWith("<")
+          ? "markup"
+          : "text";
+  const message = envelopeMessage ?? (bodyKind === "text" && raw && raw.length <= 512 ? raw : "");
+  if (/\b(?:invalid|expired|revoked|missing) api key\b|\bapi key (?:is )?(?:invalid|expired|revoked|missing|not valid)\b/iu.test(message)) {
+    return { bodyKind, reportedReason: "credential" };
+  }
+  if (/\binsufficient (?:credits|balance)\b|\b(?:credits|balance) (?:are |is )?(?:exhausted|depleted)\b/iu.test(message)) {
+    return { bodyKind, reportedReason: "credits" };
+  }
+  if (/\bip(?: address)? (?:is )?(?:not allowed|not allowlisted|not whitelisted|blocked)\b/iu.test(message)) {
+    return { bodyKind, reportedReason: "ip-restriction" };
+  }
+  return { bodyKind, reportedReason: null };
+}
+
 // Extract status evidence even when the HTTP status and body disagree.
 const proxyStatusSchema = z.object({
   data: proxyBodyStatusSchema.optional().catch(undefined),

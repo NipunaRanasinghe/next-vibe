@@ -106,6 +106,44 @@ it("records the phases of a successful AI scrape with no persisted tool message"
 
 describe("Scrappey proxy failures", () => {
   it.each([
+    { body: "Invalid API key: private-fixture", bodyKind: "text", reportedReason: "credential" },
+    { body: "Insufficient credits: private-fixture", bodyKind: "text", reportedReason: "credits" },
+    { body: "<html>private-fixture</html>", bodyKind: "markup", reportedReason: null },
+  ])("retains bounded access evidence from a Scrappey 403 $bodyKind response", async (fixture) => {
+    const service = FetchUrlContentRepository.getFetchUrlService();
+    const list = spyOn(getStorageAdapter(), "listFilesByThread").mockResolvedValue([]);
+    let attempts = 0;
+    const upstream = proxyResponse(() => {
+      attempts += 1;
+      return new Response(fixture.body, { status: 403 });
+    });
+    try {
+      const result = await service.fetchUrl(
+        `https://example.test/${crypto.randomUUID()}`,
+        upstream,
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        failureStage: "proxy-status",
+        upstreamStatus: 403,
+        isCallerError: false,
+        scraperAttempts: [expect.objectContaining({
+          providerStepEvidence: expect.objectContaining({
+            supplierAccessRefusal: {
+              bodyKind: fixture.bodyKind,
+              reportedReason: fixture.reportedReason,
+            },
+          }),
+        })],
+      });
+      expect(attempts).toBe(1);
+      expect(JSON.stringify(result)).not.toContain("private-fixture");
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it.each([
     { statusCode: 401, proxyStatus: 200, failureStage: "proxy-result" },
     { statusCode: 403, proxyStatus: 200, failureStage: "proxy-result" },
     { statusCode: 404, proxyStatus: 500, failureStage: "proxy-status" },
