@@ -63,4 +63,6 @@ async function onMessage(input) {
   parentPort?.postMessage({ result, diagnostics: counts });
 }
 
-parentPort?.on("message", onMessage);
+parentPort?.on("message", (input) => {
+  void onMessage(input);
+});

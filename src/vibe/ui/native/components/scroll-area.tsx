@@ -69,7 +69,7 @@ ScrollArea.displayName = "ScrollArea";
  * The function signature matches web exactly to ensure type safety.
  */
 export const ScrollBar: ((props: ScrollAreaBarProps) => React.JSX.Element) & {
-  displayName?: string;
-} = (): React.JSX.Element => <></>;
-
-ScrollBar.displayName = "ScrollBar";
+  displayName: string;
+} = Object.assign((): React.JSX.Element => <></>, {
+  displayName: "ScrollBar",
+});

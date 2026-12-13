@@ -13,11 +13,16 @@ export type {
 
 /** Slots exist only in the web /tools frame; this platform renders inline. */
 export const SlotHost: ((props: SlotHostProps) => React.JSX.Element | null) & {
-  displayName?: string;
-} = (): null => null;
-SlotHost.displayName = "SlotHost";
+  displayName: string;
+} = Object.assign((): React.JSX.Element | null => null, {
+  displayName: "SlotHost",
+});
 
 export const SlotPortal: ((
   props: SlotPortalProps,
-) => React.JSX.Element | null) & { displayName?: string } = (): null => null;
-SlotPortal.displayName = "SlotPortal";
+) => React.JSX.Element | null) & { displayName: string } = Object.assign(
+  (): React.JSX.Element | null => null,
+  {
+    displayName: "SlotPortal",
+  },
+);

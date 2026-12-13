@@ -54,19 +54,19 @@ function generateInputSchema(
   try {
     // Combine request data and URL params
     // Pass Platform.MCP so fields with hiddenForPlatforms including MCP are excluded
-    const requestDataSchema = generateSchemaForUsage(
+    const requestDataSchema: z.ZodTypeAny = generateSchemaForUsage(
       endpoint.fields,
       FieldUsage.RequestData,
       userRoles,
       Platform.MCP,
-    ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
+    );
 
-    const urlPathParamsSchema = generateSchemaForUsage(
+    const urlPathParamsSchema: z.ZodTypeAny = generateSchemaForUsage(
       endpoint.fields,
       FieldUsage.RequestUrlParams,
       userRoles,
       Platform.MCP,
-    ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
+    );
 
     const combinedShape: { [key: string]: z.ZodTypeAny } = {};
 

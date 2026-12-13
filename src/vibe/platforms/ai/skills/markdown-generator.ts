@@ -218,19 +218,19 @@ async function renderInputSchemaBlock(toolName: string): Promise<string> {
     // declared allowedRoles (every role that can ever call it) is the real,
     // meaningful role set - matching the static-schema convention in create.ts.
     const docUserRoles = filterUserPermissionRoles(endpoint.allowedRoles);
-    const requestDataSchema = generateSchemaForUsage(
+    const requestDataSchema: z.ZodTypeAny = generateSchemaForUsage(
       endpoint.fields,
       FieldUsage.RequestData,
       docUserRoles,
       Platform.REMOTE_SKILL,
-    ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
+    );
 
-    const urlParamsSchema = generateSchemaForUsage(
+    const urlParamsSchema: z.ZodTypeAny = generateSchemaForUsage(
       endpoint.fields,
       FieldUsage.RequestUrlParams,
       docUserRoles,
       Platform.REMOTE_SKILL,
-    ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
+    );
 
     const combinedShape: Record<string, z.ZodTypeAny> = {};
     if (requestDataSchema instanceof z.ZodObject) {

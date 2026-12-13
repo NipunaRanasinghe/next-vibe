@@ -29,7 +29,7 @@ declare global {
   namespace NodeJS {
     interface Process {
       _getActiveHandles?: () => InternalNodeHandle[];
-      _getActiveRequests?: () => never[];
+      _getActiveRequests?: () => Record<string, string | number>[];
     }
   }
 }
