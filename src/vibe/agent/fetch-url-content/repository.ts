@@ -1128,7 +1128,10 @@ class FetchUrlService {
     ) {
       this.rememberRequestMode(urlKey);
       requestModePreference.saved = true;
-      if (browserAttempt.cancelledByHedge === true) {
+      if (
+        browserAttempt.cancelledByHedge === true ||
+        requestAttempt.hedgeStartedAtMs !== undefined
+      ) {
         this.rememberQuietBrowserHost(url);
       }
     }
@@ -2044,6 +2047,24 @@ export class FetchUrlContentRepository {
       const fetchMs = Date.now() - startedAt;
       const cacheLookupMs = result.cacheLookup?.elapsedMs ?? 0;
       const laneStartMs = Math.max(0, Date.parse(lane.startedAt) - startedAt);
+      const scraperStartMs = phases.reduce(
+        (earliest, attempt) =>
+          Math.min(
+            earliest,
+            Math.max(0, Date.parse(attempt.startedAt) - startedAt),
+          ),
+        laneStartMs,
+      );
+      const scraperEndMs = phases.reduce(
+        (latest, attempt) =>
+          Math.max(
+            latest,
+            Math.max(0, Date.parse(attempt.startedAt) - startedAt) +
+              attempt.elapsedMs,
+          ),
+        laneStartMs + lane.elapsedMs,
+      );
+      const scraperSpanMs = Math.max(0, scraperEndMs - scraperStartMs);
       // Our server's own fetch of the site runs after both scraper lanes
       // failed: the site's time, not our processing.
       const directLaneMs = result.directLane?.elapsedMs;
@@ -2052,14 +2073,7 @@ export class FetchUrlContentRepository {
         winningLane,
         laneMemory: result.laneMemory ?? "none",
         fetchMs,
-        ownMs: Math.max(
-          0,
-          cacheLookupMs +
-            fetchMs -
-            laneStartMs -
-            lane.elapsedMs -
-            (directLaneMs ?? 0),
-        ),
+        ownMs: Math.max(0, fetchMs - scraperSpanMs - (directLaneMs ?? 0)),
         waitBeforeWinningLaneMs: Math.max(0, laneStartMs - cacheLookupMs),
         supplierMs: lane.proxyReportedElapsedMs,
         supplierTransitMs:
@@ -2385,6 +2399,9 @@ export class FetchUrlContentRepository {
       recordLaneTiming(lastCompletedLane, "direct");
     }
 
+    const recoveredBy =
+      winner?.mode ??
+      (result.directLane?.outcome === "recovered" ? "direct" : undefined);
     for (const attempt of phases) {
       if (
         attempt.ok ||
@@ -2399,13 +2416,33 @@ export class FetchUrlContentRepository {
       logger.error("Fetch URL error", {
         provider: "scrappey",
         recovered: true,
+        recoveredBy,
         scraperMode: attempt.mode,
+        startedAt: attempt.startedAt,
+        deadlineMs: attempt.deadlineMs,
+        deadlineFired: attempt.deadlineFired,
+        ...(attempt.deadlineAbortMs !== undefined && {
+          deadlineAbortMs: attempt.deadlineAbortMs,
+        }),
         failureStage: attempt.failureStage,
         failureKind: scraperFailureKind(attempt, isTimeout),
         upstreamStatus: attempt.upstreamStatus,
+        targetStatusCode: attempt.targetStatusCode,
+        solutionVerified: attempt.solutionVerified,
         proxyErrorCode: attempt.proxyErrorCode,
+        proxySessionId: attempt.proxySessionId,
+        proxyBodyStatus: attempt.proxyBodyStatus,
+        proxyBodyRead: attempt.proxyBodyRead,
+        proxyReportedElapsedMs: attempt.proxyReportedElapsedMs,
         proxyRequestId: attempt.proxyRequestId,
         proxyEdgeRequestId: attempt.proxyEdgeRequestId,
+        transportCode: attempt.transportCode,
+        transportErrorName: attempt.transportErrorName,
+        transportSyscall: attempt.transportSyscall,
+        otherAttemptsAtStart: attempt.otherAttemptsAtStart,
+        otherAttemptsAtFinish: attempt.otherAttemptsAtFinish,
+        providerStepEvidence: attempt.providerStepEvidence,
+        ...(result.directLane && { directLane: { ...result.directLane } }),
         elapsedMs: attempt.elapsedMs,
         isTimeout,
         targetHost,

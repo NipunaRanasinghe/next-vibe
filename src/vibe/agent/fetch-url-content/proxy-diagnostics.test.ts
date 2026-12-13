@@ -3689,4 +3689,313 @@ describe("Quiet browser hedge", () => {
       agentEnv.SCRAPPEY_API_KEY = apiKey;
     }
   });
+
+  it("keeps supplier session receipts on recovered CODE-0048 failures and remembers the host as quiet-browser", async () => {
+    const restore = withShortHedge();
+    const apiKey = agentEnv.SCRAPPEY_API_KEY;
+    agentEnv.SCRAPPEY_API_KEY = "test-scrappey-key";
+    const service = FetchUrlContentRepository.getFetchUrlService();
+    const fetchUrl = service.fetchUrl.bind(service);
+    const list = spyOn(
+      getStorageAdapter(),
+      "listFilesByThread",
+    ).mockResolvedValue([]);
+    const write = spyOn(getStorageAdapter(), "uploadFile").mockImplementation(
+      () => Promise.reject(new Error("Fixture cache disabled")),
+    );
+    const host = `recovered-code48-${crypto.randomUUID()}.test`;
+    const firstUrl = `https://${host}/first`;
+    const secondUrl = `https://${host}/second`;
+    const sessionId = crypto.randomUUID();
+    const seen: ScrapeAttempt["mode"][] = [];
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const { t } = scopedTranslation.scopedT("en-US");
+
+    let currentUrl = firstUrl;
+    const fixture = laneFetch(
+      async () => {
+        await Bun.sleep(25);
+        return Response.json({
+          data: "success",
+          timeElapsed: 18,
+          solution: {
+            currentUrl,
+            response: "<main>Recovered page content</main>",
+            statusCode: 200,
+            verified: true,
+          },
+        });
+      },
+      async () => {
+        // Stay quiet past the 5 ms hedge mark, then fail with CODE-0048 407.
+        await Bun.sleep(15);
+        return Response.json(
+          {
+            data: "error",
+            session: sessionId,
+            error: "CODE-0048",
+            timeElapsed: 14,
+            solution: { verified: false, statusCode: 407 },
+          },
+          { status: 500 },
+        );
+      },
+      seen,
+    );
+    const scrape = spyOn(service, "fetchUrl").mockImplementation((target) =>
+      fetchUrl(target, fixture),
+    );
+    try {
+      const first = await FetchUrlContentRepository.fetchUrl(
+        firstUrl,
+        undefined,
+        logger,
+        t,
+        rootlessToolExecutionContext(),
+      );
+      expect(first.success).toBe(true);
+      expect(seen).toEqual(["browser", "request"]);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(
+        "Fetch URL error",
+        expect.objectContaining({
+          provider: "scrappey",
+          recovered: true,
+          recoveredBy: "request",
+          scraperMode: "browser",
+          startedAt: expect.any(String),
+          deadlineMs: service.BROWSER_DEADLINE_MS,
+          deadlineFired: false,
+          failureStage: "proxy-status",
+          failureKind: "proxy-authentication",
+          upstreamStatus: 500,
+          targetStatusCode: 407,
+          solutionVerified: false,
+          proxyErrorCode: "CODE-0048",
+          proxySessionId: sessionId,
+          proxyBodyStatus: "error",
+          proxyBodyRead: "complete",
+          proxyReportedElapsedMs: 14,
+          otherAttemptsAtStart: expect.any(Number),
+          otherAttemptsAtFinish: expect.any(Number),
+          providerStepEvidence: expect.objectContaining({
+            command: "request.get",
+            requestTypeField: "omitted",
+          }),
+          targetHost: host,
+        }),
+      );
+
+      // Restore production 12 s hedge mark: sibling page on the same host must
+      // start both lanes immediately via quiet-browser-host memory.
+      restore();
+      currentUrl = secondUrl;
+      seen.length = 0;
+      const toolCallId = `quiet-sibling-${crypto.randomUUID()}`;
+      const startedAt = performance.now();
+      const second = await FetchUrlContentRepository.fetchUrl(
+        secondUrl,
+        undefined,
+        logger,
+        t,
+        { ...rootlessToolExecutionContext(), callerToolCallId: toolCallId },
+      );
+      expect(second.success).toBe(true);
+      expect(performance.now() - startedAt).toBeLessThan(2_000);
+      expect(seen).toEqual(["browser", "request"]);
+      expect(takeFetchUrlTurnTiming(toolCallId)).toMatchObject({
+        winningLane: "request",
+        laneMemory: "quiet-browser-host",
+      });
+    } finally {
+      scrape.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+      list.mockRestore();
+      write.mockRestore();
+      agentEnv.SCRAPPEY_API_KEY = apiKey;
+      restore();
+    }
+  });
+
+  it("keeps peer-header and deadline receipts when a hedged request times out and browser recovers", async () => {
+    const restore = withShortHedge();
+    const apiKey = agentEnv.SCRAPPEY_API_KEY;
+    agentEnv.SCRAPPEY_API_KEY = "test-scrappey-key";
+    const service = FetchUrlContentRepository.getFetchUrlService();
+    const fetchUrl = service.fetchUrl.bind(service);
+    const originalRequestDeadline = service.REQUEST_MODE_DEADLINE_MS;
+    Object.defineProperty(service, "REQUEST_MODE_DEADLINE_MS", {
+      value: 20,
+      configurable: true,
+    });
+    const list = spyOn(
+      getStorageAdapter(),
+      "listFilesByThread",
+    ).mockResolvedValue([]);
+    const write = spyOn(getStorageAdapter(), "uploadFile").mockImplementation(
+      () => Promise.reject(new Error("Fixture cache disabled")),
+    );
+    const host = `recovered-deadline-${crypto.randomUUID()}.test`;
+    const url = `https://${host}/repo`;
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const { t } = scopedTranslation.scopedT("en-US");
+    const fixture: typeof fetch = Object.assign(
+      async (...[, init]: [input: RequestInfo | URL, init?: RequestInit]) => {
+        const isRequest =
+          typeof init?.body === "string" &&
+          init.body.includes('"requestType":"request"');
+        if (isRequest) {
+          return hanging(init?.signal);
+        }
+        await Bun.sleep(45);
+        return Response.json({
+          data: "success",
+          timeElapsed: 40,
+          solution: {
+            currentUrl: url,
+            response: "<main>Browser recovered page</main>",
+            statusCode: 200,
+            verified: true,
+          },
+        });
+      },
+      { preconnect: fetch.preconnect },
+    );
+    const scrape = spyOn(service, "fetchUrl").mockImplementation((target) =>
+      fetchUrl(target, fixture),
+    );
+    try {
+      const result = await FetchUrlContentRepository.fetchUrl(
+        url,
+        undefined,
+        logger,
+        t,
+        rootlessToolExecutionContext(),
+      );
+      expect(result.success).toBe(true);
+      expect(error).toHaveBeenCalledWith(
+        "Fetch URL error",
+        expect.objectContaining({
+          provider: "scrappey",
+          recovered: true,
+          recoveredBy: "browser",
+          scraperMode: "request",
+          startedAt: expect.any(String),
+          deadlineMs: 20,
+          deadlineFired: true,
+          failureStage: "proxy-headers",
+          failureKind: "deadline",
+          isTimeout: true,
+          otherAttemptsAtStart: expect.any(Number),
+          otherAttemptsAtFinish: expect.any(Number),
+          providerStepEvidence: expect.objectContaining({
+            command: "request.get",
+            requestTypeField: "request",
+            peerHeadersDuringAttempt: expect.objectContaining({
+              browser: expect.any(Number),
+              request: expect.any(Number),
+            }),
+          }),
+          targetHost: host,
+        }),
+      );
+    } finally {
+      Object.defineProperty(service, "REQUEST_MODE_DEADLINE_MS", {
+        value: originalRequestDeadline,
+        configurable: true,
+      });
+      scrape.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+      list.mockRestore();
+      write.mockRestore();
+      agentEnv.SCRAPPEY_API_KEY = apiKey;
+      restore();
+    }
+  });
+
+  it("attributes concurrent browser wait after a non-terminal request refusal to Scrappey rather than ownMs", async () => {
+    const restore = withShortHedge();
+    const apiKey = agentEnv.SCRAPPEY_API_KEY;
+    agentEnv.SCRAPPEY_API_KEY = "test-scrappey-key";
+    const service = FetchUrlContentRepository.getFetchUrlService();
+    const fetchUrl = service.fetchUrl.bind(service);
+    const originalBrowserDeadline = service.BROWSER_DEADLINE_MS;
+    Object.defineProperty(service, "BROWSER_DEADLINE_MS", {
+      value: 120,
+      configurable: true,
+    });
+    const list = spyOn(
+      getStorageAdapter(),
+      "listFilesByThread",
+    ).mockResolvedValue([]);
+    const url = `https://slow-refusal-${crypto.randomUUID()}.test/page`;
+    const toolCallId = `refusal-span-${crypto.randomUUID()}`;
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const { t } = scopedTranslation.scopedT("en-US");
+    const seen: ScrapeAttempt["mode"][] = [];
+    const fixture = laneFetch(
+      async () => {
+        await Bun.sleep(10);
+        return Response.json({
+          data: "success",
+          timeElapsed: 8,
+          solution: {
+            currentUrl: url,
+            response: "<html><body>Unprocessable</body></html>",
+            statusCode: 422,
+            verified: true,
+          },
+        });
+      },
+      hanging,
+      seen,
+    );
+    const scrape = spyOn(service, "fetchUrl").mockImplementation((target) =>
+      fetchUrl(target, fixture),
+    );
+    try {
+      const result = await FetchUrlContentRepository.fetchUrl(
+        url,
+        undefined,
+        logger,
+        t,
+        { ...rootlessToolExecutionContext(), callerToolCallId: toolCallId },
+      );
+      expect(result).toMatchObject({
+        success: true,
+        isErrorResponse: true,
+        data: { statusCode: 422, fetchedUrl: url },
+      });
+      expect(seen).toEqual(["browser", "request"]);
+      const lanes = takeFetchUrlTurnTiming(toolCallId);
+      expect(lanes).toMatchObject({
+        winningLane: "request",
+        siteRefusalStatus: 422,
+        otherLane: { mode: "browser", outcome: "failed" },
+      });
+      // Browser sat for ~120 ms while request verified 422 at ~15 ms.
+      // ownMs must not absorb the ~105 ms of concurrent Scrappey browser wait.
+      expect(lanes?.fetchMs).toBeGreaterThanOrEqual(100);
+      expect(lanes?.ownMs).toBeLessThan(40);
+    } finally {
+      Object.defineProperty(service, "BROWSER_DEADLINE_MS", {
+        value: originalBrowserDeadline,
+        configurable: true,
+      });
+      scrape.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+      list.mockRestore();
+      agentEnv.SCRAPPEY_API_KEY = apiKey;
+      restore();
+    }
+  });
 });
