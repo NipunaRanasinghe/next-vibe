@@ -5,9 +5,10 @@ import { join } from "node:path";
 
 interface RegistryChunkGroupLoader {
   groupRegistryImports: (source: string) => string;
+  shareEndpointLoaders: (source: string) => string;
 }
 
-const { groupRegistryImports }: RegistryChunkGroupLoader = createRequire(
+const { groupRegistryImports, shareEndpointLoaders }: RegistryChunkGroupLoader = createRequire(
   import.meta.url,
 )("./registry-chunk-group-loader.cjs");
 
@@ -51,6 +52,37 @@ describe("registry chunk group loader", () => {
     ].join("\n");
     expect(groupRegistryImports(source)).toBe(source);
   });
+
+  test("shares aliases while preserving distinct methods and ignored imports", () => {
+    const header = "const endpointLoaders: Record<string, () => Promise<CreateApiEndpointAny>> = {\n";
+    const asset = '"@/files/example/definition"';
+    const ignored = `/* webpackIgnore: true */ /* turbopackIgnore: true */ ${asset}`;
+    const source = `${header}  "one": async () => (await import(${asset})).default.GET,\n  "alias": async () => (await import(${asset})).default.GET,\n  "write": async () => (await import(${asset})).default.POST,\n  "skip": async () => (await import(${ignored})).default.GET,\n};`;
+    const shared = shareEndpointLoaders(source);
+    expect(specifiers(shared)).toHaveLength(3);
+    expect(shared).toContain('"one": endpointLoader0,\n  "alias": endpointLoader0,');
+    expect(shared).toContain('"write": endpointLoader1,');
+    expect(shared).toContain('"skip": endpointLoader2,');
+    expect(shared).toContain(ignored);
+    const unfamiliar = source.replace('"skip": async () =>', '...existing,\n  "skip": async () =>');
+    expect(shareEndpointLoaders(unfamiliar)).toBe(unfamiliar);
+  });
+
+  for (const registry of ["endpoints/endpoint.ts", "endpoints/endpoint-dev.ts"]) {
+    test(`${registry}: shares loader bodies without changing path-to-method mapping`, () => {
+      const source = readFileSync(join(generatedDir, registry), "utf8");
+      const shared = shareEndpointLoaders(source);
+      const originalPaths = [...source.matchAll(/^  ("[^"]+"): async \(\) =>\s*(\(await import\([\s\S]*?\)\)\.default\.[A-Z]+),$/gm)]
+        .map(([, path, loader]) => [path, loader]);
+      const loaders = new Map([...shared.matchAll(/^const (endpointLoader\d+) = async \(\) =>\s*(\(await import\([\s\S]*?\)\)\.default\.[A-Z]+);$/gm)]
+        .map(([, name, loader]) => [name, loader]));
+      const sharedPaths = [...shared.matchAll(/^  ("[^"]+"): (endpointLoader\d+),$/gm)]
+        .map(([, path, name]) => [path, loaders.get(name)]);
+      expect(sharedPaths).toEqual(originalPaths);
+      expect(originalPaths.length).toBeGreaterThan(2000);
+      expect(loaders.size * 1.8).toBeLessThan(sharedPaths.length);
+    });
+  }
 
   for (const registry of registries) {
     test(`${registry}: same imports, only chunk names added`, () => {
