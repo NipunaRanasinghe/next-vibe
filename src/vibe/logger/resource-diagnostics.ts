@@ -565,6 +565,7 @@ export function resourceTiming(
     );
     if (
       fetchStartedAtMonotonic === undefined &&
+      resourceFailedAtMonotonic === undefined &&
       empty.resourceTimingAgeMs > RECENT_RESOURCE_END_MS
     ) {
       return { ...empty, resourceFailureKind: "only-earlier-resource-timing" };
@@ -651,8 +652,8 @@ export function resourceTiming(
   }
 }
 
-/** Recover the timing join after storing a chunk path without its query.
- * A unique same-origin public asset transfer can still carry a `dpl` query.
+/** Match the failed chunk to a unique script or preload in the new document.
+ * The transfer can predate the document load event by more than a minute.
  */
 export function retriedChunkResourceTiming(path: string | null): {
   evidence: ResourceTimingEvidence;
@@ -662,11 +663,10 @@ export function retriedChunkResourceTiming(path: string | null): {
   if (!isApplicationBundlePath(path) || typeof performance === "undefined") {
     return { evidence: exact, assetMatch: "unavailable" };
   }
-  if ((exact.resourceTimingCandidateCount ?? 0) > 0) {
-    return { evidence: exact, assetMatch: "exact" };
-  }
-  let match: string | undefined;
   const origin = getCurrentOrigin();
+  let match:
+    | { entry: PerformanceResourceTiming; versioned: boolean }
+    | undefined;
   try {
     for (const entry of performance.getEntriesByType("resource")) {
       if (
@@ -683,14 +683,22 @@ export function retriedChunkResourceTiming(path: string | null): {
       if (match !== undefined) {
         return { evidence: exact, assetMatch: "ambiguous" };
       }
-      match = url.href;
+      match = { entry, versioned: url.search !== "" };
     }
   } catch {
     return { evidence: exact, assetMatch: "unavailable" };
   }
-  return match === undefined
-    ? { evidence: exact, assetMatch: "unavailable" }
-    : { evidence: resourceTiming(match), assetMatch: "public-asset-path" };
+  if (!match || match.entry.responseEnd <= 0) {
+    return { evidence: exact, assetMatch: "unavailable" };
+  }
+  return {
+    evidence: resourceTiming(
+      match.entry.name,
+      undefined,
+      match.entry.responseEnd,
+    ),
+    assetMatch: match.versioned ? "public-asset-path" : "exact",
+  };
 }
 
 /**

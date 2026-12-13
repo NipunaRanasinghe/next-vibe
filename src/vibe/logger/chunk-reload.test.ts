@@ -508,6 +508,10 @@ describe("handleChunkLoadFailure", () => {
       expect(retriedChunkResourceTiming(path).assetMatch).toBe("ambiguous");
       byName.mockImplementation((name) => (name === src ? [retry] : []));
       byType.mockReturnValue([retry]);
+      now.mockReturnValue(120_000);
+      expect(resourceTiming(src).resourceFailureKind).toBe(
+        "only-earlier-resource-timing",
+      );
       expect(retriedChunkResourceTiming(path)).toMatchObject({
         assetMatch: "public-asset-path",
         evidence: { responseStatus: 200 },
@@ -1173,6 +1177,7 @@ describe("handleChunkLoadFailure", () => {
       const clock = spyOn(Date, "now").mockReturnValue(
         Math.floor(performance.timeOrigin) - 4_000,
       );
+      const monotonic = spyOn(performance, "now").mockReturnValue(180_000);
       try {
         expect(
           handleChunkLoadFailure(logger, { source: "route-error", error: chunkError() }),
@@ -1198,6 +1203,7 @@ describe("handleChunkLoadFailure", () => {
           },
         ]);
       } finally {
+        monotonic.mockRestore();
         clock.mockRestore();
         byName.mockRestore();
         byType.mockRestore();
