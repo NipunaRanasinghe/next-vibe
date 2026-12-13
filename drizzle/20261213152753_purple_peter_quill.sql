@@ -1,0 +1,1 @@
+ALTER TABLE "credit_native_wallet_runs" ADD COLUMN "partial" boolean;
