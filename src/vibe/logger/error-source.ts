@@ -165,6 +165,13 @@ const MISSING_WEBVIEW_BRIDGE =
 export const X_IOS_CONFIG_INJECTOR = "X iOS embedded browser user script";
 const WEBKIT_GAP_FILLER_STACK =
   /^updateGapFiller@(https?:\/\/[^\s]+):\d+:\d+\r?\nupdateFooterPositions@\1:\d+:\d+\r?\n@user-script:\d+:\d+:\d+\s*$/;
+export const BRAVE_IOS_READER_INJECTOR = "Brave for iOS reader script";
+const BRAVE_IOS_READER_ERRORS = new Set([
+  "undefined is not an object (evaluating 'window.__firefox__.reader')",
+  "Can't find variable: __firefox__",
+]);
+const WEBKIT_GLOBAL_DOCUMENT_FRAME =
+  /^global code@(https?:\/\/[^\s]+):\d+:\d+\s*$/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -265,14 +272,28 @@ export function classifyErrorSource(
   // origin) as their file, so the location alone would look like ours.
   const injected = findInjectedGlobal(input.message);
   if (injected) {
+    let injectedBy = injected.injector;
+    if (injected.name === "__firefox__" && input.iosBrave) {
+      // The Firefox-compatible global by itself does not identify which
+      // script accessed it. Brave's reader failure has one document frame.
+      const documentFrame = WEBKIT_GLOBAL_DOCUMENT_FRAME.exec(stack)?.[1];
+      const documentUrl = documentFrame
+        ? parseUrl(documentFrame, input.pageOrigin)
+        : null;
+      const eventUrl = filename ? parseUrl(filename, input.pageOrigin) : null;
+      injectedBy =
+        BRAVE_IOS_READER_ERRORS.has(input.message) &&
+        documentUrl?.origin === input.pageOrigin &&
+        !SCRIPT_PATH.test(documentUrl.pathname) &&
+        stripHash(eventUrl?.href ?? "") === stripHash(documentUrl.href)
+          ? BRAVE_IOS_READER_INJECTOR
+          : "Brave for iOS (Firefox-compatible reader global)";
+    }
     return {
       ...base,
       errorSource: "injected-global",
       injectedGlobal: injected.name,
-      injectedBy:
-        injected.name === "__firefox__" && input.iosBrave
-          ? "Brave for iOS reader script"
-          : injected.injector,
+      injectedBy,
     };
   }
 
@@ -348,9 +369,13 @@ export function errorSourceTag(result: ErrorSourceResult): string | null {
   switch (result.errorSource) {
     case "injected-global": {
       const name = result.injectedGlobal ?? "?";
-      return result.injectedBy === X_IOS_CONFIG_INJECTOR
-        ? `[injected-global: ${name} (X iOS)]`
-        : `[injected-global: ${name}]`;
+      if (result.injectedBy === X_IOS_CONFIG_INJECTOR) {
+        return `[injected-global: ${name} (X iOS)]`;
+      }
+      if (result.injectedBy === BRAVE_IOS_READER_INJECTOR) {
+        return `[injected-global: ${name} (Brave iOS reader)]`;
+      }
+      return `[injected-global: ${name}]`;
     }
     case "browser-extension": {
       const origin = result.extensionOrigin ?? "?";

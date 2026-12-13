@@ -50,10 +50,41 @@ function classify(
 describe("classifyErrorSource", () => {
   it("attributes the Firefox-compatible reader global to the observed Brave host", () => {
     const message = "undefined is not an object (evaluating 'window.__firefox__.reader')";
-    expect(classify(message, { iosBrave: true }).injectedBy).toBe(
-      "Brave for iOS reader script",
+    const stack = `global code@${pageUrl}:1:19`;
+    const brave = classify(message, { iosBrave: true, filename: pageUrl, stack });
+    expect(brave.injectedBy).toBe("Brave for iOS reader script");
+    expect(errorSourceTag(brave)).toBe(
+      "[injected-global: __firefox__ (Brave iOS reader)]",
     );
-    expect(classify(message).injectedBy).toContain("Firefox for iOS");
+    expect(
+      errorSourceTag(
+        classify("Can't find variable: __firefox__", {
+          iosBrave: true,
+          filename: pageUrl,
+          stack: `global code@${pageUrl}:1:12`,
+        }),
+      ),
+    ).toBe(errorSourceTag(brave));
+    const firefox = classify(message, { filename: pageUrl, stack });
+    expect(firefox.injectedBy).toContain("Firefox for iOS");
+    expect(errorSourceTag(firefox)).toBe("[injected-global: __firefox__]");
+  });
+
+  it("keeps the generic global group when Brave's reader frame is unverified", () => {
+    const message = "undefined is not an object (evaluating 'window.__firefox__.reader')";
+    const stack = `global code@${pageUrl}:1:19`;
+    for (const location of [
+      {},
+      { filename: `${pageOrigin}/en-US/story`, stack },
+      {
+        filename: pageUrl,
+        stack: `${stack}\nrender@${pageOrigin}/_next/static/chunks/app.js:1:19`,
+      },
+    ]) {
+      const result = classify(message, { iosBrave: true, ...location });
+      expect(result.injectedBy).toContain("Firefox-compatible reader global");
+      expect(errorSourceTag(result)).toBe("[injected-global: __firefox__]");
+    }
   });
 
   it("tags iOS Firefox reader-mode scripts as injected-global", () => {

@@ -864,6 +864,37 @@ it("keeps proven X iOS CONFIG injection in its own error group", () => {
   ).toBe(generic);
 });
 
+it("groups Brave's confirmed reader variants apart from Firefox-compatible reports", () => {
+  const reader = {
+    errorSource: "injected-global",
+    injectedGlobal: "__firefox__",
+    injectedBy: "Brave for iOS reader script",
+  };
+  const fingerprint = fingerprintFromEvidence(
+    "error",
+    "TypeError",
+    "[client] Uncaught error: undefined is not an object (evaluating 'window.__firefox__.reader')",
+    [reader],
+  );
+  expect(fingerprint).toBeDefined();
+  expect(
+    fingerprintFromEvidence(
+      "error",
+      "ReferenceError",
+      "[client] Uncaught error: Can't find variable: __firefox__",
+      [reader],
+    ),
+  ).toBe(fingerprint);
+  expect(
+    fingerprintFromEvidence(
+      "error",
+      "ReferenceError",
+      "[client] Uncaught error: Can't find variable: __firefox__",
+      [{ ...reader, injectedBy: "Brave for iOS (Firefox-compatible reader global)" }],
+    ),
+  ).not.toBe(fingerprint);
+});
+
 it("keeps a later event-loop stall from replacing an early sample", () => {
   const message = "[EventLoop] Elevated lag";
   const evidence = {

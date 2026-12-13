@@ -7,6 +7,7 @@ import {
 } from "../agent/ai-stream/repository/errors/provider-error-key";
 import { classifyHubWsFailure } from "../realtime/core/hub-ws-failure";
 import {
+  BRAVE_IOS_READER_INJECTOR,
   browserExtensionFailureKind,
   isForeignErrorSource,
   X_IOS_CONFIG_INJECTOR,
@@ -1238,9 +1239,15 @@ function foreignSourceEvidence(
   }
   if (errorSource === "injected-global") {
     const global = field("injectedGlobal");
-    return global === "CONFIG" && field("injectedBy") === X_IOS_CONFIG_INJECTOR
-      ? ["injected-global", source, global, X_IOS_CONFIG_INJECTOR]
-      : ["injected-global", source, global];
+    const injector = field("injectedBy");
+    const identity = ["injected-global", source, global];
+    if (
+      (global === "CONFIG" && injector === X_IOS_CONFIG_INJECTOR) ||
+      (global === "__firefox__" && injector === BRAVE_IOS_READER_INJECTOR)
+    ) {
+      return [...identity, injector];
+    }
+    return identity;
   }
   // The hint is a small closed set of likely causes; keep it in the key so a
   // missing-CORS script is never merged with a WebView/extension injection.
