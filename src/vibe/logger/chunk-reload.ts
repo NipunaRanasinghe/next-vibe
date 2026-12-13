@@ -51,6 +51,7 @@ import {
   browserTransportComparison,
   routeRenderTransportEvidence,
 } from "./browser-transport-evidence";
+import { chunkAttemptEvidence } from "./chunk-load-retry";
 import {
   CHUNK_LOAD_ERROR_MESSAGE,
   CHUNK_RELOAD_DELAY_MS,
@@ -989,6 +990,7 @@ export function handleChunkLoadFailure(
     errorMessage: error.message.slice(0, 300),
     stack: error.stack?.slice(0, 1500),
     ...diagnostics,
+    ...chunkAttemptEvidence(error),
     chunkId: diagnostics.chunkId ?? null,
     pageAgeMs,
     wallClockPageAgeMs:

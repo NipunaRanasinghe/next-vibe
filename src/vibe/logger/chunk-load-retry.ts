@@ -63,10 +63,24 @@ export interface ChunkRetryRecord {
   retryStartedAt: number | null;
 }
 
+interface ChunkAttemptEvidence {
+  webpackFirstLoadStartedAtMs: number;
+  webpackFirstLoadFailedAtMs: number;
+  webpackRetryStartedAtMs: number | null;
+}
+
 /** Chunk path (as the resource listener names it) -> its retry. */
 const settlements = new Map<string, ChunkRetryRecord>();
 const MAX_SETTLEMENTS = 50;
 const wrappedRuntimes = new WeakSet<WebpackChunkRuntime>();
+const failedAttempts = new WeakMap<Error, ChunkAttemptEvidence>();
+
+/** Use the rejected error itself to identify this transfer even without Resource Timing. */
+export function chunkAttemptEvidence(
+  error: Error,
+): ChunkAttemptEvidence | undefined {
+  return failedAttempts.get(error);
+}
 
 /** The pending or finished retry for this chunk path on this page, if any. */
 export function chunkRetryFor(
@@ -127,40 +141,69 @@ export function withChunkLoadRetry(
   ensureChunk: EnsureChunk,
   environment: ChunkRetryEnvironment = browserEnvironment,
 ): EnsureChunk {
+  const pending = new Map<string, Promise<void>>();
   // webpack's contract is a promise that rejects with the ChunkLoadError, so
   // failures pass through as rejections (no ResponseType at this boundary).
-  return (chunkId) =>
-    ensureChunk(chunkId).catch(async (error: Error) => {
-      const path = error instanceof Error ? retryableChunkPath(error) : null;
-      if (path === null) {
-        return Promise.reject(error);
-      }
-      const settlers: ((recovered: boolean) => void)[] = [];
-      const settle = (recovered: boolean): void => {
-        for (const settler of settlers) {
-          settler(recovered);
+  return (chunkId) => {
+    // webpack indexes chunks by object property, so 123 and "123" are the
+    // same chunk. Share the recovery and its receipt across its importers.
+    const key = String(chunkId);
+    const existing = pending.get(key);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const startedAt = Date.now();
+    const load = ensureChunk(chunkId)
+      .catch(async (error: Error) => {
+        if (!(error instanceof Error) || error.name !== "ChunkLoadError") {
+          return Promise.reject(error);
         }
-      };
-      const record: ChunkRetryRecord = {
-        settlement: new Promise<boolean>((resolve) => {
-          settlers.push(resolve);
-        }),
-        retryStartedAt: null,
-      };
-      rememberSettlement(path, record);
-      await waitUntilReady(environment);
-      record.retryStartedAt = Date.now();
-      return ensureChunk(chunkId).then(
-        () => {
-          settle(true);
-          return undefined;
-        },
-        (retryError: Error) => {
-          settle(false);
-          return Promise.reject(retryError);
-        },
-      );
-    });
+        const evidence: ChunkAttemptEvidence = {
+          webpackFirstLoadStartedAtMs: startedAt,
+          webpackFirstLoadFailedAtMs: Date.now(),
+          webpackRetryStartedAtMs: null,
+        };
+        failedAttempts.set(error, evidence);
+        const path = retryableChunkPath(error);
+        if (path === null) {
+          return Promise.reject(error);
+        }
+        const settlers: ((recovered: boolean) => void)[] = [];
+        const settle = (recovered: boolean): void => {
+          for (const settler of settlers) {
+            settler(recovered);
+          }
+        };
+        const record: ChunkRetryRecord = {
+          settlement: new Promise<boolean>((resolve) => {
+            settlers.push(resolve);
+          }),
+          retryStartedAt: null,
+        };
+        rememberSettlement(path, record);
+        await waitUntilReady(environment);
+        record.retryStartedAt = Date.now();
+        evidence.webpackRetryStartedAtMs = record.retryStartedAt;
+        return ensureChunk(chunkId).then(
+          () => {
+            settle(true);
+            return undefined;
+          },
+          (retryError: Error) => {
+            if (retryError instanceof Error) {
+              failedAttempts.set(retryError, evidence);
+            }
+            settle(false);
+            return Promise.reject(retryError);
+          },
+        );
+      })
+      .finally(() => {
+        pending.delete(key);
+      });
+    pending.set(key, load);
+    return load;
+  };
 }
 
 /** Install once per webpack runtime (instrumentation can re-run under HMR). */

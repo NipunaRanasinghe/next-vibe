@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import {
   type ChunkRetryEnvironment,
+  chunkAttemptEvidence,
   chunkRetryFor,
   installChunkLoadRetry,
   resetChunkLoadRetryForTests,
@@ -124,6 +125,38 @@ describe("chunk load retry", () => {
     expect(flaky.calls()).toBe(2);
   });
 
+  it("shares the pending retry and terminal receipt with concurrent importers", async () => {
+    const environment = hiddenEnvironment();
+    const first = chunkError("error");
+    const second = chunkError("error");
+    const flaky = flakyEnsureChunk([first, second]);
+    const ensure = withChunkLoadRetry(flaky.ensureChunk, environment);
+
+    const pending = ensure(111787);
+    await Promise.resolve();
+    expect(ensure("111787")).toBe(pending);
+    expect(flaky.calls()).toBe(1);
+    const receipt = chunkRetryFor(CHUNK_PATH);
+
+    environment.show();
+    await expect(pending).rejects.toBe(second);
+    expect(flaky.calls()).toBe(2);
+    expect(chunkRetryFor(CHUNK_PATH)).toBe(receipt);
+    expect(await receipt?.settlement).toBe(false);
+    expect(chunkAttemptEvidence(second)).toEqual({
+      webpackFirstLoadStartedAtMs: expect.any(Number),
+      webpackFirstLoadFailedAtMs: expect.any(Number),
+      webpackRetryStartedAtMs: expect.any(Number),
+    });
+    expect(chunkAttemptEvidence(second)?.webpackRetryStartedAtMs).toBe(
+      receipt?.retryStartedAt,
+    );
+
+    await expect(ensure(111787)).resolves.toBeUndefined();
+    await expect(ensure(111787)).resolves.toBeUndefined();
+    expect(flaky.calls()).toBe(4);
+  });
+
   it("leaves loader timeouts, missing chunks and other errors to chunk reload", async () => {
     for (const failure of [
       chunkError("timeout"),
@@ -136,6 +169,20 @@ describe("chunk load retry", () => {
       expect(flaky.calls()).toBe(1);
     }
     expect(chunkRetryFor(CHUNK_PATH)).toBeNull();
+  });
+
+  it("preserves the rejected timeout's original loader interval without a resource entry", async () => {
+    const timeout = chunkError("timeout");
+    const flaky = flakyEnsureChunk([timeout]);
+    const ensure = withChunkLoadRetry(flaky.ensureChunk, readyEnvironment());
+
+    await expect(ensure(111787)).rejects.toBe(timeout);
+    expect(chunkAttemptEvidence(timeout)).toEqual({
+      webpackFirstLoadStartedAtMs: expect.any(Number),
+      webpackFirstLoadFailedAtMs: expect.any(Number),
+      webpackRetryStartedAtMs: null,
+    });
+    expect(chunkAttemptEvidence(chunkError("timeout"))).toBeUndefined();
   });
 
   it("names the chunk path only for a no-response ChunkLoadError", () => {
