@@ -1299,6 +1299,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         });
       }
       const script = target instanceof HTMLScriptElement ? target : null;
+      const nextScriptStrategy = script?.getAttribute("data-nscript");
       const link = target instanceof HTMLLinkElement ? target : null;
       const scriptOrLink = script !== null || link !== null;
       const resourceFailedAt = Date.now();
@@ -1310,6 +1311,15 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                   scriptAsync: script.async,
                   scriptDefer: script.defer,
                   scriptIsModule: script.type === "module",
+                  scriptWebpackManaged: script.hasAttribute("data-webpack"),
+                  scriptNextStrategy:
+                    nextScriptStrategy === "beforeInteractive" ||
+                    nextScriptStrategy === "beforePageRender" ||
+                    nextScriptStrategy === "afterInteractive" ||
+                    nextScriptStrategy === "lazyOnload" ||
+                    nextScriptStrategy === "worker"
+                      ? nextScriptStrategy
+                      : null,
                 }
               : {}),
             ...(link
