@@ -41,6 +41,7 @@ import {
   desc,
   eq,
   gte,
+  gt,
   inArray,
   isNotNull,
   isNull,
@@ -793,27 +794,25 @@ export class CreditRepository {
     for (const pack of expiredPacks) {
       try {
         await withTransaction(logger, async (tx) => {
-          // Re-read pack with lock to prevent race conditions
+          // Use the same wallet-before-pack order as deductions and refunds.
+          const [wallet] = await tx
+            .select()
+            .from(creditWallets)
+            .where(eq(creditWallets.id, pack.walletId))
+            .for("update")
+            .limit(1);
+
+          if (!wallet) {
+            return;
+          }
+
           const [lockedPack] = await tx
             .select()
             .from(creditPacks)
             .where(eq(creditPacks.id, pack.id))
             .for("update")
             .limit(1);
-
           if (!lockedPack || lockedPack.remaining <= 0) {
-            return;
-          }
-
-          // Get wallet with lock
-          const [wallet] = await tx
-            .select()
-            .from(creditWallets)
-            .where(eq(creditWallets.id, lockedPack.walletId))
-            .for("update")
-            .limit(1);
-
-          if (!wallet) {
             return;
           }
 
@@ -982,7 +981,13 @@ export class CreditRepository {
               for (const pack of subPacks) {
                 if (pack.remaining > 0) {
                   await withTransaction(logger, async (tx) => {
-                    // Lock the pack first to get fresh remaining value
+                    const [wallet] = await tx
+                      .select()
+                      .from(creditWallets)
+                      .where(eq(creditWallets.id, pack.walletId))
+                      .for("update")
+                      .limit(1);
+
                     const [lockedPack] = await tx
                       .select()
                       .from(creditPacks)
@@ -999,13 +1004,6 @@ export class CreditRepository {
                       }
                       return;
                     }
-
-                    const [wallet] = await tx
-                      .select()
-                      .from(creditWallets)
-                      .where(eq(creditWallets.id, lockedPack.walletId))
-                      .for("update")
-                      .limit(1);
 
                     if (wallet) {
                       // Atomic balance update with floor
@@ -3845,6 +3843,15 @@ export class CreditRepository {
             pool.relatedFreePool.period,
           );
         }
+        // Refunds and pack revocations lock the wallet before its packs. Read
+        // their post-refund balance before calculating what other holds protect.
+        if (pool.userWallet) {
+          await tx
+            .select({ id: creditWallets.id })
+            .from(creditWallets)
+            .where(eq(creditWallets.id, pool.userWallet.id))
+            .for("update");
+        }
         // After our own holds are consumed, every remaining hold belongs to
         // other work. An oversized model debit still settles partially, but
         // cannot drain credits already reserved by that work.
@@ -3903,6 +3910,7 @@ export class CreditRepository {
             channel: CreditUsageChannel.UNKNOWN,
           };
         const invoiceRows: string[] = [];
+        let invoicedCredits = 0;
         const insertUsage = async (
           row: Omit<typeof creditTransactions.$inferInsert, "metadata"> & {
             metadata: UsageMetadata;
@@ -3925,8 +3933,10 @@ export class CreditRepository {
           if (ledgerCost) {
             const [inserted] = await insert.returning({
               id: creditTransactions.id,
+              amount: creditTransactions.amount,
             });
             invoiceRows.push(inserted.id);
+            invoicedCredits = roundHoldCredits(invoicedCredits - inserted.amount);
           } else {
             await insert;
           }
@@ -4074,8 +4084,8 @@ export class CreditRepository {
               });
             }
 
-            remaining -= deduction;
-            freeCreditsToDeduct -= deduction;
+            remaining = roundHoldCredits(remaining - deduction);
+            freeCreditsToDeduct = roundHoldCredits(freeCreditsToDeduct - deduction);
             freeCreditsDeducted += deduction;
           }
         }
@@ -4090,6 +4100,7 @@ export class CreditRepository {
               and(
                 inArray(creditPacks.walletId, expiringWalletIds),
                 spendableSubscriptionPacks(new Date()),
+                gt(creditPacks.remaining, 0),
               ),
             )
             .orderBy(sql`${creditPacks.expiresAt} ASC`)
@@ -4167,7 +4178,7 @@ export class CreditRepository {
                 .where(eq(creditPacks.id, pack.id));
             }
 
-            remaining -= deduction;
+            remaining = roundHoldCredits(remaining - deduction);
           }
         }
 
@@ -4181,6 +4192,7 @@ export class CreditRepository {
               and(
                 inArray(creditPacks.walletId, earnedWalletIds),
                 spendableEarnedPacks(),
+                gt(creditPacks.remaining, 0),
               ),
             )
             .orderBy(creditPacks.createdAt) // FIFO for earned credits
@@ -4258,7 +4270,7 @@ export class CreditRepository {
                 .where(eq(creditPacks.id, pack.id));
             }
 
-            remaining -= deduction;
+            remaining = roundHoldCredits(remaining - deduction);
           }
         }
 
@@ -4272,6 +4284,7 @@ export class CreditRepository {
               and(
                 inArray(creditPacks.walletId, permanentWalletIds),
                 spendablePermanentPacks(),
+                gt(creditPacks.remaining, 0),
               ),
             )
             .orderBy(desc(creditPacks.createdAt))
@@ -4349,18 +4362,16 @@ export class CreditRepository {
                 .where(eq(creditPacks.id, pack.id));
             }
 
-            remaining -= deduction;
+            remaining = roundHoldCredits(remaining - deduction);
           }
         }
 
         if (chargeable < amount) {
           remaining = roundHoldCredits(remaining + amount - chargeable);
         }
-        if (ledgerCost && invoiceRows.length > 1) {
-          // Prorate the one invoice over the actual collected amount. This
-          // also conserves the invoice on a partially funded call.
-          const collected = amount - remaining;
-          const share = sql`(-${creditTransactions.amount} / ${collected}::numeric)`;
+        if (ledgerCost && invoiceRows.length > 1 && invoicedCredits > 0) {
+          // Use recorded debits as the denominator, even after a partial charge.
+          const share = sql`(-${creditTransactions.amount} / ${invoicedCredits}::numeric)`;
           await tx
             .update(creditTransactions)
             .set({

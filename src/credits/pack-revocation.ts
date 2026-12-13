@@ -14,7 +14,7 @@
 
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { db } from "next-vibe/database";
 
 import { creditPacks, creditWallets } from "./db";
@@ -23,6 +23,9 @@ type CreditTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export const roundCredits = (value: number): number =>
   Math.round(value * 100) / 100;
+
+const roundLedgerCredits = (value: number): number =>
+  Math.round(value * 1_000_000) / 1_000_000;
 
 export interface PackRevocationTake {
   packId: string;
@@ -58,7 +61,8 @@ export async function revokeFromPacksInTx(
     .limit(1);
   const balanceBefore = wallet?.balance ?? 0;
 
-  let toRecover = roundCredits(amount);
+  const requested = roundLedgerCredits(amount);
+  let toRecover = requested;
   const takes: PackRevocationTake[] = [];
   for (const packId of packIds) {
     if (toRecover <= 0) {
@@ -67,22 +71,22 @@ export async function revokeFromPacksInTx(
     const [pack] = await tx
       .select({ id: creditPacks.id, remaining: creditPacks.remaining })
       .from(creditPacks)
-      .where(eq(creditPacks.id, packId))
+      .where(and(eq(creditPacks.id, packId), eq(creditPacks.walletId, walletId)))
       .for("update")
       .limit(1);
     if (!pack || pack.remaining <= 0) {
       continue;
     }
     const taken = Math.min(pack.remaining, toRecover);
-    const remainingAfter = pack.remaining - taken;
+    const remainingAfter = roundLedgerCredits(pack.remaining - taken);
     await tx
       .update(creditPacks)
       .set({ remaining: remainingAfter, updatedAt: new Date() })
       .where(eq(creditPacks.id, pack.id));
     takes.push({ packId: pack.id, taken, remainingAfter });
-    toRecover = roundCredits(toRecover - taken);
+    toRecover = roundLedgerCredits(toRecover - taken);
   }
-  const recovered = roundCredits(amount - toRecover);
+  const recovered = roundLedgerCredits(requested - toRecover);
 
   const [updated] = await tx
     .update(creditWallets)

@@ -136,7 +136,7 @@ export class PaymentClawbackRepository {
           .for("update")
           .limit(1);
         if (!wallet) {
-          return { revoked: 0, recovered: 0, receiptId: null };
+          return { revoked: 0, recovered: 0, unrecovered: 0, packTakeCount: 0, receiptId: null };
         }
 
         const [already] = await tx
@@ -156,7 +156,7 @@ export class PaymentClawbackRepository {
           target.grantedCredits * fraction - alreadyRevoked,
         );
         if (revoke <= 0) {
-          return { revoked: 0, recovered: 0, receiptId: null };
+          return { revoked: 0, recovered: 0, unrecovered: 0, packTakeCount: 0, receiptId: null };
         }
 
         const revocation = await revokeFromPacksInTx(
@@ -184,12 +184,18 @@ export class PaymentClawbackRepository {
             },
           })
           .returning({ id: creditTransactions.id });
-        return { revoked: revoke, recovered, receiptId: receipt?.id ?? null };
+        return {
+          revoked: revoke,
+          recovered,
+          unrecovered: toRecover,
+          packTakeCount: revocation.takes.length,
+          receiptId: receipt?.id ?? null,
+        };
       });
 
       // The matching ledger debit has committed. Emit its shortfall before
       // ancillary updates can fail and a replay sees the debit as applied.
-      const unrecovered = roundCredits(credit.revoked - credit.recovered);
+      const { unrecovered } = credit;
       if (unrecovered > 0) {
         logger.error(
           "Payment reversal left credits unrecovered and needs manual review",
@@ -206,6 +212,8 @@ export class PaymentClawbackRepository {
               grantedCredits: target.grantedCredits,
               reversedFraction: fraction,
               matchedPackCount: target.packIds.length,
+              packTakeCount: credit.packTakeCount,
+              recoveryRule: "original-payment-packs-only",
               recoveryEvidence:
                 target.packIds.length === 0
                   ? "no-matching-live-pack"

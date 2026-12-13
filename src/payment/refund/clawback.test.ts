@@ -10,6 +10,8 @@ import "server-only";
 
 import { mock, spyOn } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
+import { ChatModelId } from "next-vibe/agent/ai-stream/models";
+import { ApiProvider } from "next-vibe/agent/models/models";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
@@ -776,6 +778,102 @@ describe("PaymentClawbackRepository - NOWPayments and Whop packs", () => {
       );
       expect(result.success && result.data.revokedCredits).toBe(500);
       expect(await packRemaining(sessionId)).toBe(0);
+    }
+  });
+
+  it("settles a Whop refund while usage debits are running without charging empty packs", async () => {
+    const created = await createTestUser(`clawback-whop-race-${stamp}@example.com`);
+    expect(created.success).toBe(true);
+    if (!created.success) {
+      return;
+    }
+    const { user } = created.data;
+    const providerCost = {
+      upstreamCostUsd: 0.01023452,
+      fallbackCostUsd: 0,
+      upstreamProvider: "offline-fixture",
+      billingBasis: "upstream_cost",
+    } satisfies Parameters<typeof CreditRepository.deductCreditsForModelUsage>[6];
+    const asset = async (label: string, credits: number) => {
+      const sessionId = `whop_clawback_${stamp}_${label}`;
+      const paymentId = `whop_payment_${stamp}_${label}`;
+      await db.insert(paymentTransactions).values({
+        userId: user.id,
+        provider: PaymentProvider.WHOP,
+        mode: CheckoutMode.PAYMENT,
+        providerSessionId: sessionId,
+        providerPaymentIntentId: paymentId,
+        amount: "8.00",
+        currency: "USD",
+        status: PaymentStatus.SUCCEEDED,
+      });
+      const result = await CreditRepository.addUserCredits(
+        user.id, credits, "permanent", logger, creditsT, undefined, sessionId,
+      );
+      expect(result.success).toBe(true);
+      return { paymentId, sessionId };
+    };
+    const usage = (amount: number) =>
+      CreditRepository.deductCreditsForModelUsage(
+        user,
+        amount,
+        ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+        logger,
+        creditsT,
+        defaultLocale,
+        providerCost,
+        ApiProvider.NANO_GPT,
+      );
+    try {
+      const primary = await asset("partly-spent", 800);
+      const initialBalance = await CreditRepository.getBalance(user, logger, creditsT, defaultLocale);
+      expect(initialBalance.success).toBe(true);
+      if (!initialBalance.success) {
+        return;
+      }
+      const consumed = 153.123456;
+      const firstDebit = await usage(initialBalance.data.free + consumed);
+      expect(firstDebit.success).toBe(true);
+      expect(await packRemaining(primary.sessionId)).toBeCloseTo(800 - consumed, 6);
+
+      const empty = await asset("already-refunded", 2);
+      const earlierRefund = await PaymentClawbackRepository.reverseCharge(
+        refundOf(empty.paymentId, 1),
+        logger,
+      );
+      expect(earlierRefund.success && earlierRefund.data.recoveredCredits).toBe(2);
+      const [refund, debits] = await Promise.all([
+        PaymentClawbackRepository.reverseCharge(refundOf(primary.paymentId, 1), logger),
+        Promise.all(Array.from({ length: 4 }, () => usage(1.7))),
+      ]);
+      expect(refund.success).toBe(true);
+      for (const result of debits) {
+        expect(result.success).toBe(true);
+      }
+      expect(await usage(1.7)).toMatchObject({
+        success: true,
+        data: { deducted: 0, partialDeduction: true },
+      });
+      expect(await packRemaining(primary.sessionId)).toBe(0);
+      expect(await packRemaining(empty.sessionId)).toBe(0);
+      expect(await walletBalance(user.id)).toBe(0);
+
+      if (refund.success) {
+        const [wallet] = await db.select({ id: creditWallets.id }).from(creditWallets)
+          .where(eq(creditWallets.userId, user.id));
+        expect(wallet).toBeDefined();
+        if (wallet) {
+          const rows = await db.select().from(creditTransactions)
+            .where(and(eq(creditTransactions.walletId, wallet.id),
+              eq(creditTransactions.type, CreditTransactionType.USAGE)));
+          expect(rows.every((row) => row.amount < 0)).toBe(true);
+          const paidUsed = -rows.reduce((total, row) => total + row.amount, 0);
+          expect(paidUsed).toBeCloseTo(refund.data.unrecoveredCredits, 6);
+        }
+        expect(refund.data.recoveredCredits + refund.data.unrecoveredCredits).toBeCloseTo(800, 6);
+      }
+    } finally {
+      await deleteTestUser(user.id);
     }
   });
 
