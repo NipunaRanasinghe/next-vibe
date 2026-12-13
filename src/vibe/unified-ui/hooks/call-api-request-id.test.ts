@@ -4888,6 +4888,13 @@ describe("request id propagation", () => {
             expect.objectContaining({
               streamRequestDispatch: "unconfirmed",
               streamBrowserRequestStart: "unobserved",
+              streamMultipartBodyShape: expect.objectContaining({
+                fileParts: 1,
+                fileBytes: 7,
+                largestFileBytes: 7,
+                textParts: expect.any(Number),
+                textChars: expect.any(Number),
+              }),
             }),
           ]),
         }),

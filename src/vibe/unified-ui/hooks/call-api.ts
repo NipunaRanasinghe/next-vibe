@@ -438,7 +438,17 @@ interface CallDiagnostics {
    * What the client actually put on the wire (JSON chars / multipart parts),
    * so a server that saw an empty body is provably a transit loss.
    */
-  requestBody?: { kind: "json" | "form-data"; size: number } | null;
+  requestBody?: {
+    kind: "json" | "form-data";
+    size: number;
+    multipart?: {
+      fileParts: number;
+      fileBytes: number;
+      largestFileBytes: number;
+      textParts: number;
+      textChars: number;
+    };
+  } | null;
   /** Validated enum only. Tracking payloads can include private URLs and metadata. */
   trackingEngagementType?: (typeof EngagementTypesDB)[number];
   /** Edge `via` header of the response (Caddy) - which proxy chain answered. */
@@ -1015,20 +1025,35 @@ function describeRequestBody(
   if (typeof body === "string") {
     return { kind: "json", size: body.length };
   }
-  let size = 0;
+  let fileParts = 0;
+  let fileBytes = 0;
+  let largestFileBytes = 0;
+  let textParts = 0;
+  let textChars = 0;
   try {
     body.forEach((value) => {
-      size += typeof value === "string" ? value.length : value.size;
+      if (typeof value === "string") {
+        textParts += 1;
+        textChars += value.length;
+      } else {
+        fileParts += 1;
+        fileBytes += value.size;
+        largestFileBytes = Math.max(largestFileBytes, value.size);
+      }
     });
   } catch {
     // React Native's FormData has no forEach: report the kind only
     return { kind: "form-data", size: -1 };
   }
-  return { kind: "form-data", size };
+  return {
+    kind: "form-data",
+    size: textChars + fileBytes,
+    multipart: { fileParts, fileBytes, largestFileBytes, textParts, textChars },
+  };
 }
 
-/** Count the fields that can dominate an unconfirmed JSON chat upload. */
-function describeStreamJsonBody(requestData: WidgetData): {
+/** Count the text and history fields that can dominate a chat upload. */
+function describeStreamContent(requestData: WidgetData): {
   contentChars: number;
   historyMessages: number;
   historyContentChars: number;
@@ -1285,7 +1310,13 @@ function reportApiFailure(
               ? null
               : "unobserved",
           ...(diag.requestBody?.kind === "json" && {
-            streamJsonBodyShape: describeStreamJsonBody(requestData),
+            streamJsonBodyShape: describeStreamContent(requestData),
+          }),
+          ...(diag.requestBody?.multipart && {
+            streamMultipartBodyShape: {
+              ...diag.requestBody.multipart,
+              ...describeStreamContent(requestData),
+            },
           }),
         }
       : {}),
