@@ -51,7 +51,10 @@ import { DOCUMENT_LEAD_HEADER } from "../../logger/document-lead-timing";
 import { PAGE_BUILD_HEADER_NAME } from "../../logger/page-build-header";
 import * as resourceDiagnostics from "../../logger/resource-diagnostics";
 import type { EndpointLogger, LoggerMetadata } from "../../logger/types";
-import { DOCUMENT_EDGE_REQUEST_HEADER } from "../../realtime/core/proxy-timing";
+import {
+  DOCUMENT_EDGE_REQUEST_HEADER,
+  leadFailureTimingHeader,
+} from "../../realtime/core/proxy-timing";
 
 interface LogRow {
   level: "error" | "warn" | "info" | "debug" | "vibe";
@@ -976,6 +979,121 @@ describe("request id propagation", () => {
         origin.mockRestore();
         currentPath.mockRestore();
         queuedResponses.length = 0;
+      }
+    },
+  );
+
+  it.each(["recovered", "wrong-request", "aborted", "still-unavailable"])(
+    "honors Retry-After for a correlated anonymous lookup refusal (%s)",
+    async (outcome) => {
+      const { callApi } = await import("./call-api");
+      const dom = await import("next-vibe/ui/lib/dom");
+      const originalIsBrowser = platform.isBrowser;
+      platform.isBrowser = true;
+      const origin = spyOn(location, "getCurrentOrigin").mockReturnValue(
+        new URL(coreClientEnv.NEXT_PUBLIC_APP_URL).origin,
+      );
+      const currentPath = spyOn(location, "getCurrentPathname").mockReturnValue(
+        "/en-US/story",
+      );
+      const visibility = spyOn(dom, "getVisibilityState").mockReturnValue(
+        "visible",
+      );
+      const online = spyOn(media, "isOnline").mockReturnValue(true);
+      const reported = Promise.withResolvers<string>();
+      const requests: Array<{ id: string | null; body: BodyInit | null }> = [];
+      const preconnect = globalThis.fetch.preconnect;
+      const transport = spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(
+          (_: string | URL | Request, options?: RequestInit): Promise<Response> => {
+            const id = new Headers(options?.headers).get(REQUEST_ID_HEADER_NAME);
+            requests.push({ id, body: options?.body ?? null });
+            if (requests.length > 1 && outcome === "recovered") {
+              return Promise.resolve(
+                Response.json({
+                  success: true,
+                  data: trackingDefinition.POST.examples.responses?.default,
+                }),
+              );
+            }
+            return Promise.resolve(
+              Response.json(
+                {
+                  success: false,
+                  message: "Database error",
+                  errorType: {
+                    errorKey: "errorTypes.database_error",
+                    errorCode: 503,
+                  },
+                },
+                {
+                  status: 503,
+                  headers: {
+                    "retry-after": "5",
+                    "server-timing": `vibe-edge;desc="s2", ${leadFailureTimingHeader("lookup")}`,
+                    [REQUEST_ID_HEADER_NAME]:
+                      outcome === "wrong-request"
+                        ? "different-request"
+                        : (id ?? ""),
+                  },
+                },
+              ),
+            );
+          },
+          { preconnect },
+        ),
+      );
+      const abort = new AbortController();
+      const rows: LogRow[] = [];
+      jest.useFakeTimers();
+      try {
+        const request = callApi<CreateApiEndpointAny>(
+          trackingDefinition.POST,
+          recordingLogger(rows),
+          {
+            isPublic: true,
+            leadId: "00000000-0000-4000-8000-000000000002",
+            roles: [],
+          },
+          "en-US",
+          { engagementType: EngagementTypes.WEBSITE_VISIT },
+          undefined,
+          undefined,
+          { onTransportFailureReported: reported.resolve, signal: abort.signal },
+        );
+        expect(await reported.promise).toBe(requests[0]?.id ?? "");
+        expect(requests).toHaveLength(1);
+        if (outcome === "aborted") {
+          abort.abort();
+        } else if (outcome !== "wrong-request") {
+          jest.advanceTimersByTime(4_999);
+          await Promise.resolve();
+          expect(requests).toHaveLength(1);
+          jest.advanceTimersByTime(1);
+        }
+        expect((await request).success).toBe(outcome === "recovered");
+        const retrySent = outcome === "recovered" || outcome === "still-unavailable";
+        expect(requests).toHaveLength(retrySent ? 2 : 1);
+        const firstError = rows.find(
+          (row) => row.message === "Endpoint call failed: leads/tracking/POST",
+        );
+        expect(firstError?.level).toBe("error");
+        if (retrySent) {
+          expect(firstError?.metadata).toContainEqual(
+            expect.objectContaining({ endpointDispatched: false, retryAfterMs: 5_000 }),
+          );
+          expect(requests[1]?.id).not.toBe(requests[0]?.id);
+          expect(requests[1]?.body).toBe(requests[0]?.body);
+        }
+      } finally {
+        abort.abort();
+        jest.useRealTimers();
+        transport.mockRestore();
+        origin.mockRestore();
+        currentPath.mockRestore();
+        visibility.mockRestore();
+        online.mockRestore();
+        platform.isBrowser = originalIsBrowser;
       }
     },
   );

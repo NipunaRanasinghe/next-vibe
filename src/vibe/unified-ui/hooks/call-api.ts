@@ -77,6 +77,7 @@ import {
   readEdgeRequestId,
   readEdgeRequestTimingHeader,
   readEdgeTimingHeader,
+  readLeadFailureTimingHeader,
   readProxyTimingHeader,
 } from "../../realtime/core/proxy-timing";
 import { containsFile, objectToFormData } from "./api-utils-shared";
@@ -460,6 +461,7 @@ interface CallDiagnostics {
     workerStartObserved: boolean | null;
   };
   admissionRejections?: Array<{ edgeRequestId: string | null }>;
+  leadLookupRetryAfterMs?: number;
   /** Page visibility when the call started (network-failure diagnosis). */
   visibilityAtStart?: string | null;
   /**
@@ -583,7 +585,11 @@ interface ReadRetryBackoffResult {
 function waitForReadRetryBackoff(
   delayMs: number,
   startedAt: number,
+  signal?: AbortSignal,
 ): Promise<ReadRetryBackoffResult> {
+  if (signal?.aborted) {
+    return Promise.resolve({ outcome: "unavailable", unloadedAt: null });
+  }
   if (
     lastPagehide !== null &&
     !lastPagehide.persisted &&
@@ -609,7 +615,11 @@ function waitForReadRetryBackoff(
       settled = true;
       clearTimeout(timer);
       removePageHide?.();
+      signal?.removeEventListener("abort", cancel);
       resolve(result);
+    };
+    const cancel = (): void => {
+      finish({ outcome: "unavailable", unloadedAt: null });
     };
     const removePageHide =
       typeof window !== "undefined"
@@ -625,6 +635,7 @@ function waitForReadRetryBackoff(
         unloadedAt: null,
       });
     }, delayMs);
+    signal?.addEventListener("abort", cancel, { once: true });
   });
 }
 
@@ -1205,6 +1216,13 @@ function reportApiFailure(
     proxyTimingStage: readProxyTimingHeader(responseServerTiming),
     edgeTimingNode: receiptEvidence.edgeTimingNode,
     edgeRequestId: receiptEvidence.edgeRequestId,
+    ...(diag.leadLookupRetryAfterMs === undefined
+      ? {}
+      : {
+          leadFailurePhase: "lookup",
+          retryAfterMs: diag.leadLookupRetryAfterMs,
+          endpointDispatched: false,
+        }),
     retryOfRequestId: diag.retryOf ?? null,
     ...(diag.retryOutcome
       ? {
@@ -1436,6 +1454,7 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
   };
   let retryOf: string | undefined;
   let retryCount = 0;
+  let leadLookupRejectionId: string | undefined;
   let concurrentDropActive = false;
   let hiddenRecoveryCount = 0;
   const ownRequestIds = new Set<string>();
@@ -1539,6 +1558,15 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
       if (readKey !== null) {
         settleLostRead(readKey, { recovered: true, requestId });
       }
+      if (leadLookupRejectionId) {
+        logger.info(OperationalOutcome.HTTP_RETRY, {
+          endpoint: `${endpoint.path.join("/")}/${endpoint.method}`,
+          requestId,
+          retryOfRequestId: leadLookupRejectionId,
+          leadFailurePhase: "lookup",
+          retryStatus: diag.status ?? null,
+        });
+      }
       if (diag.admissionRejections?.length) {
         logger.info(OperationalOutcome.HTTP_ADMISSION_RETRY, {
           endpoint: `${endpoint.path.join("/")}/${endpoint.method}`,
@@ -1554,6 +1582,28 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
       reportPrevious(false);
       reportFailure(result, diag, durationMs);
       return result;
+    }
+    if (
+      leadLookupRejectionId === undefined &&
+      diag.leadLookupRetryAfterMs !== undefined &&
+      result.errorType?.errorKey === ErrorResponseTypes.DATABASE_ERROR.errorKey
+    ) {
+      // The anonymous lookup failed before endpoint dispatch. Even a write
+      // can be sent once after the server's delay. Keep the original error
+      // even when the subsequent request completes successfully.
+      reportPrevious(false);
+      reportFailure(result, diag, durationMs);
+      const backoff = await waitForReadRetryBackoff(
+        diag.leadLookupRetryAfterMs,
+        diag.startedAt,
+        signal,
+      );
+      if (backoff.outcome !== "retry" || signal?.aborted) {
+        return result;
+      }
+      leadLookupRejectionId = requestId;
+      retryOf = requestId;
+      continue;
     }
     const onlineAtFailure = browserOnline();
     // Report hidden reads together with the outcome of the visible refetch.
@@ -2289,6 +2339,24 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
       response.headers.get(REQUEST_ID_HEADER_NAME) ?? undefined,
     );
     diag.responseServerTiming = response.headers.get("server-timing");
+    const retryAfter = response.headers.get("retry-after");
+    if (
+      platform.isBrowser &&
+      user.isPublic &&
+      urlOrigin === getCurrentOrigin() &&
+      !diag.redirected &&
+      response.status === 503 &&
+      diag.responseRequestId === diag.requestId &&
+      readEdgeTimingHeader(diag.responseServerTiming) &&
+      readLeadFailureTimingHeader(diag.responseServerTiming) === "lookup" &&
+      retryAfter !== null &&
+      /^\d+$/.test(retryAfter)
+    ) {
+      const retryAfterMs = Number(retryAfter) * 1_000;
+      if (retryAfterMs <= 2_147_483_647) {
+        diag.leadLookupRetryAfterMs = retryAfterMs;
+      }
+    }
     diag.phase = "response-body";
     diag.unexpectedHttpError = !response.redirected && response.status >= 500;
     // A proxy/gateway error (502/503 "Service Unavailable") has a plain-text
