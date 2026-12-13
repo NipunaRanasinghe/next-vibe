@@ -467,6 +467,29 @@ it("ends a visible answer plus a successful rename in one model step", async () 
   expect(dispatch.mock.calls.map(([data]) => data)).toEqual([rename]);
 });
 
+it("advertises remote dispatch only where the execute-tool folder permits it", async () => {
+  const { loop } = makeRenameReplay([]);
+  const p = loop.p;
+  const incognitoTool = p.tools?.["execute-tool"];
+  const advertised = await asSchema(incognitoTool?.inputSchema).jsonSchema;
+  expect(advertised.properties).toHaveProperty("toolName");
+  expect(advertised.properties).not.toHaveProperty("instanceId");
+  expect(incognitoTool?.description).toContain("Omit instanceId");
+
+  const privateTool = createToolFromEndpoint(executeToolDefinition.POST, {
+    user: p.user,
+    locale,
+    logger: p.logger,
+    toolExecutionContext: {
+      ...p.toolExecutionContext,
+      rootFolderId: DefaultFolderId.PRIVATE,
+    },
+    requiresConfirmation: false,
+  });
+  const privateSchema = await asSchema(privateTool.inputSchema).jsonSchema;
+  expect(privateSchema.properties).toHaveProperty("instanceId");
+});
+
 it.each([
   { firstCall: "rename", rejectedCalls: ["execute-tool"] },
   { firstCall: "rename", rejectedCalls: ["generate_video"] },

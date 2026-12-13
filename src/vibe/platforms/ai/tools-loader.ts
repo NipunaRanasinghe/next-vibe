@@ -94,6 +94,8 @@ type RouteModelArgs = (
 const LOCAL_CATALOG_SLICE_MS = 8;
 /** Tool imports at least this slow stay in the finished-phase ring. */
 const SLOW_TOOL_IMPORT_MS = 20;
+const LOCAL_EXECUTE_TOOL_HINT =
+  "Use the local tool name exactly as listed, without an instance prefix. Omit instanceId.";
 
 function yieldEventLoopTurn(): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -133,6 +135,13 @@ export function createToolFromEndpoint(
 
   // Preferred name (alias if available): Used for AI SDK, execution, and all lookups
   const toolName = getPreferredToolName(endpoint);
+  const allowsRemoteDispatch =
+    !context.user.isPublic &&
+    FOLDER_ALLOWS_REMOTE_TOOLS[context.toolExecutionContext.rootFolderId] !==
+      false;
+  const dispatchHint = allowsRemoteDispatch
+    ? EXECUTE_TOOL_ENVELOPE_HINT
+    : `${EXECUTE_TOOL_ENVELOPE_HINT} ${LOCAL_EXECUTE_TOOL_HINT}`;
 
   // Inject optional control parameters into the JSON schema so the AI knows
   // it can pass them alongside regular tool args. These are stripped during
@@ -148,6 +157,14 @@ export function createToolFromEndpoint(
     // The shared endpoint defaults omitted input for zero-argument calls.
     // Tell the model to supply the target's input explicitly, even if empty.
     schemaObj.required = [...new Set([...(schemaObj.required ?? []), "input"])];
+    // Keep dispatch validation intact if a provider sends an unadvertised
+    // remote target. Local-only folders should never offer that field.
+    if (!allowsRemoteDispatch && schemaObj.properties) {
+      delete schemaObj.properties.instanceId;
+      schemaObj.required = schemaObj.required.filter(
+        (key) => key !== "instanceId",
+      );
+    }
   }
   const blockedModes = new Set(
     FOLDER_BLOCKED_CALLBACK_MODES[context.toolExecutionContext.rootFolderId] ??
@@ -264,7 +281,7 @@ export function createToolFromEndpoint(
   return tool({
     description:
       toolName === EXECUTE_TOOL_ALIAS
-        ? `${description} ${EXECUTE_TOOL_ENVELOPE_HINT}`
+        ? `${description} ${dispatchHint}`
         : description,
     inputSchema,
     execute: async (params, options) => {
@@ -913,7 +930,9 @@ function buildToolCatalog(
       : []),
     `${hasNativeTools ? "Call the remaining tools" : "Execute any tool"} via: execute-tool({ toolName, input${supportsCallbacks ? ", callbackMode?" : ""} })`,
     EXECUTE_TOOL_ENVELOPE_HINT,
-    "Omit instanceId for local tools. For remote tools, use the full name shown with its instance prefix.",
+    remoteEntries.length > 0
+      ? "Omit instanceId for local tools. For remote tools, use the full name shown with its instance prefix."
+      : LOCAL_EXECUTE_TOOL_HINT,
     supportsCallbacks
       ? `Omit callbackMode for a synchronous result. Set it alongside toolName when needed. Use async modes for long tasks whose result can arrive later. Choose from ${callbackModes.map((mode) => `${mode} (${modeDescriptions[mode]})`).join(", ")}.`
       : "Tool calls run synchronously in this conversation. Omit callbackMode.",
