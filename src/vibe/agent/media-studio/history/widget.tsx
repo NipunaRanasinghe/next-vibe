@@ -328,12 +328,7 @@ function Preview({ item }: { item: MediaHistoryItem }): JSX.Element {
           <Span className="inline-flex size-10 items-center justify-center rounded-xl border bg-background text-muted-foreground">
             <Icon className="size-5" />
           </Span>
-          <Audio
-            src={src}
-            controls
-            preload="metadata"
-            className="w-full min-w-0"
-          />
+          <Audio src={src} controls preload="none" className="w-full min-w-0" />
         </Div>
       </>
     );
@@ -450,7 +445,7 @@ function HistoryCard({
           <Audio
             src={src}
             controls
-            preload="metadata"
+            preload="none"
             className="h-9 w-full min-w-0 @xl:hidden"
           />
         )}
