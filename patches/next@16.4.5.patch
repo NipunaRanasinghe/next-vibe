@@ -28,3 +28,99 @@ diff --git a/dist/esm/build/entries.js b/dist/esm/build/entries.js
      if (process.env.NEXT_RSPACK && process.env.BUILTIN_APP_LOADER) {
          ;
          opts.projectRoot = normalize(join(__dirname, '../../..'));
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -15450,7 +15450,7 @@
+             : deletedFiber.stateNode &&
+               !offscreenSubtreeWasHidden &&
+               ((finishedRoot = deletedFiber.stateNode),
+-              finishedRoot.parentNode.removeChild(finishedRoot));
++              finishedRoot.parentNode?.removeChild(finishedRoot));
+           break;
+         case 27:
+           offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -10224,7 +10224,7 @@
+         : deletedFiber.stateNode &&
+           !offscreenSubtreeWasHidden &&
+           ((deletedFiber = deletedFiber.stateNode),
+-          deletedFiber.parentNode.removeChild(deletedFiber));
++          deletedFiber.parentNode?.removeChild(deletedFiber));
+       break;
+     case 27:
+       offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+--- a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+@@ -15458,7 +15458,7 @@
+             : deletedFiber.stateNode &&
+               !offscreenSubtreeWasHidden &&
+               ((finishedRoot = deletedFiber.stateNode),
+-              finishedRoot.parentNode.removeChild(finishedRoot));
++              finishedRoot.parentNode?.removeChild(finishedRoot));
+           break;
+         case 27:
+           offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+--- a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
++++ b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+@@ -11038,7 +11038,7 @@
+         : deletedFiber.stateNode &&
+           !offscreenSubtreeWasHidden &&
+           ((finishedRoot = deletedFiber.stateNode),
+-          finishedRoot.parentNode.removeChild(finishedRoot));
++          finishedRoot.parentNode?.removeChild(finishedRoot));
+       break;
+     case 27:
+       offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js b/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+@@ -15965,7 +15965,7 @@
+             : deletedFiber.stateNode &&
+               !offscreenSubtreeWasHidden &&
+               ((finishedRoot = deletedFiber.stateNode),
+-              finishedRoot.parentNode.removeChild(finishedRoot));
++              finishedRoot.parentNode?.removeChild(finishedRoot));
+           break;
+         case 27:
+           offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js b/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+@@ -10764,7 +10764,7 @@
+         : deletedFiber.stateNode &&
+           !offscreenSubtreeWasHidden &&
+           ((deletedFiber = deletedFiber.stateNode),
+-          deletedFiber.parentNode.removeChild(deletedFiber));
++          deletedFiber.parentNode?.removeChild(deletedFiber));
+       break;
+     case 27:
+       offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+@@ -15973,7 +15973,7 @@
+             : deletedFiber.stateNode &&
+               !offscreenSubtreeWasHidden &&
+               ((finishedRoot = deletedFiber.stateNode),
+-              finishedRoot.parentNode.removeChild(finishedRoot));
++              finishedRoot.parentNode?.removeChild(finishedRoot));
+           break;
+         case 27:
+           offscreenSubtreeWasHidden ||
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+@@ -11610,7 +11610,7 @@
+         : deletedFiber.stateNode &&
+           !offscreenSubtreeWasHidden &&
+           ((finishedRoot = deletedFiber.stateNode),
+-          finishedRoot.parentNode.removeChild(finishedRoot));
++          finishedRoot.parentNode?.removeChild(finishedRoot));
+       break;
+     case 27:
+       offscreenSubtreeWasHidden ||
