@@ -163,3 +163,23 @@ export function getPreferredName(nameOrAlias: string): string {
     ? (aliases[nameOrAlias] ?? nameOrAlias)
     : nameOrAlias;
 }
+
+const methodSuffix = /_(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/u;
+
+/** Diagnostic for a method appended to an alias. Never used for dispatch. */
+export function getCanonicalMethodRouteHint(toolName: string): string | null {
+  const suffix = methodSuffix.exec(toolName);
+  if (!suffix) {
+    return null;
+  }
+  const aliases = getAliasMap();
+  const base = toolName.slice(0, suffix.index);
+  if (Object.hasOwn(aliases, toolName) || !Object.hasOwn(aliases, base)) {
+    return null;
+  }
+  const canonical = Object.entries(aliases).find(
+    ([name, preferred]) => methodSuffix.test(name) && preferred === aliases[base],
+  )?.[0];
+  const hint = canonical?.replace(methodSuffix, suffix[0]);
+  return hint && Object.hasOwn(aliases, hint) ? hint : null;
+}

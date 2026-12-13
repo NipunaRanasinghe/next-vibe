@@ -20,7 +20,10 @@ import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import { scopedTranslation as systemScopedTranslation } from "@/_pages/shared/i18n";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
-import { getFullPath } from "../../core/core-utils/path";
+import {
+  getCanonicalMethodRouteHint,
+  getFullPath,
+} from "../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import type { GenericHandlerBase } from "../../core/route/handler";
@@ -189,6 +192,8 @@ export class RouteExecutionExecutor {
                 : "generated-registry",
             hasExplicitPathParams: params.urlPathParams !== undefined,
             lookupPlatform: params.platform,
+            canonicalMethodRouteHint:
+              getCanonicalMethodRouteHint(trimmedToolName),
           },
         );
       }
