@@ -40,7 +40,10 @@ import {
 import { getCurrentOrigin } from "next-vibe/ui/lib/location";
 import { getLanguage } from "next-vibe/ui/lib/media";
 
-import type { CountryLanguage } from "../../core/i18n/core/config";
+import {
+  availableCountries,
+  type CountryLanguage,
+} from "../../core/i18n/core/config";
 import type { WidgetData } from "../../core/utils/json";
 import type { ParentBridge } from "./bridge";
 import {
@@ -617,39 +620,21 @@ function parseConfigWidgets(raw: WidgetData): ConfigWidgetResponse[] {
   return result;
 }
 
-const SUPPORTED_EMBED_LOCALES: readonly CountryLanguage[] = [
-  "en-US",
-  "en-GB",
-  "en-CA",
-  "en-AU",
-  "de-DE",
-  "de-AT",
-  "de-CH",
-  "pl-PL",
-  "fr-FR",
-  "fr-CA",
-  "fr-CH",
-  "fr-BE",
-  "it-IT",
-  "es-ES",
-  "es-MX",
-  "sk-SK",
-  "hi-IN",
-  "pt-BR",
-  "pt-PT",
-  "id-ID",
-];
-
 function detectLocale(): CountryLanguage {
-  const lang = getLanguage();
-  const exact = SUPPORTED_EMBED_LOCALES.find(
-    (candidate) => candidate.toLowerCase() === lang.toLowerCase(),
-  );
-  if (exact) {
-    return exact;
+  const browserLocale = getLanguage().toLowerCase();
+  const [baseLang, regionCode, extra] = browserLocale.split("-");
+  if (regionCode && extra === undefined) {
+    const region = availableCountries.find(
+      (country) => country.code.toLowerCase() === regionCode,
+    );
+    const language = region?.languages.find(
+      (candidate) => candidate === baseLang,
+    );
+    if (region && language) {
+      return `${language}-${region.code}`;
+    }
   }
 
-  const baseLang = lang.split("-")[0]?.toLowerCase() ?? "en";
   const regionMap: Record<string, CountryLanguage> = {
     en: "en-US",
     de: "de-DE",
@@ -662,7 +647,7 @@ function detectLocale(): CountryLanguage {
     pt: "pt-BR",
     id: "id-ID",
   };
-  return regionMap[baseLang] ?? "en-US";
+  return regionMap[baseLang ?? "en"] ?? "en-US";
 }
 
 // ─── Stub Instance ────────────────────────────────────────────────────────────

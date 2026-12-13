@@ -12,6 +12,34 @@
 
 import { z } from "zod";
 
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+// JSON.parse produces only these values when the reviver only removes members.
+const parseJson: (
+  text: string,
+  reviver: (key: string, value: JsonValue) => JsonValue | undefined,
+) => JsonValue = JSON.parse;
+
+/** Decode once, dropping keys that would change the prototype in a later object copy. */
+export function parseJsonData(
+  text: string,
+  onUnsafeKey?: (key: string) => void,
+): JsonValue {
+  return parseJson(text, (key, value) => {
+    if (key === "__proto__") {
+      onUnsafeKey?.(key);
+      return undefined;
+    }
+    return value;
+  });
+}
+
 export type WidgetData =
   | string
   | number

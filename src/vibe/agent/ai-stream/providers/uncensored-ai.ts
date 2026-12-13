@@ -43,7 +43,6 @@ import {
   type OpenAIMessage,
   openAiRequestBodySchema,
   type OpenAITool,
-  type OpenAIToolCall,
   parseToolCalls,
 } from "./shared/tool-calling-prompt-engineering";
 import { readUncensoredAiCostUsd } from "./shared/upstream-cost";
@@ -930,59 +929,24 @@ function normalizeMessageContent(messages: OpenAIMessage[]): OpenAIMessage[] {
   });
 }
 
-interface OpenAIChoice {
-  index: number;
-  message?: {
-    role?: string;
-    content?: string;
-    tool_calls?: OpenAIToolCall[];
-  };
-  finish_reason?: string;
-}
-
-interface OpenAIResponse {
-  id?: string;
-  object?: string;
-  created?: number;
-  model?: string;
-  choices?: OpenAIChoice[];
-  usage?: StreamingChunk["usage"];
-}
-
+// Validate only the fields read by the legacy JSON-to-SSE adapter. The
+// provider can include null finish reasons and additional completion metadata.
 const uncensoredAiResponseSchema = z.looseObject({
-  id: z.string().optional(),
-  object: z.string().optional(),
-  created: z.number().optional(),
-  model: z.string().optional(),
+  id: z.string().nullish(),
+  created: z.number().nullish(),
+  model: z.string().nullish(),
   choices: z
     .array(
       z.looseObject({
-        index: z.number(),
-        message: z
-          .looseObject({
-            role: z.string().optional(),
-            content: z.string().optional(),
-            tool_calls: z
-              .array(
-                z.object({
-                  index: z.number().optional(),
-                  id: z.string(),
-                  type: z.string(),
-                  function: z.object({
-                    name: z.string(),
-                    arguments: z.string(),
-                  }),
-                }),
-              )
-              .optional(),
-          })
-          .optional(),
-        finish_reason: z.string().optional(),
+        index: z.number().nullish(),
+        message: z.looseObject({ content: z.string().nullish() }).nullish(),
       }),
     )
-    .optional(),
+    .nullish(),
   usage: streamResponseSchema.shape.usage,
 });
+
+type OpenAIResponse = z.infer<typeof uncensoredAiResponseSchema>;
 
 /**
  * Convert JSON response to Server-Sent Events (SSE) streaming format

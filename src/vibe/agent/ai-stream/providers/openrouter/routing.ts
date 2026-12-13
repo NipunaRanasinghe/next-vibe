@@ -11,7 +11,7 @@
 import "server-only";
 
 import type { JSONValue } from "ai";
-import { z } from "zod";
+import { parseJsonData } from "next-vibe/core/utils/json";
 
 import type { ClientPromptCache } from "../shared/prompt-cache";
 
@@ -31,22 +31,10 @@ export function isJsonArray(
   return Array.isArray(value);
 }
 
-const rawJsonValueSchema: z.ZodType<JSONValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.custom<number>((value) => typeof value === "number"),
-    z.boolean(),
-    z.null(),
-    z.array(rawJsonValueSchema),
-    z.record(z.string(), rawJsonValueSchema),
-  ]),
-);
-
 /** Parse a JSON string into a typed JSONValue, preserving non-finite numbers (e.g. 1e999 -> Infinity) just like JSON.parse. */
 export function parseJsonValue(text: string): JSONValue | undefined {
   try {
-    const parsed = rawJsonValueSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : undefined;
+    return parseJsonData(text);
   } catch {
     return undefined;
   }

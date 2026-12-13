@@ -13,7 +13,7 @@ const releaseConfigSchema = z.object({
     z.object({
       release: z
         .object({
-          tagPrefix: z.string(),
+          tagPrefix: z.string().optional(),
         })
         .optional(),
     }),

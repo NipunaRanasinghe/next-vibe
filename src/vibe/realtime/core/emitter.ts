@@ -358,6 +358,12 @@ export function createEndpointEmitter(
 ): (eventName: string, data?: EmitDataRuntime) => EmitResult {
   const options: EmitterOptions = channel ?? {};
   const userId = user.isPublic ? user.leadId : user.id;
+  // Endpoint declarations stay fixed for a bound emitter. Parse once before
+  // streaming deltas rather than rebuilding the declaration map per chunk.
+  const relayDeclarations =
+    !user.isPublic && options.fanOut !== false
+      ? readEndpointEvents(endpoint)
+      : undefined;
 
   // ── Channel resolved ONCE from the binding ──────────────────────────────────
   // The call site already type-checked the binding against the concrete endpoint
@@ -450,28 +456,23 @@ export function createEndpointEmitter(
     }
 
     // 2. Cross-instance relay — ONLY remoteEvents cross the wire.
+    const eventDecl = relayDeclarations?.[eventName];
     let relayed = false;
-    // `!user.isPublic` narrows the JwtPayloadType union to the private variant,
-    // so `user.id` is available without a cast.
-    if (!user.isPublic && options.fanOut !== false) {
-      const eventsMap = readEndpointEvents(endpoint);
-      const eventDecl = eventsMap?.[eventName];
-      if (eventDecl?.remoteEvent === true) {
-        const remoteEvent: RemoteEventRelayPayload = {
-          userId: user.id,
-          logger,
-          syncDomain: eventDecl.syncDomain,
-          envelope,
-          targetInstanceId: options.targetInstanceId,
-          resolvedRelayContext: options.resolvedRelayContext,
-        };
-        // Registration hook, not an import: the bridge needs a database, which a
-        // CLI/MCP install does not have. `relayed` reports whether a bridge was
-        // actually there to take it, so a caller can still tell a dropped emit
-        // from a fanned-out one.
-        pushRemote(remoteEvent);
-        relayed = hasRemoteRelay();
-      }
+    if (!user.isPublic && eventDecl?.remoteEvent === true) {
+      const remoteEvent: RemoteEventRelayPayload = {
+        userId: user.id,
+        logger,
+        syncDomain: eventDecl.syncDomain,
+        envelope,
+        targetInstanceId: options.targetInstanceId,
+        resolvedRelayContext: options.resolvedRelayContext,
+      };
+      // Registration hook, not an import: the bridge needs a database, which a
+      // CLI/MCP install does not have. `relayed` reports whether a bridge was
+      // actually there to take it, so a caller can still tell a dropped emit
+      // from a fanned-out one.
+      pushRemote(remoteEvent);
+      relayed = hasRemoteRelay();
     }
 
     return {

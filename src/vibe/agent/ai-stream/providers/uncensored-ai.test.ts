@@ -560,49 +560,52 @@ describe("Uncensored.ai billing and usage accounting", () => {
     expect(readStepUpstreamCost(generated.providerMetadata).costUsd).toBe(0.07);
   });
 
-  it("preserves usage and reported cost when a streaming request receives a JSON response", async () => {
-    const logger = createEndpointLogger(false, "en-US");
-    const provider = createUncensoredAI(
-      logger,
-      Object.assign(
-        mock(() =>
-          Promise.resolve(
-            Response.json({
-              id: "json-fallback-1",
-              model: "uncensored-lm",
-              choices: [
-                {
-                  index: 0,
-                  message: { role: "assistant", content: "Legacy JSON" },
-                  finish_reason: "stop",
+  it.each(["stop", null])(
+    "preserves usage and reported cost for legacy JSON with finish reason %s",
+    async (finishReason) => {
+      const logger = createEndpointLogger(false, "en-US");
+      const provider = createUncensoredAI(
+        logger,
+        Object.assign(
+          mock(() =>
+            Promise.resolve(
+              Response.json({
+                id: "json-fallback-1",
+                model: "uncensored-lm",
+                choices: [
+                  {
+                    index: 0,
+                    message: { role: "assistant", content: "Legacy JSON" },
+                    finish_reason: finishReason,
+                  },
+                ],
+                usage: {
+                  prompt_tokens: 42,
+                  completion_tokens: 7,
+                  total_tokens: 49,
                 },
-              ],
-              usage: {
-                prompt_tokens: 42,
-                completion_tokens: 7,
-                total_tokens: 49,
-              },
-              cost: { usd: 0.06 },
-            }),
+                cost: { usd: 0.06 },
+              }),
+            ),
           ),
+          { preconnect: fetch.preconnect },
         ),
-        { preconnect: fetch.preconnect },
-      ),
-      flatModel,
-    );
-    const result = streamText({
-      model: provider.chat("uncensored-lm"),
-      prompt: "Legacy",
-    });
-    expect(await result.text).toBe("Legacy JSON");
-    expect(await result.usage).toMatchObject({
-      inputTokens: 42,
-      outputTokens: 7,
-    });
-    expect(readStepUpstreamCost(await result.providerMetadata).costUsd).toBe(
-      0.06,
-    );
-  });
+        flatModel,
+      );
+      const result = streamText({
+        model: provider.chat("uncensored-lm"),
+        prompt: "Legacy",
+      });
+      expect(await result.text).toBe("Legacy JSON");
+      expect(await result.usage).toMatchObject({
+        inputTokens: 42,
+        outputTokens: 7,
+      });
+      expect(readStepUpstreamCost(await result.providerMetadata).costUsd).toBe(
+        0.06,
+      );
+    },
+  );
 
   it("bills multi-step turns without double counting", async () => {
     const logger = createEndpointLogger(false, "en-US");

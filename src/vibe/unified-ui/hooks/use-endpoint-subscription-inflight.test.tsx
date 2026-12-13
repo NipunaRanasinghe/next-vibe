@@ -207,6 +207,32 @@ function cachedMessages(
 }
 
 describe("useEndpointSubscription keeps events that arrive during a read", () => {
+  it("applies whole response fields from chat audio and stream-finished events", async () => {
+    const { queryClient } = await import("./store");
+    const unmount = await mountSubscription();
+    const audio = {
+      // The final marker carries the same fields as a playable chunk.
+      audioData: "",
+      chunkIndex: 1,
+      audioMessageId: STEP_ONE_ID,
+      audioIsFinal: true,
+      audioText: "",
+    };
+    queryClient.setQueryData([CACHE_KEY], response("streaming", []));
+    try {
+      deliver("audio-chunk", audio);
+      deliver("stream-finished", { streamingState: "idle" });
+      expect(queryClient.getQueryData([CACHE_KEY])).toEqual({
+        success: true,
+        data: { ...response("idle", []).data, ...audio },
+      });
+      await settle();
+    } finally {
+      await unmount();
+      queryClient.removeQueries({ queryKey: [CACHE_KEY], exact: true });
+    }
+  });
+
   it("applies a step created and a run ended mid-read on top of the read's snapshot", async () => {
     const { queryClient } = await import("./store");
     const unmount = await mountSubscription();

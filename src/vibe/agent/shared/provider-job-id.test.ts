@@ -402,7 +402,7 @@ describe("media provider adapters capture providerJobId", () => {
     expect(recorded).toEqual(["req_openai_img_1"]);
   });
 
-  test("Replicate image records prediction.id even if polling fails", async () => {
+  test("Replicate image accepts nullable prediction fields and keeps the failed job ID", async () => {
     const recorded: string[] = [];
     const result = await generateWithReplicate({
       providerModel: "owner/model",
@@ -412,15 +412,24 @@ describe("media provider adapters capture providerJobId", () => {
       locale,
       onProviderJobId: (id) => recorded.push(id),
       fetchImpl: makeFetch([
-        replayJson({ id: "rep-pred-fail-1", status: "starting" }),
+        replayJson({
+          id: "rep-pred-fail-1",
+          status: "starting",
+          output: null,
+          error: null,
+        }),
         replayJson({
           id: "rep-pred-fail-1",
           status: "failed",
+          output: null,
           error: "boom",
         }),
       ]),
     });
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.message).toContain("boom");
+    }
     expect(recorded).toEqual(["rep-pred-fail-1"]);
   });
 
@@ -525,7 +534,7 @@ describe("media provider adapters capture providerJobId", () => {
     expect(recorded).toEqual(["771234"]);
   });
 
-  test("OpenRouter, ModelsLab, fal.ai, and Replicate music adapters return providerJobId", async () => {
+  test("OpenRouter, ModelsLab, and fal.ai music adapters return providerJobId", async () => {
     const orMusic = await generateMusicWithOpenRouter({
       providerModel: "google/lyria-3-clip-preview",
       prompt: "ambient synth",
@@ -585,7 +594,9 @@ describe("media provider adapters capture providerJobId", () => {
     if (falMusic.success) {
       expect(falMusic.data.providerJobId).toBe("fal-music-99");
     }
+  });
 
+  test("Replicate music accepts nullable prediction fields through creation and polling", async () => {
     const repMusic = await generateMusicWithReplicate({
       providerModel: "meta/musicgen",
       prompt: "ambient synth",
@@ -593,17 +604,32 @@ describe("media provider adapters capture providerJobId", () => {
       logger,
       locale,
       fetchImpl: makeFetch([
-        replayJson({ id: "rep-music-88", status: "starting" }),
+        replayJson({
+          id: "rep-music-88",
+          status: "starting",
+          output: null,
+          error: null,
+        }),
+        replayJson({
+          id: "rep-music-88",
+          status: "processing",
+          output: null,
+          error: null,
+        }),
         replayJson({
           id: "rep-music-88",
           status: "succeeded",
           output: "https://example.test/rep.mp3",
+          error: null,
         }),
       ]),
     });
-    expect(repMusic.success).toBe(true);
-    if (repMusic.success) {
-      expect(repMusic.data.providerJobId).toBe("rep-music-88");
-    }
+    expect(repMusic).toMatchObject({
+      success: true,
+      data: {
+        audioUrl: "https://example.test/rep.mp3",
+        providerJobId: "rep-music-88",
+      },
+    });
   });
 });

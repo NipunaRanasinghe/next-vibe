@@ -17,42 +17,13 @@ import {
 } from "../../logger/security-event";
 import type { EndpointLogger } from "../../logger/types";
 import { isStringQueryField } from "../definition/common.schema";
+import { type JsonValue, parseJsonData } from "../utils/json";
 import { sanitizeTelemetryUrl } from "../utils/telemetry-url";
 import { readBoundedRequestBody } from "./body-limit";
 import { describeRequestForLog } from "./next-response";
 
-/**
- * Parsed JSON value type - recursive type for any JSON-compatible structure
- */
-type ParsedValue =
-  | string
-  | number
-  | boolean
-  | null
-  | ParsedObject
-  | ParsedValue[];
 interface ParsedObject {
-  [key: string]: ParsedValue;
-}
-
-const parsedValueSchema: z.ZodType<ParsedValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(parsedValueSchema),
-    z.record(z.string(), parsedValueSchema),
-  ]),
-);
-
-const parsedObjectSchema: z.ZodType<ParsedObject> = z.record(
-  z.string(),
-  parsedValueSchema,
-);
-
-function isParsedObject(value: ParsedValue | undefined): value is ParsedObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  [key: string]: JsonValue;
 }
 
 function isMergedObject(value: MergedValue | undefined): value is MergedObject {
@@ -82,27 +53,6 @@ function hasUnsafeKeySegment(key: string): boolean {
   return key
     .split(/[.[\]]/)
     .some((segment) => UNSAFE_KEY_SEGMENTS.has(segment));
-}
-
-/** Own-property lookup: never follow inherited members while nesting. */
-function hasOwnKey(target: ParsedObject | MergedObject, key: string): boolean {
-  return Object.hasOwn(target, key);
-}
-
-/**
- * JSON.parse reviver that drops own `__proto__` keys at every depth.
- * JSON.parse keeps `{"__proto__": ...}` as a plain own key; any later spread,
- * merge or `obj[key] = value` copy would turn it into a prototype swap.
- * (`constructor` / `prototype` as JSON keys are ordinary own data.)
- */
-function dropUnsafeJsonKeys(onUnsafeKey?: (key: string) => void) {
-  return <T>(key: string, value: T): T | undefined => {
-    if (key === "__proto__") {
-      onUnsafeKey?.(key);
-      return undefined;
-    }
-    return value;
-  };
 }
 
 /**
@@ -143,17 +93,14 @@ function detachPrototypes(root: MergedValue): void {
 function tryParseValue(
   value: string,
   onUnsafeKey?: (key: string) => void,
-): ParsedValue {
+): JsonValue {
   // Check if value looks like JSON (starts with { or [)
   if (
     (value.startsWith("{") && value.endsWith("}")) ||
     (value.startsWith("[") && value.endsWith("]"))
   ) {
     try {
-      const parsed = parsedValueSchema.safeParse(
-        JSON.parse(value, dropUnsafeJsonKeys(onUnsafeKey)),
-      );
-      return parsed.success ? parsed.data : value;
+      return parseJsonData(value, onUnsafeKey);
     } catch {
       // If parsing fails, return original string
       return value;
@@ -212,84 +159,15 @@ export function parseSearchParams(
     const parsedValue = isStringQueryField(requestSchema, key)
       ? value
       : tryParseValue(value, onUnsafeKey);
-    // Handle bracket notation for arrays: name[0], name[1], etc.
-    // Also handles dot+bracket combined: a.b[0] => { a: { b: [...] } }
-    const bracketMatch = /^([^[]+)\[(\d+)\]$/.exec(key);
-    if (bracketMatch) {
-      const arrayKey = bracketMatch[1];
-      const index = parseInt(bracketMatch[2], 10);
-      if (arrayKey) {
-        if (arrayKey.includes(".")) {
-          // Dot+bracket notation: navigate to the nested object first
-          const parts = arrayKey.split(".");
-          let current: ParsedObject = result;
-          for (let i = 0; i < parts.length - 1; i++) {
-            const part = parts[i];
-            if (part) {
-              const existing = hasOwnKey(current, part)
-                ? current[part]
-                : undefined;
-              if (isParsedObject(existing)) {
-                current = existing;
-              } else {
-                const next: ParsedObject = {};
-                current[part] = next;
-                current = next;
-              }
-            }
-          }
-          const lastPart = parts.at(-1);
-          if (lastPart) {
-            const existing = hasOwnKey(current, lastPart)
-              ? current[lastPart]
-              : undefined;
-            if (Array.isArray(existing)) {
-              existing[index] = parsedValue;
-            } else {
-              const arr: ParsedValue[] = [];
-              arr[index] = parsedValue;
-              current[lastPart] = arr;
-            }
-          }
-        } else {
-          const existing = hasOwnKey(result, arrayKey)
-            ? result[arrayKey]
-            : undefined;
-          if (Array.isArray(existing)) {
-            existing[index] = parsedValue;
-          } else {
-            const arr: ParsedValue[] = [];
-            arr[index] = parsedValue;
-            result[arrayKey] = arr;
-          }
-        }
-      }
-    } else if (key.includes(".")) {
-      // Handle dot notation for nested objects
-      const parts = key.split(".");
-      let current: ParsedObject = result;
-
-      for (let i = 0; i < parts.length - 1; i++) {
-        const part = parts[i];
-        if (part) {
-          const existing = hasOwnKey(current, part) ? current[part] : undefined;
-          if (isParsedObject(existing)) {
-            current = existing;
-          } else {
-            const next: ParsedObject = {};
-            current[part] = next;
-            current = next;
-          }
-        }
-      }
-
-      const lastPart = parts.at(-1);
-      if (lastPart) {
-        current[lastPart] = parsedValue;
-      }
-    } else {
+    if (!key.includes(".") && !key.includes("[")) {
       result[key] = parsedValue;
+      continue;
     }
+    const indexed = /^([^[]+)\[(\d+)\]$/.exec(key);
+    const path = indexed
+      ? [...indexed[1].split("."), Number(indexed[2])]
+      : key.split(".");
+    setRequestField(result, path, parsedValue);
   }
 
   detachPrototypes(result);
@@ -362,140 +240,69 @@ function parseFormData(
     const simpleBracketMatch = /^([^[]+)\[(\d+)\]$/.exec(key);
     // Handle bracket+dot notation for arrays of objects: tools[0].toolId
     const bracketDotMatch = /^([^[]+)\[(\d+)\]\.(.+)$/.exec(key);
-    if (simpleBracketMatch) {
-      const arrayKey = simpleBracketMatch[1];
-      const index = parseInt(simpleBracketMatch[2], 10);
-      if (arrayKey) {
-        const itemValue: MergedValue =
-          typeof value === "string" ? tryParseValue(value, onUnsafeKey) : value;
-        if (arrayKey.includes(".")) {
-          // Dot+bracket notation: navigate to nested object first, then index into array
-          // e.g. fileUpload.files[0] => result.fileUpload.files[0]
-          const parts = arrayKey.split(".");
-          let current: MergedObject = result;
-          for (let i = 0; i < parts.length - 1; i++) {
-            const part = parts[i];
-            if (part) {
-              const existing = hasOwnKey(current, part)
-                ? current[part]
-                : undefined;
-              if (isMergedObject(existing)) {
-                current = existing;
-              } else {
-                const next: MergedObject = {};
-                current[part] = next;
-                current = next;
-              }
-            }
-          }
-          const lastPart = parts.at(-1);
-          if (lastPart) {
-            const existing = hasOwnKey(current, lastPart)
-              ? current[lastPart]
-              : undefined;
-            if (Array.isArray(existing)) {
-              existing[index] = itemValue;
-            } else {
-              const arr: MergedValue[] = [];
-              arr[index] = itemValue;
-              current[lastPart] = arr;
-            }
-          }
-        } else {
-          const existing = hasOwnKey(result, arrayKey)
-            ? result[arrayKey]
-            : undefined;
-          if (Array.isArray(existing)) {
-            existing[index] = itemValue;
-          } else {
-            const arr: MergedValue[] = [];
-            arr[index] = itemValue;
-            result[arrayKey] = arr;
-          }
-        }
-      }
-    } else if (bracketDotMatch) {
-      const arrayKey = bracketDotMatch[1];
-      const index = parseInt(bracketDotMatch[2], 10);
-      const propPath = bracketDotMatch[3];
-      if (arrayKey) {
-        const existingArr = hasOwnKey(result, arrayKey)
-          ? result[arrayKey]
-          : undefined;
-        let arr: MergedValue[];
-        if (Array.isArray(existingArr)) {
-          arr = existingArr;
-        } else {
-          arr = [];
-          result[arrayKey] = arr;
-        }
-        const existingItem = arr[index];
-        let current: MergedObject;
-        if (isMergedObject(existingItem)) {
-          current = existingItem;
-        } else {
-          current = {};
-          arr[index] = current;
-        }
-        // Handle nested dot notation within the object (e.g. tools[0].nested.prop)
-        const propParts = propPath.split(".");
-        for (let i = 0; i < propParts.length - 1; i++) {
-          const part = propParts[i];
-          if (part) {
-            const existing = hasOwnKey(current, part)
-              ? current[part]
-              : undefined;
-            if (isMergedObject(existing)) {
-              current = existing;
-            } else {
-              const next: MergedObject = {};
-              current[part] = next;
-              current = next;
-            }
-          }
-        }
-        const lastProp = propParts.at(-1);
-        if (lastProp) {
-          current[lastProp] =
-            typeof value === "string"
-              ? tryParseValue(value, onUnsafeKey)
-              : value;
-        }
-      }
-    } else if (key.includes(".")) {
-      // Handle dot notation for nested objects
-      const parts = key.split(".");
-      let current: MergedObject = result;
-
-      for (let i = 0; i < parts.length - 1; i++) {
-        const part = parts[i];
-        if (part) {
-          const existing = hasOwnKey(current, part) ? current[part] : undefined;
-          if (isMergedObject(existing)) {
-            current = existing;
-          } else {
-            const next: MergedObject = {};
-            current[part] = next;
-            current = next;
-          }
-        }
-      }
-
-      const lastPart = parts.at(-1);
-      if (lastPart) {
-        current[lastPart] = value;
-      }
+    const indexed = simpleBracketMatch ?? bracketDotMatch;
+    if (indexed) {
+      const path = simpleBracketMatch
+        ? [...indexed[1].split("."), Number(indexed[2])]
+        : [indexed[1], Number(indexed[2]), ...indexed[3].split(".")];
+      setRequestField(
+        result,
+        path,
+        typeof value === "string" ? tryParseValue(value, onUnsafeKey) : value,
+      );
     } else {
-      // Simple key-value pair
-      result[key] = value;
+      setRequestField(result, key.split("."), value);
     }
   }
 
   return result;
 }
 
+/** Bracket indexes create arrays. A dotted index can also update an existing array. */
+function setRequestField(
+  target: MergedObject,
+  parts: (string | number)[],
+  value: MergedValue,
+): void {
+  let current: MergedObject | MergedValue[] = target;
+  for (const [i, part] of parts.entries()) {
+    if (part === "") {
+      continue;
+    }
+    // A named property of an array is not a request field.
+    if (
+      Array.isArray(current) &&
+      typeof part === "string" &&
+      !/^(?:0|[1-9]\d*)$/.test(part)
+    ) {
+      return;
+    }
+    const next = parts[i + 1];
+    if (next === undefined) {
+      Reflect.set(current, part, value);
+      return;
+    }
+    const existing: MergedValue | undefined = Object.hasOwn(current, part)
+      ? Array.isArray(current)
+        ? current[Number(part)]
+        : current[part]
+      : undefined;
+    if (
+      Array.isArray(existing) ||
+      (typeof next !== "number" && isMergedObject(existing))
+    ) {
+      current = existing;
+    } else {
+      const child: MergedObject | MergedValue[] =
+        typeof next === "number" ? [] : {};
+      Reflect.set(current, part, child);
+      current = child;
+    }
+  }
+}
+
 /**
- * Merged value type - extends ParsedValue to include File and File[]
+ * Parsed request values can also include multipart file uploads.
  */
 type MergedValue =
   | string
@@ -522,7 +329,7 @@ function deepMerge(target: MergedObject, source: MergedObject): MergedObject {
       continue;
     }
     const sourceValue = source[key];
-    const targetValue = hasOwnKey(result, key) ? result[key] : undefined;
+    const targetValue = Object.hasOwn(result, key) ? result[key] : undefined;
 
     if (isMergedObject(sourceValue) && isMergedObject(targetValue)) {
       // Recursively merge nested objects
@@ -558,7 +365,9 @@ export async function parseRequestBody(
   logger: EndpointLogger,
   onUnsafeKey?: (key: string) => void,
   beforeRejectionLog?: () => Promise<void>,
-): Promise<MergedObject | typeof MALFORMED_REQUEST_BODY | RequestBodyTooLarge> {
+): Promise<
+  JsonValue | MergedObject | typeof MALFORMED_REQUEST_BODY | RequestBodyTooLarge
+> {
   let bodyStage = "read-body";
   let receivedCharacters: number | null = null;
   let jsonSource: string | null = null;
@@ -615,12 +424,8 @@ export async function parseRequestBody(
         bodyStage = "decode-multipart-json";
         receivedCharacters = dataField.length;
         jsonSource = dataField;
-        const parsedJson = parsedObjectSchema.safeParse(
-          JSON.parse(dataField, dropUnsafeJsonKeys(onUnsafeKey)),
-        );
-        const jsonData: MergedObject = parsedJson.success
-          ? parsedJson.data
-          : {};
+        const parsedJson = parseJsonData(dataField, onUnsafeKey);
+        const jsonData = isMergedObject(parsedJson) ? parsedJson : {};
 
         bodyStage = "merge-multipart";
         const fileFields = parseFormData(formData, onUnsafeKey);
@@ -697,9 +502,7 @@ export async function parseRequestBody(
     // Parse the JSON body
     bodyStage = "decode-json";
     jsonSource = bodyText;
-    const body = parsedValueSchema.parse(
-      JSON.parse(bodyText, dropUnsafeJsonKeys(onUnsafeKey)),
-    );
+    const body = parseJsonData(bodyText, onUnsafeKey);
     detachPrototypes(body);
     recordBody(
       body === null
@@ -710,7 +513,7 @@ export async function parseRequestBody(
             ? "record"
             : "primitive",
     );
-    return z.custom<MergedObject>(() => true).parse(body);
+    return body;
   } catch (error) {
     // Decoder exceptions may include raw input, field names or filenames.
     const firstJsonCharacter = jsonSource?.trimStart()[0];

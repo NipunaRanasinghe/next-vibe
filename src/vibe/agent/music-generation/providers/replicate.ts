@@ -19,18 +19,11 @@ import {
 } from "../../shared/provider-job-id";
 import { scopedTranslation } from "../i18n";
 
-interface ReplicatePrediction {
-  id: string;
-  status: "starting" | "processing" | "succeeded" | "failed" | "canceled";
-  output?: string | string[];
-  error?: string;
-}
-
-const replicatePredictionSchema: z.ZodType<ReplicatePrediction> = z.object({
+const replicatePredictionSchema = z.object({
   id: z.string(),
   status: z.enum(["starting", "processing", "succeeded", "failed", "canceled"]),
-  output: z.union([z.string(), z.array(z.string())]).optional(),
-  error: z.string().optional(),
+  output: z.union([z.string(), z.array(z.string())]).nullish(),
+  error: z.string().nullish(),
 });
 
 // Real interval ALWAYS (pollDelay collapses replays via the header) — a

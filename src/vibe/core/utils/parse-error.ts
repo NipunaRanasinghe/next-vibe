@@ -108,12 +108,16 @@ export function parseError(error: unknown): Error {
     if (candidate instanceof Error) {
       return new Error(candidate.message);
     }
-    if (candidate) {
-      try {
-        return new Error(JSON.stringify(candidate));
-      } catch {
-        return new Error("An unknown error occurred");
-      }
+    if (
+      typeof candidate === "object" &&
+      candidate !== null &&
+      "message" in candidate &&
+      typeof candidate.message === "string"
+    ) {
+      return new Error(candidate.message);
+    }
+    if (typeof rawMessage === "string") {
+      return new Error(rawMessage);
     }
     return new Error("An unknown error occurred");
   }

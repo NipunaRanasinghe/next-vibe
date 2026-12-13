@@ -54,6 +54,17 @@ it.each([
   expect(JSON.stringify(evidence)).not.toContain("fixture-secret");
 });
 
+it("leaves numeric range validation to the endpoint after decoding valid JSON", async () => {
+  const request = new NextRequest("https://example.com/", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: '{"name":"sample","coefficient":1e310}',
+  });
+  const result = await parseRequestBody(request, createEndpointLogger(false, "en-US"));
+  expect(result).toEqual({ name: "sample", coefficient: Number.POSITIVE_INFINITY });
+  expect(z.object({ coefficient: z.number() }).safeParse(result).success).toBe(false);
+});
+
 describe("parseSearchParams", () => {
   it("keeps string fields literal while decoding structured fields and numbers", () => {
     const schema = z.object({
@@ -129,6 +140,27 @@ describe("parseSearchParams", () => {
       kind: "create",
       name: "2026",
       cap: 5,
+    });
+  });
+
+  it("updates existing array entries through dotted paths without losing siblings", () => {
+    const query = new URLSearchParams([
+      ["lines", '[{"qty":1},{"qty":2}]'],
+      ["lines.0.qty", "3"],
+      ["lines.1.tags[0]", "paid"],
+    ]);
+    expect(parseSearchParams(query)).toEqual({
+      lines: [{ qty: 3 }, { qty: 2, tags: ["paid"] }],
+    });
+  });
+
+  it("extends an indexed multipart field with a dotted update", async () => {
+    const form = new FormData();
+    form.set("lines[0].name", "sample");
+    form.set("lines.0.note", "kept");
+    const request = new NextRequest("https://example.com/", { method: "POST", body: form });
+    expect(await parseRequestBody(request, createEndpointLogger(false, "en-US"))).toEqual({
+      lines: [{ name: "sample", note: "kept" }],
     });
   });
 
@@ -416,7 +448,7 @@ describe("request parsing never pollutes prototypes", () => {
       title: "ok",
       fileUpload: { files: [expect.objectContaining({ name: "a.csv" })] },
     });
-    expect(Object.keys(body).toSorted()).toEqual(["fileUpload", "title"]);
+    expect(Object.keys(body ?? {}).toSorted()).toEqual(["fileUpload", "title"]);
   });
 
   it("ignores __proto__ in urlencoded bodies", async () => {
@@ -513,9 +545,9 @@ describe("parsed request data has no prototype to inherit from", () => {
     const body = await parseRequestBody(req, silentLogger);
     expect(Object.getPrototypeOf(body)).toBe(null);
     const upload =
-      body === MALFORMED_REQUEST_BODY || body instanceof RequestBodyTooLarge
-        ? undefined
-        : body["fileUpload"];
+      typeof body === "object" && body !== null && "fileUpload" in body
+        ? body.fileUpload
+        : undefined;
     expect(
       typeof upload === "object" && upload !== null && "file" in upload
         ? upload.file instanceof File
@@ -605,13 +637,10 @@ describe("chunked request bodies", () => {
     );
     const parsed = await parseRequestBody(multipart.request, silentLogger);
     expect(parsed).toMatchObject({ threadId: "thread-1" });
-    if (
-      parsed === MALFORMED_REQUEST_BODY ||
-      parsed instanceof RequestBodyTooLarge
-    ) {
-      return;
-    }
-    const file = parsed["file"];
+    const file =
+      typeof parsed === "object" && parsed !== null && "file" in parsed
+        ? parsed.file
+        : undefined;
     expect(file).toBeInstanceOf(File);
     if (file instanceof File) {
       expect(await file.text()).toBe("hello");

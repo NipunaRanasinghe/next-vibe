@@ -181,11 +181,7 @@ async function marshalWireObject(
       ],
     ),
   );
-  const result: Record<string, WidgetData> = {};
-  for (const [key, entryValue] of entries) {
-    result[key] = entryValue;
-  }
-  return result;
+  return Object.fromEntries(entries);
 }
 
 async function marshalWireValue(value: WidgetData): Promise<WidgetData> {

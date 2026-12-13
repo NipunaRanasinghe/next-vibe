@@ -180,9 +180,7 @@ type RuntimeEventEnvelope = EndpointEventEnvelope<
 >;
 
 interface RuntimeEventDeclaration {
-  readonly responseFields?:
-    | readonly string[]
-    | Record<string, readonly PropertyKey[] | undefined>;
+  readonly responseFields?: Parameters<typeof buildEventFieldSchema>[1];
   readonly operation?:
     | "append"
     | "merge"
@@ -442,32 +440,6 @@ export function useEndpointSubscription(
     const activeEndpoint = endpoint;
     const responseSchemas = new Map<string, z.ZodType<WidgetData>>();
 
-    const isReadonlyStringArray = (
-      value:
-        | readonly string[]
-        | Record<string, readonly PropertyKey[] | undefined>,
-    ): value is readonly string[] => Array.isArray(value);
-
-    const toEventFieldSpec = (
-      spec:
-        | readonly string[]
-        | Record<string, readonly PropertyKey[] | undefined>
-        | undefined,
-    ): Parameters<typeof buildEventFieldSchema>[1] => {
-      if (spec === undefined || isReadonlyStringArray(spec)) {
-        return spec;
-      }
-      const normalized: Record<string, readonly string[] | true> = {};
-      for (const [key, fields] of Object.entries(spec)) {
-        if (fields !== undefined) {
-          normalized[key] = fields.filter(
-            (field): field is string => typeof field === "string",
-          );
-        }
-      }
-      return normalized;
-    };
-
     /**
      * Dispatch a received event to cache-merger + onEvent. Every event arrives as
      * a single `__event__` envelope (the only wire shape the emitter produces),
@@ -505,7 +477,7 @@ export function useEndpointSubscription(
         if (!schema) {
           schema = buildEventFieldSchema(
             activeEndpoint.responseSchema,
-            toEventFieldSpec(declaration.responseFields),
+            declaration.responseFields,
           );
           responseSchemas.set(eventName, schema);
         }
