@@ -53,6 +53,27 @@ describe("describeNonErrorRejection", () => {
     expect(details.reasonClass).toBe("Object");
     expect(details.reasonKeys).toBeNull();
   });
+
+  it("records the Coupert capture marker when WebKit masks every frame", () => {
+    const masked = {
+      message: "No Listener: tabs:outgoing.message.ready",
+      stack: "g@webkit-masked-url://hidden/:159:18562",
+      __coupert_captured__: true,
+    };
+    expect(describeNonErrorRejection(masked).capturedBy).toBe("Coupert");
+    expect(
+      describeNonErrorRejection({
+        message: masked.message,
+        stack: masked.stack,
+      }).capturedBy,
+    ).toBeNull();
+    expect(
+      describeNonErrorRejection({
+        ...masked,
+        stack: `${masked.stack}\napp@https://example.com/_next/static/chunks/app.js:1:20`,
+      }).capturedBy,
+    ).toBeNull();
+  });
 });
 
 describe("isWebExtensionApiRejection", () => {

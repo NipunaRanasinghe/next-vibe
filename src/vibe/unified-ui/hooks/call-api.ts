@@ -1546,11 +1546,20 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
     const isTelemetryBeacon = isWebVitalsPost || isTrackingPost;
     const isIdempotentRead =
       endpoint.method === Methods.GET || retryIdempotentTransport;
+    // Firefox exposes a truncated response as a content-length TypeError
+    // after headers. Apply the existing transport recovery only to safe reads.
+    const truncatedRead =
+      isIdempotentRead &&
+      diag.phase === "response-body" &&
+      diag.thrown?.name === "TypeError" &&
+      diag.thrown.message ===
+        "Content-Length header of network response exceeds response Body.";
     const interruptedResponse =
-      (diag.phase === "fetch" || diag.phase === "response-body") &&
-      diag.thrown !== undefined &&
-      diag.thrown.name !== "AbortError" &&
-      isBrowserNetworkLossMessage(diag.thrown.message);
+      truncatedRead ||
+      ((diag.phase === "fetch" || diag.phase === "response-body") &&
+        diag.thrown !== undefined &&
+        diag.thrown.name !== "AbortError" &&
+        isBrowserNetworkLossMessage(diag.thrown.message));
     const unloadedBeforeFailure =
       lastPagehide !== null &&
       !lastPagehide.persisted &&

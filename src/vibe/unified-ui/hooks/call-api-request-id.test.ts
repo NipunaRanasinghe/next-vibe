@@ -1604,6 +1604,38 @@ describe("request id propagation", () => {
       );
 
       const beforeNotification = sentHeaders.length;
+      const truncated = new Response(
+        new ReadableStream({
+          start(controller): void {
+            controller.error(
+              new TypeError(
+                "Content-Length header of network response exceeds response Body.",
+              ),
+            );
+          },
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+      queuedResponses.push(
+        truncated,
+        Response.json({ success: true, data: { unreadCount: 2 } }),
+      );
+      const afterTruncation = await callApi<CreateApiEndpointAny>(
+        notificationCountDefinition.GET,
+        recordingLogger(rows),
+        {
+          isPublic: true,
+          leadId: "00000000-0000-4000-8000-000000000002",
+          roles: [],
+        },
+        "en-GLOBAL",
+        undefined,
+        undefined,
+      );
+      expect(afterTruncation).toEqual({ success: true, data: { unreadCount: 2 } });
+      expect(sentHeaders.length - beforeNotification).toBe(2);
+
+      const beforeAbortedBody = sentHeaders.length;
       queuedResponses.push(
         new Response(
           new ReadableStream({
@@ -1628,7 +1660,7 @@ describe("request id propagation", () => {
         undefined,
       );
       expect(count).toEqual({ success: true, data: { unreadCount: 3 } });
-      expect(sentHeaders.length - beforeNotification).toBe(2);
+      expect(sentHeaders.length - beforeAbortedBody).toBe(2);
       expect(rows).toContainEqual(
         expect.objectContaining({
           level: "info",

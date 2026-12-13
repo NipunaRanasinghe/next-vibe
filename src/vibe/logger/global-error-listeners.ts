@@ -121,6 +121,7 @@ export interface NonErrorRejectionDetails {
   reasonCode: string | number | null;
   reasonKeys: string | null;
   reasonStack: string | null;
+  capturedBy: "Coupert" | null;
 }
 
 function readOwnStringProp(
@@ -196,6 +197,7 @@ export function describeNonErrorRejection(
       reasonCode: null,
       reasonKeys: null,
       reasonStack: null,
+      capturedBy: null,
     };
   }
   if (reason === null || typeof reason !== "object") {
@@ -208,6 +210,7 @@ export function describeNonErrorRejection(
       reasonCode: null,
       reasonKeys: null,
       reasonStack: null,
+      capturedBy: null,
     };
   }
 
@@ -219,10 +222,24 @@ export function describeNonErrorRejection(
   const reasonStack = readOwnStringProp(reason, "stack");
 
   let reasonKeys: string | null = null;
+  let capturedBy: NonErrorRejectionDetails["capturedBy"] = null;
   try {
     const names = Object.getOwnPropertyNames(reason).slice(0, 10);
     if (names.length > 0) {
       reasonKeys = names.join(",");
+    }
+    if (
+      reasonMessage === "No Listener: tabs:outgoing.message.ready" &&
+      Object.hasOwn(reason, "__coupert_captured__")
+    ) {
+      const shape = exceptionStackShape(reasonStack, "");
+      if (
+        !shape.sampleCapped &&
+        shape.frameCount > 0 &&
+        shape.frameCount === shape.frameKinds["browser-masked"]
+      ) {
+        capturedBy = "Coupert";
+      }
     }
   } catch {
     // Ignore exotic host objects
@@ -269,6 +286,7 @@ export function describeNonErrorRejection(
     reasonCode,
     reasonKeys,
     reasonStack,
+    capturedBy,
   };
 }
 
@@ -2752,6 +2770,7 @@ function handleUnhandledRejection(
         ...navigationTimingEvidence(),
         ...routeRenderTransportEvidence(Date.now()),
         exceptionStackShape: readExceptionStackShape(details.reasonStack),
+        rejectionCapturedBy: details.capturedBy,
       },
       extensionOrigin: extensionOrigin(details.reasonStack),
       browserStackEvidence: browserStackEvidence(details.reasonStack),
