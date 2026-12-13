@@ -15,6 +15,7 @@ reverse_proxy {args[0]} {
 				vars_regexp {rp.header.Retry-After} ^[1-9][0-9]*$
 			}
 			vars @capacity edge_capacity_retry_after {rp.header.Retry-After}
+			vars @capacity edge_capacity_detail {rp.header.X-Ha-Readiness-Detail}
 			@replayable method GET HEAD
 			vars @replayable edge_replayed true
 			header @replayable X-HA-Retry-Status {rp.status_code}
@@ -34,7 +35,15 @@ reverse_proxy {args[0]} {
 					route {
 						vars edge_replay_closed {args[1]}
 						@capacity_cooldown vars_regexp edge_capacity_retry_after ^[1-9][0-9]*$
-						header @capacity_cooldown >Retry-After {http.vars.edge_capacity_retry_after}
+						# The first origin ran the request and owns the refusal.
+						# Preserve its capacity receipt even when the replay's
+						# generic unavailable response supplies the body.
+						header @capacity_cooldown {
+							>Retry-After {http.vars.edge_capacity_retry_after}
+							>X-HA-Readiness v1-anonymous-render-capacity
+							>X-HA-Readiness-Detail {http.vars.edge_capacity_detail}
+							-X-HA-Request-Outcome
+						}
 						copy_response @capacity_cooldown
 						reverse_proxy {args[0]} {
 							header_up -X-HA-First

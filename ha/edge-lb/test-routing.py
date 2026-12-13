@@ -97,6 +97,7 @@ class App(BaseHTTPRequestHandler):
             self.send_header("Retry-After", "1")
         if not probe and status == 503 and server.capacity_retry_after:
             self.send_header("X-HA-Readiness", "v1-anonymous-render-capacity")
+            self.send_header("X-HA-Readiness-Detail", "renderer-capacity-network")
             self.send_header("Retry-After", server.capacity_retry_after)
         if probe and server.reason:
             self.send_header("X-HA-Readiness", "v1-ready" if ready else server.reason)
@@ -539,6 +540,9 @@ https://:{h2_ingress} {{
             peer.calls.clear()
             response, body = request("/story?capacity-peer-drained")
             assert response.status == 503 and response.getheader("Retry-After") == "5", (response.status, response.getheaders(), body)
+            assert response.getheader("X-HA-Readiness") == "v1-anonymous-render-capacity", response.getheaders()
+            assert response.getheader("X-HA-Readiness-Detail") == "renderer-capacity-network", response.getheaders()
+            assert response.getheader("X-HA-Request-Outcome") is None, response.getheaders()
             assert own.calls == peer.calls == [("GET", "/story?capacity-peer-drained")]
             own.page_failures = 1
             own.calls.clear()
@@ -546,9 +550,10 @@ https://:{h2_ingress} {{
             peer.page_status, peer.pre_dispatch = 200, False
             response, body = request("/story?capacity-peer-ready")
             assert response.status == 200 and response.getheader("X-HA-Upstream") == "peer", (response.status, body)
+            assert response.getheader("X-HA-Readiness") is None, response.getheaders()
             assert own.calls == peer.calls == [("GET", "/story?capacity-peer-ready")]
             own.capacity_retry_after = None
-            print("PASS: a ready peer can serve a capacity refusal; a drained peer preserves the first lane's Retry-After without requiring another render.")
+            print("PASS: a ready peer serves after a capacity refusal. A drained peer preserves its cause and Retry-After without requiring another render.")
             # A peer that ran the request and failed is not retried locally.
             peer.page_status = 503
             own.calls.clear()
@@ -906,6 +911,13 @@ https://:{h2_ingress} {{
                 event.get("status") == 503 and event.get("edge_phase") == "readiness"
                 and event.get("upstream_readiness") == "v1-db-unavailable"
                 and event.get("upstream_readiness_detail") == "db-connect-ETIMEDOUT"
+                for event in access
+            ), evidence
+            assert any(
+                event.get("status") == 503
+                and event.get("request", {}).get("uri") == "/story?capacity-peer-drained"
+                and event.get("upstream_readiness") == "v1-anonymous-render-capacity"
+                and event.get("upstream_readiness_detail") == "renderer-capacity-network"
                 for event in access
             ), evidence
             assert any(
