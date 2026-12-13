@@ -63,7 +63,7 @@ class ReleaseAssetsTest(unittest.TestCase):
 
         with (tempfile.TemporaryDirectory() as folder,
               patch.object(assets, "stage_release", staged),
-              patch.object(assets, "stage_running_badges", return_value=0),
+              patch.object(assets, "stage_running_public_images", return_value=0),
               patch.object(assets, "running_deployment", return_value=""),
               patch.object(assets.subprocess, "check_output", return_value=NEW_RELEASE + "\n")):
             root = Path(folder) / "ha-public" / "_next" / "static"
@@ -142,7 +142,7 @@ class ReleaseAssetsTest(unittest.TestCase):
                                     root, patched, authoritative, shared_media)
 
             with (patch.object(assets, "stage_release", staged),
-                  patch.object(assets, "stage_running_badges", return_value=0),
+                  patch.object(assets, "stage_running_public_images", return_value=0),
                   patch.object(assets, "running_deployment", return_value=NEW_RELEASE),
                   patch.object(assets, "expire_releases", wraps=assets.expire_releases) as expire):
                 assets.main("fixture-app", "--running", folder)
@@ -155,25 +155,50 @@ class ReleaseAssetsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError):
             assets.stage(bundle({"server/private.js": b"fixture"}), Path(folder))
 
-    def test_running_badges_keep_only_public_image_paths_and_replace_changed_bytes(self):
+    def test_running_public_images_keep_only_allowlisted_paths_and_replace_changed_bytes(self):
         badge = "images/badges/example-light.svg"
+        icon = "images/site-icon-white.png"
+        provider = "images/providers/example.ai.png"
         expired = "images/badges/older-dark.png"
-        rejected = ["images/badges/../escape.svg", "images/badges/private.html",
-                    "images/badges/deeper/private.png", "images/private.svg"]
+        rejected = [
+            "images/badges/../escape.svg",
+            "images/badges/private.html",
+            "images/badges/deeper/private.png",
+            "images/home-drafts/draft.png",
+            "images/other/private.svg",
+            "images/a..b.png",
+        ]
         with tempfile.TemporaryDirectory() as folder:
             public = Path(folder)
-            assets.stage_badges(bundle({badge: b"previous", expired: b"expired"}), public)
+            assets.stage_public_images(
+                bundle({badge: b"previous", icon: b"old-icon", expired: b"expired"}),
+                public,
+            )
             old = time.time() - 2 * assets.RETENTION_SECONDS
             os.utime(public / expired, (old, old))
-            copied = assets.stage_badges(bundle({badge: b"current", **dict.fromkeys(rejected, b"private")}), public)
-            self.assertEqual(copied, 1)
+            copied = assets.stage_public_images(
+                bundle({
+                    badge: b"current",
+                    icon: b"new-icon",
+                    provider: b"provider-logo",
+                    **dict.fromkeys(rejected, b"private"),
+                }),
+                public,
+            )
+            self.assertEqual(copied, 3)
             self.assertEqual(list(public.rglob("*.svg")), [public / badge])
             self.assertEqual((public / badge).read_bytes(), b"current")
+            self.assertEqual((public / icon).read_bytes(), b"new-icon")
+            self.assertEqual((public / provider).read_bytes(), b"provider-logo")
             self.assertFalse((public / expired).exists())
             config = (HERE.parent / "ha/edge-lb/routing/ingress.caddy").read_text()
-            matcher = re.search(r"path_regexp (\^/images/badges/[^\n]+)", config).group(1)
-            for name in (badge, expired, *rejected):
-                self.assertEqual(bool(assets.BADGE.fullmatch(name)), bool(re.fullmatch(matcher, "/" + name)))
+            matcher = re.search(r"path_regexp (\^/images/[^\n]+)", config).group(1)
+            for name in (badge, icon, provider, expired, *rejected):
+                self.assertEqual(
+                    bool(assets.PUBLIC_IMAGE.fullmatch(name)),
+                    bool(re.fullmatch(matcher, "/" + name)),
+                    name,
+                )
 
     def test_release_retention_keeps_ten_newest_recent_and_protected(self):
         with tempfile.TemporaryDirectory() as folder:

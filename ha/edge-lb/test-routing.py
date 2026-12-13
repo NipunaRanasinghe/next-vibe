@@ -435,12 +435,19 @@ https://:{h2_ingress} {{
             badge_file = work / "public" / badge_route.lstrip("/")
             badge_file.parent.mkdir(parents=True, exist_ok=True)
             badge_file.write_bytes(b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+            icon_route = "/images/site-icon-white.png"
+            icon_file = work / "public" / icon_route.lstrip("/")
+            icon_file.write_bytes(b"\x89PNG\r\n\x1a\n")
             response, body = request(badge_route)
             assert response.status == 200 and body == badge_file.read_bytes()
             assert response.getheader("Content-Type") == "image/svg+xml"
             assert response.getheader("Cache-Control") == "public, max-age=0, must-revalidate"
             response, body = request(badge_route, "HEAD")
             assert response.status == 200 and not body
+            response, body = request(icon_route + "?dpl=0123456789abcdef0123456789abcdef01234567")
+            assert response.status == 200 and body == icon_file.read_bytes()
+            assert response.getheader("Content-Type") == "image/png"
+            assert response.getheader("Cache-Control") == "public, max-age=0, must-revalidate"
             assert not own.calls and not peer.calls
             spec_probes = (
                 "/v2/api.yaml", "/v1/oas.yaml", "/en-GLOBAL/v2/oas.yaml",

@@ -22,8 +22,10 @@ ASSET = re.compile(
     r"|media/[a-zA-Z0-9_.~-]*[0-9a-f]{8,}[a-zA-Z0-9_.~-]*"
     r"\.(?:woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp|avif|ico))"
 )
-# Keep this public-only image path aligned with @cached_badge in ingress.caddy.
-BADGE = re.compile(r"images/badges/[a-z0-9][a-z0-9-]*\.(?:png|svg|jpe?g|webp)")
+# Keep this public-only image path aligned with @cached_public_image in ingress.caddy.
+PUBLIC_IMAGE = re.compile(
+    r"images/(?:(?:badges|business|providers|skill-preview)/)?[a-z0-9](?:[a-z0-9-]*|\.[a-z0-9-]+)*\.(?:png|svg|jpe?g|webp)"
+)
 RETENTION_SECONDS = 7 * 24 * 60 * 60
 RELEASE_KEEP = 10
 RELEASE_MAX_AGE = 3 * 24 * 60 * 60
@@ -116,37 +118,44 @@ def stage_release(command, root, patched=True, authoritative=frozenset(), shared
         return stage(archive, root, patched, authoritative, shared_media)
 
 
-def stage_badges(source, public):
+def stage_public_images(source, public):
     count = 0
-    badges = public / "images/badges"
-    if badges.is_symlink() or badges.parent.is_symlink():
-        raise ValueError("badge cache must use regular directories")
+    images = public / "images"
+    if images.is_symlink():
+        raise ValueError("public image cache must use regular directories")
     with tarfile.open(fileobj=source, mode="r|") as archive:
         for member in archive:
             name = member.name.removeprefix("./")
-            if not member.isfile() or not BADGE.fullmatch(name):
+            if not member.isfile() or not PUBLIC_IMAGE.fullmatch(name):
                 continue
+            dest = public / name
+            if dest.parent.is_symlink():
+                raise ValueError("public image cache must use regular directories")
             with archive.extractfile(member) as stream:
                 data = stream.read()
-            dest = public / name
             if dest.is_symlink() or not dest.is_file() or dest.read_bytes() != data:
                 write_atomic(dest, data)
             else:
                 os.utime(dest, None)
             count += 1
-    if badges.is_dir():
+    if images.is_dir():
         cutoff = time.time() - RETENTION_SECONDS
-        for file in badges.iterdir():
-            if file.is_file() and BADGE.fullmatch(file.relative_to(public).as_posix()) and file.stat().st_mtime < cutoff:
+        for file in images.rglob("*"):
+            if (
+                not file.is_symlink()
+                and file.is_file()
+                and PUBLIC_IMAGE.fullmatch(file.relative_to(public).as_posix())
+                and file.stat().st_mtime < cutoff
+            ):
                 file.unlink()
     return count
 
 
-def stage_running_badges(app, public):
+def stage_running_public_images(app, public):
     # A self-hosted build can omit the directory. Stream an empty tar then.
-    cmd = "cd /app/public && if test -d images/badges; then tar -cf - images/badges; else tar -cf - -T /dev/null; fi"
+    cmd = "cd /app/public && if test -d images; then tar -cf - images; else tar -cf - -T /dev/null; fi"
     with read_archive(["docker", "exec", app, "sh", "-c", cmd]) as archive:
-        return stage_badges(archive, public)
+        return stage_public_images(archive, public)
 
 
 def running_deployment(app):
@@ -209,7 +218,7 @@ def main(app, image, edge_dir):
             ["docker", "exec", app, "tar", *args], running_cache,
             shared_media=cache if revision else None,
         )
-        badges = stage_running_badges(app, public)
+        images = stage_running_public_images(app, public)
         if image == "--running":
             # The replacement app has patched its runtime environment and
             # passed its health check. Publish those bytes before rejoining.
@@ -219,7 +228,7 @@ def main(app, image, edge_dir):
                 expire_releases(releases, time.time(), {revision})
             except OSError as error:
                 print(f"Release asset retention failed: {error.strerror}", file=sys.stderr)
-            print(f"Staged {len(outgoing)} running immutable assets and {badges} public badge images")
+            print(f"Staged {len(outgoing)} running immutable assets and {images} public images")
             return
         candidate = subprocess.check_output(
             ["timeout", "10", "docker", "image", "inspect", "-f",
@@ -242,7 +251,7 @@ def main(app, image, edge_dir):
             os.utime(releases / revision, None)
         os.utime(releases / candidate, None)
         expire_assets(cache, time.time() - RETENTION_SECONDS)
-        print(f"Staged {len(outgoing)} outgoing and {len(incoming)} incoming immutable assets, and {badges} public badge images")
+        print(f"Staged {len(outgoing)} outgoing and {len(incoming)} incoming immutable assets, and {images} public images")
 
 
 if __name__ == "__main__":
