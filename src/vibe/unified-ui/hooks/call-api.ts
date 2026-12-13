@@ -1171,6 +1171,13 @@ function reportApiFailure(
     endpointPath === "leads/tracking" &&
     endpoint.method === Methods.POST &&
     isUnattributedEmptyJsonResponse(receiptEvidence);
+  // A browser can omit request-start timing for a send the edge received.
+  const unconfirmedStreamDispatch =
+    endpointPath === "vibe/agent/ai-stream/stream" &&
+    endpoint.method === Methods.POST &&
+    noHttpResponse &&
+    reportNetworkFailure &&
+    !diag.lostResponseAdmitted;
   const context = {
     endpoint: `${endpointPath}/${endpoint.method}`,
     alias: endpoint.aliases?.[0] ?? null,
@@ -1223,13 +1230,8 @@ function reportApiFailure(
           retryAfterMs: diag.leadLookupRetryAfterMs,
           endpointDispatched: false,
         }),
-    ...(endpointPath === "vibe/agent/ai-stream/stream" &&
-    endpoint.method === Methods.POST &&
-    noHttpResponse &&
-    reportNetworkFailure &&
-    !diag.lostResponseAdmitted
+    ...(unconfirmedStreamDispatch
       ? {
-          // S2 received kFmo4rJKgq-5Ab6F despite the browser's no-start timing.
           streamRequestDispatch: "unconfirmed",
           streamBrowserRequestStart:
             failureEvidence["preRequestFailure"] === undefined
