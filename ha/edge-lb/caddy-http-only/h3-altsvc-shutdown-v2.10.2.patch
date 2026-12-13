@@ -1,0 +1,55 @@
+--- a/modules/caddyhttp/app.go
++++ b/modules/caddyhttp/app.go
+@@ -725,6 +725,8 @@
+ 			return
+ 		}
+ 
++		server.h3ShuttingDown.Store(true)
++
+ 		// closing quic listeners won't affect accepted connections now
+ 		// so like stdlib, close listeners first, but keep the net.PacketConns open
+ 		for _, h3ln := range server.quicListeners {
+--- a/modules/caddyhttp/server.go
++++ b/modules/caddyhttp/server.go
+@@ -19,6 +19,7 @@
+ 	"context"
+ 	"crypto/tls"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
+ 	"io"
+ 	"net"
+@@ -29,6 +30,7 @@
+ 	"slices"
+ 	"strings"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"github.com/caddyserver/certmagic"
+@@ -247,8 +249,9 @@
+ 	ctx          caddy.Context
+ 
+ 	server    *http.Server
+-	h3server  *http3.Server
+-	addresses []caddy.NetworkAddress
++	h3server       *http3.Server
++	h3ShuttingDown atomic.Bool
++	addresses      []caddy.NetworkAddress
+ 
+ 	trustedProxies IPRangeSource
+ 
+@@ -279,10 +282,11 @@
+ 	w.Header().Set("Server", "Caddy")
+ 
+ 	// advertise HTTP/3, if enabled
+-	if s.h3server != nil {
++	if s.h3server != nil && !s.h3ShuttingDown.Load() {
+ 		if r.ProtoMajor < 3 {
+ 			err := s.h3server.SetQUICHeaders(w.Header())
+-			if err != nil {
++			if err != nil &&
++				!(errors.Is(err, http3.ErrNoAltSvcPort) && s.h3ShuttingDown.Load()) {
+ 				if c := s.logger.Check(zapcore.ErrorLevel, "setting HTTP/3 Alt-Svc header"); c != nil {
+ 					c.Write(zap.Error(err))
+ 				}
