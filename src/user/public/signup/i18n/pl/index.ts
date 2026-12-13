@@ -2,6 +2,11 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} odrzuca nasze wiadomości",
+    alertBody:
+      "{{provider}} odrzucił wiadomości do {{count}} różnych odbiorców w tej grupie. Powód SMTP: {{reason}}.",
+    alertBlocklisted: "{{code}} (adres IP lub sieć nadawcy na liście blokad)",
+    alertPolicy: "{{code}} (zasady dostawcy odbiorcy)",
     title: "Sprawdź zwroty wiadomości rejestracyjnych",
     description:
       "Sprawdza, czy do skrzynki systemowej dotarły raporty o niedoręczeniu wiadomości rejestracyjnych.",
@@ -53,13 +58,15 @@ export const translations: typeof enTranslations = {
     cooldown: "Zbyt wiele prób. Poczekaj chwilę, zanim poprosisz o nowy kod.",
     domain: "Ta domena nie odbiera poczty. Sprawdź adres.",
     bouncePolicy:
-      "Twój dostawca poczty zablokował naszą wiadomość. Skrzynki szkolne i służbowe często odrzucają pocztę z zewnątrz. Użyj innego adresu.",
+      "Twój dostawca poczty odrzucił naszą wiadomość. Spróbuj podać inny adres.",
     bounceMailboxMissing:
       "Według dostawcy poczty adres {{email}} nie istnieje. Sprawdź, czy nie ma literówki, lub użyj innego adresu.",
     bounceMailboxFull:
       "Skrzynka {{email}} jest pełna. Zwolnij w niej miejsce i poproś o nowy kod lub użyj innego adresu.",
     sendFailed:
       "Nie udało się wysłać wiadomości na {{email}}. Sprawdź adres lub spróbuj ponownie.",
+    doneDeferred:
+      "Jesteś już na swoim koncie. Adres e-mail możesz potwierdzić później.",
     done: "Adres potwierdzony. Jesteś już na swoim koncie.",
     newsletter:
       "Potwierdzasz też wybraną przy rejestracji subskrypcję newslettera.",

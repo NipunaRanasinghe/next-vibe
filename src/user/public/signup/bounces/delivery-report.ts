@@ -7,8 +7,9 @@ import {
   type SignupBounceReasonValue,
 } from "../bounce-reason";
 
-interface FailedRecipient {
+export interface FailedRecipient {
   temporary?: true;
+  policy?: { status: string; block?: "S3150" | "sender-blocklisted" };
   recipient: string;
   reason: typeof SignupBounceReasonValue;
 }
@@ -41,7 +42,7 @@ function recipientAddress(value: string): string | undefined {
 
 function classify(diagnostic: string): typeof SignupBounceReasonValue {
   if (
-    /\b5\.7\.(?:1|12|124|133|134)\b|mail flow rule|not permitted to receive email from outside|external senders? (?:are |is )?not (?:allowed|permitted)/i.test(
+    /\b5\.7\.\d{1,3}\b|mail flow rule|not permitted to receive email from outside|external senders? (?:are |is )?not (?:allowed|permitted)/i.test(
       diagnostic,
     )
   ) {
@@ -62,6 +63,24 @@ function classify(diagnostic: string): typeof SignupBounceReasonValue {
   return SignupBounceReason.OTHER;
 }
 
+function policyEvidence(diagnostic: string): FailedRecipient["policy"] {
+  const status = /\b5\.7\.\d{1,3}\b/.exec(diagnostic)?.[0];
+  if (!status) {
+    return undefined;
+  }
+  if (/\bS3150\b/i.test(diagnostic)) {
+    return { status, block: "S3150" };
+  }
+  if (
+    /(?:sending ip|ip address|their network|your network).{0,180}(?:block[- ]?list|black[- ]?list|blocked)/i.test(
+      diagnostic,
+    )
+  ) {
+    return { status, block: "sender-blocklisted" };
+  }
+  return { status };
+}
+
 function structuredFailures(status: string): FailedRecipient[] {
   const failures: FailedRecipient[] = [];
   for (const block of status.split(/\r?\n[ \t]*\r?\n/)) {
@@ -75,9 +94,12 @@ function structuredFailures(status: string): FailedRecipient[] {
       recipientAddress(fields.get("original-recipient") ?? "") ??
       recipientAddress(fields.get("final-recipient") ?? "");
     if (recipient) {
+      const diagnostic = `${code} ${fields.get("diagnostic-code") ?? ""}`;
+      const policy = policyEvidence(diagnostic);
       failures.push({
         recipient,
-        reason: classify(`${code} ${fields.get("diagnostic-code") ?? ""}`),
+        reason: classify(diagnostic),
+        ...(policy && { policy }),
         ...(code.startsWith("4.") ? { temporary: true as const } : {}),
       });
     }
@@ -104,9 +126,12 @@ function textFailures(
       text,
     )?.[1];
   const recipients = headerRecipients?.split(",") ?? [explicitRecipient ?? ""];
+  const policy = policyEvidence(text);
   return recipients.flatMap((value) => {
     const recipient = recipientAddress(value);
-    return recipient ? [{ recipient, reason: classify(text) }] : [];
+    return recipient
+      ? [{ recipient, reason: classify(text), ...(policy && { policy }) }]
+      : [];
   });
 }
 

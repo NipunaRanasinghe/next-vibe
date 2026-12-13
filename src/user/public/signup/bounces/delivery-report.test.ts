@@ -41,6 +41,30 @@ describe("signup delivery reports", () => {
     });
   });
 
+  it("extracts a provider-wide S3150 block from a folded Postfix report", async () => {
+    const raw = await readFile(
+      new URL("./fixtures/office365-policy.eml", import.meta.url),
+      "utf8",
+    );
+    const report = await parseDeliveryReport(
+      Buffer.from(
+        raw
+          .replaceAll("student@live.cvesd.org", "recipient@outlook.com")
+          .replace(
+            /Diagnostic-Code: smtp;[^\n]*\n [^\n]*/,
+            "Diagnostic-Code: smtp; 550 5.7.1 Messages from [203.0.113.8] weren’t sent.\n Part of their network is on our block list (S3150).",
+          ),
+      ),
+    );
+    expect(report?.failures).toEqual([
+      {
+        recipient: "recipient@outlook.com",
+        reason: SignupBounceReason.POLICY,
+        policy: { status: "5.7.1", block: "S3150" },
+      },
+    ]);
+  });
+
   it("classifies Gmail 550 5.1.1 and reads the returned message ID", async () => {
     const report = await sample("gmail-address-not-found");
     expect(report).toMatchObject({

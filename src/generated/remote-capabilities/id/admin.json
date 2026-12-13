@@ -1022310,6 +1022310,30 @@
           },
           "schemaType": "primitive"
         },
+        "SIGNUP_EMAIL_VERIFICATION_DEFERRED_DOMAINS": {
+          "type": "form_field",
+          "fieldType": "text",
+          "label": "Comma-separated exact Microsoft consumer domains with a mail delivery incident. Clear after recovery. Existing accounts keep access and can verify later.",
+          "description": "Comma-separated exact Microsoft consumer domains with a mail delivery incident. Clear after recovery. Existing accounts keep access and can verify later.",
+          "placeholder": "outlook.com,hotmail.com,live.com,msn.com,windowslive.com",
+          "columns": 12,
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "string"
+                },
+                "type": "string"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
         "CHROME_EXECUTABLE_PATH": {
           "type": "form_field",
           "fieldType": "text",

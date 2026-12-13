@@ -9,7 +9,7 @@
 
 import "server-only";
 
-import { and, eq, gte, inArray, lt, notExists } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, notExists, or, sql } from "drizzle-orm";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
   ErrorResponseTypes,
@@ -20,12 +20,14 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import { users } from "next-vibe/identity/user/db";
+import { hasDeferredSignupEmail } from "next-vibe/identity/user/email-access";
 import { UserDetailLevel } from "next-vibe/identity/user/enum";
 import { UserRepository } from "next-vibe/identity/user/repository";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { emails } from "@/messenger/messages/db";
 
+import { signupVerificationDeferredDomains } from "../public/signup/verification-deferred";
 import { requestAccountChallenge } from "../public/verify-email/account-challenge";
 import { accountEmailChallenges } from "../public/verify-email/db";
 import type {
@@ -43,6 +45,7 @@ export class VerifyEmailReminderRepository {
   ): Promise<ResponseType<VerifyEmailReminderPostResponseOutput>> {
     try {
       const { from, to } = reminderWindow(new Date());
+      const deferredDomains = signupVerificationDeferredDomains();
       const due = await db
         .select({
           id: users.id,
@@ -66,8 +69,16 @@ export class VerifyEmailReminderRepository {
             ),
             eq(users.isActive, true),
             eq(users.isBanned, false),
-            gte(users.createdAt, from),
-            lt(users.createdAt, to),
+            or(
+              and(gte(users.createdAt, from), lt(users.createdAt, to)),
+              hasDeferredSignupEmail(),
+            ),
+            deferredDomains.length
+              ? sql`lower(split_part(${users.email}, '@', 2)) NOT IN (${sql.join(
+                  deferredDomains.map((domain) => sql`${domain}`),
+                  sql`, `,
+                )})`
+              : undefined,
           ),
         )
         .limit(data.batchSize);

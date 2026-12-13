@@ -2,6 +2,12 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} menolak email kami",
+    alertBody:
+      "{{provider}} menolak email ke {{count}} penerima berbeda di grup ini. Alasan SMTP: {{reason}}.",
+    alertBlocklisted:
+      "{{code}} (IP atau jaringan pengirim masuk daftar blokir)",
+    alertPolicy: "{{code}} (kebijakan penyedia email penerima)",
     title: "Sinkronkan kegagalan kirim email pendaftaran",
     description:
       "Periksa kotak masuk sistem untuk email konfirmasi pendaftaran yang gagal terkirim.",
@@ -51,7 +57,7 @@ export const translations: typeof enTranslations = {
     bounce:
       "Email konfirmasi ke {{email}} tidak bisa dikirim. Periksa lagi alamatnya atau pakai alamat lain.",
     bouncePolicy:
-      "Penyedia email Anda memblokir pesan kami. Akun sekolah atau kantor sering menolak email dari luar. Pakai alamat email lain.",
+      "Penyedia email kamu menolak pesan kami. Coba pakai alamat lain.",
     bounceMailboxMissing:
       "Penyedia email melaporkan bahwa {{email}} tidak ditemukan. Periksa ejaannya atau pakai alamat lain.",
     bounceMailboxFull:
@@ -63,6 +69,7 @@ export const translations: typeof enTranslations = {
     domain: "Domain ini tidak bisa menerima email. Periksa alamatnya.",
     sendFailed:
       "Kami belum berhasil mengirim email ke {{email}}. Periksa alamatnya atau coba kirim lagi.",
+    doneDeferred: "Kamu sudah masuk. Alamat email bisa diverifikasi nanti.",
     done: "Email terkonfirmasi. Anda sudah masuk.",
     newsletter:
       "Konfirmasi ini juga mendaftarkan Anda ke buletin yang Anda pilih.",

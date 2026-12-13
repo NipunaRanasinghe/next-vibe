@@ -35,6 +35,11 @@ mock.module("next-vibe/database", () => ({
   db: drizzle(pg),
   isPglite: true,
 }));
+mock.module("./env", () => ({
+  signupEnv: {
+    SIGNUP_EMAIL_VERIFICATION_DEFERRED_DOMAINS: "outlook.com,hotmail.co.uk",
+  },
+}));
 mock.module("./confirmation-mail", () => ({
   sendSignupChallenge: (): null => null,
   sendSignupReminder,
@@ -52,7 +57,8 @@ it("claims an unowned visitor lead and creates a distinct lead when another sign
   await pg.exec(`
     CREATE TABLE users (
       id uuid PRIMARY KEY, email text UNIQUE, password text, private_name text,
-      public_name text, locale text, email_verified bool, marketing_consent bool
+      public_name text, locale text, email_verified bool,
+      email_verification_deferred_for text, marketing_consent bool
     );
     CREATE TABLE leads (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_name text, country text,
@@ -104,12 +110,7 @@ it("claims an unowned visitor lead and creates a distinct lead when another sign
         (lead_id, email, password_hash, locale, signup_ip, token_hash, sent_at, expires_at)
       VALUES ($1, $2, 'fixture', $3, '127.0.0.1', $4, now(), now() + interval '1 minute')
     `,
-      [
-        shared,
-        email,
-        defaultLocale,
-        hashFixtureValue(token),
-      ],
+      [shared, email, defaultLocale, hashFixtureValue(token)],
     );
     const claimed = await consumeSignupChallenge(
       { token },
@@ -175,6 +176,63 @@ it("claims an unowned visitor lead and creates a distinct lead when another sign
   ).toEqual([{ user_id: first.userId }, { user_id: null }]);
   expect((await pg.query("SELECT user_id FROM growth_journeys")).rows).toEqual([
     { user_id: first.userId },
+  ]);
+});
+
+it("admits a configured mailbox only on its owning lead and retains the unverified address", async () => {
+  const { consumeSignupChallenge } = await import("./pending");
+  const { t } = scopedTranslation.scopedT(defaultLocale);
+  const logger = createEndpointLogger(false, defaultLocale);
+  const leadId = randomUUID();
+  await pg.query("INSERT INTO leads (id) VALUES ($1)", [leadId]);
+  for (const address of [
+    "deferred-signup@outlook.com",
+    "deferred-signup@outlook.example",
+  ]) {
+    const pendingId = randomUUID();
+    const tokenHash = hashFixtureValue(randomUUID());
+    await pg.query(
+      `INSERT INTO pending_signups
+        (id, lead_id, email, password_hash, locale, token_hash, sent_at, expires_at)
+       VALUES ($1, $2, $3, 'fixture', $4, $5, now(), now() + interval '1 minute')`,
+      [pendingId, leadId, address, defaultLocale, tokenHash],
+    );
+    const options = { deferredTokenHash: tokenHash };
+    expect(
+      (
+        await consumeSignupChallenge(
+          { pendingId },
+          randomUUID(),
+          t,
+          logger,
+          options,
+        )
+      ).success,
+    ).toBe(false);
+    expect(
+      (await consumeSignupChallenge({ pendingId }, leadId, t, logger)).success,
+    ).toBe(false);
+    const signup = await consumeSignupChallenge(
+      { pendingId },
+      leadId,
+      t,
+      logger,
+      options,
+    );
+    expect(signup.success).toBe(address.endsWith("@outlook.com"));
+  }
+  expect(
+    (
+      await pg.query(
+        "SELECT email_verified, email_verification_deferred_for FROM users WHERE email = $1",
+        ["deferred-signup@outlook.com"],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      email_verified: false,
+      email_verification_deferred_for: "deferred-signup@outlook.com",
+    },
   ]);
 });
 
@@ -497,16 +555,23 @@ it("distinguishes resend cooldown from hourly budgets without consuming more sen
   );
   if (first.success) {
     const reminder = await issueSignupChallenge(
-      input, first.data, null, logger,
-      scopedTranslation.scopedT(defaultLocale).t, deliver,
+      input,
+      first.data,
+      null,
+      logger,
+      scopedTranslation.scopedT(defaultLocale).t,
+      deliver,
     );
     expect(reminder.success).toBe(false);
-    expect(warn).toHaveBeenLastCalledWith("Signup confirmation send rate limited", {
-      limits: ["email-cooldown"],
-      retryAfterMs: expect.any(Number),
-      replacingChallenge: true,
-      pendingId: first.data.id,
-    });
+    expect(warn).toHaveBeenLastCalledWith(
+      "Signup confirmation send rate limited",
+      {
+        limits: ["email-cooldown"],
+        retryAfterMs: expect.any(Number),
+        replacingChallenge: true,
+        pendingId: first.data.id,
+      },
+    );
   }
   await pg.query(
     `INSERT INTO signup_mail_attempts (scope, sent_at)
@@ -546,9 +611,8 @@ it("counts a browser resend inside the cooldown after an accepted mail", async (
   // asked for another one 56 s later and got "wait before asking for another
   // code". The cooldown is the designed answer, not a fault.
   const { issueSignupChallenge } = await import("./pending");
-  const { setHttpSecurityContext } = await import(
-    "next-vibe/logger/security-event"
-  );
+  const { setHttpSecurityContext } =
+    await import("next-vibe/logger/security-event");
   const leadId = randomUUID();
   await pg.query("INSERT INTO leads (id) VALUES ($1)", [leadId]);
   const input = {
@@ -617,9 +681,7 @@ it("counts a browser resend inside the cooldown after an accepted mail", async (
     deliver,
   );
   expect(failedMail.success).toBe(false);
-  expect(!failedMail.success && hasReportedHttpRefusal(failedMail)).toBe(
-    true,
-  );
+  expect(!failedMail.success && hasReportedHttpRefusal(failedMail)).toBe(true);
   expect(undeliveredWarn).toHaveBeenCalledWith(
     "Signup confirmation send rate limited",
     expect.objectContaining({ limits: ["email-cooldown"] }),
@@ -631,9 +693,8 @@ it("counts an hourly refusal of another account after this browser confirmed one
   // Prod 2026-12-08 BVR6c7 + k__nGB: one browser lead confirmed accounts at
   // 23:22 and 23:49; its next address was refused by the hourly budget.
   const { issueSignupChallenge } = await import("./pending");
-  const { setHttpSecurityContext } = await import(
-    "next-vibe/logger/security-event"
-  );
+  const { setHttpSecurityContext } =
+    await import("next-vibe/logger/security-event");
   const t = scopedTranslation.scopedT(defaultLocale).t;
   const browserLogger = (): ReturnType<typeof createEndpointLogger> => {
     const logger = createEndpointLogger(false, defaultLocale);
@@ -729,9 +790,8 @@ it("counts a scripted signup refused by the hourly budget and keeps the browser 
   // its next POSTs were refused by ip-hourly and lead-hourly. No mail left,
   // no account was created: the budget gave the designed answer.
   const { issueSignupChallenge } = await import("./pending");
-  const { setHttpSecurityContext } = await import(
-    "next-vibe/logger/security-event"
-  );
+  const { setHttpSecurityContext } =
+    await import("next-vibe/logger/security-event");
   const t = scopedTranslation.scopedT(defaultLocale).t;
   const refuse = async (
     headers: Record<string, string>,
@@ -800,12 +860,10 @@ it("counts a scripted signup refused by the hourly budget and keeps the browser 
 });
 
 it("defers a due reminder without charging the budget and sends once when it clears", async () => {
-  const { SignupReminderRepository } = await import(
-    "../../signup-reminder/repository"
-  );
-  const { scopedTranslation: reminderTranslation } = await import(
-    "../../signup-reminder/i18n"
-  );
+  const { SignupReminderRepository } =
+    await import("../../signup-reminder/repository");
+  const { scopedTranslation: reminderTranslation } =
+    await import("../../signup-reminder/i18n");
   const { issueSignupChallenge } = await import("./pending");
   const leadId = randomUUID();
   await pg.query("INSERT INTO leads (id) VALUES ($1)", [leadId]);
@@ -874,7 +932,9 @@ it("defers a due reminder without charging the budget and sends once when it cle
        (SELECT count(*)::int FROM signup_events WHERE pending_id = $2 AND dedupe_key IS NOT NULL) AS reminder_claims`,
     [scope, first.data.id],
   );
-  expect(afterDeferral.rows).toEqual([{ mail_attempts: 5, reminder_claims: 0 }]);
+  expect(afterDeferral.rows).toEqual([
+    { mail_attempts: 5, reminder_claims: 0 },
+  ]);
 
   await pg.query(
     "UPDATE signup_mail_attempts SET sent_at = now() - interval '61 minutes' WHERE scope IN ($1, $2)",
@@ -892,9 +952,8 @@ it("defers a due reminder without charging the budget and sends once when it cle
 });
 
 it("reopens a delivered code after the resend cooldown for the same lead and address", async () => {
-  const { issueSignupChallenge, resumeSignupChallenge } = await import(
-    "./pending"
-  );
+  const { issueSignupChallenge, resumeSignupChallenge } =
+    await import("./pending");
   const leadId = randomUUID();
   const otherLead = randomUUID();
   await pg.query("INSERT INTO leads (id) VALUES ($1), ($2)", [
@@ -931,7 +990,10 @@ it("reopens a delivered code after the resend cooldown for the same lead and add
     await resumeSignupChallenge({ ...input, leadId: otherLead }),
   ).toBeUndefined();
   expect(
-    await resumeSignupChallenge({ ...input, email: "different@example.invalid" }),
+    await resumeSignupChallenge({
+      ...input,
+      email: "different@example.invalid",
+    }),
   ).toBeUndefined();
   const resumed = await resumeSignupChallenge({
     ...input,
@@ -1043,7 +1105,8 @@ it("reports completed signup status only to the original lead and sends no secon
 });
 
 it("offers sign-in when the signup form submits a code for a consumed challenge", async () => {
-  const { consumeSignupChallenge, issueSignupChallenge } = await import("./pending");
+  const { consumeSignupChallenge, issueSignupChallenge } =
+    await import("./pending");
   const { SignupRepository } = await import("./repository");
   const { t } = scopedTranslation.scopedT(defaultLocale);
   const leadId = randomUUID();

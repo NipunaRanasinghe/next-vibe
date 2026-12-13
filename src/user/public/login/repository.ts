@@ -32,6 +32,7 @@ import { UserRolesRepository } from "next-vibe/identity/roles/repository";
 import { SessionRepository } from "next-vibe/identity/session/repository";
 import { canUseSetupBootstrap } from "next-vibe/identity/setup-state";
 import { loginAttempts, users } from "next-vibe/identity/user/db";
+import { canUseAccountWithEmail } from "next-vibe/identity/user/email-access";
 import { UserDetailLevel } from "next-vibe/identity/user/enum";
 import { UserRepository } from "next-vibe/identity/user/repository";
 import { foreignScriptRejectionOutcome } from "next-vibe/logger/http-refusal";
@@ -201,6 +202,7 @@ export class LoginRepository {
           password: users.password,
           id: users.id,
           emailVerified: users.emailVerified,
+          emailAccess: canUseAccountWithEmail(),
           privateName: users.privateName,
           isBanned: users.isBanned,
           isActive: users.isActive,
@@ -528,7 +530,7 @@ export class LoginRepository {
         return response;
       }
 
-      if (!userRow.emailVerified) {
+      if (!userRow.emailAccess) {
         if (!data.emailCode) {
           const issued = await requestAccountChallenge(
             { id: userRow.id, privateName: userRow.privateName, email, leadId },
@@ -595,7 +597,7 @@ export class LoginRepository {
       if (
         !userResponse.success ||
         userResponse.data.id !== userRow.id ||
-        !userResponse.data.emailVerified
+        (!userResponse.data.emailVerified && !userRow.emailAccess)
       ) {
         const reason = !userResponse.success
           ? "account-lookup-failed"

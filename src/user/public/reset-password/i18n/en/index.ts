@@ -164,6 +164,8 @@ export const translations = {
       title: "Reset your password",
       subtitle: "Enter your email. We'll send you a reset link.",
       sendResetLink: "Send reset link",
+      microsoftDelivery:
+        "Password reset email to Outlook or Hotmail may fail right now. If the link doesn’t arrive, contact {{email}}.",
       alreadyHaveAccount: "Already have an account? Sign in",
     },
     actions: {

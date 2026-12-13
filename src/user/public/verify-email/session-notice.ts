@@ -9,6 +9,8 @@ import { sessions } from "next-vibe/identity/session/db";
 import { users } from "next-vibe/identity/user/db";
 import { createEndpointLogger } from "next-vibe/logger/server";
 
+import { isSignupVerificationDeferred } from "../signup/verification-deferred";
+
 export async function sessionNoticeRecipient(
   token: string,
   locale: CountryLanguage,
@@ -29,7 +31,7 @@ export async function sessionNoticeRecipient(
         ),
       )
       .limit(1);
-    if (!account) {
+    if (!account || isSignupVerificationDeferred(account.email)) {
       return null;
     }
     const signed = await AuthRepository.verifyJwt(token, logger, locale);

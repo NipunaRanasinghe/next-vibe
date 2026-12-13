@@ -2,6 +2,12 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} odmieta naše e-maily",
+    alertBody:
+      "{{provider}} odmietol správy pre {{count}} rôznych príjemcov v tejto skupine. Dôvod SMTP: {{reason}}.",
+    alertBlocklisted:
+      "{{code}} (IP adresa alebo sieť odosielateľa je na zozname blokovaných)",
+    alertPolicy: "{{code}} (pravidlá poskytovateľa príjemcu)",
     title: "Synchronizovať chyby doručenia pri registrácii",
     description:
       "Skontrolovať systémovú schránku a vyhľadať nedoručené potvrdzovacie e-maily k registráciám.",
@@ -50,7 +56,7 @@ export const translations: typeof enTranslations = {
     bounce:
       "Potvrdzovací e-mail sa nepodarilo doručiť na {{email}}. Skontroluj adresu alebo použi inú.",
     bouncePolicy:
-      "Poskytovateľ zablokoval náš e-mail. Školské a pracovné schránky často odmietajú správy zvonka. Použi inú adresu.",
+      "Tvoj poskytovateľ e-mailu našu správu odmietol. Skús inú adresu.",
     bounceMailboxMissing:
       "Podľa poskytovateľa adresa {{email}} neexistuje. Skontroluj, či v nej nie je preklep, alebo použi inú adresu.",
     bounceMailboxFull:
@@ -61,6 +67,7 @@ export const translations: typeof enTranslations = {
     domain: "Táto doména neprijíma e-maily. Skontroluj adresu.",
     sendFailed:
       "E-mail sa nepodarilo odoslať na {{email}}. Skontroluj adresu alebo skús odoslanie zopakovať.",
+    doneDeferred: "Si prihlásený. E-mailovú adresu môžeš overiť neskôr.",
     done: "E-mail je potvrdený. Prihlásenie prebehlo úspešne.",
     newsletter:
       "Potvrdením sa zároveň prihlásiš na odber noviniek, o ktorý si požiadal.",

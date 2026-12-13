@@ -53,10 +53,7 @@ import { normalizeEmailForUniqueness } from "./email-identity";
 import { SignupEventType } from "./event-type";
 import { recordExpiredSignups, recordSignupEvents } from "./events";
 import type { SignupT } from "./i18n";
-import {
-  isMicrosoftConsumerMail,
-  MICROSOFT_CONFIRMATION_PAUSED,
-} from "./microsoft-mail";
+import { isSignupVerificationDeferred } from "./verification-deferred";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -165,6 +162,7 @@ export async function issueSignupChallenge(
   deliver = sendSignupChallenge,
   ttlMs = CONFIRMATION_TTL,
   retryReminderBefore?: Date,
+  deferDelivery = false,
 ): Promise<SignupChallengeResponse> {
   const addressKey = `email:${normalizeEmailForUniqueness(input.email)}`;
   const network = ipPoolKey(ip);
@@ -335,12 +333,8 @@ export async function issueSignupChallenge(
         // A browser refused by an hourly send budget (address, lead or
         // network) with no failed delivery behind it: the form shows
         // "wait before asking for another code" with the retry time; that
-        // is the budget's designed answer (prod 2026-12-10 8f92275d +
-        // e79d5cd1: an Outlook address resent five times in 11 min while
-        // Microsoft refused our mail, now confirmed without the code by
-        // 8daf4e2bcb; df640990: a network's hourly budget, retry in 17 s).
-        // Counted with its limits. Bounced or undelivered mail stays a
-        // warning below: there the person never gets a code.
+        // is the budget's designed answer. Bounced or undelivered mail
+        // stays a warning below because that person never gets a code.
         logger.info(OperationalOutcome.SIGNUP_SEND_RATE_LIMITED, {
           ...rateLimitEvidence,
           ...(previous ? { pendingId: previous.id } : {}),
@@ -422,6 +416,20 @@ export async function issueSignupChallenge(
     return issued;
   }
   const row = issued.data;
+  if (deferDelivery) {
+    await recordSignupEvents(
+      [
+        {
+          leadId: row.leadId,
+          pendingId: row.id,
+          type: SignupEventType.STARTED,
+          occurredAt: row.sentAt,
+        },
+      ],
+      logger,
+    );
+    return issued;
+  }
   const messageId = await deliver(row, { code, token }, row.locale, logger);
   const deliveryFailed = !messageId;
   await recordSignupEvents(
@@ -571,13 +579,11 @@ export async function consumeSignupChallenge(
     token?: string;
     pendingId?: string;
     code?: string;
-    /** Server-only: confirm a Microsoft consumer address without a code while its mail cannot be delivered */
-    microsoftPause?: boolean;
   },
   leadId: string,
   t: SignupT,
   logger: EndpointLogger,
-  options?: { signupForm?: boolean },
+  options?: { signupForm?: boolean; deferredTokenHash?: string },
 ): Promise<
   ResponseType<{
     pending: PendingSignup;
@@ -738,10 +744,13 @@ export async function consumeSignupChallenge(
   };
   const match = proof.token
     ? eq(pendingSignups.tokenHash, digest(proof.token))
-    : proof.pendingId && (proof.code || proof.microsoftPause)
+    : proof.pendingId && (proof.code || options?.deferredTokenHash)
       ? and(
           eq(pendingSignups.id, proof.pendingId),
           eq(pendingSignups.leadId, leadId),
+          options?.deferredTokenHash
+            ? eq(pendingSignups.tokenHash, options.deferredTokenHash)
+            : undefined,
         )
       : null;
   if (!match) {
@@ -806,14 +815,12 @@ export async function consumeSignupChallenge(
     if (row.expiresAt.getTime() <= Date.now()) {
       return invalid(SignupChallengeRejectReason.EXPIRED, row);
     }
-    const confirmsWithoutCode =
+    const deferVerification =
       !proof.token &&
       !proof.code &&
-      proof.microsoftPause === true &&
-      MICROSOFT_CONFIRMATION_PAUSED &&
-      isMicrosoftConsumerMail(row.email) &&
-      row.attempts < MAX_GUESSES;
-    if (!proof.token && !confirmsWithoutCode) {
+      options?.deferredTokenHash === row.tokenHash &&
+      isSignupVerificationDeferred(row.email);
+    if (!proof.token && !deferVerification) {
       if (!proof.code) {
         return invalid(SignupChallengeRejectReason.MISSING);
       }
@@ -868,8 +875,8 @@ export async function consumeSignupChallenge(
           AND NOT EXISTS (SELECT 1 FROM ${users} WHERE ${normalizedEmailSql()} = ${normalized})
         RETURNING *
       ), account AS (
-        INSERT INTO ${users} (id,email,password,private_name,public_name,locale,email_verified,marketing_consent)
-        SELECT ${userId}::uuid,email,password_hash,private_name,public_name,locale,true,subscribe_to_newsletter
+        INSERT INTO ${users} (id,email,password,private_name,public_name,locale,email_verified,email_verification_deferred_for,marketing_consent)
+        SELECT ${userId}::uuid,email,password_hash,private_name,public_name,locale,${!deferVerification},CASE WHEN ${deferVerification} THEN lower(email) END,subscribe_to_newsletter
         FROM consumed RETURNING id
       ), role AS (
         INSERT INTO ${userRoles} (user_id,role) SELECT id,${UserRole.CUSTOMER} FROM account

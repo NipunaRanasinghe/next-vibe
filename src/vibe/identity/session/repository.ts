@@ -20,6 +20,7 @@ import {
 import { parseError } from "../../core/utils/parse-error";
 import { db } from "../../database";
 import { users } from "../user/db";
+import { canUseAccountWithEmail } from "../user/email-access";
 import type { NewSession, Session } from "./db";
 import { sessions } from "./db";
 import type { SessionT } from "./i18n";
@@ -147,7 +148,7 @@ export class SessionRepository {
         .where(
           and(
             eq(users.id, data.userId),
-            eq(users.emailVerified, true),
+            canUseAccountWithEmail(),
             eq(users.isActive, true),
             eq(users.isBanned, false),
           ),

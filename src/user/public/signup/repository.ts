@@ -73,15 +73,12 @@ import { SignupEventType } from "./event-type";
 import type { SignupT } from "./i18n";
 import { scopedTranslation as signupScopedTranslation } from "./i18n";
 import {
-  isMicrosoftConsumerMail,
-  MICROSOFT_CONFIRMATION_PAUSED,
-} from "./microsoft-mail";
-import {
   consumeSignupChallenge,
   issueSignupChallenge,
   pendingStatus,
   resumeSignupChallenge,
 } from "./pending";
+import { isSignupVerificationDeferred } from "./verification-deferred";
 
 /**
  * Signup repository
@@ -317,6 +314,19 @@ export class SignupRepository {
       // registration can reopen it using the code already sent to this lead.
       stage = "resumeSignupChallenge";
       const resumed = await resumeSignupChallenge(pendingInput);
+      const deferVerification = isSignupVerificationDeferred(email);
+      if (resumed && deferVerification) {
+        const completed = await SignupRepository.finishDeferredSignup(
+          resumed,
+          user.leadId,
+          logger,
+          platform,
+          t,
+        );
+        return completed.success
+          ? success({ ...completed.data, pendingId: resumed.id })
+          : completed;
+      }
       if (resumed) {
         logger.info(OperationalOutcome.SIGNUP_CHALLENGE_RESUMED, {
           codeAgeMs: Date.now() - resumed.sentAt.getTime(),
@@ -334,9 +344,24 @@ export class SignupRepository {
         logger,
         t,
         deliver,
+        undefined,
+        undefined,
+        deferVerification,
       );
       if (!issued.success) {
         return issued;
+      }
+      if (deferVerification) {
+        const completed = await SignupRepository.finishDeferredSignup(
+          issued.data,
+          user.leadId,
+          logger,
+          platform,
+          t,
+        );
+        return completed.success
+          ? success({ ...completed.data, pendingId: issued.data.id })
+          : completed;
       }
       return success({
         pendingId: issued.data.id,
@@ -451,7 +476,10 @@ export class SignupRepository {
         }),
         "handler-result",
         "signup-address-undeliverable",
-        { deliveryReason: deliveryReason ?? (domain ? "unreported" : "invalid-domain") },
+        {
+          deliveryReason:
+            deliveryReason ?? (domain ? "unreported" : "invalid-domain"),
+        },
       );
     }
     return success();
@@ -703,33 +731,16 @@ export class SignupRepository {
         }
         return response;
       }
+      if (!data.newEmail && isSignupVerificationDeferred(row.email)) {
+        return await SignupRepository.finishDeferredSignup(
+          row,
+          user.leadId,
+          logger,
+          platform,
+          t,
+        );
+      }
       if (!data.newEmail && !data.resend) {
-        if (
-          MICROSOFT_CONFIRMATION_PAUSED &&
-          isMicrosoftConsumerMail(row.email)
-        ) {
-          // Microsoft does not accept our mail right now (see
-          // MICROSOFT_CONFIRMATION_PAUSED): the code would never arrive.
-          const claim = await consumeSignupChallenge(
-            { pendingId: row.id, microsoftPause: true },
-            user.leadId,
-            t,
-            logger,
-            { signupForm },
-          );
-          if (claim.success) {
-            logger.info("Signup confirmed without code: Microsoft mail paused");
-            return await SignupRepository.finishSignup(
-              claim.data.pending,
-              claim.data.userId,
-              claim.data.visitorLeadId,
-              logger,
-              platform,
-              t,
-            );
-          }
-          return claim;
-        }
         return success(pendingStatus(row, t));
       }
       if (data.newEmail && data.newEmail !== row.email) {
@@ -759,15 +770,31 @@ export class SignupRepository {
           return checked;
         }
       }
+      const address = data.newEmail ?? row.email;
+      const deferVerification = isSignupVerificationDeferred(address);
       const issued = await issueSignupChallenge(
-        { ...row, email: data.newEmail ?? row.email },
+        { ...row, email: address },
         row,
         SignupRepository.requestIp(request),
         logger,
         t,
         deliver,
+        undefined,
+        undefined,
+        deferVerification,
       );
-      return issued.success ? success(pendingStatus(issued.data, t)) : issued;
+      if (!issued.success) {
+        return issued;
+      }
+      return deferVerification
+        ? await SignupRepository.finishDeferredSignup(
+            issued.data,
+            user.leadId,
+            logger,
+            platform,
+            t,
+          )
+        : success(pendingStatus(issued.data, t));
     } catch (error) {
       logger.error("Signup confirmation failed", {
         errorType: parseError(error).name,
@@ -779,6 +806,35 @@ export class SignupRepository {
     }
   }
 
+  private static async finishDeferredSignup(
+    row: PendingSignup,
+    leadId: string,
+    logger: EndpointLogger,
+    platform: Platform,
+    t: SignupT,
+  ): Promise<ResponseType<SignupPatchResponseOutput>> {
+    const claim = await consumeSignupChallenge(
+      { pendingId: row.id },
+      leadId,
+      t,
+      logger,
+      {
+        deferredTokenHash: row.tokenHash,
+      },
+    );
+    return claim.success
+      ? await SignupRepository.finishSignup(
+          claim.data.pending,
+          claim.data.userId,
+          claim.data.visitorLeadId,
+          logger,
+          platform,
+          t,
+          true,
+        )
+      : claim;
+  }
+
   private static async finishSignup(
     data: PendingSignup,
     userId: string,
@@ -786,6 +842,7 @@ export class SignupRepository {
     logger: EndpointLogger,
     platform: Platform,
     t: SignupT,
+    deferVerification = false,
   ): Promise<ResponseType<SignupPatchResponseOutput>> {
     const {
       email,
@@ -1122,7 +1179,9 @@ export class SignupRepository {
     }
 
     return success({
-      message: t("confirmation.done"),
+      message: t(
+        deferVerification ? "confirmation.doneDeferred" : "confirmation.done",
+      ),
       address: email,
       redirectTo: safeCallbackPath(data.callbackUrl) ?? `/${locale}`,
     });

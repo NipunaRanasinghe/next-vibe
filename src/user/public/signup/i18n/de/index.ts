@@ -2,6 +2,12 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} weist E-Mails ab",
+    alertBody:
+      "{{provider}} hat in dieser Gruppe E-Mails an {{count}} verschiedene Adressen abgewiesen. SMTP-Grund: {{reason}}.",
+    alertBlocklisted:
+      "{{code}} (Absender-IP oder Netzwerk auf einer Sperrliste)",
+    alertPolicy: "{{code}} (Richtlinie des Empfängerdienstes)",
     title: "Unzustellbare Bestätigungsmails erfassen",
     description:
       "Das Systempostfach auf unzustellbare Bestätigungsmails prüfen.",
@@ -55,13 +61,15 @@ export const translations: typeof enTranslations = {
       "Zu viele Anfragen. Warte bitte, bevor du einen neuen Code anforderst.",
     domain: "Diese Domain kann keine E-Mails empfangen. Prüfe die Adresse.",
     bouncePolicy:
-      "Dein E-Mail-Anbieter hat unsere Nachricht blockiert. Schulen und Arbeitgeber lassen oft keine E-Mails von außen zu. Verwende eine andere Adresse.",
+      "Dein E-Mail-Dienst hat unsere Nachricht abgewiesen. Versuche es mit einer anderen Adresse.",
     bounceMailboxMissing:
       "Laut deinem E-Mail-Anbieter gibt es {{email}} nicht. Prüfe die Schreibweise oder verwende eine andere Adresse.",
     bounceMailboxFull:
       "Das Postfach für {{email}} ist voll. Schaffe Platz und fordere einen neuen Code an oder verwende eine andere Adresse.",
     sendFailed:
       "Wir konnten die E-Mail an {{email}} nicht senden. Prüfe die Adresse oder versuche es erneut.",
+    doneDeferred:
+      "Du bist angemeldet. Du kannst deine E-Mail-Adresse später bestätigen.",
     done: "E-Mail bestätigt. Du bist angemeldet.",
     newsletter: "Damit bestätigst du auch deine Anmeldung zum Newsletter.",
     link: "E-Mail-Adresse bestätigen",

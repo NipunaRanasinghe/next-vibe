@@ -18,6 +18,7 @@ import { db } from "next-vibe/database";
 import { leads, userLeadLinks } from "next-vibe/identity/lead/db";
 import { ipPoolKey, ipSubnetKey } from "next-vibe/identity/lead/ip-key";
 import { users } from "next-vibe/identity/user/db";
+import { canUseAccountWithEmail } from "next-vibe/identity/user/email-access";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { uaFingerprintSql } from "@/leads/analytics/bot-sql";
@@ -116,9 +117,7 @@ async function accounts(reader: Reader, filter: SQL): Promise<PoolIdentity[]> {
     .from(users)
     .innerJoin(userLeadLinks, eq(userLeadLinks.userId, users.id))
     .innerJoin(leads, eq(leads.id, userLeadLinks.leadId))
-    .where(
-      and(filter, eq(users.emailVerified, true), eq(users.isBanned, false)),
-    )
+    .where(and(filter, canUseAccountWithEmail(), eq(users.isBanned, false)))
     .orderBy(
       users.id,
       sql`CASE WHEN ${userLeadLinks.linkReason} = 'signup' THEN 0 ELSE 1 END`,
@@ -452,7 +451,7 @@ export async function resolveRelatedFreePool(
         .where(
           and(
             eq(users.id, id),
-            eq(users.emailVerified, true),
+            canUseAccountWithEmail(),
             eq(users.isBanned, false),
           ),
         )

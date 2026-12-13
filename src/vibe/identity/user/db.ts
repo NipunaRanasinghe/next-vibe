@@ -36,6 +36,8 @@ export const users = pgTable(
     locale: text("locale").$type<CountryLanguage>().notNull(),
 
     emailVerified: boolean("email_verified").default(false).notNull(),
+    /** Original address admitted during an email delivery incident. */
+    emailVerificationDeferredFor: text("email_verification_deferred_for"),
     /**
      * Requested new address, not active yet. The change completes only when
      * the link mailed to this address is clicked (then it replaces `email`).

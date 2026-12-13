@@ -2,6 +2,11 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} rifiuta i nostri messaggi",
+    alertBody:
+      "{{provider}} ha rifiutato i messaggi per {{count}} destinatari distinti in questo gruppo. Motivo SMTP: {{reason}}.",
+    alertBlocklisted: "{{code}} (IP o rete del mittente in lista di blocco)",
+    alertPolicy: "{{code}} (regole del gestore del destinatario)",
     title: "Rilevamento delle email di registrazione non recapitate",
     description:
       "Cerca nella casella di sistema gli avvisi di mancata consegna delle email di conferma dell’iscrizione.",
@@ -51,7 +56,7 @@ export const translations: typeof enTranslations = {
     bounce:
       "Non siamo riusciti a consegnare l’email di conferma a {{email}}. Controlla l’indirizzo o usane un altro.",
     bouncePolicy:
-      "Il tuo provider ha bloccato il nostro messaggio. Gli account di lavoro e di scuola spesso rifiutano la posta da mittenti esterni. Usa un altro indirizzo.",
+      "Il tuo gestore di posta ha rifiutato il nostro messaggio. Prova con un altro indirizzo.",
     bounceMailboxMissing:
       "Il tuo provider ci segnala che {{email}} non esiste. Controlla l’indirizzo o usane un altro.",
     bounceMailboxFull:
@@ -62,6 +67,8 @@ export const translations: typeof enTranslations = {
     domain: "Questo dominio non può ricevere email. Controlla l’indirizzo.",
     sendFailed:
       "Non siamo riusciti a inviare l’email a {{email}}. Controlla l’indirizzo o riprova.",
+    doneDeferred:
+      "Hai effettuato l’accesso. Potrai verificare l’indirizzo email più avanti.",
     done: "Email confermata. Hai effettuato l’accesso.",
     newsletter:
       "Con la conferma attivi anche l’iscrizione alla newsletter che hai richiesto.",

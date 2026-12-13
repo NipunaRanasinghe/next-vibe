@@ -23,6 +23,7 @@ import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { findUserByNormalizedEmail } from "../signup/email-guard";
+import { isSignupVerificationDeferred } from "../signup/verification-deferred";
 import { requestAccountChallenge } from "./account-challenge";
 import { accountEmailChallenges } from "./db";
 import type {
@@ -68,6 +69,17 @@ export class VerifyEmailRepository {
         return fail({
           message: t("errors.userNotFound"),
           errorType: ErrorResponseTypes.NOT_FOUND,
+        });
+      }
+      if (
+        !row.verified &&
+        data.notice &&
+        isSignupVerificationDeferred(row.email)
+      ) {
+        return success({
+          verified: false,
+          email: row.email,
+          message: t("accountChallenge.notice", { email: row.email }),
         });
       }
       if (!row.verified) {
@@ -177,6 +189,7 @@ export class VerifyEmailRepository {
         .update(users)
         .set({
           emailVerified: true,
+          emailVerificationDeferredFor: null,
           updatedAt: row.verified ? undefined : new Date(),
         })
         .where(
@@ -240,6 +253,7 @@ export class VerifyEmailRepository {
         email: newEmail,
         pendingEmail: null,
         emailVerified: true,
+        emailVerificationDeferredFor: null,
         updatedAt: new Date(),
       })
       // Only while this exact change is still the pending one

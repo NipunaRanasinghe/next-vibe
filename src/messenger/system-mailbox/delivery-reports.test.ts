@@ -27,14 +27,38 @@ class FixtureImap extends EventEmitter {
     destroyed.push(this.password);
   }
 
+  getBoxes(
+    done: (
+      error: null,
+      boxes: Record<
+        string,
+        {
+          attribs: string[];
+          delimiter: string;
+          children: null | Record<
+            string,
+            { attribs: string[]; delimiter: string; children: null }
+          >;
+        }
+      >,
+    ) => void,
+  ): void {
+    done(null, {
+      INBOX: {
+        attribs: [],
+        delimiter: "/",
+        children: { Filed: { attribs: [], delimiter: "/", children: null } },
+      },
+    });
+  }
+
   openBox(
     name: string,
     readOnly: boolean,
     done: (error: null, box: { newKeywords: boolean }) => void,
   ): void {
-    expect(name).toBe("INBOX");
     expect(readOnly).toBe(false);
-    scanned.push(this.password);
+    scanned.push(name);
     done(null, { newKeywords: false });
   }
 
@@ -77,7 +101,7 @@ it("identifies socket failures when an IMAP aggregate has no message", async () 
   expect(JSON.stringify(details)).not.toContain("connect ");
 });
 
-it("closes a rejected IMAP login and scans once using the next configuration", async () => {
+it("closes a rejected IMAP login and scans Inbox and a filed-report folder with the next configuration", async () => {
   const { visitDeliveryReports } = await import("./imap-ops");
   const mailbox = {
     host: "mail.example.test",
@@ -97,7 +121,7 @@ it("closes a rejected IMAP login and scans once using the next configuration", a
   ).toBe(true);
   expect(attempts).toEqual(["stale-fixture", "current-fixture"]);
   expect(destroyed).toEqual(["stale-fixture"]);
-  expect(scanned).toEqual(["current-fixture"]);
+  expect(scanned).toEqual(["INBOX", "INBOX/Filed"]);
   expect(ended).toEqual(["current-fixture"]);
   expect(failures).toEqual(["mail.example.test: Authentication failed"]);
 });

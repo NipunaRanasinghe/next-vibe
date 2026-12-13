@@ -166,6 +166,8 @@ export const translations: typeof enTranslations = {
       title: "Zresetuj hasło",
       subtitle: "Podaj e-mail. Wyślemy link do resetu.",
       sendResetLink: "Wyślij link",
+      microsoftDelivery:
+        "Wiadomość z linkiem do zmiany hasła może teraz nie dotrzeć do Outlooka lub Hotmaila. Jeśli jej nie ma, napisz na {{email}}.",
       alreadyHaveAccount: "Masz już konto? Zaloguj się",
     },
     actions: {

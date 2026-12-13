@@ -167,6 +167,8 @@ export const translations: typeof enTranslations = {
       subtitle:
         "Informe seu e-mail. Vamos enviar um link para você redefinir a senha.",
       sendResetLink: "Enviar link de redefinição",
+      microsoftDelivery:
+        "O e-mail para redefinir a senha pode não chegar ao Outlook ou Hotmail neste momento. Se não receber o link, escreva para {{email}}.",
       alreadyHaveAccount: "Já tem conta? Entre",
     },
     actions: {

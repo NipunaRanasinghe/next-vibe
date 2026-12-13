@@ -340,9 +340,13 @@ export function appendToSent(
   );
 }
 
-function openInbox(imap: Imap, readOnly = true): Promise<Imap.Box> {
+function openMailFolder(
+  imap: Imap,
+  folder: string,
+  readOnly: boolean,
+): Promise<Imap.Box> {
   return new Promise<Imap.Box>((resolve, reject) => {
-    imap.openBox("INBOX", readOnly, (err, box) => {
+    imap.openBox(folder, readOnly, (err, box) => {
       if (err) {
         reject(err);
         return;
@@ -350,6 +354,10 @@ function openInbox(imap: Imap, readOnly = true): Promise<Imap.Box> {
       resolve(box);
     });
   });
+}
+
+function openInbox(imap: Imap, readOnly = true): Promise<Imap.Box> {
+  return openMailFolder(imap, "INBOX", readOnly);
 }
 
 async function openUidInbox(imap: Imap, readOnly = true): Promise<Imap.Box> {
@@ -696,9 +704,9 @@ export function takeNewestUnseenMail(
   });
 }
 
-const DELIVERY_REPORT_CHECKED = "SignupDsnChecked";
+const DELIVERY_REPORT_CHECKED = "DeliveryReportRecorded";
 const DELIVERY_REPORT_LIMIT = 50;
-const DELIVERY_REPORT_MAX_BYTES = 512_000;
+const DELIVERY_REPORT_MAX_BYTES = 5_000_000;
 const DELIVERY_REPORT_CONNECT_MS = 24_000;
 
 /** Reads by UID without changing flags until the caller has processed the report. */
@@ -742,48 +750,62 @@ export async function visitDeliveryReports(
     return false;
   }
   await withConnectedImap(connection, async (imap) => {
-    const box = await openInbox(imap, false);
-    const supportsKeyword = box.newKeywords;
-    const candidates = (
-      await searchUids(imap, [
-        ["SINCE", since],
-        ["SMALLER", DELIVERY_REPORT_MAX_BYTES],
-        supportsKeyword ? ["UNKEYWORD", DELIVERY_REPORT_CHECKED] : "UNSEEN",
-        [
-          "OR",
-          ["HEADER", "Content-Type", "multipart/report"],
+    const folders = await listMailboxPaths(imap);
+    // Mail rules can file DSNs in a subfolder before they reach INBOX.
+    let remaining = DELIVERY_REPORT_LIMIT;
+    for (const folder of [
+      "INBOX",
+      ...folders.filter((name) => name.toUpperCase() !== "INBOX"),
+    ]) {
+      if (!remaining) {
+        break;
+      }
+      const box = await openMailFolder(imap, folder, false);
+      const supportsKeyword = box.newKeywords;
+      const candidates = (
+        await searchUids(imap, [
+          ["SINCE", since],
+          ["SMALLER", DELIVERY_REPORT_MAX_BYTES],
+          supportsKeyword ? ["UNKEYWORD", DELIVERY_REPORT_CHECKED] : "UNSEEN",
           [
             "OR",
-            ["HEADER", "X-Failed-Recipients", ""],
-            ["OR", ["FROM", "mailer-daemon"], ["FROM", "postmaster"]],
+            ["HEADER", "Content-Type", "multipart/report"],
+            [
+              "OR",
+              ["HEADER", "X-Failed-Recipients", ""],
+              ["OR", ["FROM", "mailer-daemon"], ["FROM", "postmaster"]],
+            ],
           ],
-        ],
-      ])
-    ).toSorted((a, b) => b - a);
-    for (
-      let offset = 0;
-      offset < Math.min(candidates.length, DELIVERY_REPORT_LIMIT);
-      offset += 5
-    ) {
-      const messages = await fetchRaw(
-        imap,
-        candidates.slice(offset, offset + 5),
-      );
-      for (const message of messages) {
-        const outcome = await visit(message);
-        if (outcome?.markSeen && !message.flags.includes("\\Seen")) {
-          await new Promise<void>((resolve, reject) => {
-            imap.addFlags(message.uid, "\\Seen", (err) =>
-              err ? reject(err) : resolve(),
-            );
-          });
-        }
-        if (outcome && supportsKeyword) {
-          await new Promise<void>((resolve, reject) => {
-            imap.addKeywords(message.uid, DELIVERY_REPORT_CHECKED, (err) =>
-              err ? reject(err) : resolve(),
-            );
-          });
+        ])
+      )
+        .toSorted((a, b) => b - a)
+        .slice(0, remaining);
+      remaining -= candidates.length;
+      for (let offset = 0; offset < candidates.length; offset += 5) {
+        const messages = await fetchRaw(
+          imap,
+          candidates.slice(offset, offset + 5),
+        );
+        for (const message of messages) {
+          const outcome = await visit(message);
+          if (
+            !supportsKeyword &&
+            outcome?.markSeen &&
+            !message.flags.includes("\\Seen")
+          ) {
+            await new Promise<void>((resolve, reject) => {
+              imap.addFlags(message.uid, "\\Seen", (err) =>
+                err ? reject(err) : resolve(),
+              );
+            });
+          }
+          if (outcome && supportsKeyword) {
+            await new Promise<void>((resolve, reject) => {
+              imap.addKeywords(message.uid, DELIVERY_REPORT_CHECKED, (err) =>
+                err ? reject(err) : resolve(),
+              );
+            });
+          }
         }
       }
     }

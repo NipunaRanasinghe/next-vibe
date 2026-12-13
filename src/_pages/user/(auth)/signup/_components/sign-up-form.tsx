@@ -44,6 +44,9 @@ export default function SignUpForm({
           },
           mutationOptions: {
             onSuccess: ({ responseData }) => {
+              if (responseData.redirectTo) {
+                return;
+              }
               replaceUrl(
                 `/${locale}/user/signup?pending=${encodeURIComponent(responseData.pendingId)}`,
               );

@@ -50,7 +50,8 @@ import { createVerificationToken } from "../verify-email/token";
 import type signupDefinition from "./definition";
 import {
   type SignupPatchRequestOutput,
-  type SignupPatchResponseOutput,
+  type SignupPostRequestOutput,
+  type SignupPostResponseOutput,
 } from "./definition";
 import {
   scopedTranslation as signupScopedTranslation,
@@ -389,8 +390,8 @@ function SignupWelcomeEmail({
 export const signupWelcomeEmailTemplate: EmailTemplateDefinition<
   SignupWelcomeProps,
   typeof signupScopedTranslation,
-  SignupPatchRequestOutput,
-  SignupPatchResponseOutput,
+  SignupPatchRequestOutput | SignupPostRequestOutput,
+  Pick<SignupPostResponseOutput, "address" | "redirectTo">,
   never,
   typeof signupDefinition.PATCH.allowedRoles
 > = {
@@ -436,8 +437,8 @@ export const signupWelcomeEmailTemplate: EmailTemplateDefinition<
     totalModelCount: 42,
   },
   render: ({ responseData, locale, logger }) =>
-    responseData.redirectTo
-      ? renderWelcomeEmailByEmail(responseData.address, locale, logger)
+    responseData.redirectTo && responseData.address
+      ? renderWelcomeEmailByEmail(responseData.address, locale, logger, false)
       : success({ skip: true as const, reason: "Pending signup" }),
 };
 
@@ -453,6 +454,7 @@ async function renderWelcomeEmailByEmail(
   email: string,
   locale: CountryLanguage,
   logger: EndpointLogger,
+  includeVerification = true,
 ): Promise<SuccessResponseType<EmailResolvedData> | ErrorResponseType> {
   const { t: signupT } = signupScopedTranslation.scopedT(locale);
   const userResponse = await UserRepository.getUserByEmail(
@@ -470,9 +472,10 @@ async function renderWelcomeEmailByEmail(
   }
   const user = userResponse.data;
 
-  const verifyToken = user.emailVerified
-    ? null
-    : createVerificationToken(user.id, user.email);
+  const verifyToken =
+    user.emailVerified || !includeVerification
+      ? null
+      : createVerificationToken(user.id, user.email);
   const templateProps: SignupWelcomeProps = {
     privateName: user.privateName,
     userId: user.id,

@@ -2,6 +2,12 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   bounceSync: {
+    alertSubject: "{{provider}} rejette nos e-mails",
+    alertBody:
+      "{{provider}} a rejeté des e-mails destinés à {{count}} destinataires distincts de ce groupe. Motif SMTP : {{reason}}.",
+    alertBlocklisted:
+      "{{code}} (adresse IP ou réseau d’envoi sur liste de blocage)",
+    alertPolicy: "{{code}} (politique du fournisseur destinataire)",
     title: "Relever les échecs de livraison à l’inscription",
     description:
       "Vérifie si la boîte système a reçu des avis de non-remise pour les e-mails de confirmation.",
@@ -55,13 +61,15 @@ export const translations: typeof enTranslations = {
     domain:
       "Ce domaine ne peut pas recevoir de messages. Vérifiez votre adresse.",
     bouncePolicy:
-      "Votre messagerie a bloqué notre message. Les adresses scolaires et professionnelles refusent souvent les messages externes. Utilisez une autre adresse.",
+      "Votre service de messagerie a rejeté notre e-mail. Essayez avec une autre adresse.",
     bounceMailboxMissing:
       "Votre messagerie indique que l’adresse {{email}} n’existe pas. Vérifiez la saisie ou utilisez une autre adresse.",
     bounceMailboxFull:
       "La boîte de réception de {{email}} est pleine. Libérez de l’espace et demandez un nouveau code, ou utilisez une autre adresse.",
     sendFailed:
       "L’envoi à {{email}} a échoué. Vérifiez votre adresse ou réessayez.",
+    doneDeferred:
+      "Vous êtes connecté. Vous pourrez confirmer votre adresse e-mail plus tard.",
     done: "Votre adresse est confirmée. Vous êtes connecté.",
     newsletter:
       "Vous confirmez également votre inscription à la newsletter demandée.",

@@ -14,8 +14,10 @@ import {
 import { Div } from "next-vibe/ui/components/div";
 import { Mail } from "next-vibe/ui/components/icons/Mail";
 import { Span } from "next-vibe/ui/components/span";
+import { P } from "next-vibe/ui/components/typography";
 import { withValue } from "next-vibe/unified-ui/_shared/field-helpers";
 import {
+  useWidgetForm,
   useWidgetTranslation,
   useWidgetValue,
 } from "next-vibe/unified-ui/_shared/use-widget-context";
@@ -24,7 +26,11 @@ import { LinkWidget } from "next-vibe/unified-ui/widgets/display-only/link/widge
 import { EmailFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/email-field/widget";
 import { FormAlertWidget } from "next-vibe/unified-ui/widgets/interactive/form-alert/widget";
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
+import { useWatch } from "react-hook-form";
 
+import { contactClientEnv } from "@/contact/env-client";
+
+import { isMicrosoftConsumerMail } from "../../signup/microsoft-mail";
 import type definition from "./definition";
 
 interface CustomWidgetProps {
@@ -37,6 +43,8 @@ export function ResetPasswordRequestContainer({
   const children = field.children;
   const t = useWidgetTranslation<typeof definition.POST>();
   const data = useWidgetValue<typeof definition.POST>();
+  const form = useWidgetForm<typeof definition.POST>();
+  const email = useWatch({ control: form?.control, name: "email" });
 
   return (
     <Card className="rounded-xl shadow-sm">
@@ -51,6 +59,13 @@ export function ResetPasswordRequestContainer({
       </CardHeader>
       <CardContent className="flex flex-col gap-5 p-6 pt-4 sm:p-8 sm:pt-4">
         <EmailFieldWidget fieldName="email" field={children.email} />
+        {isMicrosoftConsumerMail(email ?? "") && (
+          <P className="text-sm text-muted-foreground" aria-live="polite">
+            {t("request.ui.microsoftDelivery", {
+              email: contactClientEnv.NEXT_PUBLIC_SUPPORT_EMAIL_GLOBAL,
+            })}
+          </P>
+        )}
 
         <FormAlertWidget field={children.formAlert} />
 

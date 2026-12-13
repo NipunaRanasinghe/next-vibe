@@ -166,6 +166,8 @@ export const translations: typeof enTranslations = {
       title: "Passwort zurücksetzen",
       subtitle: "E-Mail eingeben. Wir schicken dir einen Link.",
       sendResetLink: "Link senden",
+      microsoftDelivery:
+        "E-Mails zum Zurücksetzen des Passworts kommen bei Outlook und Hotmail derzeit möglicherweise nicht an. Wenn der Link fehlt, schreib an {{email}}.",
       alreadyHaveAccount: "Bereits ein Konto? Anmelden",
     },
     actions: {

@@ -168,6 +168,8 @@ export const translations: typeof enTranslations = {
       title: "Obnov si heslo",
       subtitle: "Zadaj e-mailovú adresu. Pošleme ti odkaz na obnovu hesla.",
       sendResetLink: "Poslať odkaz na obnovu hesla",
+      microsoftDelivery:
+        "E-mail na obnovenie hesla nemusí momentálne doraziť do Outlooku alebo Hotmailu. Ak odkaz nepríde, napíš na {{email}}.",
       alreadyHaveAccount: "Už máš účet? Prihlás sa",
     },
     actions: {

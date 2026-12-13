@@ -171,6 +171,8 @@ export const translations: typeof enTranslations = {
       subtitle:
         "Ingresa tu correo electrónico. Te enviaremos un enlace para restablecer tu contraseña.",
       sendResetLink: "Enviar enlace de restablecimiento",
+      microsoftDelivery:
+        "Puede que el enlace para restablecer tu contraseña no llegue a Outlook o Hotmail. Si no lo recibes, escribe a {{email}}.",
       alreadyHaveAccount: "¿Ya tienes una cuenta? Inicia sesión",
     },
     actions: {

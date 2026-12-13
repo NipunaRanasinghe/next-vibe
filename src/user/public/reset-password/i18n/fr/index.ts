@@ -170,6 +170,8 @@ export const translations: typeof enTranslations = {
       subtitle:
         "Saisissez votre e-mail. Nous vous enverrons un lien de réinitialisation.",
       sendResetLink: "Envoyer le lien de réinitialisation",
+      microsoftDelivery:
+        "L’e-mail de réinitialisation peut ne pas arriver sur Outlook ou Hotmail en ce moment. Si vous ne recevez pas le lien, écrivez à {{email}}.",
       alreadyHaveAccount: "Vous avez déjà un compte ? Connectez-vous",
     },
     actions: {

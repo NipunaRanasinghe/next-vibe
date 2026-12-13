@@ -33,7 +33,8 @@ import type {
 import type signupDefinition from "@/user/public/signup/definition";
 import type {
   SignupPatchRequestOutput,
-  SignupPatchResponseOutput,
+  SignupPostRequestOutput,
+  SignupPostResponseOutput,
 } from "@/user/public/signup/definition";
 import type userCreateDefinition from "@/users/create/definition";
 import type {
@@ -181,8 +182,8 @@ async function userIdByEmail(email: string): Promise<string | undefined> {
 export const signupOpsEmailTemplate: EmailTemplateDefinition<
   ConversionMailProps,
   typeof scopedTranslation,
-  SignupPatchRequestOutput,
-  SignupPatchResponseOutput,
+  SignupPatchRequestOutput | SignupPostRequestOutput,
+  Pick<SignupPostResponseOutput, "address" | "redirectTo">,
   never,
   typeof signupDefinition.PATCH.allowedRoles
 > = {
@@ -215,7 +216,7 @@ export const signupOpsEmailTemplate: EmailTemplateDefinition<
     adminBillingUrl: "",
   },
   render: async ({ responseData, logger }) =>
-    responseData.redirectTo
+    responseData.redirectTo && responseData.address
       ? renderForUser(
           ConversionKind.SIGNUP,
           await userIdByEmail(responseData.address),
@@ -229,8 +230,8 @@ export const signupOpsEmailTemplate: EmailTemplateDefinition<
 export const signupOpsCopyEmailTemplate: EmailTemplateDefinition<
   ConversionMailProps,
   typeof scopedTranslation,
-  SignupPatchRequestOutput,
-  SignupPatchResponseOutput,
+  SignupPatchRequestOutput | SignupPostRequestOutput,
+  Pick<SignupPostResponseOutput, "address" | "redirectTo">,
   never,
   typeof signupDefinition.PATCH.allowedRoles
 > = {
@@ -240,7 +241,7 @@ export const signupOpsCopyEmailTemplate: EmailTemplateDefinition<
     id: "admin-signup-notification-copy",
   },
   render: async ({ responseData, logger }) =>
-    responseData.redirectTo
+    responseData.redirectTo && responseData.address
       ? renderForUser(
           ConversionKind.SIGNUP,
           await userIdByEmail(responseData.address),

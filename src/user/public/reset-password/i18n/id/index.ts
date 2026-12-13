@@ -167,6 +167,8 @@ export const translations: typeof enTranslations = {
       subtitle:
         "Masukkan alamat email. Kami akan mengirim tautan untuk mengatur ulang kata sandi.",
       sendResetLink: "Kirim tautan pengaturan ulang",
+      microsoftDelivery:
+        "Email untuk mengatur ulang kata sandi mungkin sedang tidak bisa masuk ke Outlook atau Hotmail. Jika tautannya tidak sampai, hubungi {{email}}.",
       alreadyHaveAccount: "Sudah punya akun? Masuk",
     },
     actions: {

@@ -250,7 +250,7 @@ const { POST: signupPost } = createEndpoint({
           descriptionStyle: "inline",
         },
         order: 15,
-        schema: z.boolean().refine((val) => val === true, {
+        schema: z.boolean().refine((val) => val, {
           message: "fields.acceptTerms.validation.required",
         }),
       }),
@@ -282,6 +282,18 @@ const { POST: signupPost } = createEndpoint({
         type: WidgetType.TEXT,
         label: "confirmation.pendingId",
         schema: z.uuid(),
+      }),
+      address: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        label: "confirmation.email",
+        hidden: true,
+        schema: z.email().optional(),
+      }),
+      redirectTo: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        label: "confirmation.callback",
+        hidden: true,
+        schema: z.string().optional(),
       }),
       // === SUPPORTED SKILL (hidden - set from localStorage last-attributed UUID skill) ===
       supportedSkillId: requestField(scopedTranslation, {

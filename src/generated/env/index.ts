@@ -86,6 +86,11 @@ import {
   providerSwitchEnvSchema,
 } from "../../subscription/provider-switch/env";
 import {
+  signupEnv,
+  signupEnvExamples,
+  signupEnvSchema,
+} from "../../user/public/signup/env";
+import {
   browserEnv,
   browserEnvExamples,
   browserEnvSchema,
@@ -270,6 +275,11 @@ export const envModules: Record<
     schema: providerSwitchEnvSchema,
     examples: providerSwitchEnvExamples,
   },
+  signup: {
+    env: signupEnv,
+    schema: signupEnvSchema,
+    examples: signupEnvExamples,
+  },
   browser: {
     env: browserEnv,
     schema: browserEnvSchema,
@@ -361,6 +371,7 @@ export const envSchema = apiKeysEnvSchema
   .merge(smsEnvSchema)
   .merge(sshEnvSchema)
   .merge(providerSwitchEnvSchema)
+  .merge(signupEnvSchema)
   .merge(browserEnvSchema)
   .merge(cortexEnvSchema)
   .merge(agentEnvSchema)

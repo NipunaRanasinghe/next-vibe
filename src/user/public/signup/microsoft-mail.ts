@@ -3,16 +3,6 @@
  * rate-limits mail from shared sender addresses, so a code to one of these
  * can arrive late. The confirmation step warns about it and offers a way out.
  */
-/**
- * Microsoft rate-limits our mail server by IP reputation (451 4.7.650 since
- * 2026-12-07; mitigation ticket refused), so confirmation codes to Outlook,
- * Hotmail, Live and MSN addresses sit in the queue for days. While this is
- * true, a signup with such an address is confirmed without the code on the
- * confirmation page's first status check. Set back to false once system mail
- * reaches Microsoft again.
- */
-export const MICROSOFT_CONFIRMATION_PAUSED = true;
-
 const MICROSOFT_CONSUMER_LABELS: ReadonlySet<string> = new Set([
   "hotmail",
   "outlook",

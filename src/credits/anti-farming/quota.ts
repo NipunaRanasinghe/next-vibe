@@ -21,6 +21,7 @@ import { Environment } from "next-vibe/env/env-util";
 import { leads, userLeadLinks } from "next-vibe/identity/lead/db";
 import { ipPoolKey, ipSubnetKey } from "next-vibe/identity/lead/ip-key";
 import { users } from "next-vibe/identity/user/db";
+import { canUseAccountWithEmail } from "next-vibe/identity/user/email-access";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { hostingAsnForIp } from "@/leads/geo/asn/lookup";
@@ -230,16 +231,16 @@ async function hasPurchased(userId: string): Promise<boolean> {
   return purchase !== undefined;
 }
 
-/** A verified account can use its free credits or its related pool's share. */
+/** Eligible accounts draw from their own or a related free pool. */
 export async function resolveAccountFreeAccess(
   userId: string,
 ): Promise<AccountFreeAccess> {
   const [user] = await db
-    .select({ emailVerified: users.emailVerified })
+    .select({ allowed: canUseAccountWithEmail() })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  return user?.emailVerified ? "active" : "verifyEmail";
+  return user?.allowed ? "active" : "verifyEmail";
 }
 
 /**

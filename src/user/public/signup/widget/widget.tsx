@@ -7,6 +7,7 @@
 import skillSingleDefinition from "next-vibe/agent/skills/[id]/definition";
 import { ChatFavoritesRepositoryClient } from "next-vibe/agent/skills/favorites/repository-client";
 import { parseError } from "next-vibe/core/utils/parse-error";
+import { broadcastAuthChange } from "next-vibe/identity/auth/tab-sync";
 import { Platform } from "next-vibe/platforms/platforms";
 import { Button } from "next-vibe/ui/components/button";
 import {
@@ -44,6 +45,7 @@ import {
 } from "next-vibe/ui/components/tooltip";
 import { P } from "next-vibe/ui/components/typography";
 import { useSearchParams } from "next-vibe/ui/hooks/use-navigation";
+import { replaceUrl } from "next-vibe/ui/lib/location";
 import { withValue } from "next-vibe/unified-ui/_shared/field-helpers";
 import {
   useWidgetForm,
@@ -108,9 +110,22 @@ export function SignupFormContainer({
   const platform = useWidgetPlatform();
   const data = useWidgetValue<typeof definition.POST>();
   const submit = useWidgetOnSubmit();
+  const logger = useWidgetLogger();
   const searchParams = useSearchParams();
   const pendingId = data?.pendingId ?? searchParams.get("pending");
   const magicLink = searchParams.get("confirm") === "1";
+  const redirectTo = data?.redirectTo;
+  useEffect(() => {
+    if (redirectTo) {
+      broadcastAuthChange("signup", logger);
+      if (platform !== Platform.CLI && platform !== Platform.MCP) {
+        replaceUrl(redirectTo);
+      }
+    }
+  }, [redirectTo, logger, platform]);
+  if (data && redirectTo) {
+    return <P>{data.message}</P>;
+  }
   if (platform === Platform.CLI || platform === Platform.MCP) {
     if (data?.pendingId) {
       return (

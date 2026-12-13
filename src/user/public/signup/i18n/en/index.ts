@@ -1,5 +1,10 @@
 export const translations = {
   bounceSync: {
+    alertSubject: "{{provider}} is rejecting email",
+    alertBody:
+      "{{provider}} rejected email to {{count}} distinct recipients in the current group. SMTP reason: {{reason}}.",
+    alertBlocklisted: "{{code}} (sender IP or network blocklist)",
+    alertPolicy: "{{code}} (recipient provider policy)",
     title: "Sync signup delivery failures",
     description:
       "Check the system inbox for failed signup confirmation emails.",
@@ -47,7 +52,7 @@ export const translations = {
     bounce:
       "We couldn’t deliver the confirmation email to {{email}}. Check the address or use a different one.",
     bouncePolicy:
-      "Your email provider blocked our message. School and work accounts often reject outside email. Use a different address.",
+      "Your email provider rejected our message. Try another email address.",
     bounceMailboxMissing:
       "Your email provider says {{email}} doesn’t exist. Check the spelling or use a different address.",
     bounceMailboxFull:
@@ -57,6 +62,7 @@ export const translations = {
     domain: "This domain cannot receive email. Check the address.",
     sendFailed:
       "We could not send the email to {{email}}. Check the address or try sending again.",
+    doneDeferred: "You’re signed in. You can verify your email later.",
     done: "Email confirmed. You are signed in.",
     newsletter:
       "Confirming also signs you up for the newsletter you requested.",

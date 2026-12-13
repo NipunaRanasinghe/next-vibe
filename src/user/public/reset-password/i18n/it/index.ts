@@ -169,6 +169,8 @@ export const translations: typeof enTranslations = {
       subtitle:
         "Inserisci la tua email. Ti invieremo un link per ripristinare la password.",
       sendResetLink: "Invia link di ripristino",
+      microsoftDelivery:
+        "Il messaggio per reimpostare la password potrebbe non arrivare su Outlook o Hotmail. Se non ricevi il link, scrivi a {{email}}.",
       alreadyHaveAccount: "Hai già un account? Accedi",
     },
     actions: {

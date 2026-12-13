@@ -29,6 +29,8 @@ import { db } from "next-vibe/database";
 import { Environment } from "next-vibe/env/env-util";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { ticketMailSyncEnv } from "@/contact/tickets/mail-sync/env";
+import { resolveSupportMailbox } from "@/contact/tickets/mail-sync/mailboxes";
 import { configScopedTranslation } from "@/env/i18n";
 import { messengerAccounts } from "@/messenger/accounts/db";
 import {
@@ -39,6 +41,7 @@ import {
 } from "@/messenger/accounts/enum";
 import { messengerEnv } from "@/messenger/env";
 import { emails } from "@/messenger/messages/db";
+import { MessageStatus } from "@/messenger/messages/enum";
 import { imapClientEnv } from "@/messenger/providers/email/imap-client/env";
 import type { SystemMailboxConfig } from "@/messenger/system-mailbox/config";
 import { systemMailboxEnv } from "@/messenger/system-mailbox/env";
@@ -58,6 +61,7 @@ import type { SignupBounceSyncResponse } from "./definition";
 import type { DeliveryReport } from "./delivery-report";
 import { DeliveryReportParser } from "./delivery-report-parser";
 import { signupMailboxConfigs } from "./mailbox";
+import { alertOnDeliveryBlock, deliveryPolicy } from "./provider-block";
 
 const MINUTE = 60_000;
 const LOOKBACK = 7 * 24 * 60 * MINUTE;
@@ -68,10 +72,14 @@ export const isSignupBounceProductionInstance =
 // Once per process: the task runs every minute.
 const warnedHostSources = new Set<string>();
 
-async function loadMailbox(logger: EndpointLogger): Promise<{
+interface DeliveryMailbox {
   address: string;
   configs: SystemMailboxConfig["imap"][];
-} | null> {
+}
+
+async function loadMailboxes(
+  logger: EndpointLogger,
+): Promise<DeliveryMailbox[]> {
   // Signup uses the SMTP sender selected for CampaignType.SYSTEM. The
   // ops mailbox row (isSystem) is a separate sender with separate credentials.
   const [account] = await db
@@ -90,76 +98,96 @@ async function loadMailbox(logger: EndpointLogger): Promise<{
     .orderBy(desc(messengerAccounts.priority))
     .limit(1);
 
-  const address =
-    account?.smtpFromEmail ??
-    messengerEnv.EMAIL_FROM_EMAIL ??
-    systemMailboxEnv.THEA_MAIL_ADDRESS;
-  if (!address) {
-    return null;
-  }
+  const address = (
+    account?.smtpFromEmail ?? messengerEnv.EMAIL_FROM_EMAIL
+  )?.toLowerCase();
+  const opsAddress = systemMailboxEnv.THEA_MAIL_ADDRESS?.toLowerCase();
+  const support = resolveSupportMailbox(
+    ticketMailSyncEnv,
+    systemMailboxEnv.THEA_MAIL_HOST,
+  );
   const envMatches =
-    !messengerEnv.EMAIL_FROM_EMAIL ||
-    address.toLowerCase() === messengerEnv.EMAIL_FROM_EMAIL.toLowerCase();
-  const opsMatches =
-    address.toLowerCase() === systemMailboxEnv.THEA_MAIL_ADDRESS?.toLowerCase();
+    address !== undefined &&
+    (!messengerEnv.EMAIL_FROM_EMAIL ||
+      address === messengerEnv.EMAIL_FROM_EMAIL.toLowerCase());
   const legacyMatches = imapClientEnv.IMAP_SEED_EMAIL
-    ? address.toLowerCase() === imapClientEnv.IMAP_SEED_EMAIL.toLowerCase()
+    ? address === imapClientEnv.IMAP_SEED_EMAIL.toLowerCase()
     : envMatches;
-  const configs = signupMailboxConfigs(
-    [
-      {
-        source: "messenger_accounts.imap_host",
-        host: account?.imapHost,
-        username: account?.imapUsername,
-        password: account?.imapPassword,
-        port: account?.imapPort,
-        secure: account?.imapSecure,
-      },
-      {
-        source: "IMAP_HOST",
-        host: envMatches ? messengerEnv.IMAP_HOST : undefined,
-        username: messengerEnv.IMAP_USER,
-        password: messengerEnv.IMAP_PASS,
-        port: messengerEnv.IMAP_PORT,
-        secure: messengerEnv.IMAP_SECURE,
-      },
-      {
-        source: "IMAP_SEED_HOST",
-        host: legacyMatches ? imapClientEnv.IMAP_SEED_HOST : undefined,
-        username: imapClientEnv.IMAP_SEED_USERNAME,
-        password: imapClientEnv.IMAP_SEED_PASSWORD,
-        port: imapClientEnv.IMAP_SEED_PORT,
-        secure: imapClientEnv.IMAP_SEED_SECURE,
-      },
-      {
-        source: "THEA_MAIL_HOST",
-        host: opsMatches ? systemMailboxEnv.THEA_MAIL_HOST : undefined,
-        username: systemMailboxEnv.THEA_MAIL_ADDRESS,
-        password: systemMailboxEnv.THEA_MAIL_PASSWORD,
-      },
-      {
-        source: "messenger_accounts.smtp_host",
-        host: account?.smtpHost,
-        username: account?.smtpUsername,
-        password: account?.smtpPassword,
-      },
-      {
-        source: "EMAIL_HOST",
-        host: envMatches ? messengerEnv.EMAIL_HOST : undefined,
-        username: messengerEnv.EMAIL_USER,
-        password: messengerEnv.EMAIL_PASS,
-      },
-    ],
-    (source) => {
+
+  const mailboxes = new Map<
+    string,
+    Parameters<typeof signupMailboxConfigs>[0][number][]
+  >();
+  const add = (
+    mailboxAddress: string | undefined,
+    ...candidates: Parameters<typeof signupMailboxConfigs>[0]
+  ): void => {
+    if (mailboxAddress) {
+      mailboxes.set(mailboxAddress, [
+        ...(mailboxes.get(mailboxAddress) ?? []),
+        ...candidates,
+      ]);
+    }
+  };
+  if (support) {
+    add(support.address, { source: "support mailbox", ...support.imap });
+  }
+  add(
+    address,
+    {
+      source: "messenger_accounts.imap_host",
+      host: account?.imapHost,
+      username: account?.imapUsername,
+      password: account?.imapPassword,
+      port: account?.imapPort,
+      secure: account?.imapSecure,
+    },
+    {
+      source: "IMAP_HOST",
+      host: envMatches ? messengerEnv.IMAP_HOST : undefined,
+      username: messengerEnv.IMAP_USER,
+      password: messengerEnv.IMAP_PASS,
+      port: messengerEnv.IMAP_PORT,
+      secure: messengerEnv.IMAP_SECURE,
+    },
+    {
+      source: "IMAP_SEED_HOST",
+      host: legacyMatches ? imapClientEnv.IMAP_SEED_HOST : undefined,
+      username: imapClientEnv.IMAP_SEED_USERNAME,
+      password: imapClientEnv.IMAP_SEED_PASSWORD,
+      port: imapClientEnv.IMAP_SEED_PORT,
+      secure: imapClientEnv.IMAP_SEED_SECURE,
+    },
+    {
+      source: "messenger_accounts.smtp_host",
+      host: account?.smtpHost,
+      username: account?.smtpUsername,
+      password: account?.smtpPassword,
+    },
+    {
+      source: "EMAIL_HOST",
+      host: envMatches ? messengerEnv.EMAIL_HOST : undefined,
+      username: messengerEnv.EMAIL_USER,
+      password: messengerEnv.EMAIL_PASS,
+    },
+  );
+  add(opsAddress, {
+    source: "THEA_MAIL_HOST",
+    host: systemMailboxEnv.THEA_MAIL_HOST,
+    username: systemMailboxEnv.THEA_MAIL_ADDRESS,
+    password: systemMailboxEnv.THEA_MAIL_PASSWORD,
+  });
+  return [...mailboxes].map(([mailboxAddress, candidates]) => ({
+    address: mailboxAddress,
+    configs: signupMailboxConfigs(candidates, (source) => {
       if (!warnedHostSources.has(source)) {
         warnedHostSources.add(source);
-        logger.warn("Signup bounce sync skipped an invalid IMAP hostname", {
+        logger.warn("Delivery report sync skipped an invalid IMAP hostname", {
           source,
         });
       }
-    },
-  );
-  return configs.length ? { address: address.toLowerCase(), configs } : null;
+    }),
+  }));
 }
 
 const BOUNCED_ROW = {
@@ -370,8 +398,76 @@ export async function recordSignupDeliveryReport(
   return marked;
 }
 
+async function recordOutgoingDeliveryFailures(
+  report: DeliveryReport,
+  receivedAt: Date,
+  mailboxAddress: string,
+  alerts: { platform: string; ops: string | undefined } | null,
+  locale: CountryLanguage,
+  t: SignupT,
+  logger: EndpointLogger,
+): Promise<number> {
+  let marked = 0;
+  for (const failure of report.failures) {
+    if (failure.temporary) {
+      continue;
+    }
+    const { messageId, sentAt, subject, sender } = report;
+    const match = and(
+      eq(emails.channel, MessageChannel.EMAIL),
+      eq(sql`lower(${emails.senderEmail})`, mailboxAddress),
+      eq(sql`lower(${emails.recipientEmail})`, failure.recipient),
+      lte(emails.sentAt, new Date(receivedAt.getTime() + 999)),
+    );
+    let identity;
+    if (messageId) {
+      identity = inArray(emails.messageId, [messageId, messageId.slice(1, -1)]);
+    } else {
+      if (!sentAt || !subject || sender !== mailboxAddress) {
+        continue;
+      }
+      const candidates = await db
+        .select({ id: emails.id })
+        .from(emails)
+        .where(
+          and(
+            match,
+            eq(emails.subject, subject),
+            gte(emails.sentAt, new Date(sentAt.getTime() - 45_000)),
+            lte(emails.sentAt, new Date(sentAt.getTime() + 999)),
+          ),
+        )
+        .limit(2);
+      if (candidates.length !== 1) {
+        continue;
+      }
+      identity = eq(emails.id, candidates[0].id);
+    }
+
+    const policy = deliveryPolicy(failure);
+    const reason = policy
+      ? `${policy.prefix}${policy.reason}`
+      : (failure.reason.split(".").at(-1) ?? failure.reason);
+    const updated = await db
+      .update(emails)
+      .set({
+        status: MessageStatus.BOUNCED,
+        bouncedAt: sql`coalesce(${emails.bouncedAt}, ${receivedAt.toISOString()}::timestamp)`,
+        error: reason,
+      })
+      .where(and(match, identity))
+      .returning({ id: emails.id });
+    if (updated.length && policy && alerts) {
+      await alertOnDeliveryBlock(policy, alerts, receivedAt, locale, t, logger);
+    }
+    marked += updated.length;
+  }
+  return marked;
+}
+
 export async function syncSignupBounces(
   logger: EndpointLogger,
+  locale: CountryLanguage,
   t: SignupT,
 ): Promise<ResponseType<SignupBounceSyncResponse>> {
   if (!isSignupBounceProductionInstance) {
@@ -380,82 +476,112 @@ export async function syncSignupBounces(
       errorType: ErrorResponseTypes.FORBIDDEN,
     });
   }
-  // Date confirmations that ran out (funnel drop-off), mailbox or not.
   await recordExpiredSignups(logger);
   try {
-    const mailbox = await loadMailbox(logger);
-    if (!mailbox) {
-      logger.warn("Signup bounce sync is missing system mailbox configuration");
-      return fail({
-        message: t("bounceSync.mailboxUnavailable"),
-        errorType: ErrorResponseTypes.EMAIL_ERROR,
-      });
-    }
+    const mailboxes = await loadMailboxes(logger);
+    const ops = systemMailboxEnv.THEA_MAIL_ADDRESS?.toLowerCase();
+    const platform = mailboxes.find(
+      (mailbox) => mailbox.address !== ops,
+    )?.address;
+    const alerts = platform ? { platform, ops } : null;
     const now = Date.now();
-    let marked = 0;
-    const connectionFailures: Array<
-      ReturnType<typeof describeImapFailure> & {
-        attempt: number;
-        elapsedMs: number;
-        budgetMs: number;
-      }
-    > = [];
-    const parser = new DeliveryReportParser();
-    const scanned = await visitDeliveryReports(
-      mailbox.configs,
-      (config, error, timing) => {
-        const failure = { ...describeImapFailure(config, error), ...timing };
-        connectionFailures.push(failure);
-        logger.debug("Signup bounce sync could not connect to IMAP", failure);
-      },
-      new Date(now - LOOKBACK),
-      async ({ uid, raw, receivedAt }) => {
-        const report = await parser.parse(raw).catch((error: Error) => {
-          logger.warn("Could not parse a delivery report", {
-            uid,
-            errorType: parseError(error).name,
-          });
-          return null;
-        });
-        if (!report) {
-          return { markSeen: false };
-        }
-        const updated = await recordSignupDeliveryReport(
-          report,
-          receivedAt,
-          mailbox.address,
-        );
-        marked += updated;
-        // SMTP can hand off the message before signup saves the SMTP Message-ID.
-        if (!updated && now - receivedAt.getTime() < 2 * MINUTE) {
-          return null;
-        }
-        return { markSeen: true };
-      },
-    ).finally(() => parser.close());
-    if (!scanned) {
-      logger.error(
-        "Signup bounce sync could not connect to any configured mailbox",
-        {
-          configuredMailboxes: mailbox.configs.length,
-          connectionFailures,
-          refusalDetail: {
-            attemptedMailboxes: connectionFailures.length,
-            remainingUntried: mailbox.configs.length - connectionFailures.length,
+    const since = new Date(now - LOOKBACK);
+    const outcomes = await Promise.all(
+      mailboxes.map(async (mailbox) => {
+        let marked = 0;
+        const parser = new DeliveryReportParser();
+        const connectionFailures: Array<
+          ReturnType<typeof describeImapFailure> & {
+            attempt: number;
+            elapsedMs: number;
+            budgetMs: number;
+          }
+        > = [];
+        const scanned = await visitDeliveryReports(
+          mailbox.configs,
+          (config, error, timing) => {
+            connectionFailures.push({
+              ...describeImapFailure(config, error),
+              ...timing,
+            });
           },
-        },
-      );
+          since,
+          async ({ uid, raw, receivedAt }) => {
+            const report = await parser.parse(raw).catch((error: Error) => {
+              logger.error("Could not parse a delivery report", {
+                uid,
+                errorType: parseError(error).name,
+              });
+              return undefined;
+            });
+            if (report === undefined) {
+              return null;
+            }
+            if (!report) {
+              return { markSeen: false };
+            }
+            const challenges = await recordSignupDeliveryReport(
+              report,
+              receivedAt,
+              mailbox.address,
+            );
+            const messages = await recordOutgoingDeliveryFailures(
+              report,
+              receivedAt,
+              mailbox.address,
+              alerts,
+              locale,
+              t,
+              logger,
+            );
+            marked += challenges + messages;
+            // SMTP can deliver a DSN before the originating write commits.
+            if (
+              !challenges &&
+              !messages &&
+              now - receivedAt.getTime() < 2 * MINUTE
+            ) {
+              return null;
+            }
+            return { markSeen: true };
+          },
+        ).catch((error: Error) => {
+          logger.error(
+            "Delivery report mailbox scan failed",
+            parseError(error),
+            {
+              mailboxRole: mailbox.address === ops ? "ops" : "platform",
+            },
+          );
+          return false;
+        });
+        await parser.close();
+        if (!scanned) {
+          logger.error("Delivery report sync could not scan a mailbox", {
+            mailboxRole: mailbox.address === ops ? "ops" : "platform",
+            configuredLogins: mailbox.configs.length,
+            connectionFailures,
+          });
+        }
+        return { scanned, marked };
+      }),
+    );
+    if (!outcomes.length || outcomes.some((outcome) => !outcome.scanned)) {
+      if (!outcomes.length) {
+        logger.error("Delivery report sync has no mailbox configuration");
+      }
       return fail({
         message: t("bounceSync.mailboxUnavailable"),
         errorType: ErrorResponseTypes.EMAIL_ERROR,
       });
     }
+    const marked = outcomes.reduce((total, result) => total + result.marked, 0);
     if (marked) {
-      logger.info("Recorded signup delivery failures", { marked });
+      logger.info("Recorded email delivery failures", { marked });
     }
     return success({ marked });
   } catch (error) {
-    logger.error("Signup bounce sync failed", parseError(error));
+    logger.error("Delivery report sync failed", parseError(error));
     return fail({
       message: t("bounceSync.mailboxUnavailable"),
       errorType: ErrorResponseTypes.EMAIL_ERROR,

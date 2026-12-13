@@ -164,6 +164,8 @@ export const translations: typeof enTranslations = {
       title: "अपना पासवर्ड रीसेट करें",
       subtitle: "अपना ईमेल डालें। हम आपको रीसेट लिंक भेजेंगे।",
       sendResetLink: "रीसेट लिंक भेजें",
+      microsoftDelivery:
+        "Outlook या Hotmail पर पासवर्ड रीसेट का ईमेल अभी शायद न पहुँचे। लिंक न मिले तो {{email}} पर लिखें।",
       alreadyHaveAccount: "पहले से अकाउंट है? लॉग इन करें",
     },
     actions: {
