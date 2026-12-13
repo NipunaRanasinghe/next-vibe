@@ -157,7 +157,13 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
         providerAttempts: [{
           index: 0,
           requestId: "fixture-provider-request",
-          firstWireOutput: { kind: "reasoning", receivedAtMs: expect.any(Number) },
+          wireOutput: {
+            first: { kind: "reasoning", receivedAtMs: expect.any(Number) },
+            lastOutputAtMs: expect.any(Number),
+            events: 2,
+            toolInputEvents: 0,
+            longestGap: { startingAtMs: expect.any(Number), ms: expect.any(Number), nextKind: "text" },
+          },
         }],
         providerOutputChars: { text: 20, reasoning: 100, toolInput: 12_000 },
       }),
@@ -166,7 +172,7 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   const snapshot = JSON.stringify(timing.snapshot());
   expect(snapshot).not.toContain("fixture-provider-request");
   expect(snapshot).not.toContain("providerOutputChars");
-  expect(snapshot).not.toContain("firstWireOutput");
+  expect(snapshot).not.toContain("wireOutput");
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
 });
 

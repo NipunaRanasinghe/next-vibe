@@ -70,7 +70,7 @@ import {
   TOOL_ARGUMENT_REPETITION,
   TOOL_ARGUMENT_REPETITION_CHECK_CHARS,
 } from "./file-tool-repetition";
-import { reportFirstWireOutput } from "./stream-transport";
+import { reportWireOutput } from "./stream-transport";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
 export const UPSTREAM_COMPLETION_MISSING =
@@ -1533,14 +1533,14 @@ async function* transformEvents(
       }
       const toolDeltas = choice?.delta?.tool_calls ?? [];
       if (nonEmpty(choice?.delta?.content)) {
-        reportFirstWireOutput(activeBody, "text");
+        reportWireOutput(activeBody, "text");
       } else if (
         nonEmpty(choice?.delta?.reasoning) ||
         nonEmpty(choice?.delta?.reasoning_content)
       ) {
-        reportFirstWireOutput(activeBody, "reasoning");
+        reportWireOutput(activeBody, "reasoning");
       } else if (toolDeltas.length > 0) {
-        reportFirstWireOutput(activeBody, "tool-input");
+        reportWireOutput(activeBody, "tool-input");
       }
       if (
         choice?.delta &&

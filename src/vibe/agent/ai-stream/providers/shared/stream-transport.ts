@@ -7,21 +7,17 @@ import { wireToolValidationReceipts } from "../../repository/core/tool-validatio
 import type { TurnTiming } from "../../repository/core/turn-timing";
 
 const streamingRequest = z.looseObject({ stream: z.literal(true) });
-type WireOutputKind = "text" | "reasoning" | "tool-input";
-const firstWireOutput = new WeakMap<
+export type WireOutputKind = "text" | "reasoning" | "tool-input";
+const wireOutputObservers = new WeakMap<
   ReadableStream<Uint8Array>,
   (kind: WireOutputKind) => void
 >();
 
-export function reportFirstWireOutput(
+export function reportWireOutput(
   body: ReadableStream<Uint8Array>,
   kind: WireOutputKind,
 ): void {
-  const report = firstWireOutput.get(body);
-  if (report) {
-    firstWireOutput.delete(body);
-    report(kind);
-  }
+  wireOutputObservers.get(body)?.(kind);
 }
 
 /**
@@ -111,7 +107,7 @@ export function waitForProviderStream(
             },
             { highWaterMark: 0 },
           );
-          firstWireOutput.set(body, attempt.wireOutput);
+          wireOutputObservers.set(body, attempt.wireOutput);
           const observed = new Response(body, received);
           Object.defineProperties(observed, {
             url: { value: received.url },

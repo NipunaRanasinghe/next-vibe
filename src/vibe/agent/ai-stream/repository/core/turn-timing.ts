@@ -25,6 +25,7 @@ import {
   takeMediaToolTiming,
 } from "../../../shared/media-tool-timing";
 import { ChatModelId } from "../../models";
+import type { WireOutputKind } from "../../providers/shared/stream-transport";
 import { AI_RUN_ALIAS } from "../../run/constants";
 import { modelDispatchControls } from "../loop/execute-tool-args";
 import type { TurnTimingMetadata } from "./turn-timing-schema";
@@ -37,6 +38,13 @@ type StreamOutputChars = {
   text: number;
   reasoning: number;
   toolInput: number;
+};
+type WireOutputTiming = {
+  first: { receivedAtMs: number; kind: WireOutputKind };
+  lastOutputAtMs: number;
+  events: number;
+  toolInputEvents: number;
+  longestGap?: { startingAtMs: number; ms: number; nextKind: WireOutputKind };
 };
 
 const MAX_TIMED_STEPS = 64;
@@ -242,7 +250,7 @@ export class TurnTiming {
   private readonly providerRequestIds = new WeakMap<Attempt, string>();
   private readonly providerWireOutput = new WeakMap<
     Attempt,
-    { receivedAtMs: number; kind: "text" | "reasoning" | "tool-input" }
+    WireOutputTiming
   >();
   private readonly attemptValidationReceipts = new WeakMap<
     Attempt,
@@ -336,7 +344,7 @@ export class TurnTiming {
   startAttempt(validationReceipts: readonly string[] = []):
     | {
         headers: (status: number, requestId?: string) => void;
-        wireOutput: (kind: "text" | "reasoning" | "tool-input") => void;
+        wireOutput: (kind: WireOutputKind) => void;
         observeRead: (
           bytes: number,
           startedAt: number,
@@ -365,10 +373,30 @@ export class TurnTiming {
         }
       },
       wireOutput: (kind) => {
-        this.providerWireOutput.set(attempt, {
-          receivedAtMs: this.offset(),
-          kind,
-        });
+        const receivedAtMs = this.offset();
+        const observed = this.providerWireOutput.get(attempt);
+        if (!observed) {
+          this.providerWireOutput.set(attempt, {
+            first: { receivedAtMs, kind },
+            lastOutputAtMs: receivedAtMs,
+            events: 1,
+            toolInputEvents: kind === "tool-input" ? 1 : 0,
+          });
+          return;
+        }
+        const gapMs = receivedAtMs - observed.lastOutputAtMs;
+        if (!observed.longestGap || gapMs > observed.longestGap.ms) {
+          observed.longestGap = {
+            startingAtMs: observed.lastOutputAtMs,
+            ms: gapMs,
+            nextKind: kind,
+          };
+        }
+        observed.lastOutputAtMs = receivedAtMs;
+        observed.events++;
+        if (kind === "tool-input") {
+          observed.toolInputEvents++;
+        }
       },
       observeRead: (bytes, startedAt, result) => {
         if (attempt.endedAtMs !== undefined) {
@@ -1268,13 +1296,13 @@ export class TurnTiming {
       const providerAttempts = providerStep?.attempts.flatMap(
         (attempt, index) => {
           const requestId = this.providerRequestIds.get(attempt);
-          const firstWireOutput = this.providerWireOutput.get(attempt);
-          return requestId || firstWireOutput
+          const wireOutput = this.providerWireOutput.get(attempt);
+          return requestId || wireOutput
             ? [
                 {
                   index,
                   requestId,
-                  ...(firstWireOutput && { firstWireOutput }),
+                  ...(wireOutput && { wireOutput }),
                 },
               ]
             : [];
