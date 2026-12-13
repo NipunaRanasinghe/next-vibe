@@ -1,0 +1,62 @@
+import "server-only";
+
+export type MediaProviderAttempt = {
+  provider: string;
+  model: string;
+  elapsedMs: number;
+  requestId?: string;
+  requestCount?: number;
+  responseHeadersMs?: number;
+  firstBodyMs?: number;
+};
+
+export type MediaToolTiming =
+  | {
+      tool: "concat_video";
+      loadMs: number;
+      probeMs: number;
+      encodeMs: number;
+      outputMs: number;
+      storeMs: number;
+      reencoded: boolean;
+      clipCount: number;
+    }
+  | {
+      tool: "describe_audio";
+      resolveMs: number;
+      downloadMs: number;
+      attempts: MediaProviderAttempt[];
+    }
+  | {
+      tool: "text-to-speech";
+      storeMs: number;
+      attempts: MediaProviderAttempt[];
+    };
+
+const timings = new Map<string, MediaToolTiming>();
+const MAX_TIMINGS = 256;
+
+export function recordMediaToolTiming(
+  toolCallId: string | undefined,
+  timing: MediaToolTiming,
+): void {
+  if (!toolCallId) {
+    return;
+  }
+  timings.delete(toolCallId);
+  timings.set(toolCallId, timing);
+  if (timings.size > MAX_TIMINGS) {
+    const oldest = timings.keys().next().value;
+    if (oldest !== undefined) {
+      timings.delete(oldest);
+    }
+  }
+}
+
+export function takeMediaToolTiming(
+  toolCallId: string,
+): MediaToolTiming | undefined {
+  const timing = timings.get(toolCallId);
+  timings.delete(toolCallId);
+  return timing;
+}

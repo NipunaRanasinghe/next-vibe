@@ -43,6 +43,10 @@ import {
   resolveMediaReference,
 } from "../shared/media-generation";
 import {
+  type MediaProviderAttempt,
+  recordMediaToolTiming,
+} from "../shared/media-tool-timing";
+import {
   extractLanguageModelRequestId,
   mergeProviderJobIds,
 } from "../shared/provider-job-id";
@@ -92,12 +96,14 @@ export class DescribeAudioRepository {
     // Own storage files sit behind the auth-gated files route: read them with
     // the caller's permissions and send the bytes. The provider fetching our
     // URL has no session, so a private-thread file 404s for it.
+    const resolveStartedAt = performance.now();
     const fileReference = await resolveMediaReference(
       data.fileUrl,
       user,
       logger,
       locale,
     );
+    const resolveMs = Math.round(performance.now() - resolveStartedAt);
     if (!fileReference) {
       return fail({
         message: t("post.errors.not_found.description"),
@@ -137,10 +143,14 @@ export class DescribeAudioRepository {
       });
     }
 
+    let downloadMs = 0;
+    const attempts: MediaProviderAttempt[] = [];
     try {
+      const downloadStartedAt = performance.now();
       const downloaded = remoteUrl
         ? await downloadVisionMedia(remoteUrl, toolExecutionContext, logger)
         : undefined;
+      downloadMs = Math.round(performance.now() - downloadStartedAt);
       if (downloaded && !downloaded.ok) {
         logger.warn("[DescribeAudio] Remote media could not be loaded", {
           mediaDownload: downloaded.evidence,
@@ -218,8 +228,10 @@ export class DescribeAudioRepository {
           ).chat(model.providerModel);
           wireBilling.charge = undefined;
           wireBilling.deduction = undefined;
+          const inferenceStartedAt = performance.now();
+          let requestId: string | undefined;
           try {
-            return await aiGenerateText({
+            const result = await aiGenerateText({
               model: languageModel,
               abortSignal,
               messages: [
@@ -241,7 +253,18 @@ export class DescribeAudioRepository {
                 },
               ],
             });
+            requestId = extractLanguageModelRequestId(
+              result.response,
+              result.providerMetadata,
+            );
+            return result;
           } finally {
+            attempts.push({
+              provider: model.apiProvider,
+              model: model.providerModel,
+              elapsedMs: Math.round(performance.now() - inferenceStartedAt),
+              requestId,
+            });
             const charge = await takeOpenUncensoredCharge(
               languageModel,
               "describe-audio",
@@ -347,6 +370,13 @@ export class DescribeAudioRepository {
       return fail({
         message: t("post.errors.descriptionFailed", { error: msg }),
         errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+      });
+    } finally {
+      recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+        tool: "describe_audio",
+        resolveMs,
+        downloadMs,
+        attempts,
       });
     }
   }

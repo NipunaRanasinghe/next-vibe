@@ -291,6 +291,7 @@ export async function runCompactingLLM(params: {
     ctx,
     logger,
   } = params;
+  const preparationStartedAt = performance.now();
   const fileActions = compactedFileActions(sourceMessages, messagesToCompact);
   // The summary preserves decisions, answers and tool results. The model's
   // private reasoning may be long and is irrelevant to that handoff.
@@ -565,6 +566,7 @@ export async function runCompactingLLM(params: {
     inputMessageCount: compactingMessages.length,
     requestedReasoningEffort,
     elapsedMs: 0,
+    preparationMs: Math.round(monotonicStartedAt - preparationStartedAt),
     summaryChars: 0,
   };
   const elapsedMs = (): number =>
@@ -574,6 +576,7 @@ export async function runCompactingLLM(params: {
   let wireSettlement: Promise<OpenUncensoredCharge | null> | undefined;
   const settleWireCharge = (): Promise<OpenUncensoredCharge | null> => {
     wireSettlement ??= (async (): Promise<OpenUncensoredCharge | null> => {
+      const settlementStartedAt = performance.now();
       const charge = await takeOpenUncensoredCharge(
         providerModel,
         "compacting",
@@ -592,6 +595,9 @@ export async function runCompactingLLM(params: {
           settlesHoldIds: summaryHolds,
         });
       }
+      providerTiming.settlementMs = Math.round(
+        performance.now() - settlementStartedAt,
+      );
       return charge;
     })();
     return wireSettlement;
@@ -655,6 +661,8 @@ export async function runCompactingLLM(params: {
           },
           (next) => {
             servingConfig = next;
+            providerTiming.apiProvider = next.apiProvider;
+            providerTiming.providerModel = next.providerModel;
           },
         )
       : providerModel;
@@ -748,8 +756,12 @@ export async function runCompactingLLM(params: {
         const inputTokens = usageData.inputTokens ?? 0;
         const outputTokens = usageData.outputTokens ?? 0;
         const totalTokens = usageData.totalTokens ?? 0;
+        providerTiming.providerRequestId = extractLanguageModelRequestId(
+          responseMeta,
+          metadata,
+        );
         const providerJob = mergeProviderJobIds([
-          extractLanguageModelRequestId(responseMeta),
+          providerTiming.providerRequestId,
         ]);
         const { cachedInputTokens, cacheWriteTokens, hourWriteTokens } =
           readCacheUsage(
@@ -795,6 +807,7 @@ export async function runCompactingLLM(params: {
           );
 
         // DB update + TOKENS_UPDATED + CREDITS_DEDUCTED + COMPACTING_DONE
+        const persistenceStartedAt = performance.now();
         await ctx.dbWriter.emitCompactingDone({
           messageId: compactingMessageId,
           threadId,
@@ -815,6 +828,9 @@ export async function runCompactingLLM(params: {
           settlesHoldIds: summaryHolds,
           compactedAttachments: compactedAttachmentsOf(messagesToCompact),
         });
+        providerTiming.persistenceMs = Math.round(
+          performance.now() - persistenceStartedAt,
+        );
       }
 
       if (part.type === "error") {
@@ -837,14 +853,21 @@ export async function runCompactingLLM(params: {
   } finally {
     providerTiming.elapsedMs = elapsedMs();
     providerTiming.summaryChars = compactedSummary.length;
-    ctx.turnTiming?.recordCompactionProvider(providerTiming);
-    await settleWireCharge();
-    if (holdKeepAlive) {
-      clearInterval(holdKeepAlive);
+    try {
+      await settleWireCharge();
+    } finally {
+      if (holdKeepAlive) {
+        clearInterval(holdKeepAlive);
+      }
+      // The summary's debit deleted its hold. A summary that never billed
+      // frees the hold here. Deleting a settled hold is a no-op.
+      const releaseStartedAt = performance.now();
+      await CreditRepository.releaseCreditHolds(summaryHolds, logger);
+      providerTiming.releaseHoldMs = Math.round(
+        performance.now() - releaseStartedAt,
+      );
+      ctx.turnTiming?.recordCompactionProvider(providerTiming);
     }
-    // The summary's debit deleted its hold; a summary that never billed
-    // (error, empty, abort) frees it here. Deleting a settled hold is a no-op.
-    await CreditRepository.releaseCreditHolds(summaryHolds, logger);
   }
 
   if (!finishHandled) {

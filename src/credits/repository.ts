@@ -3728,12 +3728,10 @@ export class CreditRepository {
       const deductFromWallets = async (
         tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
       ): Promise<ResponseType<DeductCreditsResult>> => {
-        const protectOtherHolds =
+        const requiresFullAmountWithHolds =
           !allowPartial || feature === CreditFeature.TEXT_TO_SPEECH;
         const poolKey = freeTierPoolKey(pool);
-        if (protectOtherHolds || holdIds?.length) {
-          await CreditRepository.lockPoolHolds(tx, poolKey);
-        }
+        await CreditRepository.lockPoolHolds(tx, poolKey);
         if (holdIds && holdIds.length > 0) {
           // Same lock as reserveModelRequest: the hold disappears in the same
           // commit that debits the credits it protected.
@@ -3748,39 +3746,43 @@ export class CreditRepository {
             pool.relatedFreePool.period,
           );
         }
-        if (protectOtherHolds) {
-          // A feature can spend its own reservation and unheld credits.
-          // Leave holds for model steps and other in-flight work intact.
-          const [held] = await tx
-            .select({
-              total: sql<string>`coalesce(sum(${creditHolds.amount}), 0)`,
-            })
-            .from(creditHolds)
-            .where(
-              and(
-                eq(creditHolds.poolKey, poolKey),
-                gte(creditHolds.expiresAt, new Date()),
-              ),
-            );
-          const reserved = Number(held?.total ?? 0);
-          if (reserved > 0) {
-            const spendable = await CreditRepository.spendableInTx(tx, {
-              pool,
-              identifier,
-              currentLeadId,
-              freeAllowance,
-              modelId,
-              logger,
+        // After our own holds are consumed, every remaining hold belongs to
+        // other work. An oversized model debit still settles partially, but
+        // cannot drain credits already reserved by that work.
+        const [held] = await tx
+          .select({
+            total: sql<string>`coalesce(sum(${creditHolds.amount}), 0)`,
+          })
+          .from(creditHolds)
+          .where(
+            and(
+              eq(creditHolds.poolKey, poolKey),
+              gte(creditHolds.expiresAt, new Date()),
+            ),
+          );
+        const reserved = Number(held?.total ?? 0);
+        let chargeable = amount;
+        if (reserved > 0) {
+          const spendable = await CreditRepository.spendableInTx(tx, {
+            pool,
+            identifier,
+            currentLeadId,
+            freeAllowance,
+            modelId,
+            logger,
+          });
+          chargeable = Math.min(
+            amount,
+            Math.max(0, roundHoldCredits(spendable - reserved)),
+          );
+          if (requiresFullAmountWithHolds && chargeable < amount) {
+            return fail({
+              message: t("errors.insufficientCredits", { cost: amount }),
+              errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
             });
-            if (roundHoldCredits(spendable - reserved) < amount) {
-              return fail({
-                message: t("errors.insufficientCredits", { cost: amount }),
-                errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
-              });
-            }
           }
         }
-        let remaining = amount;
+        let remaining = chargeable;
         // One provider call can debit several wallets, packs and free buckets.
         // Attribute its indivisible cache counts once, inside the same transaction.
         let pendingTokens = tokenUsage;
@@ -4247,6 +4249,9 @@ export class CreditRepository {
           }
         }
 
+        if (chargeable < amount) {
+          remaining = roundHoldCredits(remaining + amount - chargeable);
+        }
         if (ledgerCost && invoiceRows.length > 1) {
           // Prorate the one invoice over the actual collected amount. This
           // also conserves the invoice on a partially funded call.
@@ -5863,14 +5868,12 @@ export class CreditRepository {
 
       const partialDeduction = result.data?.partial ?? false;
       if (partialDeduction) {
-        logger.debug(
-          `Model usage: Partial credit deduction (insufficient funds, deducted to 0)`,
-          {
-            ...identifier,
-            requestedCost: cost,
-            model,
-          },
-        );
+        logger.debug("Model usage: Partial credit deduction", {
+          ...identifier,
+          requestedCost: cost,
+          deducted: result.data.deducted,
+          model,
+        });
       }
 
       logger.debug(`Credits deducted for model usage`, {

@@ -25,6 +25,7 @@ import {
   probeMedia,
   withFfmpegWorkspace,
 } from "../shared/ffmpeg";
+import { recordMediaToolTiming } from "../shared/media-tool-timing";
 import { loadOwnMediaFile, storeOwnToolMedia } from "../shared/own-media-file";
 import {
   VIDEO_CONCAT_MAX_BYTES,
@@ -86,6 +87,7 @@ export class VideoConcatRepository {
     const urls = data.videoUrls.slice(0, VIDEO_CONCAT_MAX_CLIPS);
     const clipBytes: Buffer[] = [];
     let totalBytes = 0;
+    const loadStartedAt = performance.now();
     for (const [index, url] of urls.entries()) {
       const position = index + 1;
       const loaded = await loadOwnMediaFile({
@@ -113,7 +115,11 @@ export class VideoConcatRepository {
       }
       clipBytes.push(loaded.bytes);
     }
+    const loadMs = Math.round(performance.now() - loadStartedAt);
 
+    let probeMs = 0;
+    let encodeMs = 0;
+    let outputMs = 0;
     const joined = await withFfmpegWorkspace(
       logger,
       async (
@@ -127,6 +133,7 @@ export class VideoConcatRepository {
       > => {
         const clips: ConcatClipProbe[] = [];
         let totalSeconds = 0;
+        const probeStartedAt = performance.now();
         for (const [index, bytes] of clipBytes.entries()) {
           const position = index + 1;
           const file = await workspace.writeInput(
@@ -164,6 +171,7 @@ export class VideoConcatRepository {
           }
           clips.push({ file, probe: probed.probe });
         }
+        probeMs = Math.round(performance.now() - probeStartedAt);
 
         const plan = planVideoConcat(
           clips,
@@ -172,6 +180,7 @@ export class VideoConcatRepository {
             data.crf !== undefined,
         );
         const output = workspace.file("joined.mp4");
+        const encodeStartedAt = performance.now();
         let run: FfmpegRunResult;
         if (plan.mode === "copy") {
           const listFile = await workspace.writeInput(
@@ -191,12 +200,16 @@ export class VideoConcatRepository {
             buildReencodeArgs(clips, plan, output, data.crf),
           );
         }
+        encodeMs = Math.round(performance.now() - encodeStartedAt);
         if (!run.ok) {
           return encodeFailure(run, t, logger, plan.mode);
         }
+        const outputStartedAt = performance.now();
         const outputProbe = await probeMedia(output, logger);
+        const bytes = await workspace.readOutput("joined.mp4");
+        outputMs = Math.round(performance.now() - outputStartedAt);
         return success({
-          bytes: await workspace.readOutput("joined.mp4"),
+          bytes,
           durationSeconds: outputProbe.probe?.durationSeconds ?? totalSeconds,
           reencoded: plan.mode === "reencode",
         });
@@ -206,6 +219,7 @@ export class VideoConcatRepository {
       return joined;
     }
 
+    const storeStartedAt = performance.now();
     const videoUrl = await storeOwnToolMedia({
       bytes: joined.data.bytes,
       filename: `joined-video-${Date.now()}.mp4`,
@@ -214,6 +228,16 @@ export class VideoConcatRepository {
       toolExecutionContext,
       logger,
       logTag: LOG_TAG,
+    });
+    recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+      tool: "concat_video",
+      loadMs,
+      probeMs,
+      encodeMs,
+      outputMs,
+      storeMs: Math.round(performance.now() - storeStartedAt),
+      reencoded: joined.data.reencoded,
+      clipCount: clipBytes.length,
     });
     if (!videoUrl) {
       return fail({

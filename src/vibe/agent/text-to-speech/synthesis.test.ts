@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 import type { JWTPublicPayloadType } from "next-vibe/identity/auth/types";
@@ -287,6 +287,7 @@ describe("shared TTS synthesis fallback", () => {
 
   it("correlates an interrupted audio body and delivers the fallback", async () => {
     const calls: string[] = [];
+    const onAttempt = mock();
     let sentAudio = false;
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
     try {
@@ -312,13 +313,31 @@ describe("shared TTS synthesis fallback", () => {
           );
         }
         return Promise.resolve(audio());
-      });
+      }, { onAttempt });
 
       expect(calls).toEqual([nanoSpeech, openAiSpeech]);
       expect(result).toMatchObject({
         success: true,
         data: { providerJobId: "tts_fixture_id" },
       });
+      expect(onAttempt).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          provider: ApiProvider.NANO_GPT,
+          requestId: "interrupted-audio-fixture",
+          requestCount: 1,
+          responseHeadersMs: expect.any(Number),
+          firstBodyMs: expect.any(Number),
+        }),
+      );
+      expect(onAttempt).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          provider: ApiProvider.OPENAI_TTS,
+          requestId: "tts_fixture_id",
+          requestCount: 1,
+        }),
+      );
       expect(error).toHaveBeenCalledWith(
         "[TTS] Synthesis attempt failed",
         expect.objectContaining({

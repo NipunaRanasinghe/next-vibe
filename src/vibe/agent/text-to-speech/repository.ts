@@ -46,6 +46,10 @@ import { calculateTtsCreditCost } from "../models/models";
 import { UncensoredConsentRepository } from "../models/uncensored-consent/repository";
 import { keepsExplicitMediaModel } from "../shared/media-generation";
 import {
+  type MediaProviderAttempt,
+  recordMediaToolTiming,
+} from "../shared/media-tool-timing";
+import {
   normalizeSpeechLanguage,
   resolveTtsLanguage,
 } from "../shared/speech-language";
@@ -472,6 +476,8 @@ export class TextToSpeechRepository {
     // it must not be recreated per call.
     const fetchImpl = createFixtureFetch(toolExecutionContext, logger);
 
+    const attempts: MediaProviderAttempt[] = [];
+    let storeMs = 0;
     try {
       const generated = await TtsSynthesis.run({
         text: data.text,
@@ -487,6 +493,9 @@ export class TextToSpeechRepository {
         output,
         signal: toolExecutionContext.abortSignal,
         requireMatchingVoice,
+        onAttempt: (attempt) => {
+          attempts.push(attempt);
+        },
         caller: {
           kind: "endpoint",
           hasHttpRequest: toolExecutionContext.requestId !== undefined,
@@ -524,6 +533,7 @@ export class TextToSpeechRepository {
         toolExecutionContext.threadId ??
         (data.saveToStudio ? crypto.randomUUID() : undefined);
       if (scThreadId) {
+        const storeStartedAt = performance.now();
         audioUrl = await TextToSpeechRepository.storeAudio(
           audioUrl,
           scThreadId,
@@ -532,6 +542,7 @@ export class TextToSpeechRepository {
           toolExecutionContext,
           logger,
         );
+        storeMs = Math.round(performance.now() - storeStartedAt);
       }
 
       if (scThreadId && (!audioUrl || audioUrl.startsWith("data:"))) {
@@ -616,6 +627,11 @@ export class TextToSpeechRepository {
         errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
       });
     } finally {
+      recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+        tool: "text-to-speech",
+        storeMs,
+        attempts,
+      });
       // A successful debit already deleted the hold in its own transaction;
       // every other exit (provider failure, upload failure) frees it now.
       await CreditRepository.releaseCreditHolds([holdId], logger);
@@ -733,6 +749,7 @@ export class TextToSpeechRepository {
       });
     }
 
+    const attempts: MediaProviderAttempt[] = [];
     const generated = await TtsSynthesis.runClone({
       text: data.text,
       voice,
@@ -742,8 +759,16 @@ export class TextToSpeechRepository {
       fetchImpl: createFixtureFetch(toolExecutionContext, logger),
       output,
       signal: toolExecutionContext.abortSignal,
+      onAttempt: (attempt) => {
+        attempts.push(attempt);
+      },
     });
     if (!generated.success) {
+      recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+        tool: "text-to-speech",
+        storeMs: 0,
+        attempts,
+      });
       return generated;
     }
     const { route, providerJobId } = generated.data;
@@ -753,6 +778,7 @@ export class TextToSpeechRepository {
     const scThreadId =
       toolExecutionContext.threadId ??
       (data.saveToStudio ? crypto.randomUUID() : undefined);
+    const storeStartedAt = performance.now();
     const audioUrl = scThreadId
       ? await TextToSpeechRepository.storeAudio(
           generated.data.audioUrl,
@@ -763,6 +789,11 @@ export class TextToSpeechRepository {
           logger,
         )
       : generated.data.audioUrl;
+    recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+      tool: "text-to-speech",
+      storeMs: Math.round(performance.now() - storeStartedAt),
+      attempts,
+    });
     if (scThreadId && (!audioUrl || audioUrl.startsWith("data:"))) {
       return fail({
         message: t("post.errors.audioFetchFailed"),

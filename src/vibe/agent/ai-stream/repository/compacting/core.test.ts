@@ -135,6 +135,10 @@ it.each([
             });
             controller.enqueue({ type: "reasoning-end", id: "fixture" });
             if (outcome === "flagship-summary") {
+              controller.enqueue({
+                type: "response-metadata",
+                id: "fixture-compaction-receipt",
+              });
               controller.enqueue({ type: "text-start", id: "summary" });
               controller.enqueue({
                 type: "text-delta",
@@ -333,6 +337,9 @@ it.each([
         expect(emitDone).toHaveBeenCalledWith(
           expect.objectContaining({
             content: expect.stringContaining('- Saved "/documents/book/chapter.md"'),
+            providerJob: {
+              providerJobId: "fixture-compaction-receipt",
+            },
           }),
         );
         expect(recordCompaction).toHaveBeenCalledWith(
@@ -340,6 +347,11 @@ it.each([
             providerModel: ChatModelId.GLM_5_3_UNCENSORED,
             requestedReasoningEffort: "high",
             firstSummaryMs: expect.any(Number),
+            preparationMs: expect.any(Number),
+            settlementMs: expect.any(Number),
+            persistenceMs: expect.any(Number),
+            releaseHoldMs: expect.any(Number),
+            providerRequestId: "fixture-compaction-receipt",
           }),
         );
       } else {

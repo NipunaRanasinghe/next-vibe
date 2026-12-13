@@ -17,6 +17,10 @@ import {
 } from "../../../fetch-url-content/constants";
 import { takeFetchUrlTurnTiming } from "../../../fetch-url-content/turn-timing-evidence";
 import { ApiProvider } from "../../../models/models";
+import {
+  type MediaToolTiming,
+  takeMediaToolTiming,
+} from "../../../shared/media-tool-timing";
 import { ChatModelId } from "../../models";
 import { AI_RUN_ALIAS } from "../../run/constants";
 import { modelDispatchControls } from "../loop/execute-tool-args";
@@ -201,7 +205,12 @@ export type CompactionProviderTiming = {
   inputMessageCount: number;
   requestedReasoningEffort: "high" | null;
   elapsedMs: number;
+  preparationMs?: number;
   sdkProviderMs?: number;
+  settlementMs?: number;
+  persistenceMs?: number;
+  releaseHoldMs?: number;
+  providerRequestId?: string;
   firstReasoningMs?: number;
   firstSummaryMs?: number;
   inputTokens?: number;
@@ -245,6 +254,7 @@ export class TurnTiming {
     Map<string, string | null>
   >();
   private readonly slowestToolCallIds = new Map<number, string>();
+  private readonly mediaToolTimings = new Map<number, MediaToolTiming>();
   private initialCompactionProvider?: CompactionProviderTiming;
   /** Longest time per stage inside the turn's system prompt build. */
   private readonly systemPromptStages = new Map<string, number>();
@@ -454,6 +464,10 @@ export class TurnTiming {
           step.longestToolTarget = wrappedTarget
             ? loggedToolName(wrappedTarget)
             : undefined;
+          const mediaTiming = takeMediaToolTiming(slowest.toolCallId);
+          if (mediaTiming) {
+            this.mediaToolTimings.set(index, mediaTiming);
+          }
           const outcome = result?.content.find(
             (part) =>
               (part.type === "tool-error" || part.type === "tool-result") &&
@@ -973,21 +987,51 @@ export class TurnTiming {
       // as this turn's slow tool execution).
       const nestedAiRun =
         (step.longestToolTarget ?? step.longestToolName) === AI_RUN_ALIAS;
-      consider(
-        "tool-execution",
-        nestedAiRun ? undefined : step.longestToolMs,
-        step.index,
-        undefined,
-        SLOW_PHASE_MS,
-        // The scraping supplier's lanes, apart from our own cache lookup and
-        // HTML conversion (fetch-url-content/turn-timing-evidence.ts).
-        fetchLanes
-          ? fetchLanes.fetchMs -
-              fetchLanes.ownMs -
-              (fetchLanes.directLaneMs ?? 0)
-          : undefined,
-        fetchLanes ? "scrappey" : undefined,
-      );
+      const media = this.mediaToolTimings.get(step.index);
+      if (media && "attempts" in media && step.longestToolMs !== undefined) {
+        const providerMsByVendor = new Map<string, number>();
+        let providerMs = 0;
+        // Audio provider attempts run in sequence, including any fallback.
+        for (const attempt of media.attempts) {
+          if (attempt.requestCount === 0) {
+            continue;
+          }
+          providerMsByVendor.set(
+            attempt.provider,
+            (providerMsByVendor.get(attempt.provider) ?? 0) + attempt.elapsedMs,
+          );
+          providerMs += attempt.elapsedMs;
+        }
+        consider("tool-execution", step.longestToolMs - providerMs, step.index);
+        for (const [vendor, elapsedMs] of providerMsByVendor) {
+          consider(
+            "tool-execution",
+            step.longestToolMs,
+            step.index,
+            undefined,
+            SLOW_PHASE_MS,
+            elapsedMs,
+            vendor,
+            false,
+          );
+        }
+      } else {
+        consider(
+          "tool-execution",
+          nestedAiRun ? undefined : step.longestToolMs,
+          step.index,
+          undefined,
+          SLOW_PHASE_MS,
+          // Scraping supplier time apart from our cache lookup, HTML conversion,
+          // and any direct fetch of the target.
+          fetchLanes
+            ? fetchLanes.fetchMs -
+                fetchLanes.ownMs -
+                (fetchLanes.directLaneMs ?? 0)
+            : undefined,
+          fetchLanes ? "scrappey" : undefined,
+        );
+      }
       const compactionMs = step.preparationBreakdown?.compaction ?? 0;
       const steadyStepCompaction =
         compactionMs >= SLOW_PHASE_MS
@@ -1234,6 +1278,10 @@ export class TurnTiming {
               .digest("base64url")
               .slice(0, 12)
           : undefined,
+        mediaTool:
+          slowPhase === "tool-execution" && slowStepIndex !== undefined
+            ? this.mediaToolTimings.get(slowStepIndex)
+            : undefined,
         compactionProvider:
           slowPhase === "compaction"
             ? this.initialCompactionProvider

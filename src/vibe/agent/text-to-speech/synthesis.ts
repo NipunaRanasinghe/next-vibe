@@ -28,6 +28,7 @@ import {
 import { ApiProvider, filterRoleModels } from "../models/models";
 import { isDeliveredMediaUrl } from "../shared/delivered-media";
 import { parseBase64DataUri } from "../shared/media-generation";
+import type { MediaProviderAttempt } from "../shared/media-tool-timing";
 import {
   extractHeaderRequestId,
   normalizeProviderJobId,
@@ -139,6 +140,7 @@ interface SynthesisParams {
   signal: AbortSignal;
   caller: SynthesisCaller;
   requireMatchingVoice?: boolean;
+  onAttempt?: (attempt: MediaProviderAttempt) => void;
   /** Check consent and affordability before a substitute receives the text. */
   authorizeFallback: (
     model: TtsModelOption,
@@ -345,6 +347,16 @@ export class TtsSynthesis {
               message: t("post.errors.conversionFailed", { error: message }),
               errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
             });
+      } finally {
+        params.onAttempt?.({
+          provider: model.apiProvider,
+          model: model.providerModel,
+          elapsedMs: Math.round(performance.now() - startedAt),
+          requestId: transport.providerRequestId ?? undefined,
+          requestCount: transport.requestCount,
+          responseHeadersMs: transport.lastResponseAtMs ?? undefined,
+          firstBodyMs: transport.lastResponseFirstBodyAtMs ?? undefined,
+        });
       }
     };
 
@@ -480,6 +492,7 @@ export class TtsSynthesis {
     fetchImpl: TtsFetchImpl;
     output: TtsOutputOptions;
     signal: AbortSignal;
+    onAttempt?: (attempt: MediaProviderAttempt) => void;
   }): Promise<
     TtsProviderResult<TtsProviderAudio & { route: VoiceCloneRoute }>
   > {
@@ -492,6 +505,7 @@ export class TtsSynthesis {
       if (signal.aborted) {
         break;
       }
+      const startedAt = performance.now();
       let result: TtsProviderResult<TtsProviderAudio>;
       try {
         result = await TtsSynthesis.callGatewayTTS(
@@ -522,6 +536,12 @@ export class TtsSynthesis {
               errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
             });
       }
+      params.onAttempt?.({
+        provider: route.apiProvider,
+        model: route.providerModel,
+        elapsedMs: Math.round(performance.now() - startedAt),
+        requestId: result.success ? result.data.providerJobId : undefined,
+      });
       if (result.success) {
         if (!isDeliveredMediaUrl(result.data.audioUrl)) {
           logger.error("[TTS] Provider returned empty audio", {

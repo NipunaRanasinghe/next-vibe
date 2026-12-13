@@ -4,6 +4,7 @@ import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { createEndpointLogger } from "next-vibe/logger/server";
 
 import { recordFetchUrlTurnTiming } from "../../../fetch-url-content/turn-timing-evidence";
+import { recordMediaToolTiming } from "../../../shared/media-tool-timing";
 import { ChatModelId } from "../../models";
 import { TurnTiming } from "./turn-timing";
 
@@ -673,4 +674,51 @@ it("leaves a nested AI run's length to its own turn timing", () => {
     "[AI Stream] Slow turn phase",
     expect.objectContaining({ slowPhase: "tool-execution" }),
   );
+});
+
+it("attributes slow audio description to the provider that actually described it", () => {
+  const timing = new TurnTiming(performance.now());
+  timing.startStep(0);
+  const attempts = [
+    { provider: "venice-ai", model: "fixture-primary", elapsedMs: 4_000 },
+    {
+      provider: "nano-gpt",
+      model: "fixture-fallback",
+      elapsedMs: 38_000,
+      requestId: "fixture-audio-receipt",
+    },
+  ];
+  recordMediaToolTiming("audio-call", {
+    tool: "describe_audio",
+    resolveMs: 1_000,
+    downloadMs: 500,
+    attempts,
+  });
+  timing.sdkStepEnded(0, 47_000, 2_000, { "audio-call": 45_000 }, {
+    toolCalls: [{ toolCallId: "audio-call", toolName: "describe_audio", input: {} }],
+    content: [],
+  });
+  const warn = mock<typeof logger.warn>(() => undefined);
+  timing.log(
+    { ...logger, warn, info: mock<typeof logger.info>(() => undefined) },
+    ChatModelId.GLM_5_3_UNCENSORED,
+    "openuncensored",
+    undefined,
+  );
+  expect(warn).toHaveBeenCalledWith(
+    "[AI Stream] Slow upstream wait: nano-gpt",
+    expect.objectContaining({
+      slowPhase: "tool-execution",
+      slowCause: "describe_audio",
+      upstreamMs: 38_000,
+      slowTurnTiming: expect.objectContaining({
+        mediaTool: expect.objectContaining({ attempts }),
+      }),
+    }),
+  );
+  expect(warn).not.toHaveBeenCalledWith(
+    "[AI Stream] Slow turn phase",
+    expect.anything(),
+  );
+  expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-audio-receipt");
 });

@@ -33,7 +33,7 @@ import {
   creditTransactions,
   creditWallets,
 } from "./db";
-import { CreditTransactionType } from "./enum";
+import { CreditFeature, CreditTransactionType } from "./enum";
 import { scopedTranslation as creditsScopedTranslation } from "./i18n";
 import { type CreditHoldGrant, CreditRepository } from "./repository";
 
@@ -461,5 +461,53 @@ describe("per-request credit holds", () => {
     const modelCharge = await settle(modelQuote, modelHolds);
     expect(modelCharge.partial).toBe(false);
     expect(await debitedFor(modelCharge.messageId)).toBe(modelQuote);
+  });
+
+  it("preserves the memory write hold when a model's actual cost exceeds its hold", async () => {
+    const topUp = await CreditRepository.addUserCredits(
+      spender.user.id,
+      5,
+      "permanent",
+      logger,
+      creditsT,
+      undefined,
+      `credit-holds-memory-${stamp}`,
+    );
+    expect(topUp.success).toBe(true);
+    const spendable = await unheld();
+    const memoryCost = 0.01;
+    const modelQuote = round6(spendable - memoryCost);
+    const memory = await reserve(memoryCost, memoryCost);
+    const chat = await reserve(modelQuote, modelQuote);
+    const memoryHolds = memory.holdId ? [memory.holdId] : [];
+    const chatHolds = chat.holdId ? [chat.holdId] : [];
+    expect(memoryHolds).toHaveLength(1);
+    expect(chatHolds).toHaveLength(1);
+
+    const chatCharge = await settle(spendable, chatHolds);
+    expect(chatCharge.partial).toBe(true);
+    expect(await debitedFor(chatCharge.messageId)).toBe(modelQuote);
+    expect(await liveHolds(chatHolds)).toBe(0);
+    expect(await liveHolds(memoryHolds)).toBe(1);
+
+    const memoryCharge = await CreditRepository.deductCreditsForFeature(
+      spender.user,
+      memoryCost,
+      CreditFeature.MEMORY_WRITE,
+      logger,
+      creditsT,
+      defaultLocale,
+      undefined,
+      undefined,
+      memoryHolds,
+    );
+    expect(memoryCharge).toMatchObject({
+      success: true,
+      data: { deducted: memoryCost },
+    });
+    if (memoryCharge.success && memoryCharge.data.messageId) {
+      expect(await debitedFor(memoryCharge.data.messageId)).toBe(memoryCost);
+    }
+    expect(await liveHolds(memoryHolds)).toBe(0);
   });
 });
