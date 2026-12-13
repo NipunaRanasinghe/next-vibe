@@ -4553,7 +4553,7 @@ describe("request id propagation", () => {
     }
   });
 
-  it("recovers retryPreRequestTransport PATCH on visibility return only when ResourceTiming proves no-request-start", async () => {
+  it("recovers only proven-unsent writes on visibility or network return", async () => {
     const { coreClientEnv } = await import("../../core/env-client");
     const { OperationalOutcome } =
       await import("../../logger/operational-outcomes");
@@ -4563,6 +4563,8 @@ describe("request id propagation", () => {
     const signupDefinition = (
       await import("../../../user/public/signup/definition")
     ).default;
+    const { default: streamDefinitions } =
+      await import("../../agent/ai-stream/stream/definition");
 
     const originalIsBrowser = platform.isBrowser;
     const prtDescriptor = Object.getOwnPropertyDescriptor(
@@ -4626,14 +4628,15 @@ describe("request id propagation", () => {
     let simulatedRequestStart = 0;
     const appOrigin = new URL(coreClientEnv.NEXT_PUBLIC_APP_URL).origin;
     const signupUrl = `${coreClientEnv.NEXT_PUBLIC_APP_URL}/api/en-IN/user/public/signup`;
+    const streamUrl = `${coreClientEnv.NEXT_PUBLIC_APP_URL}/api/en-IN/vibe/agent/ai-stream/stream`;
     const getEntriesByName = spyOn(
       performance,
       "getEntriesByName",
     ).mockImplementation((name) =>
-      name === signupUrl
+      name === signupUrl || name === streamUrl
         ? [
             new FakeResourceTiming(
-              signupUrl,
+              name,
               performance.now() + 1,
               simulatedRequestStart,
             ),
@@ -4827,6 +4830,60 @@ describe("request id propagation", () => {
         ),
       ).toHaveLength(1);
       expect(resent.success).toBe(true);
+
+      const uploadData = {
+        ...streamDefinitions.POST.requestSchema.parse(
+          streamDefinitions.POST.examples.requests?.default,
+        ),
+        audioInput: { file: new File(["fixture"], "test.webm", { type: "audio/webm" }) },
+      };
+      const uploadRows: LogRow[] = [];
+      const signedInUser = {
+        ...user,
+        isPublic: false as const,
+        id: "00000000-0000-4000-8000-000000000003",
+      };
+      const beginUpload = (): ReturnType<typeof callApi<CreateApiEndpointAny>> =>
+        callApi<CreateApiEndpointAny>(
+          streamDefinitions.POST,
+          recordingLogger(uploadRows),
+          signedInUser,
+          "en-IN",
+          uploadData,
+          undefined,
+        );
+      const beforeUpload = sentHeaders.length;
+      simulatedRequestStart = 0;
+      visibility = "hidden";
+      fetchFailures = 1;
+      expect((await beginUpload()).success).toBe(false);
+      expect(sentHeaders.length - beforeUpload).toBe(1);
+      expect(sentBodies[beforeUpload]).toBeInstanceOf(FormData);
+      expect(uploadRows).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "Endpoint transport failed: POST request",
+          metadata: expect.arrayContaining([
+            expect.objectContaining({
+              streamRequestDispatch: "unconfirmed",
+              streamBrowserRequestStart: "unobserved",
+            }),
+          ]),
+        }),
+      );
+
+      const beforeStartedUpload = sentHeaders.length;
+      simulatedRequestStart = performance.now() + 2;
+      visibility = "hidden";
+      fetchFailures = 1;
+      expect((await beginUpload()).success).toBe(false);
+      expect(sentHeaders.length - beforeStartedUpload).toBe(1);
+      expect(uploadRows.at(-1)?.metadata).toContainEqual(
+        expect.objectContaining({
+          streamRequestDispatch: "unconfirmed",
+          streamBrowserRequestStart: null,
+        }),
+      );
     } finally {
       getEntriesByName.mockRestore();
       platform.isBrowser = originalIsBrowser;
