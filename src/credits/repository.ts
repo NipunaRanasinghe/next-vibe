@@ -194,6 +194,15 @@ import {
   usageKindCondition,
 } from "./history/filters";
 import type { CreditsT } from "./i18n";
+import type { NativeWalletRunKey } from "./native-wallet/identity";
+import {
+  lockNativeWalletRun,
+  type NativeWalletSettlementScope,
+  ownsNativeWalletRun,
+  readNativeWalletRun,
+  recordNativeWalletDebit,
+  recordNativeWalletHold,
+} from "./native-wallet/settlement";
 import { guestPoolLeadIdsSql, userPoolLeadIdsSql } from "./pool-members";
 import {
   type PublicCapAllowance,
@@ -333,11 +342,13 @@ interface GetOrCreateLeadByIpResult {
 interface DeductCreditsResult {
   partial: boolean;
   deducted: number;
+  replayed?: boolean;
 }
 interface DeductForModelResult {
   messageId?: string;
   deducted?: number;
   partialDeduction?: boolean;
+  replayed?: boolean;
 }
 interface AddReferralBonusResult {
   packId: string;
@@ -3273,12 +3284,13 @@ export class CreditRepository {
       minimum: number;
       settle?: { holdId: string; amount: number };
       keepAlive?: readonly string[];
+      nativeRun?: NativeWalletRunKey;
     },
     logger: EndpointLogger,
     t: CreditsT,
     locale: CountryLanguage,
   ): Promise<ResponseType<CreditHoldGrant>> {
-    const { user, model, settle, keepAlive } = params;
+    const { user, model, settle, keepAlive, nativeRun } = params;
     const desired = roundHoldCredits(params.desired);
     const minimum = roundHoldCredits(Math.min(params.minimum, desired));
     const identifier = CreditRepository.identifierForUser(user);
@@ -3286,6 +3298,16 @@ export class CreditRepository {
       return fail({
         message: t("errors.getCreditIdentifierFailed"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
+      });
+    }
+    const nativeScope =
+      nativeRun && !user.isPublic && model
+        ? { ...nativeRun, actorId: user.id, modelId: model }
+        : undefined;
+    if (nativeRun && !nativeScope) {
+      return fail({
+        message: t("errors.invalidIdentifier"),
+        errorType: ErrorResponseTypes.FORBIDDEN,
       });
     }
     try {
@@ -3302,6 +3324,12 @@ export class CreditRepository {
       const poolKey = freeTierPoolKey(pool);
       const outcome = await db.transaction(async (tx) => {
         await CreditRepository.lockPoolHolds(tx, poolKey);
+        const walletRun = nativeScope
+          ? await lockNativeWalletRun(tx, nativeScope)
+          : null;
+        if (nativeScope && (!walletRun || walletRun.settledAt)) {
+          return { nativeRunUnavailable: true };
+        }
         if (pool.relatedFreePool) {
           await lockRelatedFreePool(
             tx,
@@ -3407,6 +3435,9 @@ export class CreditRepository {
           .insert(creditHolds)
           .values({ poolKey, amount: granted, modelId: model, expiresAt })
           .returning({ id: creditHolds.id });
+        if (walletRun && hold) {
+          await recordNativeWalletHold(tx, walletRun.runId, hold.id);
+        }
         return {
           holdId: hold?.id ?? null,
           granted: hold ? granted : 0,
@@ -3415,6 +3446,12 @@ export class CreditRepository {
           reserved,
         };
       });
+      if ("nativeRunUnavailable" in outcome) {
+        return fail({
+          message: t("errors.invalidIdentifier"),
+          errorType: ErrorResponseTypes.CONFLICT,
+        });
+      }
       const evidence = {
         model,
         poolKey,
@@ -3564,12 +3601,17 @@ export class CreditRepository {
      * reservation sees either the hold or the debit, never neither.
      */
     holdIds?: readonly string[],
+    nativeScope?: NativeWalletSettlementScope,
   ): Promise<ResponseType<DeductCreditsResult>> {
     // Round amount to 6 decimal places to avoid floating point precision artifacts
     const roundedAmount = Math.round(amount * 1_000_000) / 1_000_000;
 
     // Input validation
-    if (roundedAmount <= 0) {
+    if (
+      nativeScope
+        ? !Number.isFinite(roundedAmount) || roundedAmount < 0
+        : roundedAmount <= 0
+    ) {
       return fail({
         message: t("errors.invalidAmount"),
         errorType: ErrorResponseTypes.BAD_REQUEST,
@@ -3732,12 +3774,55 @@ export class CreditRepository {
           !allowPartial || feature === CreditFeature.TEXT_TO_SPEECH;
         const poolKey = freeTierPoolKey(pool);
         await CreditRepository.lockPoolHolds(tx, poolKey);
-        if (holdIds && holdIds.length > 0) {
+        const walletRun = nativeScope
+          ? await lockNativeWalletRun(tx, nativeScope)
+          : null;
+        if (nativeScope && !walletRun) {
+          return fail({
+            message: t("errors.invalidIdentifier"),
+            errorType: ErrorResponseTypes.CONFLICT,
+          });
+        }
+        if (walletRun?.deducted !== null && walletRun?.deducted !== undefined) {
+          const deducted = Number(walletRun.deducted);
+          return success({
+            deducted,
+            partial:
+              walletRun.partial ?? deducted < Number(walletRun.requested),
+            replayed: true,
+          });
+        }
+        const settlingHoldIds = walletRun
+          ? [...new Set([...walletRun.holdIds, ...(holdIds ?? [])])]
+          : holdIds;
+        if (settlingHoldIds && settlingHoldIds.length > 0) {
           // Same lock as reserveModelRequest: the hold disappears in the same
           // commit that debits the credits it protected.
           await tx
             .delete(creditHolds)
-            .where(inArray(creditHolds.id, [...holdIds]));
+            .where(inArray(creditHolds.id, [...settlingHoldIds]));
+        }
+        const settleDebit = async (
+          deducted: number,
+          partial: boolean,
+        ): Promise<ResponseType<DeductCreditsResult>> => {
+          if (walletRun) {
+            const collected = roundHoldCredits(deducted);
+            await recordNativeWalletDebit(
+              tx,
+              walletRun.runId,
+              amount,
+              collected,
+            );
+            return success({
+              partial: collected < amount,
+              deducted: collected,
+            });
+          }
+          return success({ partial, deducted });
+        };
+        if (amount === 0) {
+          return settleDebit(0, false);
         }
         if (pool.relatedFreePool) {
           await lockRelatedFreePool(
@@ -4286,14 +4371,14 @@ export class CreditRepository {
               feature,
             });
             // Return partial flag so callers can propagate it
-            return success({ partial: true, deducted: amount - remaining });
+            return settleDebit(amount - remaining, true);
           }
           // Tools and endpoints require a full charge. Undo every debit.
           availableForFullCharge = amount - remaining;
           tx.rollback();
         }
 
-        return success({ partial: false, deducted: amount });
+        return settleDebit(amount, false);
       };
       const result = await withTransaction(
         logger,
@@ -4302,6 +4387,9 @@ export class CreditRepository {
       );
 
       if (!result.success) {
+        return result;
+      }
+      if (result.data.replayed || amount === 0) {
         return result;
       }
 
@@ -5802,8 +5890,9 @@ export class CreditRepository {
      * Deleted with the debit; released when the charge is skipped or fails.
      */
     holdIds?: readonly string[],
+    nativeRun?: NativeWalletRunKey,
   ): Promise<ResponseType<DeductForModelResult>> {
-    if (cost <= 0) {
+    if (cost <= 0 && !nativeRun) {
       logger.debug("Skipping credit deduction - zero or negative cost", {
         model,
         cost,
@@ -5813,7 +5902,7 @@ export class CreditRepository {
     }
 
     try {
-      const creditMessageId = crypto.randomUUID();
+      const creditMessageId = nativeRun?.runId ?? crypto.randomUUID();
       const identifier = CreditRepository.identifierForUser(user);
       if (!identifier) {
         logger.error("No identifier for credit deduction", { model, cost });
@@ -5822,6 +5911,38 @@ export class CreditRepository {
           message: t("errors.getCreditIdentifierFailed"),
           errorType: ErrorResponseTypes.INTERNAL_ERROR,
         });
+      }
+      const nativeScope =
+        nativeRun &&
+        !user.isPublic &&
+        (apiProvider === ApiProvider.NATIVE_AGENT ||
+          apiProvider === ApiProvider.CLAUDE_CODE)
+          ? { ...nativeRun, actorId: user.id, modelId: model }
+          : undefined;
+      if (nativeRun && !nativeScope) {
+        return fail({
+          message: t("errors.invalidIdentifier"),
+          errorType: ErrorResponseTypes.FORBIDDEN,
+        });
+      }
+      if (nativeScope) {
+        const prior = await readNativeWalletRun(nativeScope.runId);
+        if (prior && !ownsNativeWalletRun(prior, nativeScope)) {
+          return fail({
+            message: t("errors.invalidIdentifier"),
+            errorType: ErrorResponseTypes.CONFLICT,
+          });
+        }
+        if (prior && prior.deducted !== null) {
+          const deducted = Number(prior.deducted);
+          return success({
+            messageId: creditMessageId,
+            deducted,
+            partialDeduction:
+              prior.partial ?? deducted < Number(prior.requested),
+            replayed: true,
+          });
+        }
       }
 
       // Call internal deduct method with allowPartial=true for model usage
@@ -5840,6 +5961,7 @@ export class CreditRepository {
         tokenUsage,
         providerJob,
         holdIds,
+        nativeScope,
       );
 
       if (!result.success) {
@@ -5884,11 +6006,14 @@ export class CreditRepository {
         partialDeduction,
       });
 
-      CreditRepository.emitBalanceUpdate(user, logger, t, locale);
+      if (!result.data.replayed && cost > 0) {
+        CreditRepository.emitBalanceUpdate(user, logger, t, locale);
+      }
       return success({
         messageId: creditMessageId,
         partialDeduction,
         deducted: result.data.deducted,
+        ...(result.data.replayed ? { replayed: true } : {}),
       });
     } catch (error) {
       logger.error(`Error deducting credits for model`, {
