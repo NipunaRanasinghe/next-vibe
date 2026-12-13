@@ -22,6 +22,7 @@ import type { JWTPublicPayloadType } from "next-vibe/identity/auth/types";
 import { EngagementTypes } from "next-vibe/identity/lead/enum";
 import * as cookies from "next-vibe/ui/lib/cookies";
 import * as location from "next-vibe/ui/lib/location";
+import * as media from "next-vibe/ui/lib/media";
 
 import webVitalsDefinition from "@/analytics/web-vitals/definition";
 import ledgerDefinition from "@/chart-of-accounts/ledger/[accountId]/definition";
@@ -505,6 +506,49 @@ describe("request id propagation", () => {
         }),
       );
     } finally {
+      queuedResponses.length = 0;
+    }
+  });
+
+  it("records an unattributed empty tracking reply without replaying the POST", async () => {
+    const { callApi } = await import("./call-api");
+    const userAgent = spyOn(media, "getUserAgent").mockReturnValue(
+      "Mozilla/5.0 HiBrowser/v3.00.12.02 UWS/ Mobile Safari/537.36",
+    );
+    const rows: LogRow[] = [];
+    const before = sentHeaders.length;
+    queuedResponses.push(Response.json({}));
+
+    try {
+      const result = await callApi<CreateApiEndpointAny>(
+        trackingDefinition.POST,
+        recordingLogger(rows),
+        {
+          isPublic: true,
+          leadId: "00000000-0000-4000-8000-000000000002",
+          roles: [],
+        },
+        "en-GLOBAL",
+        { engagementType: EngagementTypes.CONSENT_SHOWN },
+        undefined,
+      );
+
+      expect(result.success).toBe(false);
+      expect(sentHeaders.length - before).toBe(1);
+      expect(rows).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "Endpoint call failed: leads/tracking/POST",
+          metadata: expect.arrayContaining([
+            expect.objectContaining({
+              trackingReceipt: "unattributed-empty-json",
+              trackingBrowser: "HiBrowser",
+            }),
+          ]),
+        }),
+      );
+    } finally {
+      userAgent.mockRestore();
       queuedResponses.length = 0;
     }
   });

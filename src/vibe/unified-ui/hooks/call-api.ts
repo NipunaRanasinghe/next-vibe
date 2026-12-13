@@ -9,7 +9,11 @@ import {
   getCurrentPathname,
   reloadPage,
 } from "next-vibe/ui/lib/location";
-import { getNetworkConnection, isOnline } from "next-vibe/ui/lib/media";
+import {
+  getNetworkConnection,
+  getUserAgent,
+  isOnline,
+} from "next-vibe/ui/lib/media";
 import { getSessionItem, setSessionItem } from "next-vibe/ui/lib/storage";
 import { z } from "zod";
 
@@ -83,6 +87,7 @@ import {
   isHiddenTelemetryUnloadedWithoutReturn,
   isIdempotentReadUnloadedDuringTeardown,
   isThirdPartyHtmlPortalResponse,
+  isUnattributedEmptyJsonResponse,
 } from "./call-api-report-policy";
 import { scopedTranslation as hooksTranslation } from "./i18n";
 import {
@@ -1138,6 +1143,22 @@ function reportApiFailure(
       ...requestProgress(diag),
       ...(reportNetworkFailure ? networkFailureContext(diag, durationMs) : {}),
     };
+  const responseServerTiming = diag.responseServerTiming ?? null;
+  const receiptEvidence = {
+    endpointPath,
+    method: endpoint.method,
+    status,
+    phase: diag.phase ?? null,
+    hasThrown: diag.thrown !== undefined,
+    responseRequestId: diag.responseRequestId ?? null,
+    edgeRequestId: readEdgeRequestTimingHeader(responseServerTiming),
+    edgeTimingNode: readEdgeTimingHeader(responseServerTiming),
+    malformedResponseShape: diag.malformedResponseShape,
+  };
+  const unconfirmedTracking =
+    endpointPath === "leads/tracking" &&
+    endpoint.method === Methods.POST &&
+    isUnattributedEmptyJsonResponse(receiptEvidence);
   const context = {
     endpoint: `${endpointPath}/${endpoint.method}`,
     alias: endpoint.aliases?.[0] ?? null,
@@ -1172,11 +1193,17 @@ function reportApiFailure(
     ...(diag.malformedResponseShape
       ? { malformedResponseShape: diag.malformedResponseShape }
       : {}),
-    proxyTimingStage: readProxyTimingHeader(diag.responseServerTiming ?? null),
-    edgeTimingNode: readEdgeTimingHeader(diag.responseServerTiming ?? null),
-    edgeRequestId: readEdgeRequestTimingHeader(
-      diag.responseServerTiming ?? null,
-    ),
+    ...(unconfirmedTracking
+      ? {
+          trackingReceipt: "unattributed-empty-json",
+          trackingBrowser: /\bHiBrowser\//i.test(getUserAgent())
+            ? "HiBrowser"
+            : null,
+        }
+      : {}),
+    proxyTimingStage: readProxyTimingHeader(responseServerTiming),
+    edgeTimingNode: receiptEvidence.edgeTimingNode,
+    edgeRequestId: receiptEvidence.edgeRequestId,
     retryOfRequestId: diag.retryOf ?? null,
     ...(diag.retryOutcome
       ? {
@@ -1233,19 +1260,7 @@ function reportApiFailure(
     logger.info(OperationalOutcome.HTTP_WRITE_ADMITTED_RESPONSE_LOST, context);
     return;
   }
-  if (
-    isContentBlockedWebVitalsResponse({
-      endpointPath,
-      method: endpoint.method,
-      status,
-      phase: diag.phase ?? null,
-      hasThrown: diag.thrown !== undefined,
-      responseRequestId: diag.responseRequestId ?? null,
-      edgeRequestId: context.edgeRequestId,
-      edgeTimingNode: context.edgeTimingNode,
-      malformedResponseShape: diag.malformedResponseShape,
-    })
-  ) {
+  if (isContentBlockedWebVitalsResponse(receiptEvidence)) {
     logger.info(OperationalOutcome.WEB_VITALS_BLOCKED, context);
     return;
   }

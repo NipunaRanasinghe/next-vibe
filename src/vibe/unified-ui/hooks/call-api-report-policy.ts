@@ -68,15 +68,7 @@ export function serverLoggedPublicRefusal(params: {
   );
 }
 
-/**
- * Browser tracker/ad blockers (e.g. HiBrowser/UWS, uBlock Origin, AdGuard)
- * intercept background `/analytics/web-vitals` POSTs locally and synthesize an
- * empty `HTTP 200 {}` with zero origin/edge headers. Only classify as blocked
- * telemetry when every origin/edge signal is absent and the body is `{}`.
- */
-export function isContentBlockedWebVitalsResponse(params: {
-  endpointPath: string;
-  method: string;
+interface EmptyJsonResponseEvidence {
   status: number | null;
   phase: string | null;
   hasThrown: boolean;
@@ -90,10 +82,13 @@ export function isContentBlockedWebVitalsResponse(params: {
     hasHaUpstream: boolean;
     workerStartObserved: boolean | null;
   };
-}): boolean {
+}
+
+/** An empty HTTP 200 without an app or edge receipt cannot confirm a write. */
+export function isUnattributedEmptyJsonResponse(
+  params: EmptyJsonResponseEvidence,
+): boolean {
   return (
-    params.endpointPath === "analytics/web-vitals" &&
-    params.method === "POST" &&
     !params.hasThrown &&
     params.status === 200 &&
     params.phase === "response-body" &&
@@ -106,6 +101,17 @@ export function isContentBlockedWebVitalsResponse(params: {
     !params.malformedResponseShape.hasAppCors &&
     !params.malformedResponseShape.hasHaUpstream &&
     params.malformedResponseShape.workerStartObserved !== true
+  );
+}
+
+/** Browser tracker blockers can synthesize this response for web vitals. */
+export function isContentBlockedWebVitalsResponse(
+  params: EmptyJsonResponseEvidence & { endpointPath: string; method: string },
+): boolean {
+  return (
+    params.endpointPath === "analytics/web-vitals" &&
+    params.method === "POST" &&
+    isUnattributedEmptyJsonResponse(params)
   );
 }
 
