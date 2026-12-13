@@ -111,6 +111,34 @@ test("keeps documented v6 routes and sends pixel dimensions", async () => {
   ]);
 });
 
+test.each(["9:16", "16:9"])(
+  "sends FLUX Pro 1.1 Ultra's %s aspect ratio on the v6 route",
+  async (aspectRatio) => {
+    const { result, calls } = run(
+      "flux-pro-1.1-ultra",
+      [mockResponse({ status: "success", id: 992, output: [IMAGE] })],
+      { aspectRatio },
+    );
+    expect(await result).toMatchObject({
+      success: true,
+      data: { imageUrl: IMAGE, providerJobId: "992", submittedSize: aspectRatio },
+    });
+    expect(calls).toEqual([
+      {
+        url: `${API}/v6/images/text2img`,
+        body: {
+          key: "test-key",
+          model_id: "flux-pro-1.1-ultra",
+          prompt: "a blue cube",
+          samples: 1,
+          num_inference_steps: 30,
+          aspect_ratio: aspectRatio,
+        },
+      },
+    ]);
+  },
+);
+
 test("hosted models send model-specific v7 parameters", async () => {
   const runway = run("gen4_image", [
     mockResponse({ status: "success", output: [IMAGE] }),

@@ -88,7 +88,8 @@ export const MODELSLAB_IMAGE_MODELS: ReadonlyMap<string, ModelsLabImageModel> =
     ["flux-pro-1.1", { text: "flux-pro-1.1", version: "v6", size: "pixels" }],
     [
       "flux-pro-1.1-ultra",
-      { text: "flux-pro-1.1-ultra", version: "v6", size: "pixels" },
+      // ModelsLab support confirmed v6 uses aspect_ratio for this model.
+      { text: "flux-pro-1.1-ultra", version: "v6", size: "ratio" },
     ],
     ["z-image-base", { text: "z-image-base", version: "v6", size: "pixels" }],
     ["z-image-turbo", { text: "z-image-turbo", version: "v6", size: "pixels" }],
