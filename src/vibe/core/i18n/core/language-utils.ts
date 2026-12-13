@@ -4,9 +4,17 @@ import type {
   Countries,
   CountryInfo,
   CountryLanguage,
+  IsoCountryCode,
   Languages,
 } from "./config";
-import { availableCountries, CountriesArr, LanguagesArr } from "./config";
+import {
+  availableCountries,
+  CountriesArr,
+  hasCountryInfo,
+  ISO_COUNTRY_CODES,
+  LanguagesArr,
+} from "./config";
+import { canonicalSeoLocale } from "./seo-locales";
 
 const LANGUAGE_MAP: ReadonlyMap<string, Languages> = new Map(
   LanguagesArr.map((lang) => [lang, lang]),
@@ -15,6 +23,22 @@ const LANGUAGE_MAP: ReadonlyMap<string, Languages> = new Map(
 const COUNTRY_MAP: ReadonlyMap<string, Countries> = new Map(
   CountriesArr.map((country) => [country, country]),
 );
+
+const ISO_COUNTRY_SET: ReadonlySet<string> = new Set(ISO_COUNTRY_CODES);
+
+/** True when `value` is a supported country code (any ISO 3166-1 alpha-2, XK, or GLOBAL). */
+export function isCountryCode(
+  value: string | null | undefined,
+): value is Countries {
+  return value !== null && value !== undefined && COUNTRY_MAP.has(value);
+}
+
+/** True when `value` is an ISO 3166-1 alpha-2 country/territory code or XK (Kosovo). */
+export function isIsoCountryCode(
+  value: string | null | undefined,
+): value is IsoCountryCode {
+  return value !== null && value !== undefined && ISO_COUNTRY_SET.has(value);
+}
 
 // ================================================================================
 // TYPES
@@ -215,6 +239,25 @@ export function getLocaleFromLanguageAndCountry(
   country: Countries,
 ): CountryLanguage {
   return `${language}-${country}`;
+}
+
+/**
+ * Route locale for a (language, country) selection.
+ *
+ * Countries with their own regional `countryInfo` keep their regional URL
+ * (`/en-US/...`, `/de-AT/...`, `/en-NG/...`). Countries without `countryInfo`
+ * (e.g. VN, JP, XK) keep the language's existing canonical route locale
+ * (`en-GLOBAL`, `es-ES`, `de-DE`, ...) so URLs, hreflang and sitemaps stay
+ * unchanged; only the stored/selected country changes.
+ */
+export function routeLocaleFor(
+  language: Languages,
+  country: Countries,
+): CountryLanguage {
+  if (hasCountryInfo(country)) {
+    return `${language}-${country}`;
+  }
+  return canonicalSeoLocale(`${language}-GLOBAL`);
 }
 
 /** Keep a visitor's language in multilingual regions. */

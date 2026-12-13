@@ -21,8 +21,11 @@ import {
 import type z from "zod";
 
 import { dateSchema } from "../../definition/common.schema";
-import { languageConfig } from "..";
-import type { CountryLanguage, Currencies } from "./config";
+import {
+  type CountryLanguage,
+  type Currencies,
+  getCountryInfo,
+} from "./config";
 import {
   getCountryFromLocale,
   getLanguageFromLocale,
@@ -134,9 +137,10 @@ export function formatSimpleDate(
 }
 
 /**
- * Get default timezone based on locale
- * Returns appropriate timezone for the given locale
+ * Get default timezone based on locale.
+ * Returns the configured regional timezone when the country has `countryInfo`,
+ * otherwise falls back to the GLOBAL default (`UTC`).
  */
 export function getDefaultTimezone(locale: CountryLanguage): string {
-  return languageConfig.countryInfo[getCountryFromLocale(locale)].timezone;
+  return getCountryInfo(getCountryFromLocale(locale)).timezone;
 }

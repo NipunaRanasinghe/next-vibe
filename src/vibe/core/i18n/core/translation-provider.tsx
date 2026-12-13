@@ -16,27 +16,28 @@ import {
 } from "react";
 import { z } from "zod";
 
-import { LOCALE_COOKIE_NAME } from "@/env/constants";
+import { COUNTRY_COOKIE_NAME, LOCALE_COOKIE_NAME } from "@/env/constants";
 
-import { languageConfig } from "..";
 import { TranslationContext } from "./client";
 import {
   isClientLanguageLoaded,
   loadClientLanguage,
   setActiveClientLanguage,
 } from "./client-language-switch";
-import type { CountryLanguage, Languages } from "./config";
+import type { Countries, CountryLanguage, Languages } from "./config";
 import {
-  availableCountries,
-  Countries,
+  allCountries,
   CountryLanguageValues,
-  globalCountryInfo,
+  getCountryInfo,
+  hasCountryInfo,
 } from "./config";
 import {
   getLanguageAndCountryFromLocale,
   getLanguageFromLocale,
   htmlLang,
+  isCountryCode,
   languageForCountry,
+  routeLocaleFor,
 } from "./language-utils";
 
 // Translation provider props
@@ -82,7 +83,22 @@ export function TranslationProvider({
   const routeReady = isClientLanguageLoaded(routeLanguage);
   const [readyLocale, setReadyLocale] = useState<CountryLanguage>(routeLocale);
   const shownLocale = routeReady ? routeLocale : readyLocale;
-  const { language, country } = getLanguageAndCountryFromLocale(shownLocale);
+  const { language, country: routeCountry } =
+    getLanguageAndCountryFromLocale(shownLocale);
+  const [selectedCountry, setSelectedCountry] = useState<Countries | null>(
+    null,
+  );
+
+  // Countries without their own regional `countryInfo` (e.g. VN, JP, XK) keep
+  // using the language's existing canonical route locale (en-GLOBAL, de-DE, ...)
+  // while the stored/selected country updates independently. Explicit regional
+  // URLs (/en-GB/...) still reflect their URL region.
+  const country: Countries =
+    selectedCountry !== null &&
+    !hasCountryInfo(selectedCountry) &&
+    routeLocaleFor(language, selectedCountry) === shownLocale
+      ? selectedCountry
+      : routeCountry;
 
   useEffect(() => {
     if (routeReady) {
@@ -112,11 +128,8 @@ export function TranslationProvider({
     };
   }, [routeReady, routeLanguage, routeLocale, pathname, logger]);
 
-  // Find the current country info
-  const currentCountry =
-    availableCountries.find((c) => c.code === country) ||
-    availableCountries.find((c) => c.code === Countries.GLOBAL) ||
-    globalCountryInfo;
+  // Resolve metadata for the active country (configured region or GLOBAL defaults)
+  const currentCountry = getCountryInfo(country);
 
   // Swap the locale segment of the current path, client-side. A language
   // change first loads the new language's dictionaries for every evaluated
@@ -154,20 +167,31 @@ export function TranslationProvider({
     }
   };
 
+  const persistChoice = async (
+    nextLanguage: Languages,
+    nextCountry: Countries,
+  ): Promise<void> => {
+    const nextRouteLocale = routeLocaleFor(nextLanguage, nextCountry);
+    setSelectedCountry(nextCountry);
+
+    // Store the route-valid locale for middleware negotiation, plus the exact
+    // selected ISO country so non-countryInfo selections persist across loads.
+    await storage.setItem(LOCALE_COOKIE_NAME, nextRouteLocale, logger);
+    await setCookie(LOCALE_COOKIE_NAME, nextRouteLocale, logger);
+    await storage.setItem(COUNTRY_COOKIE_NAME, nextCountry, logger);
+    await setCookie(COUNTRY_COOKIE_NAME, nextCountry, logger);
+
+    if (nextRouteLocale !== shownLocale) {
+      navigateToLocale(nextRouteLocale);
+    }
+  };
+
   // Custom setLanguage that also updates the URL and cookies
   const setLanguage = async (lang: Languages): Promise<void> => {
     if (!mounted.current) {
       return;
     }
-
-    const newLocale: CountryLanguage = `${lang}-${country}`;
-
-    // Save to storage
-    await storage.setItem(LOCALE_COOKIE_NAME, newLocale, logger);
-    await setCookie(LOCALE_COOKIE_NAME, newLocale, logger);
-
-    // Update URL to reflect language change
-    navigateToLocale(newLocale);
+    await persistChoice(lang, country);
   };
 
   // Custom setCountry that also updates localStorage and cookies
@@ -175,15 +199,7 @@ export function TranslationProvider({
     if (!mounted.current) {
       return;
     }
-
-    const newLocale: CountryLanguage = `${language}-${newCountry}`;
-
-    // Save to storage
-    await storage.setItem(LOCALE_COOKIE_NAME, newLocale, logger);
-    await setCookie(LOCALE_COOKIE_NAME, newLocale, logger);
-
-    // Update URL to reflect country change
-    navigateToLocale(newLocale);
+    await persistChoice(language, newCountry);
   };
 
   // Function to change both country and language at once
@@ -194,38 +210,37 @@ export function TranslationProvider({
     if (!mounted.current) {
       return;
     }
-
-    const countryInfo = languageConfig.countryInfo[newCountry];
-    const newLocale: CountryLanguage = `${languageForCountry(countryInfo, preferredLanguage)}-${newCountry}`;
-
-    // Save to storage (single write, no intermediate states)
-    await storage.setItem(LOCALE_COOKIE_NAME, newLocale, logger);
-    await setCookie(LOCALE_COOKIE_NAME, newLocale, logger);
-
-    // Single navigation - replace the locale segment in the path
-    navigateToLocale(newLocale);
+    const info = getCountryInfo(newCountry);
+    await persistChoice(
+      languageForCountry(info, preferredLanguage),
+      newCountry,
+    );
   };
 
-  // Exact language + region pair, one storage write, one navigation
+  // Exact language + region pair, one storage write, one navigation when needed
   const setLocale = async (newLocale: CountryLanguage): Promise<void> => {
     if (!mounted.current) {
       return;
     }
-    await storage.setItem(LOCALE_COOKIE_NAME, newLocale, logger);
-    await setCookie(LOCALE_COOKIE_NAME, newLocale, logger);
-    navigateToLocale(newLocale);
+    const { language: nextLanguage, country: nextCountry } =
+      getLanguageAndCountryFromLocale(newLocale);
+    await persistChoice(nextLanguage, nextCountry);
   };
 
   useEffect(() => {
     setDocumentLang(htmlLang(shownLocale), "ltr");
   }, [shownLocale]);
 
-  // Seed the saved preference when there isn't one.
+  // Restore any saved non-countryInfo country preference and seed locale when missing.
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
     async function initializeLocale(): Promise<void> {
+      const savedCountry = await storage.getItem(COUNTRY_COOKIE_NAME, logger);
+      if (isCountryCode(savedCountry)) {
+        setSelectedCountry(savedCountry);
+      }
       // Only save to localStorage if no preference exists (respect existing localStorage)
       const savedLocale = await storage.getItem(LOCALE_COOKIE_NAME, logger);
       if (!savedLocale && routeLocale) {
@@ -247,8 +262,8 @@ export function TranslationProvider({
         setCountry: (newCountry: Countries): void => {
           void setCountry(newCountry);
         },
-        locale: `${language}-${country}`,
-        countries: availableCountries,
+        locale: shownLocale,
+        countries: allCountries,
         currentCountry,
         changeLocale: (
           newCountry: Countries,

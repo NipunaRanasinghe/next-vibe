@@ -36,6 +36,13 @@ export type MultiSelectProps = {
   searchable?: boolean;
 } & StyleType;
 
+function foldSearchText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 export function MultiSelect(props: MultiSelectProps): React.JSX.Element {
   const {
     options,
@@ -78,9 +85,15 @@ export function MultiSelect(props: MultiSelectProps): React.JSX.Element {
     onChange(value.filter((v) => v !== optionValue));
   };
 
+  const foldedQuery = foldSearchText(query);
   const visibleOptions =
     searchable && query
-      ? options.filter((option) => defaultFilter(option.label, query) > 0)
+      ? options.filter(
+          (option) =>
+            defaultFilter(option.label, query) > 0 ||
+            foldSearchText(option.label).includes(foldedQuery) ||
+            foldSearchText(option.value).includes(foldedQuery),
+        )
       : options;
   const selectedOptions = options.filter((opt) => value.includes(opt.value));
 

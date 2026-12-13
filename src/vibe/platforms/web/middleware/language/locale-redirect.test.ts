@@ -12,16 +12,17 @@ import { AUTH_TOKEN_COOKIE_NAME } from "@/env/constants";
 import { configScopedTranslation } from "@/env/i18n";
 import { INDEXNOW_KEY_PATH } from "@/seo/indexnow/constants";
 
-import { languageConfig } from "../../../../core/i18n";
-import type { CountryLanguage } from "../../../../core/i18n/core/config";
+import {
+  availableCountries,
+  type CountryLanguage,
+} from "../../../../core/i18n/core/config";
 import * as leadOps from "../../../../identity/lead/middleware-ops";
 import { middleware } from "../index";
 import { buildLocaleRedirectPath, detectLocale } from "./index";
 
-const supportedLocales: CountryLanguage[] = Object.values(
-  languageConfig.countryInfo,
-).flatMap(({ languages, code }) =>
-  languages.map((language): CountryLanguage => `${language}-${code}`),
+const supportedLocales: CountryLanguage[] = availableCountries.flatMap(
+  ({ languages, code }) =>
+    languages.map((language): CountryLanguage => `${language}-${code}`),
 );
 const options = {
   supportedLocales,
@@ -53,9 +54,7 @@ describe("locale redirect mapping", () => {
   });
 
   it("serves each configured regional language and negotiates language before location", () => {
-    for (const { code, languages } of Object.values(
-      languageConfig.countryInfo,
-    )) {
+    for (const { code, languages } of availableCountries) {
       for (const language of languages) {
         expect(target(`/${language}-${code}/story`)).toBe("(none)");
       }

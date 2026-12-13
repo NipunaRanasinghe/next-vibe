@@ -5,6 +5,12 @@ import type {
   CountryLanguage,
   Languages,
 } from "next-vibe/core/i18n/core/config";
+import {
+  getCountryFromLocale,
+  getLanguageFromLocale,
+  getLocaleFromLanguageAndCountry,
+  routeLocaleFor,
+} from "next-vibe/core/i18n/core/language-utils";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { useLogger } from "next-vibe/ui/hooks/use-logger";
 import { executeMutation } from "next-vibe/unified-ui/hooks/mutation-executor";
@@ -24,15 +30,23 @@ export function useLocaleChoice(
   locale: CountryLanguage,
   user: JwtPayloadType,
 ): LocaleChoice {
-  const { setLocale } = useTranslation();
+  const {
+    setLocale,
+    country: contextCountry,
+    locale: contextLocale,
+  } = useTranslation();
   const logger = useLogger();
+  const activeLanguage = getLanguageFromLocale(locale);
+  const activeCountry =
+    contextLocale === locale ? contextCountry : getCountryFromLocale(locale);
 
   const choose = useCallback(
     (language: Languages, country: Countries): void => {
-      const next: CountryLanguage = `${language}-${country}`;
-      if (next === locale) {
+      if (language === activeLanguage && country === activeCountry) {
         return;
       }
+      const next = getLocaleFromLanguageAndCountry(language, country);
+      const nextRouteLocale = routeLocaleFor(language, country);
       if (!user.isPublic) {
         // Loaded on demand: a static import would put the /me definition and
         // its skills enum into every public page's initial JS.
@@ -43,7 +57,7 @@ export function useLocaleChoice(
               logger,
               requestData: {},
               pathParams: undefined,
-              locale: next,
+              locale: nextRouteLocale,
               user,
             }),
           )
@@ -51,13 +65,13 @@ export function useLocaleChoice(
             logger.error("Locale sync to profile threw", error, {
               component: "LocalePicker",
               operation: "syncLocale",
-              locale: next,
+              locale: nextRouteLocale,
             });
           });
       }
       setLocale(next);
     },
-    [locale, logger, setLocale, user],
+    [activeCountry, activeLanguage, logger, setLocale, user],
   );
 
   return { choose };

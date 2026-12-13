@@ -35,6 +35,7 @@ export type EndpointPlatformKey = (typeof ENDPOINT_PLATFORMS)[number];
 export const PLATFORM_COUNT = ENDPOINT_PLATFORMS.length;
 
 export const LOCALE_COOKIE_NAME = "locale";
+export const COUNTRY_COOKIE_NAME = "country";
 
 /**
  * Returns a port suffix string like "_3001" in non-production when

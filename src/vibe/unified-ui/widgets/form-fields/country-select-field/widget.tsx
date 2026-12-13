@@ -7,7 +7,6 @@
 import { Badge } from "next-vibe/ui/components/badge";
 import { Div } from "next-vibe/ui/components/div";
 import {
-  FormControl,
   FormField,
   FormItem,
   FormLabel,
@@ -15,15 +14,9 @@ import {
 } from "next-vibe/ui/components/form/form";
 import { AlertCircle } from "next-vibe/ui/components/icons/AlertCircle";
 import { Info } from "next-vibe/ui/components/icons/Info";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "next-vibe/ui/components/select";
 import { Span } from "next-vibe/ui/components/span";
 import type { JSX } from "react";
+import { useMemo } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import { cn } from "../../../_shared/cn";
@@ -38,28 +31,14 @@ import {
 } from "../../../_shared/use-widget-context";
 import { scopedTranslation as unifiedInterfaceScopedTranslation } from "../../../hooks/i18n";
 import { getTheme } from "../_shared/constants";
+import {
+  buildIsoCountryOptions,
+  CountryCombobox,
+} from "../_shared/country-combobox";
 import { FieldInfoTooltip } from "../_shared/field-info-tooltip";
 import { getFieldStyleClassName } from "../_shared/styling";
 import { getFieldValidationState } from "../_shared/validation";
 import type { CountrySelectFieldWidgetConfig } from "./types";
-
-// Common countries
-const COUNTRIES = [
-  { value: "US", label: "United States" },
-  { value: "DE", label: "Germany" },
-  { value: "PL", label: "Poland" },
-  { value: "GB", label: "United Kingdom" },
-  { value: "FR", label: "France" },
-  { value: "ES", label: "Spain" },
-  { value: "IT", label: "Italy" },
-  { value: "CA", label: "Canada" },
-  { value: "AU", label: "Australia" },
-  { value: "JP", label: "Japan" },
-  { value: "CN", label: "China" },
-  { value: "IN", label: "India" },
-  { value: "BR", label: "Brazil" },
-  { value: "MX", label: "Mexico" },
-];
 
 export function CountrySelectFieldWidget<
   TEndpoint extends CreateApiEndpointAny,
@@ -82,6 +61,10 @@ export function CountrySelectFieldWidget<
   const isDisabled = useWidgetDisabled();
 
   const { t: widgetT } = unifiedInterfaceScopedTranslation.scopedT(locale);
+  const countryOptions = useMemo(
+    () => buildIsoCountryOptions(locale),
+    [locale],
+  );
 
   if (!form || !fieldName) {
     return <Div>{widgetT("widgets.formField.requiresContext")}</Div>;
@@ -143,35 +126,22 @@ export function CountrySelectFieldWidget<
               )}
             </Div>
 
-            <FormControl>
-              <Select
-                onValueChange={(value) => formField.onChange(value)}
-                value={
-                  formField.value !== undefined && formField.value !== null
-                    ? formField.value
-                    : undefined
-                }
-                disabled={isDisabled || field.disabled || field.readonly}
-                name={formField.name}
-              >
-                <SelectTrigger
-                  className={cn(styleClassName.inputClassName, "h-10")}
-                >
-                  <SelectValue
-                    placeholder={
-                      field.placeholder ? t(field.placeholder) : undefined
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {COUNTRIES.map((country) => (
-                    <SelectItem key={country.value} value={country.value}>
-                      {country.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormControl>
+            <CountryCombobox
+              locale={locale}
+              options={countryOptions}
+              value={
+                formField.value !== undefined && formField.value !== null
+                  ? String(formField.value)
+                  : undefined
+              }
+              onChange={(value) => formField.onChange(value)}
+              placeholder={field.placeholder ? t(field.placeholder) : undefined}
+              disabled={isDisabled || field.disabled || field.readonly}
+              name={formField.name}
+              triggerRef={formField.ref}
+              className={styleClassName.inputClassName}
+              useFormControl
+            />
 
             {fieldState.error && (
               <Div className={styleClassName.errorClassName}>

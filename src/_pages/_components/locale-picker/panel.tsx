@@ -1,10 +1,12 @@
 "use client";
+import { useTranslation } from "next-vibe/core/i18n/core/client";
 import { preloadClientLanguage } from "next-vibe/core/i18n/core/client-language-switch";
 import type {
   Countries,
   CountryLanguage,
   Languages,
 } from "next-vibe/core/i18n/core/config";
+import { routeLocaleFor } from "next-vibe/core/i18n/core/language-utils";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { Button } from "next-vibe/ui/components/button";
 import { Div, type DivRefObject } from "next-vibe/ui/components/div";
@@ -72,7 +74,9 @@ export function LocalePickerPanel({
   const listRef = useRef<DivRefObject>(null);
   const lastFocusId = useRef<string | null>(restore?.focusId ?? null);
   const queryRef = useRef(restore?.query ?? "");
-  const model = getLocaleModel(locale);
+  const { country: contextCountry, locale: contextLocale } = useTranslation();
+  const activeCountry = contextLocale === locale ? contextCountry : undefined;
+  const model = getLocaleModel(locale, activeCountry);
   const { choose } = useLocaleChoice(locale, user);
   // Every pick applies in place right away: the language switch is a
   // client-side navigation (no reload), so the open picker re-renders in the
@@ -82,12 +86,19 @@ export function LocalePickerPanel({
   const [pendingCountry, setPendingCountry] = useState(model.country);
   const latest = useRef({ language: pendingLanguage, country: pendingCountry });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (timer.current === undefined) {
+      setPendingLanguage(model.language);
+      setPendingCountry(model.country);
+      latest.current = { language: model.language, country: model.country };
+    }
+  }, [model.language, model.country]);
   const apply = useCallback((): void => {
     timer.current = undefined;
     const { language, country } = latest.current;
-    if (hostId) {
-      // The Next.js build remounts the layout on a locale change: let the
-      // host reopen the picker in place (see reopen.ts).
+    if (hostId && routeLocaleFor(language, country) !== locale) {
+      // The Next.js build remounts the layout on a route locale change: let
+      // the host reopen the picker in place (see reopen.ts).
       rememberPickerSnapshot(
         {
           host: hostId,
@@ -99,7 +110,7 @@ export function LocalePickerPanel({
       );
     }
     choose(language, country);
-  }, [choose, hostId, logger]);
+  }, [choose, hostId, locale, logger]);
   const applyRef = useRef(apply);
   useEffect(() => {
     applyRef.current = apply;

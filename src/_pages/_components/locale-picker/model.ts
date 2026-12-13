@@ -5,10 +5,7 @@ import type {
   Currencies,
   Languages,
 } from "next-vibe/core/i18n/core/config";
-import {
-  availableCountries,
-  globalCountryInfo,
-} from "next-vibe/core/i18n/core/config";
+import { allCountries, getCountryInfo } from "next-vibe/core/i18n/core/config";
 import {
   getCountryFromLocale,
   getLanguageFromLocale,
@@ -65,15 +62,19 @@ export interface LocaleModel {
   filterRegions: (query: string) => RegionEntry[];
 }
 
-const modelCache = new Map<CountryLanguage, LocaleModel>();
+const modelCache = new Map<string, LocaleModel>();
 
-export function getLocaleModel(locale: CountryLanguage): LocaleModel {
-  const cached = modelCache.get(locale);
+export function getLocaleModel(
+  locale: CountryLanguage,
+  selectedCountry?: Countries,
+): LocaleModel {
+  const language = getLanguageFromLocale(locale);
+  const country = selectedCountry ?? getCountryFromLocale(locale);
+  const cacheKey = `${language}|${country}`;
+  const cached = modelCache.get(cacheKey);
   if (cached) {
     return cached;
   }
-  const language = getLanguageFromLocale(locale);
-  const country = getCountryFromLocale(locale);
   const { t } = configScopedTranslation.scopedT(locale);
   const languageNames = new Intl.DisplayNames(language, { type: "language" });
 
@@ -101,12 +102,12 @@ export function getLocaleModel(locale: CountryLanguage): LocaleModel {
       currency: info.currency,
     };
   };
-  const regions = availableCountries
+  const regions = allCountries
     .map(toRegion)
     .toSorted((left, right) => left.name.localeCompare(right.name, language));
   const regionByCode = new Map(regions.map((r) => [r.code, r] as const));
   const currentRegion =
-    regionByCode.get(country) ?? toRegion(globalCountryInfo);
+    regionByCode.get(country) ?? toRegion(getCountryInfo(country));
   const currentLanguage = languages.find(
     (entry) => entry.code === language,
   ) ?? {
@@ -150,7 +151,7 @@ export function getLocaleModel(locale: CountryLanguage): LocaleModel {
     featuredFor,
     filterRegions,
   };
-  modelCache.set(locale, model);
+  modelCache.set(cacheKey, model);
   return model;
 }
 
@@ -180,11 +181,17 @@ export function matchScore(names: readonly string[], query: string): number {
 }
 
 /** Menu row label: language and region together, e.g. "Deutsch · Österreich". */
-export function getLocaleLabel(locale: CountryLanguage): {
+export function getLocaleLabel(
+  locale: CountryLanguage,
+  selectedCountry?: Countries,
+): {
   flag: string;
   text: string;
 } {
-  const { currentLanguage, currentRegion } = getLocaleModel(locale);
+  const { currentLanguage, currentRegion } = getLocaleModel(
+    locale,
+    selectedCountry,
+  );
   return {
     flag: currentRegion.flag,
     text: `${currentLanguage.nativeName} · ${currentRegion.name}`,

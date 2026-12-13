@@ -13,6 +13,7 @@ import {
   LanguagesArr,
   LanguagesOptions,
 } from "next-vibe/core/i18n/core/config";
+import { getLanguageFromLocale } from "next-vibe/core/i18n/core/language-utils";
 import {
   formatDate,
   formatSimpleDate,
@@ -114,8 +115,19 @@ import {
 } from "next-vibe/unified-ui/templates/record/form-view";
 import { RecordStatusbar } from "next-vibe/unified-ui/templates/record/statusbar";
 import { AdminForm } from "next-vibe/unified-ui/widgets/containers/admin-form/widget";
+import {
+  CountryCombobox,
+  sortCountrySelectOptions,
+} from "next-vibe/unified-ui/widgets/form-fields/_shared/country-combobox";
 import { parseFormDate } from "next-vibe/unified-ui/widgets/form-fields/_shared/date-value";
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { z } from "zod";
 
 import { configScopedTranslation } from "@/env/i18n";
@@ -1980,6 +1992,18 @@ export function LeadEditContainer(): React.JSX.Element {
     (savedMetadata ? JSON.stringify(savedMetadata, null, 2) : "");
   const metadataInvalid = metadataDraft?.valid === false;
 
+  const sortedCountryOptions = useMemo(
+    () =>
+      sortCountrySelectOptions(
+        CountriesOptions.map((opt) => ({
+          value: opt.value,
+          label: tGlobal(opt.label),
+        })),
+        getLanguageFromLocale(locale),
+      ),
+    [locale, tGlobal],
+  );
+
   const updateMetadata = (text: string): void => {
     try {
       const parsed = definition.PATCH.fields.children.metadata.schema.safeParse(
@@ -2200,26 +2224,19 @@ export function LeadEditContainer(): React.JSX.Element {
               id={`${fieldId}-country`}
               label={t("patch.country.label")}
             >
-              <Select
-                value={form.watch("country") ?? ""}
-                onValueChange={(v) => {
+              <CountryCombobox
+                id={`${fieldId}-country`}
+                locale={locale}
+                options={sortedCountryOptions}
+                value={form.watch("country") ?? undefined}
+                onChange={(v) => {
                   const parsed = asCountry(v);
                   if (parsed !== undefined) {
                     form.setValue("country", parsed);
                   }
                 }}
-              >
-                <SelectTrigger id={`${fieldId}-country`}>
-                  <SelectValue placeholder={t("patch.country.placeholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {CountriesOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {tGlobal(opt.label)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder={t("patch.country.placeholder")}
+              />
             </FormField>
             <FormField
               id={`${fieldId}-language`}

@@ -8,8 +8,8 @@ import type { NextRequest } from "next-vibe/ui/lib/request";
 
 import { LOCALE_COOKIE_NAME } from "@/env/constants";
 
-import { languageConfig } from "../../../../core/i18n";
 import {
+  availableCountries,
   type Countries,
   CountriesArr,
   type CountryLanguage,
@@ -153,7 +153,7 @@ function languageFallbackLocale(
       return canonical;
     }
   }
-  const regions = Object.values(languageConfig.countryInfo);
+  const regions = availableCountries;
   const isRegionalDefault = regions.some(
     (region) => region.language === language,
   );
@@ -201,9 +201,7 @@ function negotiateLocale(
     request.headers.get("x-vercel-ip-country")
   )?.toUpperCase();
   const geo = geoCode
-    ? Object.values(languageConfig.countryInfo).find(
-        ({ code }) => code === geoCode,
-      )
+    ? availableCountries.find(({ code }) => code === geoCode)
     : undefined;
   const preferences = (request.headers.get("accept-language") ?? "")
     .split(",")

@@ -1,4 +1,5 @@
 "use client";
+import { useTranslation } from "next-vibe/core/i18n/core/client";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { Button } from "next-vibe/ui/components/button";
@@ -39,7 +40,12 @@ interface LocalePickerProps {
  */
 export function LocalePicker({ locale, user }: LocalePickerProps): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
-  const { currentLanguage, currentRegion } = getLocaleModel(locale);
+  const { country: contextCountry, locale: contextLocale } = useTranslation();
+  const activeCountry = contextLocale === locale ? contextCountry : undefined;
+  const { currentLanguage, currentRegion } = getLocaleModel(
+    locale,
+    activeCountry,
+  );
   const [open, setOpen] = useState(false);
   const { hostId, restore } = usePickerReopen("navbar", () => setOpen(true));
   const triggerLabel = t("trigger", {

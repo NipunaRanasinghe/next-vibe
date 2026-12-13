@@ -8,8 +8,11 @@ import type { NextRequest, NextResponse } from "next-vibe/ui/lib/request";
 import { NextResponse as NextResponseClass } from "next-vibe/ui/lib/request";
 
 import { LEAD_ID_COOKIE_NAME } from "./env/constants";
-import { languageConfig, type languageDefaults } from "./vibe/core/i18n";
-import type { CountryLanguage } from "./vibe/core/i18n/core/config";
+import { type languageDefaults } from "./vibe/core/i18n";
+import {
+  availableCountries,
+  type CountryLanguage,
+} from "./vibe/core/i18n/core/config";
 import { guestLeadCheckoutDelayMs } from "./vibe/identity/lead/database-deadline";
 import { DOCUMENT_LEAD_TIMING_METRIC } from "./vibe/logger/document-lead-timing";
 // we have to use relative paths as vercel cant resolve import aliases from here
@@ -27,10 +30,11 @@ const defaultLocale: `${typeof languageDefaults.language}-${typeof languageDefau
   "en-GLOBAL";
 
 // Routing accepts regional variants independently of the indexable locale set.
-const supportedLocales: CountryLanguage[] = Object.values(
-  languageConfig.countryInfo,
-).flatMap(({ languages, code }) =>
-  languages.map((language): CountryLanguage => `${language}-${code}`),
+// Uses `availableCountries` (the configured regional `countryInfo` subset), never
+// the full 250-country ISO list, so adding selectable countries never creates new routes.
+const supportedLocales: CountryLanguage[] = availableCountries.flatMap(
+  ({ languages, code }) =>
+    languages.map((language): CountryLanguage => `${language}-${code}`),
 );
 
 /**

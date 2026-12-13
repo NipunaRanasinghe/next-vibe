@@ -9,34 +9,51 @@ export const languageDefaults = {
   language: "en",
 } as const satisfies LanguageDefaults;
 
-const countries = [
-  "BR",
-  "ID",
-  "DE",
-  "PL",
-  "FR",
-  "IT",
-  "ES",
-  "SK",
-  "US",
-  "GLOBAL",
+/**
+ * Full world ISO 3166-1 alpha-2 country/territory list (all 249 officially
+ * assigned codes) plus XK (Kosovo, user-assigned and used by CLDR/EU/DB-IP).
+ *
+ * Countries without their own entry in `countryInfo` still work everywhere for
+ * selection, storage, detection and Intl formatting, while routing/SEO keeps
+ * using the language's existing canonical locale (`routeLocaleFor`).
+ */
+export const ISO_COUNTRY_CODES = [
   "AD",
+  "AE",
+  "AF",
   "AG",
   "AI",
+  "AL",
+  "AM",
+  "AO",
+  "AQ",
   "AR",
   "AS",
   "AT",
   "AU",
+  "AW",
+  "AX",
+  "AZ",
+  "BA",
   "BB",
+  "BD",
   "BE",
   "BF",
+  "BG",
+  "BH",
   "BI",
   "BJ",
   "BL",
   "BM",
+  "BN",
   "BO",
+  "BQ",
+  "BR",
   "BS",
+  "BT",
+  "BV",
   "BW",
+  "BY",
   "BZ",
   "CA",
   "CC",
@@ -48,128 +65,212 @@ const countries = [
   "CK",
   "CL",
   "CM",
+  "CN",
   "CO",
   "CR",
   "CU",
+  "CV",
+  "CW",
   "CX",
+  "CY",
+  "CZ",
+  "DE",
   "DJ",
   "DK",
   "DM",
   "DO",
   "DZ",
   "EC",
+  "EE",
+  "EG",
+  "EH",
   "ER",
+  "ES",
+  "ET",
+  "FI",
   "FJ",
   "FK",
   "FM",
+  "FO",
+  "FR",
   "GA",
   "GB",
   "GD",
+  "GE",
   "GF",
   "GG",
   "GH",
   "GI",
+  "GL",
   "GM",
   "GN",
   "GP",
   "GQ",
+  "GR",
   "GS",
   "GT",
   "GU",
+  "GW",
   "GY",
   "HK",
+  "HM",
   "HN",
   "HR",
   "HT",
+  "HU",
+  "ID",
   "IE",
+  "IL",
   "IM",
   "IN",
   "IO",
+  "IQ",
+  "IR",
+  "IS",
+  "IT",
   "JE",
   "JM",
+  "JO",
+  "JP",
   "KE",
+  "KG",
+  "KH",
   "KI",
   "KM",
   "KN",
+  "KP",
+  "KR",
+  "KW",
   "KY",
+  "KZ",
+  "LA",
+  "LB",
   "LC",
   "LI",
+  "LK",
   "LR",
   "LS",
+  "LT",
   "LU",
+  "LV",
+  "LY",
   "MA",
   "MC",
+  "MD",
+  "ME",
   "MF",
   "MG",
   "MH",
+  "MK",
   "ML",
+  "MM",
+  "MN",
+  "MO",
   "MP",
   "MQ",
+  "MR",
   "MS",
   "MT",
   "MU",
+  "MV",
   "MW",
   "MX",
+  "MY",
+  "MZ",
   "NA",
   "NC",
   "NE",
   "NF",
   "NG",
   "NI",
+  "NL",
+  "NO",
+  "NP",
   "NR",
   "NU",
   "NZ",
+  "OM",
   "PA",
   "PE",
   "PF",
   "PG",
   "PH",
   "PK",
+  "PL",
   "PM",
   "PN",
   "PR",
+  "PS",
   "PT",
   "PW",
   "PY",
+  "QA",
   "RE",
+  "RO",
+  "RS",
+  "RU",
   "RW",
+  "SA",
   "SB",
   "SC",
   "SD",
+  "SE",
   "SG",
   "SH",
+  "SI",
+  "SJ",
+  "SK",
   "SL",
   "SM",
   "SN",
+  "SO",
+  "SR",
   "SS",
+  "ST",
   "SV",
   "SX",
+  "SY",
   "SZ",
   "TC",
   "TD",
+  "TF",
   "TG",
+  "TH",
+  "TJ",
   "TK",
+  "TL",
+  "TM",
   "TN",
   "TO",
+  "TR",
   "TT",
   "TV",
+  "TW",
   "TZ",
+  "UA",
   "UG",
   "UM",
+  "US",
   "UY",
+  "UZ",
   "VA",
   "VC",
   "VE",
   "VG",
   "VI",
+  "VN",
   "VU",
   "WF",
   "WS",
+  "XK",
+  "YE",
   "YT",
   "ZA",
   "ZM",
   "ZW",
 ] as const;
+
+const countries = ["GLOBAL", ...ISO_COUNTRY_CODES] as const;
 const languages = {
   DE: "de",
   PL: "pl",
@@ -197,7 +298,18 @@ export const languageNames = {
 const currencySymbols = { USD: "$", EUR: "€", PLN: "zł", GBP: "£" };
 type Language = keyof typeof languageNames;
 
-function region<const Code extends (typeof countries)[number]>(
+type CountryCode = (typeof countries)[number];
+
+/** Flag emoji for an ISO 3166-1 alpha-2 country code (or globe for GLOBAL). */
+export function countryFlag(code: CountryCode): string {
+  return code === "GLOBAL"
+    ? "🌐"
+    : Array.from(code, (letter) =>
+        String.fromCodePoint(127397 + letter.charCodeAt(0)),
+      ).join("");
+}
+
+function region<const Code extends CountryCode>(
   code: Code,
   language: Language,
   currency: keyof typeof currencySymbols,
@@ -218,12 +330,7 @@ function region<const Code extends (typeof countries)[number]>(
     code === "GLOBAL"
       ? "Global"
       : (new Intl.DisplayNames(language, { type: "region" }).of(code) ?? code);
-  const flag =
-    code === "GLOBAL"
-      ? "🌐"
-      : Array.from(code, (letter) =>
-          String.fromCodePoint(127397 + letter.charCodeAt(0)),
-        ).join("");
+  const flag = countryFlag(code);
   return {
     code,
     name,
@@ -237,9 +344,14 @@ function region<const Code extends (typeof countries)[number]>(
   };
 }
 
+type RegionInfo = ReturnType<typeof region<CountryCode>>;
+
 // ISO territories with a supported official, de facto or regional language (CLDR 49),
 // plus widely spoken Spanish in Andorra and Belize. First language is the regional default.
-const countryInfo = {
+// Countries outside this map still belong to `countries` (full world ISO 3166-1 alpha-2 + XK)
+// for selectors, storage, detection and Intl formatting, while routing/SEO keeps using the
+// language's existing canonical route locale and currency/timezone default to GLOBAL (USD/UTC).
+const configuredCountryInfo = {
   BR: region("BR", "pt", "USD", "America/Sao_Paulo"),
   ID: region("ID", "id", "USD", "Asia/Jakarta"),
   DE: region("DE", "de", "EUR", "Europe/Berlin"),
@@ -410,6 +522,13 @@ const countryInfo = {
   ZW: region("ZW", "en", "USD", "Africa/Harare"),
 };
 
+const configuredCountries: readonly RegionInfo[] = Object.values(
+  configuredCountryInfo,
+);
+
+const countryInfo: typeof configuredCountryInfo &
+  Partial<Record<CountryCode, RegionInfo>> = configuredCountryInfo;
+
 export const languageConfig = {
   debug: false,
   countries: z.enum(countries).enum,
@@ -431,11 +550,12 @@ export const languageConfig = {
   ] as const,
   mappings: {
     currencyByCountry: Object.fromEntries(
-      Object.values(countryInfo).map(({ code, currency }) => [code, currency]),
+      configuredCountries.map(({ code, currency }) => [code, currency]),
     ),
     languageByCountry: Object.fromEntries(
-      Object.values(countryInfo).map(({ code, language }) => [code, language]),
+      configuredCountries.map(({ code, language }) => [code, language]),
     ),
   },
+  configuredCountries,
   countryInfo,
 } satisfies LanguageConfig;

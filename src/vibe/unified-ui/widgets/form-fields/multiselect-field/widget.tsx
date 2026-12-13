@@ -19,9 +19,12 @@ import { Info } from "next-vibe/ui/components/icons/Info";
 import { MultiSelect } from "next-vibe/ui/components/multi-select";
 import { Span } from "next-vibe/ui/components/span";
 import type { JSX } from "react";
+import { useMemo } from "react";
 import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { getLanguageFromLocale } from "../../../../core/i18n/core/language-utils";
+import { isCountryOptionSet } from "../../../../core/i18n/core/regions";
 import { cn } from "../../../_shared/cn";
 import type { ReactFormFieldProps } from "../../../_shared/react-types";
 import type { ArrayWidgetSchema } from "../../../_shared/schema-constraints";
@@ -34,6 +37,7 @@ import {
 } from "../../../_shared/use-widget-context";
 import { scopedTranslation as unifiedInterfaceScopedTranslation } from "../../../hooks/i18n";
 import { getTheme } from "../_shared/constants";
+import { sortCountrySelectOptions } from "../_shared/country-combobox";
 import { useFormFieldDescriptionStyle } from "../_shared/description-style";
 import { FieldInfoTooltip } from "../_shared/field-info-tooltip";
 import { getFieldStyleClassName } from "../_shared/styling";
@@ -67,6 +71,25 @@ export function MultiSelectFieldWidget<
 
   const theme = getTheme(field.theme);
   const descriptionStyle = useFormFieldDescriptionStyle(theme.descriptionStyle);
+  const isCountrySelect = isCountryOptionSet(field.options);
+  const language = getLanguageFromLocale(locale);
+  const resolvedOptions = useMemo(() => {
+    const mapped = field.options.map((option) => ({
+      value: String(option.value),
+      label:
+        option.translateLabel?.(locale) ??
+        tField(option.label, option.labelParams),
+      disabled: option.disabled,
+    }));
+    if (!isCountrySelect) {
+      return mapped;
+    }
+    return sortCountrySelectOptions(mapped, language).map((option) => ({
+      value: option.value,
+      label: option.flag ? `${option.flag} ${option.label}` : option.label,
+      disabled: option.disabled,
+    }));
+  }, [field.options, isCountrySelect, language, locale, tField]);
   if (!form || !fieldName) {
     return <Div>{widgetT("widgets.formField.requiresContext")}</Div>;
   }
@@ -133,13 +156,7 @@ export function MultiSelectFieldWidget<
             <FormControl>
               <MultiSelect
                 aria-label={field.label ? tField(field.label) : undefined}
-                options={field.options.map((option) => ({
-                  value: String(option.value),
-                  label:
-                    option.translateLabel?.(locale) ??
-                    tField(option.label, option.labelParams),
-                  disabled: option.disabled,
-                }))}
+                options={resolvedOptions}
                 value={multiselectValue}
                 onChange={(newValue) => {
                   const hasNumericOptions = field.options.some(

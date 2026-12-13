@@ -8,11 +8,7 @@ import type {
   CountryLanguage,
   Languages,
 } from "./config";
-import {
-  availableCountries,
-  defaultLocaleConfig,
-  globalCountryInfo,
-} from "./config";
+import { allCountries, defaultLocaleConfig, globalCountryInfo } from "./config";
 
 // Translation context type with country support
 interface TranslationContextType {
@@ -52,7 +48,7 @@ export const TranslationContext = createContext<TranslationContextType>({
   locale: `${defaultLocaleConfig.language}-${defaultLocaleConfig.country}`,
   setLanguage: defaultSetLanguage,
   setCountry: defaultSetCountry,
-  countries: availableCountries,
+  countries: allCountries,
   currentCountry: globalCountryInfo,
   changeLocale: defaultChangeLocale,
   setLocale: defaultSetLocale,

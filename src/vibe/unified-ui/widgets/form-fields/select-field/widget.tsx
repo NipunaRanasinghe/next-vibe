@@ -25,8 +25,11 @@ import {
 } from "next-vibe/ui/components/select";
 import { Span } from "next-vibe/ui/components/span";
 import type { JSX } from "react";
+import { useMemo } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { getLanguageFromLocale } from "../../../../core/i18n/core/language-utils";
+import { isCountryOptionSet } from "../../../../core/i18n/core/regions";
 import { cn } from "../../../_shared/cn";
 import type { ReactFormFieldProps } from "../../../_shared/react-types";
 import type { EnumWidgetSchema } from "../../../_shared/schema-constraints";
@@ -39,6 +42,10 @@ import {
 } from "../../../_shared/use-widget-context";
 import { scopedTranslation as unifiedInterfaceScopedTranslation } from "../../../hooks/i18n";
 import { getTheme } from "../_shared/constants";
+import {
+  CountryCombobox,
+  sortCountrySelectOptions,
+} from "../_shared/country-combobox";
 import { useFormFieldDescriptionStyle } from "../_shared/description-style";
 import { FieldInfoTooltip } from "../_shared/field-info-tooltip";
 import { renderPrefillDisplay } from "../_shared/prefill";
@@ -71,6 +78,30 @@ export function SelectFieldWidget<
 
   const theme = getTheme(field.theme);
   const descriptionStyle = useFormFieldDescriptionStyle(theme.descriptionStyle);
+  const isCountrySelect = isCountryOptionSet(field.options);
+  const language = getLanguageFromLocale(locale);
+  const countryComboboxOptions = useMemo(() => {
+    if (!isCountrySelect) {
+      return [];
+    }
+    return sortCountrySelectOptions(
+      field.options
+        .filter(
+          (option) =>
+            option.value !== null &&
+            option.value !== undefined &&
+            option.value !== "",
+        )
+        .map((option) => ({
+          value: String(option.value),
+          label:
+            option.translateLabel?.(locale) ??
+            tField(option.label, option.labelParams),
+          disabled: option.disabled,
+        })),
+      language,
+    );
+  }, [field.options, isCountrySelect, language, locale, tField]);
 
   if (!form || !fieldName) {
     return <Div>{widgetT("widgets.formField.requiresContext")}</Div>;
@@ -151,6 +182,27 @@ export function SelectFieldWidget<
                   tField,
                 )}
               </FormControl>
+            ) : isCountrySelect ? (
+              <CountryCombobox
+                locale={locale}
+                options={countryComboboxOptions}
+                value={
+                  formField.value !== undefined && formField.value !== null
+                    ? String(formField.value)
+                    : undefined
+                }
+                onChange={(value) => formField.onChange(value)}
+                placeholder={
+                  field.placeholder
+                    ? tField(field.placeholder)
+                    : widgetT("widgets.formFields.entityPicker.select")
+                }
+                disabled={isDisabled || field.disabled || field.readonly}
+                name={formField.name}
+                triggerRef={formField.ref}
+                className={styleClassName.inputClassName}
+                useFormControl
+              />
             ) : (
               <Select
                 onValueChange={(value) => formField.onChange(value)}

@@ -3,11 +3,11 @@
  * Single source of truth for all pricing and product data across the platform
  */
 
-import { languageConfig } from "next-vibe/core/i18n";
-import type {
-  Countries,
-  CountryLanguage,
-  Currencies,
+import {
+  type Countries,
+  type CountryLanguage,
+  type Currencies,
+  getCountryInfo,
 } from "next-vibe/core/i18n/core/config";
 import {
   getCountryFromLocale,
@@ -175,9 +175,7 @@ function priceMarket(country: Countries): PriceMarket {
   ) {
     return country;
   }
-  return languageConfig.countryInfo[country].currency === "EUR"
-    ? "DE"
-    : "GLOBAL";
+  return getCountryInfo(country).currency === "EUR" ? "DE" : "GLOBAL";
 }
 
 export interface ProductDefinition {
