@@ -215,9 +215,10 @@ export function whopListSchema<T extends z.ZodType>(
   });
 }
 
-export type WhopResult<T> =
+export type WhopResult<T> = (
   | { ok: true; data: T }
-  | { ok: false; status: number; message: string };
+  | { ok: false; status: number; message: string }
+) & { remoteRequestId?: string };
 
 type JsonValue =
   | string
@@ -260,12 +261,18 @@ export async function whopRequest<T extends z.ZodType>(params: {
       },
       body: params.body ? JSON.stringify(params.body) : undefined,
     });
+    const requestId = response.headers.get("x-request-id");
+    const correlation =
+      requestId && /^[a-zA-Z0-9._:-]{1,128}$/u.test(requestId)
+        ? { remoteRequestId: requestId }
+        : {};
     const text = await response.text();
     if (!response.ok) {
       return {
         ok: false,
         status: response.status,
         message: text.slice(0, 500),
+        ...correlation,
       };
     }
     const parsed = params.schema.safeParse(text ? JSON.parse(text) : {});
@@ -274,9 +281,10 @@ export async function whopRequest<T extends z.ZodType>(params: {
         ok: false,
         status: response.status,
         message: `Unexpected Whop response: ${parsed.error.message.slice(0, 300)}`,
+        ...correlation,
       };
     }
-    return { ok: true, data: parsed.data };
+    return { ok: true, data: parsed.data, ...correlation };
   } catch (error) {
     return { ok: false, status: 0, message: parseError(error).message };
   }

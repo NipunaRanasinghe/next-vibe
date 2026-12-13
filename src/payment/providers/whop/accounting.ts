@@ -1,5 +1,7 @@
 import "server-only";
 
+import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { createEndpointLogger } from "next-vibe/logger/server";
 import { z } from "zod";
 
 import type {
@@ -194,11 +196,29 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
     },
   });
   if (!response.ok) {
+    createEndpointLogger(false, defaultLocale).error(
+      "Whop sale ledger lookup failed",
+      {
+        status: response.status,
+        remoteRequestId: response.remoteRequestId,
+        reason:
+          response.status >= 200 && response.status < 300
+            ? "invalidLedgerResponse"
+            : "requestFailed",
+      },
+    );
     return undefined;
   }
+  const reject = (reason: string): undefined => {
+    createEndpointLogger(false, defaultLocale).warn(
+      "Whop sale ledger did not corroborate the verified payment",
+      { reason, remoteRequestId: response.remoteRequestId },
+    );
+    return undefined;
+  };
   const lines = response.data.data;
   if (new Set(lines.map(({ id }) => id)).size !== lines.length) {
-    return undefined;
+    return reject("duplicateLedgerLine");
   }
   let total = 0;
   let taxRemittance = 0;
@@ -208,7 +228,7 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
       line.payment_id !== sale.paymentId ||
       line.currency.code.toUpperCase() !== sale.currency
     ) {
-      return undefined;
+      return reject("paymentOrCurrencyMismatch");
     }
     const minor = ledgerMinor(line);
     if (line.line_type === "dispute_alert_fee") {
@@ -218,7 +238,7 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
         minor === undefined ||
         minor >= 0
       ) {
-        return undefined;
+        return reject("invalidDisputeAlertFee");
       }
       continue;
     }
@@ -247,13 +267,13 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
         minor === undefined ||
         (reversal ? minor <= 0 : minor >= 0)
       ) {
-        return undefined;
+        return reject("invalidPostSaleMovement");
       }
       continue;
     }
     if (line.line_type === "payment_gross") {
       if (total || minor !== sale.totalMinor) {
-        return undefined;
+        return reject("grossDoesNotMatch");
       }
       total = minor;
     } else if (line.line_type === "sales_tax_remittance") {
@@ -262,12 +282,12 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
         minor !== sale.subtotalMinor - sale.totalMinor ||
         minor >= 0
       ) {
-        return undefined;
+        return reject("taxRemittanceDoesNotMatch");
       }
       taxRemittance = -minor;
     } else {
       if (minor === undefined || minor >= 0) {
-        return undefined;
+        return reject("invalidSaleFee");
       }
       fees.push({
         id: line.id,
@@ -276,13 +296,17 @@ export async function readWhopSaleCredit(sale: WhopSaleScope): Promise<
       });
     }
   }
+  if (!total) {
+    return reject("grossMissing");
+  }
+  if (total - taxRemittance !== sale.subtotalMinor) {
+    return reject("taxRemittanceMissing");
+  }
   if (
-    !total ||
-    total - taxRemittance !== sale.subtotalMinor ||
     sale.subtotalMinor - fees.reduce((sum, fee) => sum + fee.minor, 0) !==
-      sale.proceedsMinor
+    sale.proceedsMinor
   ) {
-    return undefined;
+    return reject("feesDoNotReconcile");
   }
   return {
     merchant: {

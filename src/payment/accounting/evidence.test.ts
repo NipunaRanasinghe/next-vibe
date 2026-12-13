@@ -1,4 +1,5 @@
 import { expect, it, mock } from "bun:test";
+import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { PaymentProvider } from "../enum";
@@ -252,11 +253,19 @@ it("requires complete exact Whop merchant ledger activity and independently clas
     amount: "-49000000",
     line_type: "whop_processing_fee",
   };
+  const warn = mock<EndpointLogger["warn"]>();
+  const error = mock<EndpointLogger["error"]>();
+  mock.module("next-vibe/logger/server", () => ({
+    createEndpointLogger: () => ({ warn, error }),
+  }));
+  const remoteRequestId = "fixture-whop-request";
   let ledger = { data: [gross, fee], page_info: { has_next_page: false } };
   mock.module("../providers/whop/api", () => ({
     whopRequest: async ({ schema }: { schema: z.ZodType }) => {
       const parsed = schema.safeParse(ledger);
-      return parsed.success ? { ok: true, data: parsed.data } : { ok: false };
+      return parsed.success
+        ? { ok: true, data: parsed.data, remoteRequestId }
+        : { ok: false, status: 200, remoteRequestId };
     },
   }));
   const { readWhopRefundDebit, readWhopSaleCredit } =
@@ -273,8 +282,27 @@ it("requires complete exact Whop merchant ledger activity and independently clas
     merchant: { considerationMinor: 600, currency: "USD" },
     fees: [{ id: "line_fee", minor: 49 }],
   });
+  expect(warn).not.toHaveBeenCalled();
+  expect(error).not.toHaveBeenCalled();
+  ledger = { ...ledger, data: [] };
+  expect(await readWhopSaleCredit(scope)).toBeUndefined();
+  expect(warn).toHaveBeenLastCalledWith(
+    "Whop sale ledger did not corroborate the verified payment",
+    { reason: "grossMissing", remoteRequestId },
+  );
+  ledger = { ...ledger, data: [gross] };
+  expect(await readWhopSaleCredit(scope)).toBeUndefined();
+  expect(warn).toHaveBeenLastCalledWith(
+    "Whop sale ledger did not corroborate the verified payment",
+    { reason: "feesDoNotReconcile", remoteRequestId },
+  );
   ledger = { ...ledger, page_info: { has_next_page: true } };
   expect(await readWhopSaleCredit(scope)).toBeUndefined();
+  expect(error).toHaveBeenLastCalledWith("Whop sale ledger lookup failed", {
+    status: 200,
+    reason: "invalidLedgerResponse",
+    remoteRequestId,
+  });
   ledger = {
     data: [gross, { ...fee, amount: "-49000001" }],
     page_info: { has_next_page: false },
