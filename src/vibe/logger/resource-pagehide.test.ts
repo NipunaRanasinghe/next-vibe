@@ -514,7 +514,7 @@ describe("isHiddenAbortedEdgeImage", () => {
   });
 });
 
-it("keeps recovery scoped to a visible badge with a unique edge-200 body receipt", () => {
+it("keeps recovery scoped to a badge with a unique edge-200 body receipt", () => {
   const badge = {
     tag: "img",
     resource: "/images/badges/devtoollab.svg",
@@ -530,6 +530,12 @@ it("keeps recovery scoped to a visible badge with a unique edge-200 body receipt
   };
 
   expect(isRetryableEdgeBadgeBody(badge)).toBe(true);
+  expect(
+    isRetryableEdgeBadgeBody({ ...badge, visibilityAtFailure: "hidden" }),
+  ).toBe(true);
+  expect(
+    isRetryableEdgeBadgeBody({ ...badge, visibilityAtFailure: null }),
+  ).toBe(false);
   expect(isRetryableEdgeBadgeBody({ ...badge, resource: "/images/badges/:id" })).toBe(true);
   expect(isRetryableEdgeBadgeBody({ ...badge, responseStatus: 503 })).toBe(false);
   expect(isRetryableEdgeBadgeBody({ ...badge, responseMediaType: "html" })).toBe(false);

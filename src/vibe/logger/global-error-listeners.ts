@@ -1173,7 +1173,7 @@ export function isRetryableEdgeBadgeBody(details: {
     details.resourceTimingCandidateCount === 1 &&
     !details.foreignElement &&
     details.imageUsesSrcset === false &&
-    details.visibilityAtFailure === "visible"
+    details.visibilityAtFailure !== null
   );
 }
 
@@ -1488,9 +1488,8 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         responseSource: details.responseSource,
         responseStatus: details.responseStatus,
       });
-      // Two visible badges failed together after receiving 200 on the same
-      // document. One had zero body bytes and the other had a partial body.
-      // Give only that bounded public image read the existing single retry.
+      // Public badges can fail after edge headers even on a hidden document.
+      // Wait for visibility before the single retry of that public read.
       const retryableBadgeBody = isRetryableEdgeBadgeBody({
         ...details,
         visibilityAtFailure,
@@ -1568,7 +1567,10 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       let chunkRetrySettledAt: number | null = null;
       let timer: ReturnType<typeof setTimeout> | null = null;
       let removeVisibilityRecheck: (() => void) | null = null;
-      const reportRecheck = (completed: boolean): void => {
+      const reportRecheck = (
+        completed: boolean,
+        pagehidePersisted?: boolean,
+      ): void => {
         if (reported) {
           return;
         }
@@ -1770,7 +1772,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                 recoveredLater,
                 recheckAfterMs: RESOURCE_RECHECK_MS,
               }
-            : { recheckInterruptedBy: "pagehide" }),
+            : { recheckInterruptedBy: "pagehide", pagehidePersisted }),
           ...(chunkRetrySettledAt !== null ? { chunkRetry: "failed" } : {}),
         });
       };
@@ -1846,8 +1848,8 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       } else {
         timer = setTimeout(recheckAfterChunkRetry, RESOURCE_RECHECK_MS);
       }
-      const removePageHide = addWindowListener("pagehide", () =>
-        reportRecheck(false),
+      const removePageHide = addWindowListener("pagehide", (transition) =>
+        reportRecheck(false, transition.persisted),
       );
     }
     return;
