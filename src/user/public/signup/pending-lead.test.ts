@@ -400,6 +400,7 @@ it("logs why a confirmation proof was refused, never what was sent", async () =>
 
   expect(warnings).toHaveLength(5);
   const allowed = new Set([
+    "signupForm",
     "challengeType",
     "hasPendingId",
     "hasMatchingPendingRow",
@@ -429,6 +430,33 @@ it("logs why a confirmation proof was refused, never what was sent", async () =>
   // The two unknown links are counted; expired, exhausted and wrong codes warn.
   expect(levels).toEqual(["info", "info", "warn", "warn", "warn"]);
   expect(warnings.at(-1)?.hasMatchingPendingRow).toBe(true);
+});
+
+it("sends a signup form with a missing code challenge back to the start", async () => {
+  const { consumeSignupChallenge } = await import("./pending");
+  const { t } = scopedTranslation.scopedT(defaultLocale);
+  const logger = createEndpointLogger(false, defaultLocale);
+  const leadId = randomUUID();
+  await pg.query("INSERT INTO leads (id) VALUES ($1)", [leadId]);
+
+  for (const proof of [
+    { code: "123456" },
+    { code: "123456", pendingId: randomUUID() },
+  ]) {
+    const browser = await consumeSignupChallenge(proof, leadId, t, logger, {
+      signupForm: true,
+    });
+    expect(browser).toMatchObject({
+      success: false,
+      message: t("confirmation.expired"),
+      errorType: ErrorResponseTypes.NOT_FOUND,
+    });
+    const direct = await consumeSignupChallenge(proof, leadId, t, logger);
+    expect(direct).toMatchObject({
+      success: false,
+      errorType: ErrorResponseTypes.INVALID_TOKEN_ERROR,
+    });
+  }
 });
 
 it("distinguishes resend cooldown from hourly budgets without consuming more sends", async () => {
@@ -1092,15 +1120,21 @@ it("offers sign-in when the signup form submits a code for a consumed challenge"
   for (const result of [
     await replay(proof, otherLeadId, true),
     await replay({ ...proof, pendingId: randomUUID() }, leadId, true),
-    await replay(proof, leadId, false),
   ]) {
     expect(result).toMatchObject({
       success: false,
-      errorType: ErrorResponseTypes.INVALID_TOKEN_ERROR,
-      message: t("confirmation.invalid"),
+      errorType: ErrorResponseTypes.NOT_FOUND,
+      message: t("confirmation.expired"),
     });
     expect(!result.success && hasReportedHttpRefusal(result)).toBe(true);
   }
+  const direct = await replay(proof, leadId, false);
+  expect(direct).toMatchObject({
+    success: false,
+    errorType: ErrorResponseTypes.INVALID_TOKEN_ERROR,
+    message: t("confirmation.invalid"),
+  });
+  expect(!direct.success && hasReportedHttpRefusal(direct)).toBe(true);
   expect(info).toHaveBeenCalledTimes(1);
   expect(warn).toHaveBeenCalledTimes(3);
 });

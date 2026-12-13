@@ -346,13 +346,15 @@ export async function issueSignupChallenge(
           ...(previous ? { pendingId: previous.id } : {}),
         });
       } else {
-        (browserResendInCooldown ? logger.info : logger.warn).bind(logger)(
-          "Signup confirmation send rate limited",
-          {
-            ...rateLimitEvidence,
-            ...(previous ? { pendingId: previous.id } : {}),
-          },
-        );
+        const evidence = {
+          ...rateLimitEvidence,
+          ...(previous ? { pendingId: previous.id } : {}),
+        };
+        if (browserResendInCooldown) {
+          logger.info("Signup confirmation send rate limited", evidence);
+        } else {
+          logger.warn("Signup confirmation send rate limited", evidence);
+        }
       }
       const refusal = withHttpFailureSource(
         logger,
@@ -604,6 +606,7 @@ export async function consumeSignupChallenge(
       challengeType: proof.token ? "link" : "code",
       hasPendingId: Boolean(proof.pendingId),
       hasMatchingPendingRow: row !== undefined,
+      signupForm: options?.signupForm === true,
       submittedProof:
         proof.token && entered
           ? "link-and-code"
@@ -667,6 +670,11 @@ export async function consumeSignupChallenge(
       return confirmed;
     }
     const guessesLeft = row ? MAX_GUESSES - (row.attempts + 1) : 0;
+    const codeChallengeUnavailable =
+      options?.signupForm === true &&
+      Boolean(entered) &&
+      !proof.token &&
+      reason === SignupChallengeRejectReason.MISSING;
     const isHandledCodeMismatch =
       options?.signupForm === true &&
       Boolean(proof.code) &&
@@ -702,13 +710,16 @@ export async function consumeSignupChallenge(
     const refusal = withHttpFailureSource(
       logger,
       fail({
-        message:
-          linkState === SignupLinkState.NEWER_PENDING
+        message: codeChallengeUnavailable
+          ? t("confirmation.expired")
+          : linkState === SignupLinkState.NEWER_PENDING
             ? t("confirmation.staleLink")
             : reason === SignupChallengeRejectReason.MISMATCH && guessesLeft > 0
               ? t("confirmation.wrongCode")
               : t("confirmation.invalid"),
-        errorType: ErrorResponseTypes.INVALID_TOKEN_ERROR,
+        errorType: codeChallengeUnavailable
+          ? ErrorResponseTypes.NOT_FOUND
+          : ErrorResponseTypes.INVALID_TOKEN_ERROR,
       }),
       "handler-result",
       linkState === SignupLinkState.NEWER_PENDING
