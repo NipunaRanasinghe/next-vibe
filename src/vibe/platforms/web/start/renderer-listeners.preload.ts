@@ -10,11 +10,11 @@
  * so the only seam that sees it is `listen()` itself: record every HTTP server
  * that starts listening in this process (./renderer-listeners.ts closes them).
  */
-import "./renderer-listeners";
-
 import { Server } from "node:http";
 
 import { z } from "zod";
+
+import { recordRendererWarmupRequest } from "./renderer-listeners";
 
 const ListenMethodSchema = z.custom<Server["listen"]>(
   (v) => typeof v === "function",
@@ -36,8 +36,14 @@ if (globalThis.__vibeRendererListeners === undefined) {
         this: Server,
         ...args: Parameters<Server["listen"]>
       ): Server {
-        listeners.add(this);
-        this.once("close", () => listeners.delete(this));
+        if (!listeners.has(this)) {
+          listeners.add(this);
+          this.prependListener("request", recordRendererWarmupRequest);
+          this.once("close", () => {
+            this.removeListener("request", recordRendererWarmupRequest);
+            listeners.delete(this);
+          });
+        }
         return Reflect.apply(listen, this, args);
       },
     });

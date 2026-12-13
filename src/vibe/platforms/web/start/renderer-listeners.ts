@@ -1,4 +1,17 @@
-import type { Server } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+
+import {
+  isRendererWarmupRequest,
+  RENDERER_WARMUP_HEADER,
+  RENDERER_WARMUP_PATHS,
+} from "../renderer-warmup-token";
+
+interface WarmupRequest {
+  startedAt: number;
+  endedAt?: number;
+}
+
+type WarmupPath = (typeof RENDERER_WARMUP_PATHS)[number];
 
 declare global {
   /**
@@ -7,6 +20,48 @@ declare global {
    * (Node, `vibe dev`).
    */
   var __vibeRendererListeners: Set<Server> | undefined;
+  var __vibeRendererWarmup: Map<WarmupPath, WarmupRequest> | undefined;
+}
+
+/** Capture named startup work before Next enters its first route import. */
+export function recordRendererWarmupRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+): void {
+  const token = request.headers[RENDERER_WARMUP_HEADER];
+  if (
+    typeof token !== "string" ||
+    !isRendererWarmupRequest(token) ||
+    request.method !== "GET"
+  ) {
+    return;
+  }
+  const path = RENDERER_WARMUP_PATHS.find((entry) => entry === request.url);
+  if (!path) {
+    return;
+  }
+  const interval: WarmupRequest = { startedAt: Date.now() };
+  globalThis.__vibeRendererWarmup ??= new Map();
+  globalThis.__vibeRendererWarmup.set(path, interval);
+  const settle = (): void => {
+    interval.endedAt ??= Date.now();
+  };
+  response.once("finish", settle);
+  response.once("close", settle);
+}
+
+export function rendererWarmupDuring(
+  startedAt: number,
+  endedAt: number,
+): string {
+  return [...(globalThis.__vibeRendererWarmup ?? [])]
+    .filter(
+      ([, interval]) =>
+        interval.startedAt <= endedAt &&
+        (interval.endedAt === undefined || interval.endedAt >= startedAt),
+    )
+    .map(([path]) => path)
+    .join(", ");
 }
 
 /**

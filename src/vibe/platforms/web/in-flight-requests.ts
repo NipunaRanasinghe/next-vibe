@@ -16,6 +16,8 @@
  * be two counters.
  */
 
+import { readEdgeRequestId } from "../../realtime/core/proxy-timing";
+
 type HttpRequest = {
   endpoint: string;
   method: string;
@@ -164,16 +166,17 @@ export function trackStreamingResponse(
   return new Response(stream, response);
 }
 
-/** The oldest in-flight API requests as "METHOD endpoint age=Ns", for stall rows. */
+/** The oldest in-flight API requests with validated IDs for stall correlation. */
 export function describeInFlightRequests(limit = 3): string {
   const now = performance.now();
   const entries = [...state().values()]
     .toSorted((a, b) => a.startedAt - b.startedAt)
     .slice(0, limit)
-    .map(
-      ({ method, endpoint, phase, startedAt }) =>
-        `${method} ${endpoint} ${phase} age=${String(Math.round((now - startedAt) / 1000))}s`,
-    );
+    .map(({ method, endpoint, phase, startedAt, requestId }) => {
+      const age = Math.round((now - startedAt) / 1000);
+      const id = readEdgeRequestId(requestId ?? undefined);
+      return `${method} ${endpoint} ${phase} age=${String(age)}s${id ? ` requestId=${id}` : ""}`;
+    });
   const extra = state().size - entries.length;
   return entries.length === 0
     ? "none"

@@ -9,6 +9,13 @@
  */
 export const RENDERER_WARMUP_TOKEN_ENV = "VIBE_RENDERER_WARMUP_TOKEN";
 export const RENDERER_WARMUP_HEADER = "x-vibe-renderer-warmup";
+/** Cold imports the proxy warms before admitting this renderer. */
+export const RENDERER_WARMUP_PATHS = [
+  "/en-US/story",
+  "/en-US/threads/private/new",
+  "/en-US/tools",
+  "/api/en-US/vibe/agent/ai-stream/stream",
+] as const;
 const MIN_TOKEN_LENGTH = 32;
 
 /** True only for the exact token of this boot (never for an unset token). */

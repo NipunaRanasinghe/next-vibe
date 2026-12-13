@@ -261,10 +261,12 @@ export async function register(): Promise<void> {
       { startRendererStallMonitor, RENDERER_STALL_ERROR_MS },
       inFlight,
       { isRendererAdmitted },
+      { rendererWarmupDuring },
     ] = await Promise.all([
       import("@/vibe/platforms/web/renderer-stalls"),
       import("@/vibe/platforms/web/in-flight-requests"),
       import("@/vibe/platforms/web/renderer-admission"),
+      import("@/vibe/platforms/web/start/renderer-listeners"),
     ]);
     startRendererStallMonitor(
       () => inFlight.describeInFlightRequests(),
@@ -275,11 +277,14 @@ export async function register(): Promise<void> {
         const listening = [...(globalThis.__vibeRendererListeners ?? [])].some(
           (server) => server.listening,
         );
+        const warmup = rendererWarmupDuring(stall.startedAt, stall.endedAt);
         const details = {
           stallMs: stall.stallMs,
           stallStartedAt: new Date(stall.startedAt).toISOString(),
           stallEndedAt: new Date(stall.endedAt).toISOString(),
-          inFlightAtRecovery: stall.inFlight,
+          inFlightAtRecovery: warmup
+            ? `${stall.inFlight}; warmup ${warmup}`
+            : stall.inFlight,
           rendererUptimeMs: Math.round(process.uptime() * 1000),
           ...cpu,
         };

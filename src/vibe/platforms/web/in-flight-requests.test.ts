@@ -152,8 +152,13 @@ describe("HTTP drain", () => {
     expect(describeInFlightRequests(1)).toBe(
       "POST vibe/agent/ai-stream/stream handler age=0s; +1 more",
     );
+    const id = "55555555-5555-4555-8555-555555555555";
+    const finishThird = trackInFlightRequest({ ...request, requestId: id });
+    expect(describeInFlightRequests()).toContain(`requestId=${id}`);
+    expect(describeInFlightRequests()).not.toContain("fixture-request-1");
     finishFirst();
     finishSecond();
+    finishThird();
     expect(describeInFlightRequests()).toBe("none");
   });
 });

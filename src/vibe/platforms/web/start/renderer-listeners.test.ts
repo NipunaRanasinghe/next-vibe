@@ -5,7 +5,11 @@ import { connect } from "node:net";
 
 import { describe, expect, it } from "bun:test";
 
-import { closeRecordedListeners } from "./renderer-listeners";
+import {
+  RENDERER_WARMUP_HEADER,
+  RENDERER_WARMUP_TOKEN_ENV,
+} from "../renderer-warmup-token";
+import { closeRecordedListeners, rendererWarmupDuring } from "./renderer-listeners";
 
 function listen(server: Server): Promise<number> {
   return new Promise((resolve) => {
@@ -41,5 +45,44 @@ describe("renderer listener registry", () => {
     });
     expect(fresh).toBe("refused");
     expect(closeRecordedListeners()).toBe(0);
+  });
+
+  it("retains the authenticated warmup path when the response ends before a stall tick", async () => {
+    const token = "fixture".repeat(8);
+    const previousToken = process.env[RENDERER_WARMUP_TOKEN_ENV];
+    process.env[RENDERER_WARMUP_TOKEN_ENV] = token;
+    const observed: string[] = [];
+    const server = createServer((_request, response) => {
+      observed.push(rendererWarmupDuring(0, Date.now()));
+      response.end("ready");
+    });
+    try {
+      const port = await listen(server);
+      const base = `http://127.0.0.1:${String(port)}`;
+      const started = Date.now();
+      for (const [path, header] of [
+        ["/en-US/tools", "invalid"],
+        ["/en-US/story?private=query", token],
+        ["/en-US/tools", token],
+      ]) {
+        // oxlint-disable-next-line restricted/no-raw-fetch -- plain node:http server under test
+        const response = await fetch(`${base}${path}`, {
+          headers: { [RENDERER_WARMUP_HEADER]: header },
+        });
+        expect(await response.text()).toBe("ready");
+      }
+      expect(observed).toEqual(["", "", "/en-US/tools"]);
+      const ended = Date.now();
+      expect(rendererWarmupDuring(started, ended)).toBe("/en-US/tools");
+      expect(rendererWarmupDuring(ended + 10, ended + 20)).toBe("");
+    } finally {
+      server.close();
+      globalThis.__vibeRendererWarmup = undefined;
+      if (previousToken === undefined) {
+        delete process.env[RENDERER_WARMUP_TOKEN_ENV];
+      } else {
+        process.env[RENDERER_WARMUP_TOKEN_ENV] = previousToken;
+      }
+    }
   });
 });

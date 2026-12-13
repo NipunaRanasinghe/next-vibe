@@ -1,4 +1,7 @@
-import { RENDERER_WARMUP_HEADER } from "../renderer-warmup-token";
+import {
+  RENDERER_WARMUP_HEADER,
+  RENDERER_WARMUP_PATHS,
+} from "../renderer-warmup-token";
 
 /**
  * Warm the Next.js renderer before this node binds its public proxy.
@@ -17,20 +20,6 @@ import { RENDERER_WARMUP_HEADER } from "../renderer-warmup-token";
  * checks meant for outside probes skip it explicitly instead of logging our
  * own GET on the POST-only chat stream route as a probe.
  */
-
-/** Pages and routes whose first request does the most one-time work. */
-export const RENDERER_WARMUP_PATHS = [
-  // Public page: the story layout and its i18n.
-  "/en-US/story",
-  // The chat app shell a visitor lands on.
-  "/en-US/threads/private/new",
-  // Endpoint registry + definition graphs: the same lookups the first chat
-  // message and the first tool call make.
-  "/en-US/tools",
-  // The chat stream route module (GET answers 405 from the route layer, no
-  // side effects; the middleware lets the token-marked GET through).
-  "/api/en-US/vibe/agent/ai-stream/stream",
-] as const;
 
 export const RENDERER_WARMUP_USER_AGENT =
   "unbottled-renderer-warmup-bot/1 monitor";
