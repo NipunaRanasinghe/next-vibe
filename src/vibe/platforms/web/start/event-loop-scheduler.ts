@@ -240,6 +240,26 @@ export function parseVoluntarySwitches(status: string): number | undefined {
   return Number.isSafeInteger(count) ? count : undefined;
 }
 
+export function parseThreadSchedstat(
+  stat: string,
+): ThreadSchedulerSample | undefined {
+  const [cpuNs, runQueueNs, timeslices] = stat.trim().split(/\s+/).map(Number);
+  if (
+    cpuNs !== undefined &&
+    Number.isSafeInteger(cpuNs) &&
+    cpuNs >= 0 &&
+    runQueueNs !== undefined &&
+    Number.isSafeInteger(runQueueNs) &&
+    runQueueNs >= 0 &&
+    timeslices !== undefined &&
+    Number.isSafeInteger(timeslices) &&
+    timeslices > 0
+  ) {
+    return { cpuNs, runQueueNs };
+  }
+  return undefined;
+}
+
 export async function readThreadSchedulerSample(): Promise<
   ThreadSchedulerSample | undefined
 > {
@@ -255,27 +275,10 @@ export async function readThreadSchedulerSample(): Promise<
       readFile(`/proc/self/task/${process.pid}/schedstat`, "utf8"),
       readFile(`/proc/self/task/${process.pid}/status`, "utf8").catch(() => ""),
     ]);
-    const [cpuNs, runQueueNs, timeslices] = stat
-      .trim()
-      .split(/\s+/)
-      .map(Number);
-    if (
-      cpuNs !== undefined &&
-      Number.isSafeInteger(cpuNs) &&
-      cpuNs >= 0 &&
-      runQueueNs !== undefined &&
-      Number.isSafeInteger(runQueueNs) &&
-      runQueueNs >= 0 &&
-      timeslices !== undefined &&
-      Number.isSafeInteger(timeslices) &&
-      timeslices > 0
-    ) {
-      return {
-        cpuNs,
-        runQueueNs,
-        voluntarySwitches: parseVoluntarySwitches(status),
-      };
-    }
+    const sample = parseThreadSchedstat(stat);
+    return (
+      sample && { ...sample, voluntarySwitches: parseVoluntarySwitches(status) }
+    );
   } catch {
     // Some hosts hide procfs. The regular lag diagnostics still apply.
   }

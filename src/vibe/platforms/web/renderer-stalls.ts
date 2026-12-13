@@ -20,6 +20,13 @@
  * bundles are separate module graphs in the Next server.
  */
 
+import { readFileSync } from "node:fs";
+
+import {
+  parseThreadSchedstat,
+  threadSchedulerDelta,
+} from "./start/event-loop-scheduler";
+
 const TICK_MS = 100;
 export const RENDERER_STALL_RECORD_MS = 1000;
 export const RENDERER_STALL_ERROR_MS = 2000;
@@ -39,6 +46,23 @@ interface RendererCpuSample {
   /** Whole renderer process, across the full interval between ticks. */
   cpuUserMs: number;
   cpuSystemMs: number;
+  /** CPU and time runnable while waiting for CPU, from Linux schedstat. */
+  mainThreadCpuMs?: number;
+  mainThreadRunnableMs?: number;
+}
+
+function readRendererThread(): ReturnType<typeof parseThreadSchedstat> {
+  if (process.platform !== "linux") {
+    return undefined;
+  }
+  try {
+    return parseThreadSchedstat(
+      readFileSync("/proc/thread-self/schedstat", "utf8"),
+    );
+  } catch {
+    // Per-thread scheduler counters are optional in restricted containers.
+  }
+  return undefined;
 }
 
 interface RendererStallState {
@@ -103,19 +127,26 @@ export function startRendererStallMonitor(
   }
   let previousTickAt = performance.now();
   let previousCpu = process.cpuUsage();
+  let previousThread = readRendererThread();
   current.timer = setInterval(() => {
     const now = performance.now();
     const wallNow = Date.now();
     const cpu = process.cpuUsage();
     const cpuBefore = previousCpu;
+    const thread = readRendererThread();
+    const threadBefore = previousThread;
     const elapsedMs = now - previousTickAt;
     previousTickAt = now;
     previousCpu = cpu;
+    previousThread = thread;
     const stall = recordRendererTick(wallNow, elapsedMs, inFlight);
     if (stall) {
+      const threadDelta = threadSchedulerDelta(threadBefore, thread);
       onStall(stall, {
         cpuUserMs: Math.round((cpu.user - cpuBefore.user) / 1000),
         cpuSystemMs: Math.round((cpu.system - cpuBefore.system) / 1000),
+        mainThreadCpuMs: threadDelta?.stallThreadCpuMs,
+        mainThreadRunnableMs: threadDelta?.stallRunQueueMs,
       });
     }
   }, TICK_MS);

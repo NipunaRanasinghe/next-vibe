@@ -1479,51 +1479,10 @@ export class ServerStartRepository {
     runSeed: boolean,
   ): Promise<void> {
     try {
-      const { t: dbUtilsT } = dbUtilsScopedTranslation.scopedT(locale);
-      const { DbUtilsRepository } =
-        await import("../../../database/utils/repository");
-      const isPglite = usesPglite();
-      const dockerCheckResult = isPglite
-        ? undefined
-        : await DbUtilsRepository.isDockerAvailable(dbUtilsT, logger);
-
-      if (isPglite) {
+      if (usesPglite()) {
         logger.vibe(formatDatabase("PGlite mode — skipping Docker", "🐘"));
-      } else if (!dockerCheckResult?.success || !dockerCheckResult.data) {
-        logger.vibe(
-          formatWarning("Docker unavailable (continuing without managed DB)"),
-        );
-      } else {
-        const dbStart = Date.now();
-        const { DockerOperationsRepository } =
-          await import("../../../database/utils/docker-operations/repository");
-        const { t: dockerOpsT } =
-          dockerOperationsScopedTranslation.scopedT(locale);
-        const { basename } = await import("node:path");
-        const projectSlug = basename(coreEnv.PROJECT_ROOT ?? process.cwd());
-        const dbStartResult = await DockerOperationsRepository.dockerComposeUp(
-          logger,
-          dockerOpsT,
-          "docker-compose.preview.yml",
-          60000,
-          `${projectSlug}-hermes`,
-        );
-
-        if (dbStartResult.success) {
-          logger.info(
-            formatDatabase(
-              `Started PostgreSQL using: 'docker-compose.preview.yml' (port ${databaseEnv.PREVIEW_DB_PORT}) in ${formatDuration(Date.now() - dbStart)}`,
-              "🐘",
-            ),
-          );
-        } else {
-          logger.vibe(formatWarning("PostgreSQL start failed, continuing"));
-          logger.warn("Failed to start preview postgres", {
-            error: dbStartResult.message,
-          });
-        }
-
-        await ServerStartRepository.waitForDatabaseConnection(logger);
+      } else if (coreEnv.IS_PREVIEW_MODE && !databaseEnv.HERMES_DATABASE_URL) {
+        await ServerStartRepository.startManagedPreviewDatabase(locale, logger);
       }
 
       // Run migrations
@@ -1567,6 +1526,54 @@ export class ServerStartRepository {
       logger.vibe(formatError("Database setup failed (continuing anyway)"));
       logger.error("Database setup error details", parsedError);
     }
+  }
+
+  private static async startManagedPreviewDatabase(
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+  ): Promise<void> {
+    const { t: dbUtilsT } = dbUtilsScopedTranslation.scopedT(locale);
+    const { DbUtilsRepository } =
+      await import("../../../database/utils/repository");
+    const dockerCheck = await DbUtilsRepository.isDockerAvailable(
+      dbUtilsT,
+      logger,
+    );
+    if (!dockerCheck.success || !dockerCheck.data) {
+      logger.vibe(
+        formatWarning("Docker unavailable (continuing without managed DB)"),
+      );
+      return;
+    }
+
+    const dbStart = Date.now();
+    const { DockerOperationsRepository } =
+      await import("../../../database/utils/docker-operations/repository");
+    const { t: dockerOpsT } = dockerOperationsScopedTranslation.scopedT(locale);
+    const { basename } = await import("node:path");
+    const projectSlug = basename(coreEnv.PROJECT_ROOT ?? process.cwd());
+    const result = await DockerOperationsRepository.dockerComposeUp(
+      logger,
+      dockerOpsT,
+      "docker-compose.preview.yml",
+      60000,
+      `${projectSlug}-hermes`,
+    );
+
+    if (result.success) {
+      logger.info(
+        formatDatabase(
+          `Started PostgreSQL using: 'docker-compose.preview.yml' (port ${databaseEnv.PREVIEW_DB_PORT}) in ${formatDuration(Date.now() - dbStart)}`,
+          "🐘",
+        ),
+      );
+    } else {
+      logger.vibe(formatWarning("PostgreSQL start failed, continuing"));
+      logger.warn("Failed to start preview postgres", {
+        error: result.message,
+      });
+    }
+    await ServerStartRepository.waitForDatabaseConnection(logger);
   }
 
   private static async openReverseWsConnectors(

@@ -60,7 +60,7 @@ describe("renderer stalls", () => {
       expect(onStall).toHaveBeenCalledTimes(1);
       expect(onStall).toHaveBeenCalledWith(
         { startedAt: 6_100, endedAt: 8_600, stallMs: 2_500, inFlight: "none" },
-        { cpuUserMs: 1_950, cpuSystemMs: 30 },
+        expect.objectContaining({ cpuUserMs: 1_950, cpuSystemMs: 30 }),
       );
     } finally {
       resetRendererStallsForTests();
