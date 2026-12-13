@@ -31,7 +31,6 @@ import { parseSkillId } from "../../chat/slugify";
 import { DEFAULT_TTS_VOICE_ID } from "../../text-to-speech/constants";
 import { TtsModelId } from "../../text-to-speech/models";
 import { FAVORITES_LIST_ALIAS } from "./constants";
-import type { FavoritesTranslationKey } from "./i18n";
 import { scopedTranslation } from "./i18n";
 
 const FavoritesListContainer = lazyWidget(() =>
@@ -76,11 +75,7 @@ const favoriteCardSchema = z.object({
   icon: iconSchema,
   name: z.string(),
   tagline: z.string().nullable(),
-  activeBadge: z
-    .custom<FavoritesTranslationKey>(
-      (value): value is FavoritesTranslationKey => typeof value === "string",
-    )
-    .nullable(),
+  activeBadge: scopedTranslation.translationKeySchema().nullable(),
   description: z.string().nullable(),
   modelIcon: iconSchema,
   modelInfo: z.string(),
