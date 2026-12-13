@@ -53,6 +53,10 @@ export function checkStreamRootAccess(
   logRootRefusal(logger, "[AiStream] Guest stream root refused", {
     rootFolderId,
     operation,
+    refusalDetail: {
+      decision: "guest-persistent-root",
+      authenticationRequired: true,
+    },
   });
   return fail({
     message: t("route.errors.threadPostForbidden"),
