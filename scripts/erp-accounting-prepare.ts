@@ -46,8 +46,10 @@ interface OfferSource {
   sku: string;
 }
 
-const knownProducts = Object.values(ProductIds).filter(
-  (product) => product !== ProductIds.FREE_TIER,
+const knownProducts = new Set<string>(
+  Object.values(ProductIds).filter(
+    (product) => product !== ProductIds.FREE_TIER,
+  ),
 );
 const paymentProduct = z.object({
   productId: z.string(),
@@ -55,7 +57,7 @@ const paymentProduct = z.object({
 });
 
 function skuFor(productId: string, interval?: string): string | undefined {
-  if (!knownProducts.some((product) => product === productId)) {
+  if (!knownProducts.has(productId)) {
     return undefined;
   }
   return interval === "year" ||
@@ -483,14 +485,18 @@ export async function prepareSales(
           throughDay,
           digest,
           transactionLinks: links.length,
-          newOfferMappings: Object.fromEntries([...mappings].toSorted()),
-          gaps: Object.fromEntries([...counts].toSorted()),
+          newOfferMappings: Object.fromEntries(
+            [...mappings].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+          ),
+          gaps: Object.fromEntries(
+            [...counts].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+          ),
           ecbObservations: published.length,
           ecbObservationsToInsert: rates.length,
         },
         null,
         2,
-      )  }\n`,
+      )}\n`,
     );
     if (!approvedDigest) {
       return 0;

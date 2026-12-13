@@ -76,7 +76,8 @@ function hasReceiptAmount(
   return (
     !!line &&
     line.currency === posting.currency &&
-    journalAmountUnits(line.amount) === BigInt(posting.grossMinor) * 100n &&
+    journalAmountUnits(line.amount) ===
+      BigInt(posting.grossMinor) * BigInt(100) &&
     line.functionalCurrency === "EUR" &&
     line.functionalAmount !== null &&
     journalAmountUnits(line.functionalAmount) !== null &&
@@ -555,7 +556,11 @@ export async function correctCashRevenue(
         revenueUnits,
       });
       const key = `${day.slice(0, 7)}:${posting.provider}`;
-      const total = totals.get(key) ?? { sales: 0, refunds: 0, units: 0n };
+      const total = totals.get(key) ?? {
+        sales: 0,
+        refunds: 0,
+        units: BigInt(0),
+      };
       total.sales += Number(isSale);
       total.refunds += Number(!isSale);
       total.units += revenueUnits;
@@ -585,7 +590,7 @@ export async function correctCashRevenue(
       .digest("hex");
     const net = corrections.reduce(
       (sum, { revenueUnits }) => sum + revenueUnits,
-      0n,
+      BigInt(0),
     );
     process.stdout.write(
       `${JSON.stringify(
@@ -607,7 +612,7 @@ export async function correctCashRevenue(
         },
         null,
         2,
-      )  }\n`,
+      )}\n`,
     );
     if (!approvedDigest || approvedDigest !== digest || !mappings.length) {
       return approvedDigest

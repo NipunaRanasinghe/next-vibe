@@ -91,7 +91,7 @@ function compare(source, translated, path) {
 
 for (const english of [
   ...new Glob("src/**/en/index.ts").scanSync({ cwd: root }),
-].toSorted()) {
+].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
   const scope = dirname(dirname(english));
   if (!existsSync(join(root, scope, "fr/index.ts"))) {
     errors.push(`${scope} has no French reference`);

@@ -57,7 +57,16 @@ function window(
   return { from, until };
 }
 
-function print<T>(value: T): void {
+type PrintValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | readonly PrintValue[]
+  | { readonly [key: string]: PrintValue };
+
+function print(value: PrintValue): void {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 }
 
@@ -117,7 +126,7 @@ export async function rebuildStripePayments(
     return 2;
   }
   const result = await applyStripePaymentRebuild(plan, logger, defaultLocale);
-  print({ applied: result });
+  print({ applied: { ...result } });
   return result.failed > 0 ? 1 : 0;
 }
 
@@ -270,10 +279,20 @@ export async function redateInvoices(
     documents: plan.documents.length,
     newDocuments: plan.newDocuments.length,
     blocked: plan.blocked,
-    invoiceDatesBefore: Object.fromEntries(Object.entries(before).toSorted()),
-    invoiceDatesAfter: Object.fromEntries(Object.entries(after).toSorted()),
+    invoiceDatesBefore: Object.fromEntries(
+      Object.entries(before).toSorted(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
+    ),
+    invoiceDatesAfter: Object.fromEntries(
+      Object.entries(after).toSorted(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
+    ),
     newDocumentsByMonth: Object.fromEntries(
-      Object.entries(newByMonth).toSorted(),
+      Object.entries(newByMonth).toSorted(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
     ),
     mapping: plan.documents.map(
       (doc) =>

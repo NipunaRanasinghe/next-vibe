@@ -791,7 +791,11 @@ async function run(): Promise<number> {
       ready.push(evidence);
     }
   }
-  plan.update(JSON.stringify([...counts].toSorted()));
+  plan.update(
+    JSON.stringify(
+      [...counts].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    ),
+  );
   const digest = plan.digest("hex");
   process.stdout.write(
     `${JSON.stringify(
@@ -802,8 +806,12 @@ async function run(): Promise<number> {
         digest,
         candidates: candidates.length,
         ready: ready.length,
-        counts: Object.fromEntries([...counts].toSorted()),
-        totals: Object.fromEntries([...totals].toSorted()),
+        counts: Object.fromEntries(
+          [...counts].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        ),
+        totals: Object.fromEntries(
+          [...totals].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        ),
       },
       null,
       2,
@@ -863,7 +871,11 @@ async function run(): Promise<number> {
   }
   process.stdout.write(
     `${JSON.stringify(
-      { applied: Object.fromEntries([...counts].toSorted()) },
+      {
+        applied: Object.fromEntries(
+          [...counts].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        ),
+      },
       null,
       2,
     )}\n`,

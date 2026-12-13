@@ -42,6 +42,7 @@
     "types/**/*.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
+    "scripts/**/*.ts",
     "build.config.ts",
     "check.config.ts",
     "drizzle.config.ts",
