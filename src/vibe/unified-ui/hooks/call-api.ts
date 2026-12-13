@@ -1026,6 +1026,48 @@ function describeRequestBody(
   return { kind: "form-data", size };
 }
 
+/** Count the fields that can dominate an unconfirmed JSON chat upload. */
+function describeStreamJsonBody(requestData: WidgetData): {
+  contentChars: number;
+  historyMessages: number;
+  historyContentChars: number;
+  historyInlineAttachmentChars: number;
+} | null {
+  if (!isJsonObject(requestData)) {
+    return null;
+  }
+  const content = requestData["content"];
+  const history = requestData["messageHistory"];
+  const messages = Array.isArray(history) ? history : [];
+  let historyContentChars = 0;
+  let historyInlineAttachmentChars = 0;
+  for (const message of messages) {
+    if (!isJsonObject(message)) {
+      continue;
+    }
+    const messageContent = message["content"];
+    if (typeof messageContent === "string") {
+      historyContentChars += messageContent.length;
+    }
+    const metadata = message["metadata"];
+    const attachments = isJsonObject(metadata) ? metadata["attachments"] : null;
+    if (Array.isArray(attachments)) {
+      for (const attachment of attachments) {
+        const data = isJsonObject(attachment) ? attachment["data"] : null;
+        if (typeof data === "string") {
+          historyInlineAttachmentChars += data.length;
+        }
+      }
+    }
+  }
+  return {
+    contentChars: typeof content === "string" ? content.length : 0,
+    historyMessages: messages.length,
+    historyContentChars,
+    historyInlineAttachmentChars,
+  };
+}
+
 const CLIENT_LOG_ENDPOINT_PATH = CLIENT_LOG_PATH.join("/");
 const AUTH_REFRESH_KEY = "vibe-auth-refresh-at";
 const AUTH_REFRESH_COOLDOWN_MS = 30_000;
@@ -1050,6 +1092,7 @@ function refreshBrowserIdentity(logger: EndpointLogger): void {
  */
 function reportApiFailure(
   endpoint: CreateApiEndpointAny,
+  requestData: WidgetData,
   logger: EndpointLogger,
   user: JwtPayloadType,
   response: ErrorResponseType,
@@ -1240,6 +1283,9 @@ function reportApiFailure(
             failureEvidence["preRequestFailure"] === undefined
               ? null
               : "unobserved",
+          ...(diag.requestBody?.kind === "json" && {
+            streamJsonBodyShape: describeStreamJsonBody(requestData),
+          }),
         }
       : {}),
     retryOfRequestId: diag.retryOf ?? null,
@@ -1458,6 +1504,7 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
     try {
       reportApiFailure(
         endpoint,
+        requestData,
         logger,
         user,
         result,

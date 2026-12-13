@@ -4892,6 +4892,49 @@ describe("request id propagation", () => {
           streamBrowserRequestStart: null,
         }),
       );
+
+      const jsonRows: LogRow[] = [];
+      visibility = "visible";
+      simulatedRequestStart = 0;
+      fetchFailures = 1;
+      const beforeJson = sentHeaders.length;
+      const result = await callApi<CreateApiEndpointAny>(
+        streamDefinitions.POST,
+        recordingLogger(jsonRows),
+        signedInUser,
+        "en-IN",
+        {
+          ...uploadData,
+          content: "Send this",
+          audioInput: { file: null },
+          messageHistory: [
+            {
+              content: "Previous turn",
+              metadata: { attachments: [{ data: "QUJD" }] },
+            },
+          ],
+        },
+        undefined,
+      );
+      expect(result.success).toBe(false);
+      expect(sentHeaders.length - beforeJson).toBe(1);
+      expect(jsonRows).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          metadata: expect.arrayContaining([
+            expect.objectContaining({
+              streamRequestDispatch: "unconfirmed",
+              streamJsonBodyShape: {
+                contentChars: 9,
+                historyMessages: 1,
+                historyContentChars: 13,
+                historyInlineAttachmentChars: 4,
+              },
+            }),
+          ]),
+        }),
+      );
+      expect(JSON.stringify(jsonRows)).not.toContain("Previous turn");
     } finally {
       getEntriesByName.mockRestore();
       platform.isBrowser = originalIsBrowser;
