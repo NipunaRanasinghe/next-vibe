@@ -40,27 +40,46 @@ describe("renderer stalls", () => {
     jest.useFakeTimers();
     const monotonic = spyOn(performance, "now").mockReturnValue(0);
     const wall = spyOn(Date, "now").mockReturnValue(1_000);
-    const cpu = spyOn(process, "cpuUsage").mockReturnValue({
-      user: 0,
-      system: 0,
+    const resources = process.resourceUsage();
+    const cpu = spyOn(process, "resourceUsage").mockReturnValue({
+      ...resources,
+      userCPUTime: 0,
+      systemCPUTime: 0,
     });
     const onStall = mock();
     try {
       startRendererStallMonitor(() => "none", onStall);
       monotonic.mockReturnValue(100);
       wall.mockReturnValue(6_000);
-      cpu.mockReturnValue({ user: 20_000, system: 5_000 });
+      cpu.mockReturnValue({
+        ...resources,
+        userCPUTime: 20_000,
+        systemCPUTime: 5_000,
+      });
       jest.advanceTimersByTime(100);
       expect(onStall).not.toHaveBeenCalled();
 
       monotonic.mockReturnValue(2_700);
       wall.mockReturnValue(8_600);
-      cpu.mockReturnValue({ user: 1_970_000, system: 35_000 });
+      cpu.mockReturnValue({
+        ...resources,
+        userCPUTime: 1_970_000,
+        systemCPUTime: 35_000,
+        minorPageFault: resources.minorPageFault + 11,
+        majorPageFault: resources.majorPageFault + 4,
+        fsRead: resources.fsRead + 32,
+      });
       jest.advanceTimersByTime(100);
       expect(onStall).toHaveBeenCalledTimes(1);
       expect(onStall).toHaveBeenCalledWith(
         { startedAt: 6_100, endedAt: 8_600, stallMs: 2_500, inFlight: "none" },
-        expect.objectContaining({ cpuUserMs: 1_950, cpuSystemMs: 30 }),
+        expect.objectContaining({
+          cpuUserMs: 1_950,
+          cpuSystemMs: 30,
+          minorFaults: 11,
+          majorFaults: 4,
+          fsReads: 32,
+        }),
       );
     } finally {
       resetRendererStallsForTests();

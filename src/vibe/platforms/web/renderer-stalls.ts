@@ -23,6 +23,8 @@
 import { readFileSync } from "node:fs";
 
 import {
+  hostCpuStealPercent,
+  parseHostCpuSample,
   parseThreadSchedstat,
   threadSchedulerDelta,
 } from "./start/event-loop-scheduler";
@@ -49,6 +51,12 @@ interface RendererCpuSample {
   /** CPU and time runnable while waiting for CPU, from Linux schedstat. */
   mainThreadCpuMs?: number;
   mainThreadRunnableMs?: number;
+  mainThreadUserCpuMs?: number;
+  mainThreadSystemCpuMs?: number;
+  hostCpuStealPct?: number;
+  minorFaults: number;
+  majorFaults: number;
+  fsReads: number;
 }
 
 function readRendererThread(): ReturnType<typeof parseThreadSchedstat> {
@@ -63,6 +71,18 @@ function readRendererThread(): ReturnType<typeof parseThreadSchedstat> {
     // Per-thread scheduler counters are optional in restricted containers.
   }
   return undefined;
+}
+
+function readRendererHost(): ReturnType<typeof parseHostCpuSample> {
+  if (process.platform !== "linux") {
+    return undefined;
+  }
+  try {
+    return parseHostCpuSample(readFileSync("/proc/stat", "utf8"));
+  } catch {
+    // Host counters may be unavailable in restricted containers.
+    return undefined;
+  }
 }
 
 interface RendererStallState {
@@ -126,27 +146,54 @@ export function startRendererStallMonitor(
     return;
   }
   let previousTickAt = performance.now();
-  let previousCpu = process.cpuUsage();
+  let previousUsage = process.resourceUsage();
   let previousThread = readRendererThread();
+  let previousThreadCpu = process.threadCpuUsage?.();
+  let previousHost = readRendererHost();
   current.timer = setInterval(() => {
     const now = performance.now();
     const wallNow = Date.now();
-    const cpu = process.cpuUsage();
-    const cpuBefore = previousCpu;
+    const usage = process.resourceUsage();
+    const usageBefore = previousUsage;
     const thread = readRendererThread();
     const threadBefore = previousThread;
+    const threadCpu = process.threadCpuUsage?.();
+    const threadCpuBefore = previousThreadCpu;
+    const host = readRendererHost();
+    const hostBefore = previousHost;
     const elapsedMs = now - previousTickAt;
     previousTickAt = now;
-    previousCpu = cpu;
+    previousUsage = usage;
     previousThread = thread;
+    previousThreadCpu = threadCpu;
+    previousHost = host;
     const stall = recordRendererTick(wallNow, elapsedMs, inFlight);
     if (stall) {
       const threadDelta = threadSchedulerDelta(threadBefore, thread);
+      // On kernels without paravirtual time accounting, schedstat can count
+      // stolen time as thread CPU. Include the same window's host and thread
+      // counters to distinguish steal from system-CPU and page fault activity.
       onStall(stall, {
-        cpuUserMs: Math.round((cpu.user - cpuBefore.user) / 1000),
-        cpuSystemMs: Math.round((cpu.system - cpuBefore.system) / 1000),
+        cpuUserMs: Math.round(
+          (usage.userCPUTime - usageBefore.userCPUTime) / 1000,
+        ),
+        cpuSystemMs: Math.round(
+          (usage.systemCPUTime - usageBefore.systemCPUTime) / 1000,
+        ),
         mainThreadCpuMs: threadDelta?.stallThreadCpuMs,
         mainThreadRunnableMs: threadDelta?.stallRunQueueMs,
+        mainThreadUserCpuMs:
+          threadCpu && threadCpuBefore
+            ? Math.round((threadCpu.user - threadCpuBefore.user) / 1000)
+            : undefined,
+        mainThreadSystemCpuMs:
+          threadCpu && threadCpuBefore
+            ? Math.round((threadCpu.system - threadCpuBefore.system) / 1000)
+            : undefined,
+        hostCpuStealPct: hostCpuStealPercent(hostBefore, host),
+        minorFaults: usage.minorPageFault - usageBefore.minorPageFault,
+        majorFaults: usage.majorPageFault - usageBefore.majorPageFault,
+        fsReads: usage.fsRead - usageBefore.fsRead,
       });
     }
   }, TICK_MS);
