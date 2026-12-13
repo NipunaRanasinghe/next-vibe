@@ -3,6 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 
+import { currentCreditUsageChannel } from "../usage-channel-context";
 import { creditNativeWalletRuns } from "./db";
 import type { NativeWalletRunKey } from "./identity";
 
@@ -40,7 +41,10 @@ export async function lockNativeWalletRun(
   tx: WalletTransaction,
   scope: NativeWalletSettlementScope,
 ): Promise<WalletRun | null> {
-  await tx.insert(creditNativeWalletRuns).values(scope).onConflictDoNothing();
+  await tx
+    .insert(creditNativeWalletRuns)
+    .values({ ...scope, usageAttribution: currentCreditUsageChannel() })
+    .onConflictDoNothing();
   const [row] = await tx
     .select()
     .from(creditNativeWalletRuns)

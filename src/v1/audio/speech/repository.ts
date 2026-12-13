@@ -29,6 +29,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { recordKeySpend } from "@/api-keys/spend";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 
 import type { V1T } from "../../i18n";
 import { v1Error } from "../../shared/errors";
@@ -125,31 +126,37 @@ export class V1AudioSpeechRepository {
 
     const { t: ttsT } = ttsScopedTranslation.scopedT(locale);
     // No thread: the tool hands the audio back inline instead of storing it.
-    const result = await TextToSpeechRepository.convertTextToSpeech(
-      "content" in route
-        ? { text: data.input, voiceId: route.id, language: data.language }
-        : {
-            text: data.input,
-            voiceId: DEFAULT_TTS_VOICE_ID,
-            customVoiceId: clonedVoiceId,
-            language: data.language,
-          },
-      gate.user,
-      locale,
-      logger,
-      ttsT,
-      mediaToolContext(params.toolExecutionContext, request?.signal, undefined),
-      {
-        // Always name it: some OpenAI-compatible providers (NanoGPT Kokoro)
-        // default to wav, not OpenAI's mp3.
-        format,
-        speed:
-          data.speed !== undefined &&
-          data.speed !== 1 &&
-          TTS_SPEED_PROVIDERS.includes(route.apiProvider)
-            ? data.speed
-            : undefined,
-      },
+    const result = await runWithApiKeyUsageChannel(gate.key.id, () =>
+      TextToSpeechRepository.convertTextToSpeech(
+        "content" in route
+          ? { text: data.input, voiceId: route.id, language: data.language }
+          : {
+              text: data.input,
+              voiceId: DEFAULT_TTS_VOICE_ID,
+              customVoiceId: clonedVoiceId,
+              language: data.language,
+            },
+        gate.user,
+        locale,
+        logger,
+        ttsT,
+        mediaToolContext(
+          params.toolExecutionContext,
+          request?.signal,
+          undefined,
+        ),
+        {
+          // Always name it: some OpenAI-compatible providers (NanoGPT Kokoro)
+          // default to wav, not OpenAI's mp3.
+          format,
+          speed:
+            data.speed !== undefined &&
+            data.speed !== 1 &&
+            TTS_SPEED_PROVIDERS.includes(route.apiProvider)
+              ? data.speed
+              : undefined,
+        },
+      ),
     );
     if (!result.success) {
       if (

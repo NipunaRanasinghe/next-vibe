@@ -25,6 +25,7 @@ import { ErrorResponseTypes, fail } from "../../core/route/response.schema";
 import { WidgetDataSchema } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
 import type { EndpointLogger } from "../../logger/types";
+import { CREDIT_USAGE_NATIVE_HEADER } from "../platforms";
 import { scopedTranslation as reactNativeScopedTranslation } from "./i18n";
 
 /**
@@ -195,6 +196,7 @@ export async function nativeEndpoint<TEndpoint extends CreateApiEndpointAny>(
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
+      [CREDIT_USAGE_NATIVE_HEADER]: "react-native",
     };
 
     // Get auth token from native storage and include in request

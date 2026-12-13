@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "Busca",
     sttHotkey: "Transcrição de voz (atalho)",
   },
+  usageChannel: {
+    title: "Canal de uso",
+    deletedAccount: "Conta excluída",
+  },
   enums: {
+    usageChannel: {
+      web: "Chat no navegador",
+      incognito: "Chat anônimo no navegador",
+      native: "Aplicativo nativo",
+      cliMcp: "CLI ou MCP",
+      api: "Chave de API",
+      remote: "Instância conectada",
+      task: "Tarefa em segundo plano",
+      aiTool: "Execução de ferramenta de IA",
+      unknown: "Desconhecido",
+    },
     freeStatus: {
       active: "Créditos grátis ativos",
       verifyEmail: "Confirme seu e-mail para liberar os créditos da conta",

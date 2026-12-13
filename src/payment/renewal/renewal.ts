@@ -184,6 +184,7 @@ export class PaymentRenewalRepository {
       const [subscription] = await db
         .select({
           userId: subscriptions.userId,
+          deletedUserRef: subscriptions.deletedUserRef,
           provider: subscriptions.provider,
           currentPeriodEnd: subscriptions.currentPeriodEnd,
           planId: subscriptions.planId,
@@ -217,7 +218,10 @@ export class PaymentRenewalRepository {
           .limit(1);
         userId = owner?.id ?? null;
       }
-      if (!userId && options.allowUnattributed) {
+      const deletedUserRef = !userId
+        ? (subscription?.deletedUserRef ?? null)
+        : null;
+      if (!userId && (deletedUserRef || options.allowUnattributed)) {
         logger.warn("Paid invoice recorded without owner (account gone)", {
           invoiceId: invoice.invoiceId,
           subscriptionId: invoice.subscriptionId,
@@ -257,6 +261,7 @@ export class PaymentRenewalRepository {
         .insert(paymentTransactions)
         .values({
           userId,
+          deletedUserRef,
           providerInvoiceId: invoice.invoiceId,
           providerSessionId: creditSessionId,
           providerPaymentIntentId: invoice.paymentIntentId,

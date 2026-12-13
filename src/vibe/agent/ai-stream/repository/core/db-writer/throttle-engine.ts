@@ -12,6 +12,8 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 
+import { currentCreditUsageChannel } from "@/credits/usage-channel-context";
+
 import { chatMessages, type MessageMetadata } from "../../../../chat/db";
 import { ChatMessageRole, ThreadStreamingState } from "../../../../chat/enum";
 import { type PendingWrite, THROTTLE_MS, type WriterDeps } from "./shared";
@@ -259,6 +261,7 @@ export class ThrottleEngine {
     }
     if (tokens.creditCost !== null && tokens.creditCost !== undefined) {
       meta.creditCost = tokens.creditCost;
+      meta.usageChannel = currentCreditUsageChannel()?.channel;
     }
     if (tokens.turnTiming) {
       meta.turnTiming = tokens.turnTiming;

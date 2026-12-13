@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "सर्च",
     sttHotkey: "वॉइस से टेक्स्ट (हॉटकी)",
   },
+  usageChannel: {
+    title: "इस्तेमाल का माध्यम",
+    deletedAccount: "हटाया गया खाता",
+  },
   enums: {
+    usageChannel: {
+      web: "वेब चैट",
+      incognito: "इन्कॉग्निटो वेब चैट",
+      native: "नेटिव ऐप",
+      cliMcp: "CLI या MCP",
+      api: "API कुंजी",
+      remote: "कनेक्ट किया गया इंस्टेंस",
+      task: "बैकग्राउंड टास्क",
+      aiTool: "AI टूल रन",
+      unknown: "अज्ञात",
+    },
     freeStatus: {
       active: "फ़्री क्रेडिट चालू हैं",
       verifyEmail: "अकाउंट क्रेडिट पाने के लिए अपना ईमेल वेरिफ़ाई करें",
@@ -175,8 +190,7 @@ export const translations: typeof enTranslations = {
     getOrCreateLeadFailed: "लीड नहीं मिली और बन भी नहीं पाई",
     addCreditsFailed: "क्रेडिट नहीं जुड़ पाए",
     deductCreditsFailed: "क्रेडिट नहीं कट पाए",
-    insufficientCredits:
-      "क्रेडिट कम हैं। इस फ़ीचर के लिए आपको {{cost}} क्रेडिट चाहिए।",
+    insufficientCredits: "क्रेडिट कम हैं। इस फ़ीचर के लिए आपको {{cost}} क्रेडिट चाहिए।",
     deductionFailed: "{{cost}} क्रेडिट नहीं कट पाए। फिर से कोशिश करें।",
     getTransactionsFailed: "क्रेडिट ट्रांज़ैक्शन नहीं मिल पाए",
     invalidIdentifier: "यूज़र या लीड पहचान गलत है",
@@ -624,8 +638,7 @@ export const translations: typeof enTranslations = {
       packBalance: "पैक में क्रेडिट",
       freeBalance: "फ़्री क्रेडिट",
       balanceSplit: "कुल {{total}} · पैक में {{paid}} · फ़्री {{free}}",
-      stepHint:
-        "स्टेप 1: पक्का करें कि क्रेडिट किसे मिलेंगे। स्टेप 2: राशि चुनें।",
+      stepHint: "स्टेप 1: पक्का करें कि क्रेडिट किसे मिलेंगे। स्टेप 2: राशि चुनें।",
       verified: "वेरिफ़ाइड प्राप्तकर्ता",
       kind: "प्राप्तकर्ता का प्रकार",
       kindAccount: "अकाउंट · लिंक किए गए डिवाइस: {{count}}",
@@ -667,8 +680,7 @@ export const translations: typeof enTranslations = {
       tag: "एडमिन",
       container: {
         title: "बोनस क्रेडिट दें",
-        description:
-          "प्राप्तकर्ता चुनें और उनके वॉलेट में देने की सही राशि डालें।",
+        description: "प्राप्तकर्ता चुनें और उनके वॉलेट में देने की सही राशि डालें।",
         selfTitle: "अपने अकाउंट में क्रेडिट जोड़ें",
         selfDescription: "खुद को बोनस क्रेडिट दें",
       },

@@ -36,6 +36,7 @@ import { TextFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/text-f
 import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/navigate-button/widget";
 import { type JSX, useId, useState } from "react";
 
+import { scopedTranslation as creditsTranslation } from "@/credits/i18n";
 import { PaymentStatus } from "@/payment/enum";
 import { scopedTranslation as paymentTranslation } from "@/payment/i18n";
 import { ProcessorKind } from "@/payment/processor/enum";
@@ -802,7 +803,11 @@ export function SubscriptionListContainer({
             <Span key={subscription.id}>
               {[
                 tSubscription(subscription.status),
-                subscription.userEmail,
+                subscription.deletedUserRef
+                  ? creditsTranslation
+                      .scopedT(locale)
+                      .t("usageChannel.deletedAccount")
+                  : subscription.userEmail,
                 `${tSubscription(subscription.planId)} ${tSubscription(subscription.billingInterval)}`,
                 priceLabel(subscription) ?? t("widget.noCharge"),
                 ...(subscription.lastPaymentEstimated
@@ -862,7 +867,11 @@ export function SubscriptionListContainer({
                 <Div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <Div className="flex min-w-0 items-baseline justify-between gap-3">
                     <Span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-                      {subscription.userName || subscription.userEmail}
+                      {subscription.deletedUserRef
+                        ? creditsTranslation
+                            .scopedT(locale)
+                            .t("usageChannel.deletedAccount")
+                        : subscription.userName || subscription.userEmail}
                       {subscription.userName && (
                         <Span className="block text-xs font-normal text-muted-foreground">
                           {subscription.userEmail}
@@ -925,7 +934,7 @@ export function SubscriptionListContainer({
                       {tEndNow("action")}
                     </Button>
                   )}
-                  {isInteractive && !onPick && (
+                  {isInteractive && !onPick && subscription.userId && (
                     <Button
                       type="button"
                       variant="outline"
@@ -937,37 +946,50 @@ export function SubscriptionListContainer({
                             import("@/payment/processor/definition").then(
                               (module) => module.default.GET,
                             ),
-                          { data: { userId: subscription.userId } },
+                          {
+                            data: { userId: subscription.userId ?? undefined },
+                          },
                         )
                       }
                     >
                       {t("widget.payments")}
                     </Button>
                   )}
-                  {isInteractive && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => {
-                        if (onPick) {
-                          onPick(subscription);
-                          pop();
-                          return;
-                        }
-                        openRelated(
-                          () =>
-                            import("@/users/view/definition").then(
-                              (module) => module.default.GET,
-                            ),
-                          { data: { userId: subscription.userId } },
-                        );
-                      }}
-                    >
-                      {onPick ? t("widget.pick") : t("widget.customer")}
-                    </Button>
-                  )}
+                  {isInteractive &&
+                    (subscription.userId || subscription.deletedUserRef) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          if (onPick) {
+                            onPick(subscription);
+                            pop();
+                            return;
+                          }
+                          if (subscription.deletedUserRef) {
+                            openRelated(
+                              () =>
+                                import("@/credits/history/definition").then(
+                                  (module) => module.default.GET,
+                                ),
+                              { data: { target: subscription.deletedUserRef } },
+                            );
+                          } else if (subscription.userId) {
+                            openRelated(
+                              () =>
+                                import("@/users/view/definition").then(
+                                  (module) => module.default.GET,
+                                ),
+                              { data: { userId: subscription.userId } },
+                            );
+                          }
+                        }}
+                      >
+                        {onPick ? t("widget.pick") : t("widget.customer")}
+                      </Button>
+                    )}
                 </Div>
               </Div>
             );

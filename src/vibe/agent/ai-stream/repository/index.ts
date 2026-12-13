@@ -36,6 +36,12 @@ import { RunningTaskRegistry } from "next-vibe/tasks/watchdog/registry";
 import type { NextRequest } from "next-vibe/ui/lib/request";
 import { z } from "zod";
 
+import { CreditUsageChannel } from "@/credits/usage-channel";
+import {
+  currentCreditUsageChannel,
+  runWithCreditUsageChannel,
+} from "@/credits/usage-channel-context";
+
 import type { ToolExecutionContext } from "../../../core/execution-context";
 import {
   DefaultFolderId,
@@ -940,7 +946,14 @@ export class AiStreamRepository {
       });
       return Promise.race([accepted.promise, confirmation]);
     }
-    return AiStreamRepository.runAiStream(params);
+    const usageChannel =
+      currentCreditUsageChannel() ??
+      (params.cronTaskId
+        ? { channel: CreditUsageChannel.TASK, taskId: params.cronTaskId }
+        : undefined);
+    return runWithCreditUsageChannel(usageChannel, () =>
+      AiStreamRepository.runAiStream(params),
+    );
   }
 
   private static async runAiStream({

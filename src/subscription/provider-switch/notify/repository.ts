@@ -130,7 +130,7 @@ export class PlanMoveNoticeRepository {
   static async listRecipients(now = new Date()): Promise<NoticeRecipient[]> {
     const rows = await db
       .select({
-        userId: subscriptions.userId,
+        userId: users.id,
         email: users.email,
         privateName: users.privateName,
         locale: users.locale,

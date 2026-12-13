@@ -15,7 +15,22 @@ export const translations = {
     search: "Search",
     sttHotkey: "Speech-to-Text (Hotkey)",
   },
+  usageChannel: {
+    title: "Usage channel",
+    deletedAccount: "Deleted account",
+  },
   enums: {
+    usageChannel: {
+      web: "Web chat",
+      incognito: "Incognito web chat",
+      native: "Native app",
+      cliMcp: "CLI or MCP",
+      api: "API key",
+      remote: "Connected instance",
+      task: "Background task",
+      aiTool: "AI tool run",
+      unknown: "Unknown",
+    },
     freeStatus: {
       active: "Free credits active",
       verifyEmail: "Verify your email to unlock account credits",

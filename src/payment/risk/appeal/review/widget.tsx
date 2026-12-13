@@ -107,6 +107,7 @@ export function ReviewRefundAppealsWidget({
               />
             </Div>
             {appeal.status === RefundAppealStatus.PENDING &&
+              appeal.userId !== null &&
               appeal.userId !== reviewer.id && (
                 <Button
                   type="button"
@@ -131,7 +132,7 @@ export function ReviewRefundAppealsWidget({
             />
             <DetailField
               label={t("review.customer")}
-              value={appeal.userId}
+              value={appeal.userId ?? appeal.deletedUserRef ?? ""}
               mono
             />
             <DetailField

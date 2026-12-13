@@ -16,7 +16,7 @@ export function createNowPaymentsTestDatabase(): {
         );
         CREATE TABLE payment_transactions (
           id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-          user_id uuid, provider_session_id text, provider_payment_intent_id text,
+          user_id uuid, deleted_user_ref text, provider_session_id text, provider_payment_intent_id text,
           provider_invoice_id text UNIQUE, amount numeric(10, 2) NOT NULL,
           currency text NOT NULL, status text NOT NULL, provider text NOT NULL,
           mode text NOT NULL, metadata jsonb, failure_code text,
@@ -24,7 +24,7 @@ export function createNowPaymentsTestDatabase(): {
           updated_at timestamp NOT NULL DEFAULT now()
         );
         CREATE TABLE payment_invoices (
-          id uuid DEFAULT gen_random_uuid() PRIMARY KEY, user_id uuid,
+          id uuid DEFAULT gen_random_uuid() PRIMARY KEY, user_id uuid, deleted_user_ref text,
           company_id uuid, provider_invoice_id text NOT NULL, invoice_number text,
           invoice_sequence_number int, amount numeric(10, 2), currency text,
           status text, invoice_url text, invoice_pdf text, due_date timestamp,

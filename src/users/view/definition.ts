@@ -21,6 +21,7 @@ import {
 } from "next-vibe/unified-ui/_shared/utils-i18n";
 import { z } from "zod";
 
+import { CreditUsageChannel } from "@/credits/usage-channel";
 import {
   cardRiskSchema,
   paymentRiskSummarySchema,
@@ -343,6 +344,19 @@ export const { GET } = createEndpoint({
             resolved: z.boolean(),
           }),
         ),
+      }),
+
+      usageByChannel: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        schema: z
+          .array(
+            z.object({
+              channel: z.enum(CreditUsageChannel),
+              credits: z.number(),
+              deductions: z.number(),
+            }),
+          )
+          .optional(),
       }),
 
       // Model Usage Statistics

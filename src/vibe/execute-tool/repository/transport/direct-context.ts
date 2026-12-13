@@ -48,28 +48,49 @@ export async function withDirectDispatchContext(
     return remoteContext;
   }
 
-  // The header can only name an active connection of the authenticated
-  // account. It is audit metadata and never changes identity or permissions.
+  let origin: string;
+  try {
+    origin = decodeURIComponent(originHeader);
+  } catch (error) {
+    logger.debug("[RouteExecute] Malformed remote caller label", {
+      error: parseError(error).message,
+    });
+    return remoteContext;
+  }
+  const connection = await resolveDispatchConnection(user.id, origin, logger);
+  return {
+    ...remoteContext,
+    remoteOriginInstanceId: connection?.instanceId,
+    remoteConnectionId: connection?.id,
+  };
+}
+
+/** Resolve the claimed origin only within the authenticated account's peers. */
+export async function resolveDispatchConnection(
+  userId: string,
+  instanceId: string,
+  logger: EndpointLogger,
+): Promise<{ id: string; instanceId: string } | undefined> {
   try {
     const [connection] = await db
-      .select({ instanceId: remoteConnections.instanceId })
+      .select({
+        id: remoteConnections.id,
+        instanceId: remoteConnections.instanceId,
+      })
       .from(remoteConnections)
       .where(
         and(
-          eq(remoteConnections.userId, user.id),
-          eq(remoteConnections.instanceId, decodeURIComponent(originHeader)),
+          eq(remoteConnections.userId, userId),
+          eq(remoteConnections.instanceId, instanceId),
           eq(remoteConnections.isActive, true),
         ),
       )
       .limit(1);
-    return {
-      ...remoteContext,
-      remoteOriginInstanceId: connection?.instanceId,
-    };
+    return connection;
   } catch (error) {
     logger.warn("[RouteExecute] Remote caller connection lookup failed", {
       error: parseError(error).message,
     });
-    return remoteContext;
+    return undefined;
   }
 }

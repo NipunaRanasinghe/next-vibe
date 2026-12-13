@@ -10,9 +10,14 @@ import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import type { NextRequest } from "next-vibe/ui/lib/request";
 
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
+import {
+  endpointCreditUsageChannel,
+  runWithCreditUsageChannel,
+} from "@/credits/usage-channel-context";
 
 import { runOnLongRunningPool } from "../../database";
 import { runWithPgCaller } from "../../database/query-context";
+import { REMOTE_ORIGIN_INSTANCE_HEADER } from "../../execute-tool/constants";
 import { parseTrustedJwtPayload } from "../../identity/auth/trusted-payload";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { UserRoleValue } from "../../identity/roles/enum";
@@ -586,7 +591,28 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
     // the hold in finally and never costs the caller credits.
     const endpointCredits =
       endpoint.credits && endpoint.credits > 0 ? endpoint.credits : 0;
-    const feature = endpointCredits > 0 ? getPreferredToolName(endpoint) : "";
+    const tool = getPreferredToolName(endpoint);
+    const feature = endpointCredits > 0 ? tool : "";
+    const creditHeaders = request?.headers;
+    const creditContext = creditHeaders?.has(REMOTE_ORIGIN_INSTANCE_HEADER)
+      ? await (
+          await import("../../execute-tool/repository/transport/direct-context")
+        ).withDirectDispatchContext(
+          toolExecutionContext,
+          creditHeaders,
+          user,
+          logger,
+        )
+      : toolExecutionContext;
+    const usageChannel = endpointCreditUsageChannel({
+      platform,
+      tool,
+      headers: creditHeaders,
+      context: creditContext,
+      taskId: cronTaskId ?? toolExecutionContext.cronTaskId,
+      isPublic: user.isPublic,
+      leadId: user.leadId,
+    });
     let endpointHoldId: string | undefined;
     let releaseEndpointHold: (settled?: boolean) => Promise<void> =
       noopReleaseHold;
@@ -730,16 +756,18 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
         feature,
         chargeRequest.data,
       );
-      const deductResult = await CreditRepository.deductCreditsForFeature(
-        user,
-        endpointCredits,
-        feature,
-        logger,
-        tCredits,
-        locale,
-        attribution,
-        resolveToolChargeCost(attribution, endpointCredits),
-        endpointHoldId ? [endpointHoldId] : undefined,
+      const deductResult = await runWithCreditUsageChannel(usageChannel, () =>
+        CreditRepository.deductCreditsForFeature(
+          user,
+          endpointCredits,
+          feature,
+          logger,
+          tCredits,
+          locale,
+          attribution,
+          resolveToolChargeCost(attribution, endpointCredits),
+          endpointHoldId ? [endpointHoldId] : undefined,
+        ),
       );
       if (!deductResult.success) {
         const failureMeta = {
@@ -792,9 +820,11 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       > = Promise.resolve().then(() =>
         // Pool checkout diagnostics name this endpoint as the connection holder.
         runWithPgCaller(`${endpoint.path.join("/")}/${endpoint.method}`, () =>
-          dbPool === "long-running"
-            ? runOnLongRunningPool(async () => await runHandler())
-            : runHandler(),
+          runWithCreditUsageChannel(usageChannel, () =>
+            dbPool === "long-running"
+              ? runOnLongRunningPool(async () => await runHandler())
+              : runHandler(),
+          ),
         ),
       );
 

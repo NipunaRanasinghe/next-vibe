@@ -33,6 +33,7 @@ import { recordKeySpend } from "@/api-keys/spend";
 import { protectedBalance } from "@/credits/anti-farming/spending";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 import { formatCreditAmount } from "@/products/credit-money";
 
 import type { V1T } from "../i18n";
@@ -294,25 +295,27 @@ export class V1EmbeddingsRepository {
     );
     const credits = listedCostToCredits(costUsd, ApiProvider.OPENROUTER);
     const { t: creditsT } = creditsScopedTranslation.scopedT(locale);
-    const charged = await CreditRepository.deductCreditsForFeature(
-      gate.user,
-      credits,
-      V1_EMBEDDINGS_ALIAS,
-      logger,
-      creditsT,
-      locale,
-      {
-        modelId: model.id,
-        apiProvider: ApiProvider.OPENROUTER,
-        // Marks the recorded generation attempt as charged (provider-costs).
-        providerJobId: normalizeProviderJobId(body.id),
-      },
-      {
-        upstreamCostUsd: reported ? costUsd : 0,
-        fallbackCostUsd: reported ? 0 : costUsd,
-        upstreamProvider: null,
-        billingBasis: reported ? "upstream_cost" : "token_price",
-      },
+    const charged = await runWithApiKeyUsageChannel(gate.key.id, () =>
+      CreditRepository.deductCreditsForFeature(
+        gate.user,
+        credits,
+        V1_EMBEDDINGS_ALIAS,
+        logger,
+        creditsT,
+        locale,
+        {
+          modelId: model.id,
+          apiProvider: ApiProvider.OPENROUTER,
+          // Marks the recorded generation attempt as charged (provider-costs).
+          providerJobId: normalizeProviderJobId(body.id),
+        },
+        {
+          upstreamCostUsd: reported ? costUsd : 0,
+          fallbackCostUsd: reported ? 0 : costUsd,
+          upstreamProvider: null,
+          billingBasis: reported ? "upstream_cost" : "token_price",
+        },
+      ),
     );
     if (!charged.success) {
       // The embedding ran and cost us money; the pre-check passed, so this is

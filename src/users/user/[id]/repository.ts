@@ -10,11 +10,9 @@ import {
   count,
   desc,
   eq,
-  inArray,
   isNull,
   lt,
   max,
-  or,
   sql,
   sum,
 } from "drizzle-orm";
@@ -28,13 +26,12 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
-import { withTransaction } from "next-vibe/database/utils/repository-helpers";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
-import { leads, userLeadLinks } from "next-vibe/identity/lead/db";
+import { userLeadLinks } from "next-vibe/identity/lead/db";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { UserRolesRepository } from "next-vibe/identity/roles/repository";
 import { sessions } from "next-vibe/identity/session/db";
-import { userRoles as userRoleRows, users } from "next-vibe/identity/user/db";
+import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { userApiKeys } from "@/api-keys/db";
@@ -48,7 +45,8 @@ import { PaymentStatus } from "@/payment/enum";
 import { referralCodes, referralEarnings, userReferrals } from "@/referral/db";
 import { ReferralEarningStatus } from "@/referral/enum";
 import { subscriptions } from "@/subscription/db";
-import { passwordResets } from "@/user/public/reset-password/db";
+import { scopedTranslation as meTranslation } from "@/user/private/me/i18n";
+import { UserProfileRepository } from "@/user/private/me/repository";
 import { customSkills } from "@/vibe/agent/skills/db";
 import { chatFavorites } from "@/vibe/agent/skills/favorites/db";
 
@@ -544,60 +542,15 @@ export class UserByIdRepository {
         requestingUser: user.id,
       });
 
-      // Hold the user row lock through cleanup so a concurrent lead conversion
-      // cannot add a reference between nullifying leads and deleting the user.
-      const deleted = await withTransaction(logger, async (tx) => {
-        const [target] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, urlPathParams.id))
-          .for("update");
-        if (!target) {
-          return false;
-        }
-
-        await tx.delete(userRoleRows).where(eq(userRoleRows.userId, target.id));
-        // Keep account history for leads whose user link will cascade away.
-        await tx
-          .update(leads)
-          .set({
-            metadata: sql`${leads.metadata} || '{"hadAccount":true}'::jsonb`,
-          })
-          .where(
-            or(
-              eq(leads.convertedUserId, target.id),
-              inArray(
-                leads.id,
-                tx
-                  .select({ id: userLeadLinks.leadId })
-                  .from(userLeadLinks)
-                  .where(eq(userLeadLinks.userId, target.id)),
-              ),
-            ),
-          );
-        await tx
-          .update(leads)
-          .set({ convertedUserId: null })
-          .where(eq(leads.convertedUserId, target.id));
-
-        // Pending password-reset tokens use a foreign key with no cascade.
-        await tx
-          .delete(passwordResets)
-          .where(eq(passwordResets.userId, target.id));
-        await tx.delete(users).where(eq(users.id, target.id));
-        return true;
-      });
-      if (!deleted) {
-        const { t } = scopedTranslation.scopedT(locale);
-        return fail({
-          message: t("id.delete.errors.notFound.detail", {
-            userId: urlPathParams.id,
-          }),
-          errorType: ErrorResponseTypes.NOT_FOUND,
-        });
+      const deleted = await UserProfileRepository.eraseAccount(
+        urlPathParams.id,
+        locale,
+        logger,
+        meTranslation.scopedT(locale).t,
+      );
+      if (!deleted.success) {
+        return deleted;
       }
-
-      logger.debug("User deleted successfully", { userId: urlPathParams.id });
 
       return success({
         success: true,

@@ -1,3 +1,5 @@
+export const CREDIT_USAGE_NATIVE_HEADER = "x-vibe-client-platform";
+
 /**
  * Platform identifier
  * Used to distinguish between different clients accessing the API or directly calling the route

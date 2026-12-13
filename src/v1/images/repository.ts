@@ -34,6 +34,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 
 import { recordKeySpend } from "@/api-keys/spend";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 
 import type { V1T } from "../i18n";
 import { V1_MAX_IMAGE_BYTES } from "../shared/constants";
@@ -375,14 +376,16 @@ export class V1ImagesRepository {
     const count = call.n ?? 1;
     const images: Array<{ url: string; creditCost: number }> = [];
     for (let index = 0; index < count; index++) {
-      const result = await ImageGenerationRepository.generateImage(
-        toolData,
-        gate.user,
-        locale,
-        logger,
-        imageT,
-        toolContext,
-        platform,
+      const result = await runWithApiKeyUsageChannel(gate.key.id, () =>
+        ImageGenerationRepository.generateImage(
+          toolData,
+          gate.user,
+          locale,
+          logger,
+          imageT,
+          toolContext,
+          platform,
+        ),
       );
       const refusal = result.success ? result.data.refusal : undefined;
       if (!result.success || refusal) {

@@ -53,6 +53,7 @@ import {
 import { protectedBalance } from "@/credits/anti-farming/spending";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 import { creditValidator } from "@/credits/validator";
 import { formatCreditAmount } from "@/products/credit-money";
 
@@ -351,6 +352,10 @@ export async function prepareV1Call(
   const keyResolution = input.request
     ? await ApiKeyAuth.keyForRequest(input.request, logger)
     : undefined;
+  const apiKeyId =
+    keyResolution?.status === "ok" && keyResolution.key.userId === payer.id
+      ? keyResolution.key.id
+      : undefined;
   const keyBudget =
     keyResolution?.status === "ok"
       ? remainingKeyBudget(keyResolution.key)
@@ -462,22 +467,24 @@ export async function prepareV1Call(
         const take = takeOpenUncensoredUsage;
         takeOpenUncensoredUsage = undefined;
         const wireCharge = await take?.();
-        const totals = await bill({
-          request: input.request,
-          user: payer,
-          model,
-          usage,
-          providerMetadata,
-          providerJobId,
-          estimatedInputTokens,
-          requestStartedAt,
-          outputChars,
-          locale,
-          logger,
-          logTag: input.logTag,
-          wireCharge,
-          noCharge,
-        });
+        const totals = await runWithApiKeyUsageChannel(apiKeyId, () =>
+          bill({
+            request: input.request,
+            user: payer,
+            model,
+            usage,
+            providerMetadata,
+            providerJobId,
+            estimatedInputTokens,
+            requestStartedAt,
+            outputChars,
+            locale,
+            logger,
+            logTag: input.logTag,
+            wireCharge,
+            noCharge,
+          }),
+        );
         outcome?.addBilling(
           totals.credits,
           wireCharge ? wireCharge.requestCount - 1 : 0,

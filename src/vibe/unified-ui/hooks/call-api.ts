@@ -1,3 +1,4 @@
+import { CREDIT_USAGE_NATIVE_HEADER } from "next-vibe/platforms/platforms";
 import { getCookie } from "next-vibe/ui/lib/cookies";
 import {
   addDocumentListener,
@@ -2171,6 +2172,7 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
       platform.isBrowser && isTrackingPost && urlOrigin === getCurrentOrigin();
 
     if (platform.isReactNative) {
+      headers[CREDIT_USAGE_NATIVE_HEADER] = "react-native";
       const { t: authT } = authScopedTranslation.scopedT(locale);
       const storedToken = await AuthClientRepository.getAuthToken(
         logger,

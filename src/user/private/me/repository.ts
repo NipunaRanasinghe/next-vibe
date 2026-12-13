@@ -40,7 +40,6 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { contacts } from "../../../contact/db";
 import { recordAntiFarmingEvent } from "../../../credits/anti-farming/events";
-import { creditWallets } from "../../../credits/db";
 import { growthJourneys } from "../../../leads/growth/db";
 import { csvImportJobs, importBatches } from "../../../leads/import/db";
 import { messengerAccounts } from "../../../messenger/accounts/db";
@@ -63,6 +62,7 @@ import type {
   MePostRequestOutput,
   MePostResponseOutput,
 } from "./definition";
+import { retainDeletedAccountFinances } from "./financial-retention";
 import type { MeT } from "./i18n";
 
 /** Fetch public skills for a user, enriched with model display info */
@@ -586,14 +586,22 @@ export class UserProfileRepository {
     logger: EndpointLogger,
     t: MeT,
   ): Promise<ResponseType<MeDeleteResponseOutput>> {
+    if (!user.id) {
+      return fail({
+        message: t("delete.errors.unauthorized.title"),
+        errorType: ErrorResponseTypes.UNAUTHORIZED,
+      });
+    }
+    return UserProfileRepository.eraseAccount(user.id, locale, logger, t);
+  }
+
+  static async eraseAccount(
+    userId: string,
+    locale: CountryLanguage,
+    logger: EndpointLogger,
+    t: MeT,
+  ): Promise<ResponseType<MeDeleteResponseOutput>> {
     try {
-      if (!user.id) {
-        return fail({
-          message: t("delete.errors.unauthorized.title"),
-          errorType: ErrorResponseTypes.UNAUTHORIZED,
-        });
-      }
-      const userId: string = user.id;
       logger.debug("Deleting user account", { userId });
 
       // Check if user exists
@@ -658,11 +666,14 @@ export class UserProfileRepository {
       //    or nothing changed.
       const erasure = await withTransaction(logger, async (tx) => {
         // Prevent a concurrent conversion from adding a link before deletion.
-        await tx
+        const [locked] = await tx
           .select({ id: users.id })
           .from(users)
           .where(eq(users.id, userId))
           .for("update");
+        if (!locked) {
+          return null;
+        }
 
         // Erase PII from every lead tied to this person (linked devices, the
         // converted lead, any lead carrying their email). Rows stay as
@@ -796,15 +807,10 @@ export class UserProfileRepository {
           .where(eq(userRoles.assignedBy, userId));
         await tx.delete(userRoles).where(eq(userRoles.userId, userId));
 
-        // credit_wallets.userId is nullified (not deleted) so the wallet and
-        // all credit transaction history are preserved as an audit record.
         await tx
           .delete(passwordResets)
           .where(eq(passwordResets.userId, userId));
-        await tx
-          .update(creditWallets)
-          .set({ userId: null })
-          .where(eq(creditWallets.userId, userId));
+        await retainDeletedAccountFinances(tx, userId, ownLeadIds);
         await tx
           .delete(csvImportJobs)
           .where(eq(csvImportJobs.uploadedBy, userId));
@@ -824,12 +830,6 @@ export class UserProfileRepository {
           .set({ processedByUserId: null })
           .where(eq(payoutRequests.processedByUserId, userId));
 
-        // Delete user: the remaining FK constraints cascade, except the
-        // payment records (transactions, refunds, disputes, invoices, payout
-        // requests, referral earnings by source) which are ON DELETE SET NULL:
-        // tax law requires keeping them for 8 years (§ 147 AO, § 14b UStG;
-        // see TAX_RECORD_RETENTION in src/payment/db.ts), so they stay,
-        // unlinked from the account.
         await tx.delete(users).where(eq(users.id, userId));
 
         return {
@@ -841,15 +841,20 @@ export class UserProfileRepository {
         };
       });
 
-      logger.info("Deleted user account", { userId, ...erasure });
+      if (!erasure) {
+        return fail({
+          message: t("delete.errors.notFound.detail", { userId }),
+          errorType: ErrorResponseTypes.NOT_FOUND,
+        });
+      }
+      logger.info("Deleted user account", { ...erasure });
 
       return success({
         exists: true,
       });
     } catch (error) {
-      // Full detail goes to the log only — never raw DB/driver text to the user.
       logger.error("Error deleting user account", parseError(error), {
-        userId: user.id,
+        userId,
       });
       return fail({
         message: t("delete.errors.internal.retry"),

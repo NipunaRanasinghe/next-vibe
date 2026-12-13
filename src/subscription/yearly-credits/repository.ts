@@ -138,7 +138,7 @@ async function liveYearlySubscriptions(): Promise<
   const rows = await db
     .select({
       id: subscriptions.id,
-      userId: subscriptions.userId,
+      userId: users.id,
       userEmail: users.email,
       planId: subscriptions.planId,
       providerSubscriptionId: subscriptions.providerSubscriptionId,

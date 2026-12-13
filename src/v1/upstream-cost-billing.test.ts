@@ -46,6 +46,7 @@ import { z } from "zod";
 import { ApiKeyAuth } from "@/api-keys/auth";
 import apiKeysEndpoints from "@/api-keys/definition";
 import { creditTransactions } from "@/credits/db";
+import { CreditUsageChannel, readCreditUsageAttribution } from "@/credits/usage-channel";
 import { CreditTransactionType } from "@/credits/enum";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
@@ -210,6 +211,7 @@ interface UsageRow {
   amount: number;
   cachedInputTokens: number;
   cacheWriteTokens: number;
+  usageAttribution: ReturnType<typeof readCreditUsageAttribution>;
   apiProvider: string | undefined;
   upstreamCostUsd: number | undefined;
   fallbackCostUsd: number | undefined;
@@ -240,6 +242,7 @@ async function usageRows(user: JwtPrivatePayloadType): Promise<UsageRow[]> {
   return rows.map((row) => ({
     id: row.id,
     amount: row.amount,
+    usageAttribution: readCreditUsageAttribution(row.metadata),
     cachedInputTokens: ("cachedInputTokens" in row.metadata ? row.metadata.cachedInputTokens : 0) ?? 0,
     cacheWriteTokens: ("cacheWriteTokens" in row.metadata ? row.metadata.cacheWriteTokens : 0) ?? 0,
     apiProvider:
@@ -282,6 +285,7 @@ async function newUsageRows(
 describe("/v1 bills OpenRouter models at real upstream cost", () => {
   let payer: E2ECreditUser;
   let key = "";
+  let apiKeyId = "";
   let model: ChatModelOption | undefined;
   let restoreProviders: (() => void) | undefined;
 
@@ -303,6 +307,7 @@ describe("/v1 bills OpenRouter models at real upstream cost", () => {
       toolExecutionContext: undefined,
     });
     key = res.success ? res.data.key : "";
+    apiKeyId = res.success ? res.data.id : "";
   });
 
   afterAll(async () => {
@@ -459,6 +464,7 @@ describe("/v1 bills OpenRouter models at real upstream cost", () => {
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.reduce((sum, row) => sum + (row.upstreamCostUsd ?? 0), 0)).toBeCloseTo(UPSTREAM_USD, 12);
       for (const row of rows) {
+        expect(row.usageAttribution).toEqual({ channel: CreditUsageChannel.API, apiKeyId });
         expect(row.apiProvider).toBe(model.apiProvider);
         expect(row.billingBasis).toBe("upstream_cost");
         expect(row.upstreamProvider).toBe("Parasail");

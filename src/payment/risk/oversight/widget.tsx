@@ -303,7 +303,11 @@ export function PaymentRiskOversightWidget(): JSX.Element {
           subtitle={formatTimestamp(appeal.submittedAt, locale)}
         >
           <DetailGrid>
-            <DetailField label={t("account")} value={appeal.userId} mono />
+            <DetailField
+              label={t("account")}
+              value={appeal.userId ?? appeal.deletedUserRef ?? ""}
+              mono
+            />
             <DetailField label={t("appeal")} value={appeal.id} mono />
             {appeal.decidedAt && (
               <DetailField
@@ -332,7 +336,11 @@ export function PaymentRiskOversightWidget(): JSX.Element {
           subtitle={formatTimestamp(appeal.submittedAt, locale)}
         >
           <DetailGrid>
-            <DetailField label={t("account")} value={appeal.userId} mono />
+            <DetailField
+              label={t("account")}
+              value={appeal.userId ?? appeal.deletedUserRef ?? ""}
+              mono
+            />
             <DetailField
               label={t("payment")}
               value={appeal.paymentTransactionId}

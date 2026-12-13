@@ -150,6 +150,10 @@ import { getPoolBalance } from "./db-functions";
 import type { CreditsGetResponseOutput } from "./definition";
 import creditsDefinitions from "./definition";
 import {
+  deletedAccountReference,
+  deletedAccountReferencePattern,
+} from "./deleted-account-reference";
+import {
   CreditFeature,
   CreditFundingType,
   type CreditGrantReasonValue,
@@ -184,6 +188,7 @@ import {
   splitFreeDebit,
 } from "./funding";
 import { type CreditGrantPayment, creditGrantPayment } from "./grant-payment";
+import { readArchivedBilling } from "./history/archived-billing";
 import type {
   CreditsHistoryGetRequestOutput,
   CreditsHistoryGetResponseOutput,
@@ -209,6 +214,13 @@ import {
   type PublicCapFreeHistory,
   PublicCapRepository,
 } from "./public-cap/repository";
+import {
+  type CreditUsageAttribution,
+  CreditUsageChannel,
+  type CreditUsageChannelValue,
+  readCreditUsageAttribution,
+} from "./usage-channel";
+import { currentCreditUsageChannel } from "./usage-channel-context";
 
 export interface CreditIdentifier {
   userId?: string;
@@ -299,6 +311,8 @@ export interface CreditHoldHolder {
 
 export interface CreditTransactionOutput {
   id: string;
+  channel?: typeof CreditUsageChannelValue;
+  usageAttribution?: CreditUsageAttribution;
   amount: number;
   balanceAfter: number;
   type: string;
@@ -3884,6 +3898,10 @@ export class CreditRepository {
         const primaryProviderJobId = normalizedJobIds[0] ?? null;
         const extraProviderJobIds =
           normalizedJobIds.length > 1 ? normalizedJobIds : undefined;
+        const usageChannel = walletRun?.usageAttribution ??
+          currentCreditUsageChannel() ?? {
+            channel: CreditUsageChannel.UNKNOWN,
+          };
         const invoiceRows: string[] = [];
         const insertUsage = async (
           row: Omit<typeof creditTransactions.$inferInsert, "metadata"> & {
@@ -3895,6 +3913,7 @@ export class CreditRepository {
             providerJobId: row.providerJobId ?? primaryProviderJobId,
             metadata: {
               ...row.metadata,
+              ...usageChannel,
               ...ledgerCost,
               ...pendingTokens,
               ...(extraProviderJobIds
@@ -4709,8 +4728,10 @@ export class CreditRepository {
     locale,
     filter,
     adminView,
+    archived = false,
   }: {
     pool: CreditPool;
+    archived?: boolean;
     /** Wallets whose rows are this viewer's own (paid wallet, this device) */
     ownWalletIds: string[];
     /** Devices whose spending is this viewer's own (usage metadata.actorLeadId) */
@@ -4852,7 +4873,7 @@ export class CreditRepository {
 
     const visible = and(
       or(
-        ownRow,
+        archived ? inArray(creditTransactions.walletId, ownWalletIds) : ownRow,
         poolLeadWalletIds.length > 0
           ? and(
               inArray(creditTransactions.walletId, poolLeadWalletIds),
@@ -4954,6 +4975,10 @@ export class CreditRepository {
           transaction.modelId,
           feature,
         );
+        const attribution =
+          transaction.type === CreditTransactionType.USAGE
+            ? readCreditUsageAttribution(transaction.metadata)
+            : undefined;
         return {
           id: transaction.id,
           amount: transaction.amount,
@@ -4966,6 +4991,8 @@ export class CreditRepository {
           label: grantLabel ?? t(transaction.type),
           detail: CreditRepository.detailLabel(transaction.modelId, feature),
           typeKey: transaction.type,
+          channel: attribution?.channel,
+          usageAttribution: adminView ? attribution : undefined,
           paymentId,
           modelId: transaction.modelId,
           messageId: transaction.messageId,
@@ -5062,6 +5089,8 @@ export class CreditRepository {
       email: string | null;
       userId: string | null;
       leadId: string | null;
+      deletedUserRef: string | null;
+      channel?: typeof CreditUsageChannelValue;
     }>
   > {
     const linkedUser = sql<string | null>`(
@@ -5076,6 +5105,8 @@ export class CreditRepository {
         type: creditTransactions.type,
         modelId: creditTransactions.modelId,
         feature: creditTransactions.feature,
+        metadata: creditTransactions.metadata,
+        deletedUserRef: creditWallets.deletedUserRef,
         userId: sql<
           string | null
         >`coalesce(${creditWallets.userId}, ${linkedUser})`,
@@ -5112,6 +5143,11 @@ export class CreditRepository {
       email: row.email,
       userId: row.userId,
       leadId: row.leadId,
+      deletedUserRef: row.deletedUserRef,
+      channel:
+        row.type === CreditTransactionType.USAGE
+          ? readCreditUsageAttribution(row.metadata).channel
+          : undefined,
     }));
   }
 
@@ -5207,6 +5243,85 @@ export class CreditRepository {
     const offset = (page - 1) * limit;
     const hasAdminRole =
       !user.isPublic && (user.roles?.includes(UserRole.ADMIN) ?? false);
+
+    if (
+      hasAdminRole &&
+      (data.target || data.targetUserId) &&
+      !data.targetLeadId
+    ) {
+      const lookup = data.targetUserId ?? data.target ?? "";
+      const archivedRef = deletedAccountReferencePattern.test(lookup)
+        ? lookup.toLowerCase()
+        : /^[0-9a-f-]{36}$/i.test(lookup)
+          ? deletedAccountReference(lookup)
+          : undefined;
+      if (archivedRef) {
+        const [wallets, archivedBilling] = await Promise.all([
+          db
+            .select({ id: creditWallets.id, balance: creditWallets.balance })
+            .from(creditWallets)
+            .where(eq(creditWallets.deletedUserRef, archivedRef)),
+          readArchivedBilling(archivedRef),
+        ]);
+        if (
+          wallets.length ||
+          archivedBilling.payments.length ||
+          archivedBilling.refunds.length ||
+          archivedBilling.subscriptions.length
+        ) {
+          const history = await CreditRepository.buildPoolHistory({
+            pool: {
+              userWallet: null,
+              leadWallets: [],
+              poolId: archivedRef,
+              poolType: "USER_POOL",
+            },
+            ownWalletIds: wallets.map(({ id }) => id),
+            ownLeadIds: [],
+            othersLabel: "",
+            summaryBalance: 0,
+            cap: null,
+            limit,
+            offset,
+            t,
+            locale,
+            filter: {
+              direction: data.direction,
+              usageKind: data.usageKind,
+              source: data.source,
+              from: data.from,
+              to: data.to,
+              type: data.typeFilter,
+              packId: data.packId,
+            },
+            adminView: true,
+            archived: true,
+          });
+          return success({
+            resolvedTarget: {
+              userId: null,
+              leadId: null,
+              email: null,
+              deletedUserRef: archivedRef,
+            },
+            archivedBilling,
+            currentBalance: {
+              paid: wallets.reduce(
+                (total, wallet) => total + wallet.balance,
+                0,
+              ),
+              free: 0,
+            },
+            totals: history.totals,
+            transactions: history.transactions,
+            paginationInfo: {
+              totalCount: history.totalCount,
+              pageCount: Math.ceil(history.totalCount / limit),
+            },
+          });
+        }
+      }
+    }
 
     // Admin lookup by email, user ID or lead ID resolves to a target first
     if (

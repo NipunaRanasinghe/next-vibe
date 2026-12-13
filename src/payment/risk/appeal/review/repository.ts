@@ -34,6 +34,7 @@ export class RefundAppealReviewRepository {
   private static readonly auditFields = {
     id: paymentRiskAppeals.id,
     userId: paymentRiskAppeals.userId,
+    deletedUserRef: paymentRiskAppeals.deletedUserRef,
     status: paymentRiskAppeals.status,
     createdAt: paymentRiskAppeals.createdAt,
     decidedAt: paymentRiskAppeals.decidedAt,

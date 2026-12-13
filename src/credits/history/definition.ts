@@ -25,6 +25,13 @@ import {
 import { paginationField } from "next-vibe/unified-ui/widgets/containers/pagination/types";
 import { z } from "zod";
 
+import { PaymentProvider, PaymentStatus, RefundStatus } from "@/payment/enum";
+import {
+  CancellationReason,
+  SubscriptionPlan,
+  SubscriptionStatus,
+} from "@/subscription/enum";
+
 import {
   CreditGrantSurface,
   CreditHistoryDirection,
@@ -37,6 +44,10 @@ import {
   CreditTransactionTypeOptions,
 } from "../enum";
 import { scopedTranslation } from "../i18n";
+import {
+  creditUsageAttributionSchema,
+  CreditUsageChannel,
+} from "../usage-channel";
 import { CREDITS_HISTORY_ALIAS } from "./constants";
 
 const directionAliases = {
@@ -214,6 +225,8 @@ const { GET } = createEndpoint({
               email: z.string().nullable(),
               userId: z.string().nullable(),
               leadId: z.string().nullable(),
+              deletedUserRef: z.string().nullable().optional(),
+              channel: z.enum(CreditUsageChannel).optional(),
             }),
           )
           .optional(),
@@ -229,6 +242,45 @@ const { GET } = createEndpoint({
           .optional(),
       }),
 
+      archivedBilling: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        label: "usageChannel.deletedAccount",
+        schema: z
+          .object({
+            payments: z.array(
+              z.object({
+                id: z.uuid(),
+                provider: z.enum(PaymentProvider),
+                status: z.enum(PaymentStatus),
+                amount: z.string(),
+                currency: z.string(),
+                createdAt: dateSchema,
+              }),
+            ),
+            refunds: z.array(
+              z.object({
+                id: z.uuid(),
+                transactionId: z.uuid(),
+                status: z.enum(RefundStatus),
+                amount: z.string(),
+                currency: z.string(),
+                createdAt: dateSchema,
+              }),
+            ),
+            subscriptions: z.array(
+              z.object({
+                id: z.uuid(),
+                planId: z.enum(SubscriptionPlan),
+                status: z.enum(SubscriptionStatus),
+                canceledAt: dateSchema.nullable(),
+                endedAt: dateSchema.nullable(),
+                cancellationReason: z.enum(CancellationReason).nullable(),
+              }),
+            ),
+          })
+          .optional(),
+      }),
+
       // === RESOLVED ADMIN TARGET (echo, so the view names who it shows) ===
       resolvedTarget: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
@@ -238,6 +290,7 @@ const { GET } = createEndpoint({
             userId: z.string().nullable(),
             leadId: z.string().nullable(),
             email: z.string().nullable(),
+            deletedUserRef: z.string().optional(),
             isPartner: z.boolean().optional(),
           })
           .nullable()
@@ -290,6 +343,16 @@ const { GET } = createEndpoint({
               type: WidgetType.TEXT,
               label: "history.get.detail" as const,
               schema: z.string().nullable().optional(),
+            }),
+            channel: responseField(scopedTranslation, {
+              type: WidgetType.TEXT,
+              label: "usageChannel.title",
+              schema: z.enum(CreditUsageChannel).optional(),
+            }),
+            usageAttribution: responseField(scopedTranslation, {
+              type: WidgetType.TEXT,
+              label: "usageChannel.title",
+              schema: creditUsageAttributionSchema.optional(),
             }),
             messageId: responseField(scopedTranslation, {
               type: WidgetType.TEXT,

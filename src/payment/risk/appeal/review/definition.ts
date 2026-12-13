@@ -45,7 +45,8 @@ const decideWidget = lazyWidget(() =>
 const path = ["payment", "risk", "appeal", "review"] as const;
 
 const reviewedAppealSchema = appealSummarySchema.extend({
-  userId: z.uuid(),
+  userId: z.uuid().nullable(),
+  deletedUserRef: z.string().nullable().optional(),
   decidedBy: z.uuid().nullable(),
   reviewNote: z.string().nullable(),
 });

@@ -37,6 +37,7 @@ import { TextFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/text-f
 import { FormAlertWidget } from "next-vibe/unified-ui/widgets/interactive/form-alert/widget";
 import { useState } from "react";
 
+import { scopedTranslation as paymentTranslation } from "@/payment/i18n";
 import {
   DayRangeInputs,
   type FilterChip,
@@ -44,6 +45,8 @@ import {
   formatUtc,
   SegmentGroup,
 } from "@/payment/processor/list-controls";
+import { scopedTranslation as subscriptionTranslation } from "@/subscription/i18n";
+import { scopedTranslation as userViewTranslation } from "@/users/view/i18n";
 
 import { CreditsTabHeader } from "../credits-tab-header";
 import {
@@ -57,8 +60,39 @@ import {
   CreditTransactionTypeDB,
   type CreditTransactionTypeValue,
 } from "../enum";
+import {
+  type CreditUsageAttribution,
+  CreditUsageChannel,
+} from "../usage-channel";
 import type definition from "./definition";
 import { CreditHistoryExportButton } from "./export/export-button";
+
+function usageTrace(
+  attribution: CreditUsageAttribution | undefined,
+): string | undefined {
+  switch (attribution?.channel) {
+    case CreditUsageChannel.API:
+      return attribution.apiKeyId;
+    case CreditUsageChannel.REMOTE:
+      return `${attribution.remoteInstanceLabel} · ${attribution.remoteConnectionId}`;
+    case CreditUsageChannel.CLI_MCP:
+      return `${attribution.platform} · ${attribution.tool}`;
+    case CreditUsageChannel.TASK:
+      return attribution.taskId;
+    case CreditUsageChannel.AI_TOOL:
+      return [
+        attribution.parentThreadId,
+        attribution.parentRunId,
+        attribution.toolCallId,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    case CreditUsageChannel.INCOGNITO:
+      return attribution.actorLeadId;
+    default:
+      return undefined;
+  }
+}
 
 const typeVariants: Record<
   typeof CreditTransactionTypeValue,
@@ -134,7 +168,8 @@ export function CreditHistoryContainer({
   const targetLeadId = isAdmin
     ? (form?.watch("targetLeadId") ?? resolved?.leadId ?? undefined)
     : undefined;
-  const isTargeted = Boolean(targetUserId || targetLeadId);
+  const deletedUserRef = resolved?.deletedUserRef;
+  const isTargeted = Boolean(targetUserId || targetLeadId || deletedUserRef);
   const isFetching = endpointMutations?.read?.isFetching ?? false;
   const canFilter =
     isAdmin && interactive && !responseOnly && Boolean(onSubmit);
@@ -355,7 +390,12 @@ export function CreditHistoryContainer({
                   formatUtc(entry.createdAt, locale),
                   signedNumbers.format(entry.amount),
                   entry.label,
-                  entry.email ?? entry.leadId ?? t("history.get.guestDevice"),
+                  entry.channel ? t(entry.channel) : null,
+                  entry.deletedUserRef
+                    ? `${t("usageChannel.deletedAccount")} · ${entry.deletedUserRef}`
+                    : (entry.email ??
+                      entry.leadId ??
+                      t("history.get.guestDevice")),
                 ].join(" · ")}
               </Span>
             ))}
@@ -379,9 +419,16 @@ export function CreditHistoryContainer({
                 >
                   <Div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <Span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-                      {entry.email ?? t("history.get.guestDevice")}
+                      {entry.deletedUserRef
+                        ? t("usageChannel.deletedAccount")
+                        : (entry.email ?? t("history.get.guestDevice"))}
                       <Span className="ms-2 font-mono text-xs font-normal text-muted-foreground">
-                        {(entry.userId ?? entry.leadId ?? "").slice(0, 8)}
+                        {(
+                          entry.deletedUserRef ??
+                          entry.userId ??
+                          entry.leadId ??
+                          ""
+                        ).slice(0, 8)}
                       </Span>
                     </Span>
                     <Span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -389,6 +436,7 @@ export function CreditHistoryContainer({
                         formatUtc(entry.createdAt, locale),
                         entry.label,
                         ...(entry.detail ? [entry.detail] : []),
+                        ...(entry.channel ? [t(entry.channel)] : []),
                       ].join(" · ")}
                     </Span>
                   </Div>
@@ -421,6 +469,9 @@ export function CreditHistoryContainer({
                             : (entry.leadId ?? undefined),
                           { shouldDirty: true },
                         );
+                        form.setValue("target", entry.deletedUserRef ?? "", {
+                          shouldDirty: true,
+                        });
                         resubmit();
                       }}
                     >
@@ -438,7 +489,13 @@ export function CreditHistoryContainer({
 
   // ---- Admin ledger of one account or lead
   if (isAdmin) {
-    const who = resolved?.email ?? targetUserId ?? targetLeadId ?? "";
+    const who = deletedUserRef
+      ? t("usageChannel.deletedAccount")
+      : (resolved?.email ?? targetUserId ?? targetLeadId ?? "");
+    const billing = value?.archivedBilling;
+    const { t: tPayment } = paymentTranslation.scopedT(locale);
+    const { t: tSubscription } = subscriptionTranslation.scopedT(locale);
+    const { t: tUserView } = userViewTranslation.scopedT(locale);
     return (
       <WidgetShell className="min-w-0 gap-4">
         {isText ? (
@@ -453,15 +510,17 @@ export function CreditHistoryContainer({
                 <StatusPill
                   className="shrink-0"
                   status={
-                    targetUserId
-                      ? t("history.get.kindAccount")
-                      : t("history.get.kindLead")
+                    deletedUserRef
+                      ? t("usageChannel.deletedAccount")
+                      : targetUserId
+                        ? t("history.get.kindAccount")
+                        : t("history.get.kindLead")
                   }
                   variant={targetUserId ? "info" : "muted"}
                 />
               </Div>
               <Span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {targetUserId ?? targetLeadId}
+                {deletedUserRef ?? targetUserId ?? targetLeadId}
               </Span>
             </Div>
             {interactive && !responseOnly && (
@@ -520,18 +579,20 @@ export function CreditHistoryContainer({
                     {t("history.get.openPayouts")}
                   </Button>
                 )}
-                <CreditHistoryExportButton
-                  scope={{
-                    targetUserId,
-                    targetLeadId: targetUserId ? undefined : targetLeadId,
-                    typeFilter,
-                    from,
-                    to,
-                  }}
-                  user={user}
-                  logger={logger}
-                  locale={locale}
-                />
+                {!deletedUserRef && (
+                  <CreditHistoryExportButton
+                    scope={{
+                      targetUserId,
+                      targetLeadId: targetUserId ? undefined : targetLeadId,
+                      typeFilter,
+                      from,
+                      to,
+                    }}
+                    user={user}
+                    logger={logger}
+                    locale={locale}
+                  />
+                )}
                 {canFilter && (
                   <Button
                     type="button"
@@ -713,6 +774,60 @@ export function CreditHistoryContainer({
             }
           />
         )}
+        {billing && (
+          <Div className="flex flex-col gap-3">
+            {billing.payments.length + billing.refunds.length > 0 && (
+              <Div className="flex flex-col gap-1">
+                <Span className="font-semibold">
+                  {tUserView("billing.paymentsTitle")}
+                </Span>
+                {billing.payments.map((payment) => (
+                  <Span key={payment.id} className="text-sm">
+                    {[
+                      formatUtc(payment.createdAt, locale),
+                      tPayment(payment.provider),
+                      tPayment(payment.status),
+                      `${payment.amount} ${payment.currency}`,
+                      payment.id,
+                    ].join(" · ")}
+                  </Span>
+                ))}
+                {billing.refunds.map((refund) => (
+                  <Span key={refund.id} className="text-sm">
+                    {[
+                      formatUtc(refund.createdAt, locale),
+                      tUserView("kpi.refunded"),
+                      tPayment(refund.status),
+                      `${refund.amount} ${refund.currency}`,
+                      refund.transactionId,
+                    ].join(" · ")}
+                  </Span>
+                ))}
+              </Div>
+            )}
+            {billing.subscriptions.length > 0 && (
+              <Div className="flex flex-col gap-1">
+                <Span className="font-semibold">
+                  {tUserView("billing.subscriptionsTitle")}
+                </Span>
+                {billing.subscriptions.map((plan) => (
+                  <Span key={plan.id} className="text-sm">
+                    {[
+                      tSubscription(plan.planId),
+                      tSubscription(plan.status),
+                      plan.endedAt ? formatUtc(plan.endedAt, locale) : null,
+                      plan.cancellationReason
+                        ? tSubscription(plan.cancellationReason)
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Span>
+                ))}
+              </Div>
+            )}
+          </Div>
+        )}
         {isText && transactions.length > 0 && (
           <Div className="flex flex-col">
             {transactions.map((transaction) => (
@@ -721,6 +836,8 @@ export function CreditHistoryContainer({
                   formatUtc(transaction.createdAt, locale),
                   transaction.label ?? transaction.type ?? "",
                   ...(transaction.detail ? [transaction.detail] : []),
+                  ...(transaction.channel ? [t(transaction.channel)] : []),
+                  usageTrace(transaction.usageAttribution),
                   ...(transaction.grantedBy
                     ? [grantedByLabel(transaction.grantedBy)]
                     : []),
@@ -750,6 +867,7 @@ export function CreditHistoryContainer({
                 (key) => key === transaction.typeKey,
               );
               const label = transaction.label ?? transaction.type ?? "";
+              const trace = usageTrace(transaction.usageAttribution);
               return (
                 <Div
                   key={transaction.id}
@@ -766,6 +884,14 @@ export function CreditHistoryContainer({
                   </Div>
                   <Span className="order-5 col-span-2 min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere] @2xl:order-none @2xl:col-span-1 @2xl:text-sm">
                     {transaction.detail ?? ""}
+                    {transaction.channel && (
+                      <Span className="block text-xs">
+                        {t(transaction.channel)}
+                        {trace && (
+                          <Span className="ms-2 font-mono">{trace}</Span>
+                        )}
+                      </Span>
+                    )}
                     {transaction.grantedBy && (
                       <Span className="block text-xs text-muted-foreground">
                         {grantedByLabel(transaction.grantedBy)}
@@ -959,6 +1085,11 @@ export function CreditHistoryContainer({
                   <Span className="break-words text-sm font-medium">
                     {typeLabel}
                   </Span>
+                  {transaction.channel && (
+                    <Span className="text-xs text-muted-foreground">
+                      {t(transaction.channel)}
+                    </Span>
+                  )}
                   <Span className="text-xs text-muted-foreground">
                     {formatDate(
                       new Date(transaction.createdAt),

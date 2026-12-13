@@ -1082,6 +1082,12 @@ export class SubscriptionRepository {
       logger,
     } = params;
     const { t } = scopedTranslation.scopedT(locale);
+    if (!subscription.userId) {
+      return fail({
+        message: t("errors.not_found"),
+        errorType: ErrorResponseTypes.NOT_FOUND,
+      });
+    }
     const stripe = StripeProvider.getStripe();
     if (!stripe) {
       return fail({
@@ -2240,6 +2246,9 @@ export class SubscriptionRepository {
           errorType: ErrorResponseTypes.INTERNAL_ERROR,
         });
       }
+      if (!subscription.userId) {
+        return success();
+      }
       const start = new Date(period.start * 1000);
       const end = new Date(period.end * 1000);
       // A replay may arrive after another plan change. Use the price on the
@@ -2721,6 +2730,7 @@ export class SubscriptionRepository {
       const [subscription] = await db
         .select({
           id: subscriptions.id,
+          userId: subscriptions.userId,
           provider: subscriptions.provider,
           status: subscriptions.status,
           currentPeriodStart: subscriptions.currentPeriodStart,
@@ -2739,6 +2749,9 @@ export class SubscriptionRepository {
           subscriptionId: state.id,
           status: state.status,
         });
+        return;
+      }
+      if (!subscription.userId) {
         return;
       }
       const status = state.status ?? "";
@@ -2884,6 +2897,10 @@ export class SubscriptionRepository {
         logger.error("Subscription not found for update", {
           subscriptionId,
         });
+        return;
+      }
+
+      if (!subscription.userId) {
         return;
       }
 

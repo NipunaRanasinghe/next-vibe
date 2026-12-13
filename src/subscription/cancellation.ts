@@ -17,7 +17,7 @@
 
 import "server-only";
 
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { coreEnv } from "next-vibe/core/env";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { parseError } from "next-vibe/core/utils/parse-error";
@@ -339,11 +339,12 @@ export async function sendCancellationAlertOnce(
       .where(
         and(
           eq(subscriptions.id, subscriptionId),
+          isNotNull(subscriptions.userId),
           isNull(subscriptions.cancellationAlertedAt),
         ),
       )
       .returning();
-    if (!firstClaim) {
+    if (!firstClaim?.userId) {
       return false;
     }
     // An issuer-alert refund already on file names the cause, even when the
@@ -363,7 +364,7 @@ export async function sendCancellationAlertOnce(
     }
     const alert = composeCancellationAlert(
       claimed,
-      await revenueToDate(claimed.userId),
+      await revenueToDate(firstClaim.userId),
       now,
       issuerRefund,
     );

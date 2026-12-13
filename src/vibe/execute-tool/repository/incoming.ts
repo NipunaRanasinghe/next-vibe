@@ -36,6 +36,7 @@ import {
   threadClaimHolder,
 } from "./inbound-guards";
 import { RouteExecuteRepository } from "./index";
+import { resolveDispatchConnection } from "./transport/direct-context";
 
 /**
  * At-least-once delivery guard for inbound tool-execute-requests: callIds
@@ -302,6 +303,13 @@ export async function handleIncomingToolRequest(
   };
 
   const runExecute = async (): Promise<ResponseType<WidgetData>> => {
+    const connection = props.originInstanceId
+      ? await resolveDispatchConnection(
+          localUserId,
+          props.originInstanceId,
+          logger,
+        )
+      : undefined;
     if (inboundPlatform === Platform.AI) {
       // The receiving instance owns the target schema. Its version can differ
       // from the caller's, and remote-only tools have no local definition there.
@@ -333,7 +341,7 @@ export async function handleIncomingToolRequest(
       defaultLocale,
       logger,
       t,
-      receiverCtx,
+      { ...receiverCtx, remoteConnectionId: connection?.id },
       // Gate under the CALLER's original surface — the RELAY dispatches
       // ai-stream itself (AI_TOOL_OFF), which must not be gated as an AI
       // tool call. AI-model calls arrive with callerPlatform=AI. Non-admin

@@ -54,7 +54,8 @@ beforeAll(async () => {
     CREATE TABLE payment_risk_appeals (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       payment_transaction_id uuid UNIQUE NOT NULL REFERENCES payment_transactions(id),
-      user_id uuid NOT NULL REFERENCES users(id), status text NOT NULL DEFAULT 'status.pending',
+      user_id uuid REFERENCES users(id) ON DELETE SET NULL, deleted_user_ref text,
+      status text NOT NULL DEFAULT 'status.pending',
       message text NOT NULL, review_note text, decided_by uuid REFERENCES users(id),
       decided_at timestamp, created_at timestamp NOT NULL DEFAULT now(),
       CHECK (decided_by <> user_id)

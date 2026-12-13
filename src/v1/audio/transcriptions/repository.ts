@@ -26,6 +26,7 @@ import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { recordKeySpend } from "@/api-keys/spend";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 
 import type { V1T } from "../../i18n";
 import { V1_MAX_AUDIO_BYTES } from "../../shared/constants";
@@ -192,14 +193,20 @@ export class V1AudioTranscriptionsRepository {
       task === "translate"
         ? data.language
         : (data.language ?? STT_AUTO_LANGUAGE);
-    const result = await SpeechToTextRepository.transcribe(
-      [data.file],
-      gate.user,
-      locale,
-      logger,
-      route.id,
-      mediaToolContext(params.toolExecutionContext, request?.signal, undefined),
-      { language, task },
+    const result = await runWithApiKeyUsageChannel(gate.key.id, () =>
+      SpeechToTextRepository.transcribe(
+        [data.file],
+        gate.user,
+        locale,
+        logger,
+        route.id,
+        mediaToolContext(
+          params.toolExecutionContext,
+          request?.signal,
+          undefined,
+        ),
+        { language, task },
+      ),
     );
     if (!result.success) {
       return openAiErrorResponse(v1ErrorFromToolFailure(result));

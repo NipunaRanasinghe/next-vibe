@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "Vyhľadávanie",
     sttHotkey: "Prepis reči (klávesová skratka)",
   },
+  usageChannel: {
+    title: "Kanál používania",
+    deletedAccount: "Odstránený účet",
+  },
   enums: {
+    usageChannel: {
+      web: "Webový chat",
+      incognito: "Webový chat inkognito",
+      native: "Natívna aplikácia",
+      cliMcp: "CLI alebo MCP",
+      api: "Kľúč API",
+      remote: "Pripojená inštancia",
+      task: "Úloha na pozadí",
+      aiTool: "Spustenie nástroja AI",
+      unknown: "Neznámy",
+    },
     freeStatus: {
       active: "Bezplatné kredity sú aktívne",
       verifyEmail: "Over si e-mail a odomkni kredity na účte",

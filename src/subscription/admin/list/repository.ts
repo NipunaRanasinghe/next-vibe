@@ -382,6 +382,7 @@ export class SubscriptionAdminListRepository {
         .select({
           id: subscriptions.id,
           userId: subscriptions.userId,
+          deletedUserRef: subscriptions.deletedUserRef,
           userEmail: users.email,
           userName: users.privateName,
           planId: SubscriptionAdminListRepository.planId,
@@ -428,6 +429,7 @@ export class SubscriptionAdminListRepository {
           subscriptions: rows.map((row) => ({
             id: row.id,
             userId: row.userId,
+            deletedUserRef: row.deletedUserRef,
             userEmail: row.userEmail ?? "",
             userName: row.userName ?? null,
             planId: row.planId,

@@ -20,6 +20,8 @@ import { WidgetDataSchema } from "next-vibe/core/utils/json";
 import { CallbackModeDB } from "next-vibe/execute-tool/constants";
 import { z } from "zod";
 
+import { CreditUsageChannel } from "@/credits/usage-channel";
+
 import type { ChatModelId } from "../ai-stream/models";
 import { NATIVE_CLIS } from "../ai-stream/providers/native-agent/tool-name";
 import type { MessageVariant } from "../ai-stream/repository/core/modality-resolver";
@@ -154,6 +156,7 @@ export const messageMetadataSchema: z.ZodType<MessageMetadata> = z.object({
   timeToFirstToken: tolerant(z.number()),
   turnTiming: tolerant(turnTimingSchema),
   creditCost: tolerant(z.number()),
+  usageChannel: tolerant(z.enum(CreditUsageChannel)),
   stepCreditCost: tolerant(z.number()),
   finishReason: tolerant(z.string()),
   streamingTime: tolerant(z.number()),

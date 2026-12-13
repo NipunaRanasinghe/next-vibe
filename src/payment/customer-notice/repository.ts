@@ -221,7 +221,7 @@ export class CustomerNoticeRepository {
     logger: EndpointLogger,
   ): Promise<boolean> {
     const processorName = NOTICE_PROVIDERS[subscription.provider];
-    if (processorName === undefined) {
+    if (processorName === undefined || !subscription.userId) {
       return false;
     }
     return await CustomerNoticeRepository.send(
@@ -260,6 +260,7 @@ export class CustomerNoticeRepository {
     now: Date = new Date(),
   ): Promise<boolean> {
     if (
+      !subscription.userId ||
       NOTICE_PROVIDERS[subscription.provider] === undefined ||
       (subscription.cancellationTrigger !== null &&
         DISPUTE_CANCELLATION_TRIGGERS.includes(

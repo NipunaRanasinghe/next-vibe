@@ -32,6 +32,10 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { creditPacks, creditTransactions, creditWallets } from "@/credits/db";
 import { CreditPackType, CreditTransactionType } from "@/credits/enum";
+import {
+  CreditUsageChannel,
+  CreditUsageChannelDB,
+} from "@/credits/usage-channel";
 import { notSignupCarryover } from "@/credits/usage-filter";
 import { growthJourneys } from "@/leads/growth/db";
 import { newsletterSubscriptions } from "@/newsletter/db";
@@ -111,6 +115,7 @@ export class UserViewRepository {
         engagement,
         errorLogRows,
         modelUsageStats,
+        usageByChannel,
         connections,
       ] = await Promise.all([
         UserViewRepository.getChatStats(userId),
@@ -129,6 +134,7 @@ export class UserViewRepository {
         UserViewRepository.getEngagement(userId),
         UserViewRepository.getErrorLogs(userId),
         UserViewRepository.getModelUsageStats(userId),
+        UserViewRepository.getUsageByChannel(walletIds),
         UserViewRepository.getConnections(userId),
       ]);
 
@@ -167,6 +173,7 @@ export class UserViewRepository {
         engagement,
         errorLogs: errorLogRows,
         modelUsageStats,
+        usageByChannel,
         connectedLeads: connections.connectedLeads,
         connectedUsers: connections.connectedUsers,
         connectedLeadsTotal: connections.connectedLeadsTotal,
@@ -947,6 +954,45 @@ export class UserViewRepository {
       modelId: r.modelId ?? "unknown",
       totalCreditsSpent: r.totalCreditsSpent || 0,
       messageCount: r.messageCount,
+    }));
+  }
+
+  private static async getUsageByChannel(
+    walletIds: string[],
+  ): Promise<NonNullable<UserViewResponseOutput["usageByChannel"]>> {
+    if (!walletIds.length) {
+      return [];
+    }
+    const rawChannel = sql`${creditTransactions.metadata}->>'channel'`;
+    const channel = sql<string>`case when ${rawChannel} in (
+      ${sql.join(
+        CreditUsageChannelDB.map((value) => sql`${value}`),
+        sql`, `,
+      )}
+    ) then ${rawChannel} else ${CreditUsageChannel.UNKNOWN} end`;
+    const rows = await db
+      .select({
+        channel,
+        credits: sql<number>`coalesce(sum(-${creditTransactions.amount}), 0)::float8`,
+        deductions: sql<number>`count(distinct coalesce(
+          ${creditTransactions.messageId}, ${creditTransactions.id}
+        ))::int`,
+      })
+      .from(creditTransactions)
+      .where(
+        and(
+          inArray(creditTransactions.walletId, walletIds),
+          eq(creditTransactions.type, CreditTransactionType.USAGE),
+          sql`${creditTransactions.metadata}->>'signupCarryover' is distinct from 'true'`,
+        ),
+      )
+      .groupBy(sql`1`)
+      .orderBy(sql`2 desc`);
+    return rows.map((row) => ({
+      ...row,
+      channel:
+        CreditUsageChannelDB.find((value) => value === row.channel) ??
+        CreditUsageChannel.UNKNOWN,
     }));
   }
 

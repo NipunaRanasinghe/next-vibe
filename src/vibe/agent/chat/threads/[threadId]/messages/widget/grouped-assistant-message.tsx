@@ -1059,6 +1059,10 @@ const MessageActionsWrapper = memo(function MessageActionsWrapper({
       timeToFirstToken={timeToFirstToken}
       streamingTime={streamingTime}
       creditCost={creditCost}
+      usageChannel={
+        allMessages.findLast((message) => message.metadata?.usageChannel)
+          ?.metadata?.usageChannel
+      }
       readOnly={readOnly}
       user={user}
       ttsAutoplay={ttsAutoplay}

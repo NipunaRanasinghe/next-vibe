@@ -92,7 +92,22 @@ export const translations: typeof enTranslations = {
     search: "Wyszukiwanie",
     sttHotkey: "Mowa na tekst (Skrót klawiszowy)",
   },
+  usageChannel: {
+    title: "Kanał użycia",
+    deletedAccount: "Usunięte konto",
+  },
   enums: {
+    usageChannel: {
+      web: "Czat w przeglądarce",
+      incognito: "Czat incognito w przeglądarce",
+      native: "Aplikacja natywna",
+      cliMcp: "CLI lub MCP",
+      api: "Klucz API",
+      remote: "Połączona instancja",
+      task: "Zadanie w tle",
+      aiTool: "Uruchomienie narzędzia AI",
+      unknown: "Nieznany",
+    },
     freeStatus: {
       active: "Darmowe kredyty aktywne",
       verifyEmail: "Potwierdź e-mail, aby odblokować kredyty konta",

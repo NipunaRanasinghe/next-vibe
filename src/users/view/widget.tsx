@@ -109,6 +109,7 @@ import { FormAlertWidget } from "next-vibe/unified-ui/widgets/interactive/form-a
 import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/navigate-button/widget";
 import { Fragment, useCallback, useId, useMemo, useState } from "react";
 
+import { scopedTranslation as creditsTranslation } from "@/credits/i18n";
 import { ChannelType } from "@/leads/growth/enum";
 import { scopedTranslation as growthTranslation } from "@/leads/growth/i18n";
 import { referrerLabel } from "@/leads/growth/referrer-label";
@@ -331,6 +332,16 @@ function renderText(
       }
     }
   }
+  if (data.usageByChannel?.length) {
+    const { t: tCredits } = creditsTranslation.scopedT(locale);
+    lines.push("", tCredits("usageChannel.title"));
+    for (const entry of data.usageByChannel) {
+      lines.push(
+        `  ${tCredits(entry.channel)} · ${formatNumber(entry.credits, locale)}`,
+      );
+    }
+  }
+
   if (data.modelUsageStats.length > 0) {
     lines.push("");
     lines.push(t("modelUsage.title"));
@@ -1735,6 +1746,7 @@ function ActivityTab({
   locale: CountryLanguage;
   onViewErrors: () => Promise<void>;
 }): React.JSX.Element {
+  const { t: tCredits } = creditsTranslation.scopedT(locale);
   return (
     <Div className="flex flex-col gap-4">
       <SectionGroup title={t("sections.recentActivity")}>
@@ -1796,6 +1808,20 @@ function ActivityTab({
           {t("chat.incognitoNote")}
         </P>
       </SectionGroup>
+
+      {data.usageByChannel && data.usageByChannel.length > 0 && (
+        <SectionGroup title={tCredits("usageChannel.title")}>
+          <DetailGrid columns={3}>
+            {data.usageByChannel.map((entry) => (
+              <DetailField
+                key={entry.channel}
+                label={tCredits(entry.channel)}
+                value={formatNumber(entry.credits, locale)}
+              />
+            ))}
+          </DetailGrid>
+        </SectionGroup>
+      )}
 
       {data.modelUsageStats.length > 0 && (
         <SectionGroup title={t("modelUsage.title")}>

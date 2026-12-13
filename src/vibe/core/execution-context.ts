@@ -320,6 +320,8 @@ export interface ToolExecutionContext {
    * this side; this names the instance behind it for audit rows.
    */
   remoteOriginInstanceId?: string;
+  /** Active connection verified against the authenticated user. */
+  remoteConnectionId?: string;
   /** Authenticated inbound HTTP dispatch, including peers without an origin header. */
   remoteHttpDispatch?: boolean;
   /**

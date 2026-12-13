@@ -27,6 +27,12 @@ import {
 } from "next-vibe/unified-ui/_shared/use-widget-context";
 import React, { useState } from "react";
 
+import { scopedTranslation as creditsTranslation } from "@/credits/i18n";
+import {
+  CreditUsageChannel,
+  type CreditUsageChannelValue,
+} from "@/credits/usage-channel";
+
 import { DEFAULT_TTS_VOICE_ID } from "../../../../../text-to-speech/constants";
 import {
   prepareTextForTTS,
@@ -59,6 +65,7 @@ interface AssistantMessageActionsProps {
   timeToFirstToken: number | null;
   streamingTime: number | null;
   creditCost: number | null;
+  usageChannel?: typeof CreditUsageChannelValue;
   /** Hide TTS and interactive buttons. Used for read-only demos. */
   readOnly: boolean;
   /** User for TTS */
@@ -102,6 +109,7 @@ export function AssistantMessageActions({
   timeToFirstToken,
   streamingTime,
   creditCost,
+  usageChannel,
   readOnly,
   user,
   ttsAutoplay,
@@ -300,6 +308,7 @@ export function AssistantMessageActions({
         <StatsBar
           locale={locale}
           creditCost={creditCost ?? null}
+          usageChannel={usageChannel}
           promptTokens={promptTokens ?? null}
           completionTokens={completionTokens ?? null}
           cachedInputTokens={cachedInputTokens ?? null}
@@ -317,6 +326,7 @@ export function AssistantMessageActions({
 function StatsBar({
   locale,
   creditCost,
+  usageChannel,
   promptTokens,
   completionTokens,
   cachedInputTokens,
@@ -328,6 +338,7 @@ function StatsBar({
 }: {
   locale: CountryLanguage;
   creditCost: number | null;
+  usageChannel?: typeof CreditUsageChannelValue;
   promptTokens: number | null;
   completionTokens: number | null;
   cachedInputTokens: number | null;
@@ -359,6 +370,10 @@ function StatsBar({
         <Span>
           {creditCost.toFixed(2)}{" "}
           {t("widget.common.assistantMessageActions.credits")}
+          {" · "}
+          {creditsTranslation
+            .scopedT(locale)
+            .t(usageChannel ?? CreditUsageChannel.UNKNOWN)}
         </Span>
       )}
 

@@ -43,6 +43,7 @@ import {
   CreditTransactionTypeDB,
 } from "./enum";
 import type { ToolChargeAttribution } from "./tool-cost-providers";
+import type { CreditUsageAttribution } from "./usage-channel";
 
 /**
  * Custom numeric type that returns numbers instead of strings
@@ -228,7 +229,7 @@ export interface UsageCacheTokens {
   cacheWriteTokens: number;
 }
 
-export interface UsageMetadata
+interface UsageChargeMetadata
   extends Partial<UsageUpstreamCost>, Partial<UsageCacheTokens> {
   cost: number;
   /** Reported USD, or the full reported plus catalog-priced cost for Venice. */
@@ -260,6 +261,9 @@ export interface UsageMetadata
   /** Provider request/job/generation IDs when one debit spans multiple upstream calls. */
   providerJobIds?: string[];
 }
+
+export type UsageMetadata = UsageChargeMetadata &
+  Partial<CreditUsageAttribution>;
 
 export interface ExpiryMetadata {
   sessionId?: string;
@@ -308,10 +312,10 @@ export interface ReferralPayoutMetadata {
   amountCents: number;
 }
 
-export interface TransferredUsageMetadata extends UsageMetadata {
+export type TransferredUsageMetadata = UsageMetadata & {
   transferredFrom: string;
   reason: "wallet_merge" | "orphaned_wallet_cleanup";
-}
+};
 
 /**
  * Union type for all possible transaction metadata
@@ -378,10 +382,14 @@ export const creditWallets = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
 
-    // Owner: Either user OR lead (not both)
-    // One of these must be set, but not both
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "cascade" }),
+    // Archived wallets have neither a user nor a lead owner.
+    userId: uuid("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    leadId: uuid("lead_id").references(() => leads.id, {
+      onDelete: "set null",
+    }),
+    deletedUserRef: text("deleted_user_ref"),
 
     // Total balance from credit packs (subscription + permanent + bonus)
     // Both user and lead wallets can have paid credits
@@ -411,6 +419,7 @@ export const creditWallets = pgTable(
     index("idx_wallet_user").on(table.userId),
     // Fast lookups by lead
     index("idx_wallet_lead").on(table.leadId),
+    index("idx_wallet_deleted_user").on(table.deletedUserRef),
   ],
 );
 
@@ -573,8 +582,8 @@ export const creditHolds = pgTable(
  * instance or any other surface): who granted, from where, for whom. Written
  * in the grant's own transaction, so a grant without an actor never commits.
  * revoke-credits writes one row per pack it drained, with a negative amount.
- * Survives the wallet and the ledger row (no cascades): the actor and target
- * ids are plain columns, the ledger link turns NULL if that row is removed.
+ * Survives the wallet and the ledger row. Account deletion replaces the
+ * actor and target account IDs with their corresponding pseudonyms.
  */
 export const creditGrantAudit = pgTable(
   "credit_grant_audit",
@@ -585,7 +594,8 @@ export const creditGrantAudit = pgTable(
       { onDelete: "set null" },
     ),
     packId: uuid("pack_id"),
-    targetUserId: uuid("target_user_id").notNull(),
+    targetUserId: uuid("target_user_id"),
+    deletedTargetUserRef: text("deleted_target_user_ref"),
     amount: numericNumber("amount").notNull(),
     // Grant reason, or for an admin revocation (negative amount) the
     // revoke reason (admin-revoke/enum.ts)
@@ -594,6 +604,7 @@ export const creditGrantAudit = pgTable(
     }).notNull(),
     // Granting actor: the authenticated account (or its lead when signed out)
     actorUserId: uuid("actor_user_id"),
+    deletedActorUserRef: text("deleted_actor_user_ref"),
     actorLeadId: uuid("actor_lead_id"),
     actorRoles: jsonb("actor_roles").$type<string[]>().notNull().default([]),
     surface: text("surface", { enum: CreditGrantSurfaceDB }).notNull(),

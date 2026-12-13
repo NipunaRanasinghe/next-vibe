@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "Recherche",
     sttHotkey: "Reconnaissance vocale (raccourci)",
   },
+  usageChannel: {
+    title: "Canal d’utilisation",
+    deletedAccount: "Compte supprimé",
+  },
   enums: {
+    usageChannel: {
+      web: "Chat web",
+      incognito: "Chat web en mode incognito",
+      native: "Application native",
+      cliMcp: "CLI ou MCP",
+      api: "Clé API",
+      remote: "Instance connectée",
+      task: "Tâche en arrière-plan",
+      aiTool: "Exécution d’un outil IA",
+      unknown: "Inconnu",
+    },
     freeStatus: {
       active: "Crédits gratuits actifs",
       verifyEmail:

@@ -98,6 +98,7 @@ export async function recordProviderRefund(
         .select({
           id: paymentTransactions.id,
           userId: paymentTransactions.userId,
+          deletedUserRef: paymentTransactions.deletedUserRef,
           amount: paymentTransactions.amount,
           currency: paymentTransactions.currency,
         })
@@ -182,6 +183,7 @@ export async function recordProviderRefund(
 
   await db.insert(paymentRefunds).values({
     userId: payment.userId,
+    deletedUserRef: payment.deletedUserRef,
     transactionId: payment.id,
     providerRefundId: input.providerRefundId,
     amount,

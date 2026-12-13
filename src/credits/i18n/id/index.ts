@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "Cari",
     sttHotkey: "Suara ke teks (pintasan)",
   },
+  usageChannel: {
+    title: "Saluran penggunaan",
+    deletedAccount: "Akun yang dihapus",
+  },
   enums: {
+    usageChannel: {
+      web: "Chat di web",
+      incognito: "Chat web dalam mode samaran",
+      native: "Aplikasi native",
+      cliMcp: "CLI atau MCP",
+      api: "Kunci API",
+      remote: "Instans terhubung",
+      task: "Tugas latar belakang",
+      aiTool: "Eksekusi alat AI",
+      unknown: "Tidak diketahui",
+    },
     freeStatus: {
       active: "Kredit gratis aktif",
       verifyEmail: "Verifikasi email untuk mendapatkan kredit akun",

@@ -246,7 +246,12 @@ const { GET } = createEndpoint({
                 userId: responseField(scopedTranslation, {
                   type: WidgetType.TEXT,
                   label: "get.response.subscriptions.userId",
-                  schema: z.uuid(),
+                  schema: z.uuid().nullable(),
+                }),
+                deletedUserRef: responseField(scopedTranslation, {
+                  type: WidgetType.TEXT,
+                  label: "get.response.subscriptions.userId",
+                  schema: z.string().nullable().optional(),
                 }),
                 userEmail: responseField(scopedTranslation, {
                   type: WidgetType.TEXT,

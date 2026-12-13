@@ -91,7 +91,22 @@ export const translations: typeof enTranslations = {
     search: "Suche",
     sttHotkey: "Sprache-zu-Text (Tastenkombination)",
   },
+  usageChannel: {
+    title: "Nutzungskanal",
+    deletedAccount: "Gelöschtes Konto",
+  },
   enums: {
+    usageChannel: {
+      web: "Webchat",
+      incognito: "Inkognito-Webchat",
+      native: "Native App",
+      cliMcp: "CLI oder MCP",
+      api: "API-Schlüssel",
+      remote: "Verbundene Instanz",
+      task: "Hintergrundaufgabe",
+      aiTool: "KI-Tool-Aufruf",
+      unknown: "Unbekannt",
+    },
     freeStatus: {
       active: "Gratis-Credits aktiv",
       verifyEmail: "E-Mail bestätigen, um die Konto-Credits freizuschalten",

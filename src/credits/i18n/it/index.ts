@@ -17,7 +17,22 @@ export const translations: typeof enTranslations = {
     search: "Cerca",
     sttHotkey: "Discorso-to-Text (Cucina)",
   },
+  usageChannel: {
+    title: "Canale di utilizzo",
+    deletedAccount: "Account eliminato",
+  },
   enums: {
+    usageChannel: {
+      web: "Chat sul web",
+      incognito: "Chat sul web in incognito",
+      native: "App nativa",
+      cliMcp: "CLI o MCP",
+      api: "Chiave API",
+      remote: "Istanza collegata",
+      task: "Attività in background",
+      aiTool: "Esecuzione di uno strumento IA",
+      unknown: "Sconosciuto",
+    },
     freeStatus: {
       active: "Crediti gratuiti attivi",
       verifyEmail: "Verifica la tua email per sbloccare i crediti dell'account",

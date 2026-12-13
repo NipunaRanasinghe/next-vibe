@@ -80,7 +80,8 @@ beforeAll(async () => {
     );
     create table payment_risk_appeals (
       id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null,
-      payment_transaction_id uuid not null, created_at timestamp not null, decided_at timestamp
+      payment_transaction_id uuid not null, created_at timestamp not null, decided_at timestamp,
+      deleted_user_ref text
     );
     insert into payment_transactions values
       ('${stripeId}', '${stripe}', 'pi_synthetic', 'EUR', '${succeeded}', 20),
@@ -111,7 +112,7 @@ beforeAll(async () => {
     insert into api_unlock_verifications values
       ('${idAppealId}', '${userId}', '${ApiVerificationStatus.REJECTED}', '${ApiVerificationKind.APPEAL}', '2026-01-01', '2026-01-02'),
       (gen_random_uuid(), '${userId}', '${ApiVerificationStatus.PENDING}', '${ApiVerificationKind.ID_CHECK}', '2026-01-03', null);
-    insert into payment_risk_appeals values
+    insert into payment_risk_appeals (id, user_id, status, payment_transaction_id, created_at, decided_at) values
       ('${refundAppealId}', '${userId}', '${RefundAppealStatus.PENDING}', '${stripeId}', '2026-01-03', null);
   `);
 });

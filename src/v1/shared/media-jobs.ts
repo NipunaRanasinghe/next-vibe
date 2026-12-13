@@ -22,6 +22,7 @@ import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { recordKeySpend } from "@/api-keys/spend";
+import { runWithApiKeyUsageChannel } from "@/credits/usage-channel-context";
 
 import {
   type NewV1MediaJob,
@@ -99,7 +100,9 @@ export function startMediaJob(
         .update(v1MediaJobs)
         .set({ status: "in_progress", startedAt: new Date() })
         .where(eq(v1MediaJobs.id, job.id));
-      const result = await generate(onProviderJobId);
+      const result = await runWithApiKeyUsageChannel(job.apiKeyId, () =>
+        generate(onProviderJobId),
+      );
       if (result.success) {
         if (job.apiKeyId) {
           await recordKeySpend(job.apiKeyId, result.data.creditCost, logger);

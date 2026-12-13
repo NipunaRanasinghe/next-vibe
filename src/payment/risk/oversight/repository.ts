@@ -137,6 +137,7 @@ export class PaymentRiskOversightRepository {
             .select({
               id: appeal.id,
               userId: appeal.userId,
+              deletedUserRef: appeal.deletedUserRef,
               paymentTransactionId: appeal.paymentTransactionId,
               status: appeal.status,
               submittedAt: appeal.createdAt,

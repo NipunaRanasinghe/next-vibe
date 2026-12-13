@@ -65,7 +65,8 @@ export const oversightDisputeSchema = z.object({
 
 const appealSchema = z.object({
   id: z.uuid(),
-  userId: z.uuid(),
+  userId: z.uuid().nullable(),
+  deletedUserRef: z.string().nullable().optional(),
   submittedAt: dateSchema,
   decidedAt: dateSchema.nullable(),
 });

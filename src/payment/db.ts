@@ -88,49 +88,60 @@ const CurrencyDB = CurrenciesArr;
  * Payment transactions table
  * Stores payment transaction records
  */
-export const paymentTransactions = pgTable("payment_transactions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  /** Null once the account is deleted: the record is kept (see TAX_RECORD_RETENTION). */
-  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  providerSessionId: text("provider_session_id"),
-  providerPaymentIntentId: text("provider_payment_intent_id"),
-  /**
-   * Provider invoice this payment settled (Stripe `in_...`): the first
-   * subscription invoice on checkout rows, the renewal invoice on renewal rows.
-   * Unique: the idempotency key that lets concurrent invoice.paid /
-   * invoice.payment_succeeded deliveries record a renewal exactly once.
-   */
-  providerInvoiceId: text("provider_invoice_id").unique(),
-  amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
-  currency: text("currency", { enum: CurrencyDB }).notNull(),
-  status: text("status", { enum: PaymentStatusDB })
-    .notNull()
-    .default(PaymentStatus.PENDING),
-  provider: text("provider", { enum: PaymentProviderDB })
-    .notNull()
-    .default(PaymentProvider.STRIPE),
-  mode: text("mode", { enum: CheckoutModeDB })
-    .notNull()
-    .default(CheckoutMode.PAYMENT),
-  metadata: jsonb("metadata"),
-  /**
-   * Why the latest charge attempt on this checkout failed: the provider's
-   * normalized decline code (Whop `decline_code`, Stripe `decline_code` or
-   * error `code`, e.g. "insufficient_funds") and its plain-words message.
-   * Null while nothing failed; kept when a retry on the same checkout
-   * succeeds later (declined first, then paid).
-   */
-  failureCode: text("failure_code"),
-  failureMessage: text("failure_message"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => [
-  index("payment_transactions_user_provider_idx").on(table.userId, table.provider),
-  index("payment_transactions_provider_intent_idx").on(
-    table.provider,
-    table.providerPaymentIntentId,
-  ),
-]);
+export const paymentTransactions = pgTable(
+  "payment_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Null once the account is deleted: the record is kept (see TAX_RECORD_RETENTION). */
+    userId: uuid("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    deletedUserRef: text("deleted_user_ref"),
+    providerSessionId: text("provider_session_id"),
+    providerPaymentIntentId: text("provider_payment_intent_id"),
+    /**
+     * Provider invoice this payment settled (Stripe `in_...`): the first
+     * subscription invoice on checkout rows, the renewal invoice on renewal rows.
+     * Unique: the idempotency key that lets concurrent invoice.paid /
+     * invoice.payment_succeeded deliveries record a renewal exactly once.
+     */
+    providerInvoiceId: text("provider_invoice_id").unique(),
+    amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
+    currency: text("currency", { enum: CurrencyDB }).notNull(),
+    status: text("status", { enum: PaymentStatusDB })
+      .notNull()
+      .default(PaymentStatus.PENDING),
+    provider: text("provider", { enum: PaymentProviderDB })
+      .notNull()
+      .default(PaymentProvider.STRIPE),
+    mode: text("mode", { enum: CheckoutModeDB })
+      .notNull()
+      .default(CheckoutMode.PAYMENT),
+    metadata: jsonb("metadata"),
+    /**
+     * Why the latest charge attempt on this checkout failed: the provider's
+     * normalized decline code (Whop `decline_code`, Stripe `decline_code` or
+     * error `code`, e.g. "insufficient_funds") and its plain-words message.
+     * Null while nothing failed; kept when a retry on the same checkout
+     * succeeds later (declined first, then paid).
+     */
+    failureCode: text("failure_code"),
+    failureMessage: text("failure_message"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("payment_transactions_deleted_user_idx").on(table.deletedUserRef),
+    index("payment_transactions_user_provider_idx").on(
+      table.userId,
+      table.provider,
+    ),
+    index("payment_transactions_provider_intent_idx").on(
+      table.provider,
+      table.providerPaymentIntentId,
+    ),
+  ],
+);
 
 /**
  * Payment methods table
@@ -156,19 +167,23 @@ export const paymentMethods = pgTable("payment_methods", {
  * Payment webhooks table
  * Stores webhook events for audit and debugging
  */
-export const paymentWebhooks = pgTable("payment_webhooks", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  providerEventId: text("provider_event_id").notNull().unique(),
-  eventType: text("event_type").notNull(),
-  processed: boolean("processed").notNull().default(false),
-  data: jsonb("data").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  processedAt: timestamp("processed_at"),
-}, (table) => [
-  index("payment_webhooks_stripe_charge_intent_idx")
-    .on(stripeChargeIntent(table.data))
-    .where(sql`${table.eventType} in ('charge.succeeded', 'charge.updated')`),
-]);
+export const paymentWebhooks = pgTable(
+  "payment_webhooks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    providerEventId: text("provider_event_id").notNull().unique(),
+    eventType: text("event_type").notNull(),
+    processed: boolean("processed").notNull().default(false),
+    data: jsonb("data").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    processedAt: timestamp("processed_at"),
+  },
+  (table) => [
+    index("payment_webhooks_stripe_charge_intent_idx")
+      .on(stripeChargeIntent(table.data))
+      .where(sql`${table.eventType} in ('charge.succeeded', 'charge.updated')`),
+  ],
+);
 
 /**
  * Refund status enum
@@ -190,6 +205,7 @@ export const paymentRefunds = pgTable("payment_refunds", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Null once the account is deleted: the record is kept (see TAX_RECORD_RETENTION). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  deletedUserRef: text("deleted_user_ref"),
   transactionId: uuid("transaction_id")
     .notNull()
     .references(() => paymentTransactions.id, { onDelete: "cascade" }),
@@ -213,6 +229,7 @@ export const paymentInvoices = pgTable("payment_invoices", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Null once the account is deleted: the record is kept (see TAX_RECORD_RETENTION). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  deletedUserRef: text("deleted_user_ref"),
   companyId: uuid("company_id").references(() => companies.id, {
     onDelete: "set null",
   }),
@@ -320,6 +337,7 @@ export const paymentDisputes = pgTable("payment_disputes", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** Null once the account is deleted: the record is kept (see TAX_RECORD_RETENTION). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  deletedUserRef: text("deleted_user_ref"),
   transactionId: uuid("transaction_id")
     .notNull()
     .references(() => paymentTransactions.id, { onDelete: "cascade" }),

@@ -8,6 +8,8 @@ import "server-only";
 
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
 
+import { currentCreditUsageChannel } from "@/credits/usage-channel-context";
+
 import type { MessageMetadata } from "../../../../chat/db";
 import { ChatMessageRole, ThreadStreamingState } from "../../../../chat/enum";
 import { MessagesRepository } from "../../../../chat/threads/[threadId]/messages/repository";
@@ -318,6 +320,10 @@ export function emitTokensUpdated(
             timeToFirstToken: params.timeToFirstToken ?? undefined,
             streamingTime: params.streamingTime ?? undefined,
             creditCost: params.creditCost,
+            usageChannel:
+              params.creditCost === undefined
+                ? undefined
+                : currentCreditUsageChannel()?.channel,
             stepCreditCost: params.stepCreditCost,
             finishReason: params.finishReason ?? undefined,
           },
