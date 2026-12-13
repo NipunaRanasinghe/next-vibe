@@ -370,10 +370,11 @@ function StatsBar({
         <Span>
           {creditCost.toFixed(2)}{" "}
           {t("widget.common.assistantMessageActions.credits")}
-          {" · "}
-          {creditsTranslation
-            .scopedT(locale)
-            .t(usageChannel ?? CreditUsageChannel.UNKNOWN)}
+          <Span className="ms-1.5">
+            {creditsTranslation
+              .scopedT(locale)
+              .t(usageChannel ?? CreditUsageChannel.UNKNOWN)}
+          </Span>
         </Span>
       )}
 
