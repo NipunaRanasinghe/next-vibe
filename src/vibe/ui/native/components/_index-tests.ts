@@ -1,3 +1,5 @@
+type AssertAssignable<Target, Source extends Target> = Source;
+
 /**
  * UI Component Exports
  *
@@ -11,177 +13,194 @@
 
 // accordion
 import type * as webAccordion from "../../web/components/accordion";
-import * as Accordion from "./accordion";
-const testAccordion: typeof webAccordion = Accordion;
-void testAccordion;
+import type * as Accordion from "./accordion";
+export type TestAccordion = AssertAssignable<
+  typeof webAccordion,
+  typeof Accordion
+>;
 export * from "./accordion";
 
 // alert
 import type * as webAlert from "../../web/components/alert";
-import * as Alert from "./alert";
-const testAlert: typeof webAlert = Alert;
-void testAlert;
+import type * as Alert from "./alert";
+export type TestAlert = AssertAssignable<typeof webAlert, typeof Alert>;
 export * from "./alert";
 
 // alert-dialog
 import type * as webAlertDialog from "../../web/components/alert-dialog";
-import * as AlertDialog from "./alert-dialog";
-const testAlertDialog: typeof webAlertDialog = AlertDialog;
-void testAlertDialog;
+import type * as AlertDialog from "./alert-dialog";
+export type TestAlertDialog = AssertAssignable<
+  typeof webAlertDialog,
+  typeof AlertDialog
+>;
 export * from "./alert-dialog";
 
 // aspect-ratio
 import type * as webAspectRatio from "../../web/components/aspect-ratio";
-import * as AspectRatio from "./aspect-ratio";
-const testAspectRatio: typeof webAspectRatio = AspectRatio;
-void testAspectRatio;
+import type * as AspectRatio from "./aspect-ratio";
+export type TestAspectRatio = AssertAssignable<
+  typeof webAspectRatio,
+  typeof AspectRatio
+>;
 export * from "./aspect-ratio";
 
 // autocomplete-field
 import type * as webAutocompleteField from "../../web/components/autocomplete-field";
-import * as AutocompleteField from "./autocomplete-field";
-const testAutocompleteField: typeof webAutocompleteField = AutocompleteField;
-void testAutocompleteField;
+import type * as AutocompleteField from "./autocomplete-field";
+export type TestAutocompleteField = AssertAssignable<
+  typeof webAutocompleteField,
+  typeof AutocompleteField
+>;
 export * from "./autocomplete-field";
 
 // avatar
 import type * as webAvatar from "../../web/components/avatar";
-import * as Avatar from "./avatar";
-const testAvatar: typeof webAvatar = Avatar;
-void testAvatar;
+import type * as Avatar from "./avatar";
+export type TestAvatar = AssertAssignable<typeof webAvatar, typeof Avatar>;
 export * from "./avatar";
 
 // badge
 import type * as webBadge from "../../web/components/badge";
-import * as Badge from "./badge";
-const testBadge: typeof webBadge = Badge;
-void testBadge;
+import type * as Badge from "./badge";
+export type TestBadge = AssertAssignable<typeof webBadge, typeof Badge>;
 export * from "./badge";
 
 // body
 import type * as webBody from "../../web/components/body";
-import * as Body from "./body";
-const testBody: typeof webBody = Body;
-void testBody;
+import type * as Body from "./body";
+export type TestBody = AssertAssignable<typeof webBody, typeof Body>;
 export * from "./body";
 
 // breadcrumb
 import type * as webBreadcrumb from "../../web/components/breadcrumb";
-import * as Breadcrumb from "./breadcrumb";
-const testBreadcrumb: typeof webBreadcrumb = Breadcrumb;
-void testBreadcrumb;
+import type * as Breadcrumb from "./breadcrumb";
+export type TestBreadcrumb = AssertAssignable<
+  typeof webBreadcrumb,
+  typeof Breadcrumb
+>;
 export * from "./breadcrumb";
 
 // button
 import type * as webButton from "../../web/components/button";
-import * as Button from "./button";
-const testButton: typeof webButton = Button;
-void testButton;
+import type * as Button from "./button";
+export type TestButton = AssertAssignable<typeof webButton, typeof Button>;
 export * from "./button";
 
 // calendar
 import type * as webCalendar from "../../web/components/calendar";
-import * as Calendar from "./calendar";
-const testCalendar: typeof webCalendar = Calendar;
-void testCalendar;
+import type * as Calendar from "./calendar";
+export type TestCalendar = AssertAssignable<
+  typeof webCalendar,
+  typeof Calendar
+>;
 export * from "./calendar";
 
 // card
 import type * as webCard from "../../web/components/card";
-import * as Card from "./card";
-const testCard: typeof webCard = Card;
-void testCard;
+import type * as Card from "./card";
+export type TestCard = AssertAssignable<typeof webCard, typeof Card>;
 export * from "./card";
 
 // carousel
 import type * as webCarousel from "../../web/components/carousel";
-import * as Carousel from "./carousel";
-const testCarousel: typeof webCarousel = Carousel;
-void testCarousel;
+import type * as Carousel from "./carousel";
+export type TestCarousel = AssertAssignable<
+  typeof webCarousel,
+  typeof Carousel
+>;
 export * from "./carousel";
 
 // chart
 import type * as webChart from "../../web/components/chart";
-import * as Chart from "./chart";
-const testChart: typeof webChart = Chart;
-void testChart;
+import type * as Chart from "./chart";
+export type TestChart = AssertAssignable<typeof webChart, typeof Chart>;
 export * from "./chart";
 
 // checkbox
 import type * as webCheckbox from "../../web/components/checkbox";
-import * as Checkbox from "./checkbox";
-const testCheckbox: typeof webCheckbox = Checkbox;
-void testCheckbox;
+import type * as Checkbox from "./checkbox";
+export type TestCheckbox = AssertAssignable<
+  typeof webCheckbox,
+  typeof Checkbox
+>;
 export * from "./checkbox";
 
 // collapsible
 import type * as webCollapsible from "../../web/components/collapsible";
-import * as Collapsible from "./collapsible";
-const testCollapsible: typeof webCollapsible = Collapsible;
-void testCollapsible;
+import type * as Collapsible from "./collapsible";
+export type TestCollapsible = AssertAssignable<
+  typeof webCollapsible,
+  typeof Collapsible
+>;
 export * from "./collapsible";
 
 // command
 import type * as webCommand from "../../web/components/command";
-import * as Command from "./command";
-const testCommand: typeof webCommand = Command;
-void testCommand;
+import type * as Command from "./command";
+export type TestCommand = AssertAssignable<typeof webCommand, typeof Command>;
 export * from "./command";
 
 // container
 import type * as webContainer from "../../web/components/container";
-import * as Container from "./container";
-const testContainer: typeof webContainer = Container;
-void testContainer;
+import type * as Container from "./container";
+export type TestContainer = AssertAssignable<
+  typeof webContainer,
+  typeof Container
+>;
 export * from "./container";
 
 // context-menu
 import type * as webContextMenu from "../../web/components/context-menu";
-import * as ContextMenu from "./context-menu";
-const testContextMenu: typeof webContextMenu = ContextMenu;
-void testContextMenu;
+import type * as ContextMenu from "./context-menu";
+export type TestContextMenu = AssertAssignable<
+  typeof webContextMenu,
+  typeof ContextMenu
+>;
 export * from "./context-menu";
 
 // data-table
 import type * as webDataTable from "../../web/components/data-table";
-import * as DataTable from "./data-table";
-const testDataTable: typeof webDataTable = DataTable;
-void testDataTable;
+import type * as DataTable from "./data-table";
+export type TestDataTable = AssertAssignable<
+  typeof webDataTable,
+  typeof DataTable
+>;
 export * from "./data-table";
 
 // dialog
 import type * as webDialog from "../../web/components/dialog";
-import * as Dialog from "./dialog";
-const testDialog: typeof webDialog = Dialog;
-void testDialog;
+import type * as Dialog from "./dialog";
+export type TestDialog = AssertAssignable<typeof webDialog, typeof Dialog>;
 export * from "./dialog";
 
 // div
 import type * as webDiv from "../../web/components/div";
-import * as Div from "./div";
-const testDiv: typeof webDiv = Div;
-void testDiv;
+import type * as Div from "./div";
+export type TestDiv = AssertAssignable<typeof webDiv, typeof Div>;
 export * from "./div";
 
 // drawer
 import type * as webDrawer from "../../web/components/drawer";
-import * as Drawer from "./drawer";
-const testDrawer: typeof webDrawer = Drawer;
-void testDrawer;
+import type * as Drawer from "./drawer";
+export type TestDrawer = AssertAssignable<typeof webDrawer, typeof Drawer>;
 export * from "./drawer";
 
 // dropdown-item
 import type * as webDropdownItem from "../../web/components/dropdown-item";
-import * as DropdownItem from "./dropdown-item";
-const testDropdownItem: typeof webDropdownItem = DropdownItem;
-void testDropdownItem;
+import type * as DropdownItem from "./dropdown-item";
+export type TestDropdownItem = AssertAssignable<
+  typeof webDropdownItem,
+  typeof DropdownItem
+>;
 export * from "./dropdown-item";
 
 // dropdown-menu
 import type * as webDropdownMenu from "../../web/components/dropdown-menu";
-import * as DropdownMenu from "./dropdown-menu";
-const testDropdownMenu: typeof webDropdownMenu = DropdownMenu;
-void testDropdownMenu;
+import type * as DropdownMenu from "./dropdown-menu";
+export type TestDropdownMenu = AssertAssignable<
+  typeof webDropdownMenu,
+  typeof DropdownMenu
+>;
 export * from "./dropdown-menu";
 
 // ============================================================================
@@ -190,37 +209,47 @@ export * from "./dropdown-menu";
 
 // form-element
 import type * as webFormElement from "../../web/components/form-element";
-import * as FormElement from "./form-element";
-const testFormElement: typeof webFormElement = FormElement;
-void testFormElement;
+import type * as FormElement from "./form-element";
+export type TestFormElement = AssertAssignable<
+  typeof webFormElement,
+  typeof FormElement
+>;
 export * from "./form-element";
 
 // form/endpoint-form-field
 import type * as webEndpointFormField from "../../web/components/form/endpoint-form-field";
-import * as EndpointFormField from "./form/endpoint-form-field";
-const testEndpointFormField: typeof webEndpointFormField = EndpointFormField;
-void testEndpointFormField;
+import type * as EndpointFormField from "./form/endpoint-form-field";
+export type TestEndpointFormField = AssertAssignable<
+  typeof webEndpointFormField,
+  typeof EndpointFormField
+>;
 export * from "./form/endpoint-form-field";
 
 // form/form
 import type * as webFormForm from "../../web/components/form/form";
-import * as FormForm from "./form/form";
-const testFormForm: typeof webFormForm = FormForm;
-void testFormForm;
+import type * as FormForm from "./form/form";
+export type TestFormForm = AssertAssignable<
+  typeof webFormForm,
+  typeof FormForm
+>;
 export * from "./form/form";
 
 // form/form-alert
 import type * as webFormAlert from "../../web/components/form/form-alert";
-import * as FormAlert from "./form/form-alert";
-const testFormAlert: typeof webFormAlert = FormAlert;
-void testFormAlert;
+import type * as FormAlert from "./form/form-alert";
+export type TestFormAlert = AssertAssignable<
+  typeof webFormAlert,
+  typeof FormAlert
+>;
 export * from "./form/form-alert";
 
 // form/form-section
 import type * as webFormSection from "../../web/components/form/form-section";
-import * as FormSection from "./form/form-section";
-const testFormSection: typeof webFormSection = FormSection;
-void testFormSection;
+import type * as FormSection from "./form/form-section";
+export type TestFormSection = AssertAssignable<
+  typeof webFormSection,
+  typeof FormSection
+>;
 export * from "./form/form-section";
 
 // ============================================================================
@@ -229,449 +258,495 @@ export * from "./form/form-section";
 
 // hover-card
 import type * as webHoverCard from "../../web/components/hover-card";
-import * as HoverCard from "./hover-card";
-const testHoverCard: typeof webHoverCard = HoverCard;
-void testHoverCard;
+import type * as HoverCard from "./hover-card";
+export type TestHoverCard = AssertAssignable<
+  typeof webHoverCard,
+  typeof HoverCard
+>;
 export * from "./hover-card";
 
 // html
 import type * as webHtml from "../../web/components/html";
-import * as Html from "./html";
-const testHtml: typeof webHtml = Html;
-void testHtml;
+import type * as Html from "./html";
+export type TestHtml = AssertAssignable<typeof webHtml, typeof Html>;
 export * from "./html";
 
 // image
 import type * as webImage from "../../web/components/image";
-import * as Image from "./image";
-const testImage: typeof webImage = Image;
-void testImage;
+import type * as Image from "./image";
+export type TestImage = AssertAssignable<typeof webImage, typeof Image>;
 export * from "./image";
 
 // input
 import type * as webInput from "../../web/components/input";
-import * as Input from "./input";
-const testInput: typeof webInput = Input;
-void testInput;
+import type * as Input from "./input";
+export type TestInput = AssertAssignable<typeof webInput, typeof Input>;
 export * from "./input";
 
 // input-otp
 import type * as webInputOTP from "../../web/components/input-otp";
-import * as InputOTP from "./input-otp";
-const testInputOTP: typeof webInputOTP = InputOTP;
-void testInputOTP;
+import type * as InputOTP from "./input-otp";
+export type TestInputOTP = AssertAssignable<
+  typeof webInputOTP,
+  typeof InputOTP
+>;
 export * from "./input-otp";
 
 // kbd
 import type * as webKbd from "../../web/components/kbd";
-import * as Kbd from "./kbd";
-const testKbd: typeof webKbd = Kbd;
-void testKbd;
+import type * as Kbd from "./kbd";
+export type TestKbd = AssertAssignable<typeof webKbd, typeof Kbd>;
 export * from "./kbd";
 
 // keyboard-avoiding-view
 import type * as webKeyboardAvoidingView from "../../web/components/keyboard-avoiding-view";
-import * as KeyboardAvoidingView from "./keyboard-avoiding-view";
-const testKeyboardAvoidingView: typeof webKeyboardAvoidingView =
-  KeyboardAvoidingView;
-void testKeyboardAvoidingView;
+import type * as KeyboardAvoidingView from "./keyboard-avoiding-view";
+export type TestKeyboardAvoidingView = AssertAssignable<
+  typeof webKeyboardAvoidingView,
+  typeof KeyboardAvoidingView
+>;
 export * from "./keyboard-avoiding-view";
 
 // label
 import type * as webLabel from "../../web/components/label";
-import * as Label from "./label";
-const testLabel: typeof webLabel = Label;
-void testLabel;
+import type * as Label from "./label";
+export type TestLabel = AssertAssignable<typeof webLabel, typeof Label>;
 export * from "./label";
 
 // li
 import type * as webLi from "../../web/components/li";
-import * as Li from "./li";
-const testLi: typeof webLi = Li;
-void testLi;
+import type * as Li from "./li";
+export type TestLi = AssertAssignable<typeof webLi, typeof Li>;
 export * from "./li";
 
 // link
 import type * as webLink from "../../web/components/link";
-import * as Link from "./link";
-const testLink: typeof webLink = Link;
-void testLink;
+import type * as Link from "./link";
+export type TestLink = AssertAssignable<typeof webLink, typeof Link>;
 export * from "./link";
 
 // markdown
 import type * as webMarkdown from "../../web/components/markdown";
-import * as Markdown from "./markdown";
-const testMarkdown: typeof webMarkdown = Markdown;
-void testMarkdown;
+import type * as Markdown from "./markdown";
+export type TestMarkdown = AssertAssignable<
+  typeof webMarkdown,
+  typeof Markdown
+>;
 export * from "./markdown";
 
 // menubar
 import type * as webMenubar from "../../web/components/menubar";
-import * as Menubar from "./menubar";
-const testMenubar: typeof webMenubar = Menubar;
-void testMenubar;
+import type * as Menubar from "./menubar";
+export type TestMenubar = AssertAssignable<typeof webMenubar, typeof Menubar>;
 export * from "./menubar";
 
 // motion
 import type * as webMotion from "../../web/components/motion";
-import * as Motion from "./motion";
-const testMotion: typeof webMotion = Motion;
-void testMotion;
+import type * as Motion from "./motion";
+export type TestMotion = AssertAssignable<typeof webMotion, typeof Motion>;
 export * from "./motion";
 
 // multi-select
 import type * as webMultiSelect from "../../web/components/multi-select";
-import * as MultiSelect from "./multi-select";
-const testMultiSelect: typeof webMultiSelect = MultiSelect;
-void testMultiSelect;
+import type * as MultiSelect from "./multi-select";
+export type TestMultiSelect = AssertAssignable<
+  typeof webMultiSelect,
+  typeof MultiSelect
+>;
 export * from "./multi-select";
 
 // navigation-menu
 import type * as webNavigationMenu from "../../web/components/navigation-menu";
-import * as NavigationMenu from "./navigation-menu";
-const testNavigationMenu: typeof webNavigationMenu = NavigationMenu;
-void testNavigationMenu;
+import type * as NavigationMenu from "./navigation-menu";
+export type TestNavigationMenu = AssertAssignable<
+  typeof webNavigationMenu,
+  typeof NavigationMenu
+>;
 export * from "./navigation-menu";
 
 // number-input
 import type * as webNumberInput from "../../web/components/number-input";
-import * as NumberInput from "./number-input";
-const testNumberInput: typeof webNumberInput = NumberInput;
-void testNumberInput;
+import type * as NumberInput from "./number-input";
+export type TestNumberInput = AssertAssignable<
+  typeof webNumberInput,
+  typeof NumberInput
+>;
 export * from "./number-input";
 
 // ol
 import type * as webOl from "../../web/components/ol";
-import * as Ol from "./ol";
-const testOl: typeof webOl = Ol;
-void testOl;
+import type * as Ol from "./ol";
+export type TestOl = AssertAssignable<typeof webOl, typeof Ol>;
 export * from "./ol";
 
 // page-layout
 import type * as webPageLayout from "../../web/components/page-layout";
-import * as PageLayout from "./page-layout";
-const testPageLayout: typeof webPageLayout = PageLayout;
-void testPageLayout;
+import type * as PageLayout from "./page-layout";
+export type TestPageLayout = AssertAssignable<
+  typeof webPageLayout,
+  typeof PageLayout
+>;
 export * from "./page-layout";
 
 // pagination
 import type * as webPagination from "../../web/components/pagination";
-import * as Pagination from "./pagination";
-const testPagination: typeof webPagination = Pagination;
-void testPagination;
+import type * as Pagination from "./pagination";
+export type TestPagination = AssertAssignable<
+  typeof webPagination,
+  typeof Pagination
+>;
 export * from "./pagination";
 
 // phone-field
 import type * as webPhoneField from "../../web/components/phone-field";
-import * as PhoneField from "./phone-field";
-const testPhoneField: typeof webPhoneField = PhoneField;
-void testPhoneField;
+import type * as PhoneField from "./phone-field";
+export type TestPhoneField = AssertAssignable<
+  typeof webPhoneField,
+  typeof PhoneField
+>;
 export * from "./phone-field";
 
 // popover
 import type * as webPopover from "../../web/components/popover";
-import * as Popover from "./popover";
-const testPopover: typeof webPopover = Popover;
-void testPopover;
+import type * as Popover from "./popover";
+export type TestPopover = AssertAssignable<typeof webPopover, typeof Popover>;
 export * from "./popover";
 
 // pre
 import type * as webPre from "../../web/components/pre";
-import * as Pre from "./pre";
-const testPre: typeof webPre = Pre;
-void testPre;
+import type * as Pre from "./pre";
+export type TestPre = AssertAssignable<typeof webPre, typeof Pre>;
 export * from "./pre";
 
 // progress
 import type * as webProgress from "../../web/components/progress";
-import * as Progress from "./progress";
-const testProgress: typeof webProgress = Progress;
-void testProgress;
+import type * as Progress from "./progress";
+export type TestProgress = AssertAssignable<
+  typeof webProgress,
+  typeof Progress
+>;
 export * from "./progress";
 
 // radio-group
 import type * as webRadioGroup from "../../web/components/radio-group";
-import * as RadioGroup from "./radio-group";
-const testRadioGroup: typeof webRadioGroup = RadioGroup;
-void testRadioGroup;
+import type * as RadioGroup from "./radio-group";
+export type TestRadioGroup = AssertAssignable<
+  typeof webRadioGroup,
+  typeof RadioGroup
+>;
 export * from "./radio-group";
 
 // range-slider
 import type * as webRangeSlider from "../../web/components/range-slider";
-import * as RangeSlider from "./range-slider";
-const testRangeSlider: typeof webRangeSlider = RangeSlider;
-void testRangeSlider;
+import type * as RangeSlider from "./range-slider";
+export type TestRangeSlider = AssertAssignable<
+  typeof webRangeSlider,
+  typeof RangeSlider
+>;
 export * from "./range-slider";
 
 // resizable
 import type * as webResizable from "../../web/components/resizable";
-import * as Resizable from "./resizable";
-const testResizable: typeof webResizable = Resizable;
-void testResizable;
+import type * as Resizable from "./resizable";
+export type TestResizable = AssertAssignable<
+  typeof webResizable,
+  typeof Resizable
+>;
 export * from "./resizable";
 
 // root-stack
 import type * as webRootStack from "../../web/components/root-stack";
-import * as RootStack from "./root-stack";
-const testRootStack: typeof webRootStack = RootStack;
-void testRootStack;
+import type * as RootStack from "./root-stack";
+export type TestRootStack = AssertAssignable<
+  typeof webRootStack,
+  typeof RootStack
+>;
 export * from "./root-stack";
 
 // scroll-area
 import type * as webScrollArea from "../../web/components/scroll-area";
-import * as ScrollArea from "./scroll-area";
-const testScrollArea: typeof webScrollArea = ScrollArea;
-void testScrollArea;
+import type * as ScrollArea from "./scroll-area";
+export type TestScrollArea = AssertAssignable<
+  typeof webScrollArea,
+  typeof ScrollArea
+>;
 export * from "./scroll-area";
 
 // section
 import type * as webSection from "../../web/components/section";
-import * as Section from "./section";
-const testSection: typeof webSection = Section;
-void testSection;
+import type * as Section from "./section";
+export type TestSection = AssertAssignable<typeof webSection, typeof Section>;
 export * from "./section";
 
 // select
 import type * as webSelect from "../../web/components/select";
-import * as Select from "./select";
-const testSelect: typeof webSelect = Select;
-void testSelect;
+import type * as Select from "./select";
+export type TestSelect = AssertAssignable<typeof webSelect, typeof Select>;
 export * from "./select";
 
 // separator
 import type * as webSeparator from "../../web/components/separator";
-import * as Separator from "./separator";
-const testSeparator: typeof webSeparator = Separator;
-void testSeparator;
+import type * as Separator from "./separator";
+export type TestSeparator = AssertAssignable<
+  typeof webSeparator,
+  typeof Separator
+>;
 export * from "./separator";
 
 // sheet
 import type * as webSheet from "../../web/components/sheet";
-import * as Sheet from "./sheet";
-const testSheet: typeof webSheet = Sheet;
-void testSheet;
+import type * as Sheet from "./sheet";
+export type TestSheet = AssertAssignable<typeof webSheet, typeof Sheet>;
 export * from "./sheet";
 
 // sidebar
 import type * as webSidebar from "../../web/components/sidebar";
-import * as Sidebar from "./sidebar";
-const testSidebar: typeof webSidebar = Sidebar;
-void testSidebar;
+import type * as Sidebar from "./sidebar";
+export type TestSidebar = AssertAssignable<typeof webSidebar, typeof Sidebar>;
 export * from "./sidebar";
 
 // skeleton
 import type * as webSkeleton from "../../web/components/skeleton";
-import * as Skeleton from "./skeleton";
-const testSkeleton: typeof webSkeleton = Skeleton;
-void testSkeleton;
+import type * as Skeleton from "./skeleton";
+export type TestSkeleton = AssertAssignable<
+  typeof webSkeleton,
+  typeof Skeleton
+>;
 export * from "./skeleton";
 
 // slider
 import type * as webSlider from "../../web/components/slider";
-import * as Slider from "./slider";
-const testSlider: typeof webSlider = Slider;
-void testSlider;
+import type * as Slider from "./slider";
+export type TestSlider = AssertAssignable<typeof webSlider, typeof Slider>;
 export * from "./slider";
 
 // span
 import type * as webSpan from "../../web/components/span";
-import * as Span from "./span";
-const testSpan: typeof webSpan = Span;
-void testSpan;
+import type * as Span from "./span";
+export type TestSpan = AssertAssignable<typeof webSpan, typeof Span>;
 export * from "./span";
 
 // switch
 import type * as webSwitch from "../../web/components/switch";
-import * as Switch from "./switch";
-const testSwitch: typeof webSwitch = Switch;
-void testSwitch;
+import type * as Switch from "./switch";
+export type TestSwitch = AssertAssignable<typeof webSwitch, typeof Switch>;
 export * from "./switch";
 
 // table
 import type * as webTable from "../../web/components/table";
-import * as Table from "./table";
-const testTable: typeof webTable = Table;
-void testTable;
+import type * as Table from "./table";
+export type TestTable = AssertAssignable<typeof webTable, typeof Table>;
 export * from "./table";
 
 // tabs
 import type * as webTabs from "../../web/components/tabs";
-import * as Tabs from "./tabs";
-const testTabs: typeof webTabs = Tabs;
-void testTabs;
+import type * as Tabs from "./tabs";
+export type TestTabs = AssertAssignable<typeof webTabs, typeof Tabs>;
 export * from "./tabs";
 
 // tags-field
 import type * as webTagsField from "../../web/components/tags-field";
-import * as TagsField from "./tags-field";
-const testTagsField: typeof webTagsField = TagsField;
-void testTagsField;
+import type * as TagsField from "./tags-field";
+export type TestTagsField = AssertAssignable<
+  typeof webTagsField,
+  typeof TagsField
+>;
 export * from "./tags-field";
 
 // textarea
 import type * as webTextarea from "../../web/components/textarea";
-import * as Textarea from "./textarea";
-const testTextarea: typeof webTextarea = Textarea;
-void testTextarea;
+import type * as Textarea from "./textarea";
+export type TestTextarea = AssertAssignable<
+  typeof webTextarea,
+  typeof Textarea
+>;
 export * from "./textarea";
 
 // theme-provider
 import type * as webThemeProvider from "../../web/components/theme-provider";
-import * as ThemeProvider from "./theme-provider";
-const testThemeProvider: typeof webThemeProvider = ThemeProvider;
-void testThemeProvider;
+import type * as ThemeProvider from "./theme-provider";
+export type TestThemeProvider = AssertAssignable<
+  typeof webThemeProvider,
+  typeof ThemeProvider
+>;
 export * from "./theme-provider";
 
 // title
 import type * as webTitle from "../../web/components/title";
-import * as Title from "./title";
-const testTitle: typeof webTitle = Title;
-void testTitle;
+import type * as Title from "./title";
+export type TestTitle = AssertAssignable<typeof webTitle, typeof Title>;
 export * from "./title";
 
 // toast
 import type * as webToast from "../../web/components/toast";
-import * as Toast from "./toast";
-const testToast: typeof webToast = Toast;
-void testToast;
+import type * as Toast from "./toast";
+export type TestToast = AssertAssignable<typeof webToast, typeof Toast>;
 export * from "./toast";
 
 // toaster
 import type * as webToaster from "../../web/components/toaster";
-import * as Toaster from "./toaster";
-const testToaster: typeof webToaster = Toaster;
-void testToaster;
+import type * as Toaster from "./toaster";
+export type TestToaster = AssertAssignable<typeof webToaster, typeof Toaster>;
 export * from "./toaster";
 
 // toggle
 import type * as webToggle from "../../web/components/toggle";
-import * as Toggle from "./toggle";
-const testToggle: typeof webToggle = Toggle;
-void testToggle;
+import type * as Toggle from "./toggle";
+export type TestToggle = AssertAssignable<typeof webToggle, typeof Toggle>;
 export * from "./toggle";
 
 // toggle-group
 import type * as webToggleGroup from "../../web/components/toggle-group";
-import * as ToggleGroup from "./toggle-group";
-const testToggleGroup: typeof webToggleGroup = ToggleGroup;
-void testToggleGroup;
+import type * as ToggleGroup from "./toggle-group";
+export type TestToggleGroup = AssertAssignable<
+  typeof webToggleGroup,
+  typeof ToggleGroup
+>;
 export * from "./toggle-group";
 
 // tooltip
 import type * as webTooltip from "../../web/components/tooltip";
-import * as Tooltip from "./tooltip";
-const testTooltip: typeof webTooltip = Tooltip;
-void testTooltip;
+import type * as Tooltip from "./tooltip";
+export type TestTooltip = AssertAssignable<typeof webTooltip, typeof Tooltip>;
 export * from "./tooltip";
 
 // typography
 import type * as webTypography from "../../web/components/typography";
-import * as Typography from "./typography";
-const testTypography: typeof webTypography = Typography;
-void testTypography;
+import type * as Typography from "./typography";
+export type TestTypography = AssertAssignable<
+  typeof webTypography,
+  typeof Typography
+>;
 export * from "./typography";
 
 // ul
 import type * as webUl from "../../web/components/ul";
-import * as Ul from "./ul";
-const testUl: typeof webUl = Ul;
-void testUl;
+import type * as Ul from "./ul";
+export type TestUl = AssertAssignable<typeof webUl, typeof Ul>;
 export * from "./ul";
 
 // widget-shell
 import type * as webWidgetShell from "../../web/components/widget-shell";
-import * as WidgetShell from "./widget-shell";
-const testWidgetShell: typeof webWidgetShell = WidgetShell;
-void testWidgetShell;
+import type * as WidgetShell from "./widget-shell";
+export type TestWidgetShell = AssertAssignable<
+  typeof webWidgetShell,
+  typeof WidgetShell
+>;
 export * from "./widget-shell";
 
 // widget-header
 import type * as webWidgetHeader from "../../web/components/widget-header";
-import * as WidgetHeader from "./widget-header";
-const testWidgetHeader: typeof webWidgetHeader = WidgetHeader;
-void testWidgetHeader;
+import type * as WidgetHeader from "./widget-header";
+export type TestWidgetHeader = AssertAssignable<
+  typeof webWidgetHeader,
+  typeof WidgetHeader
+>;
 export * from "./widget-header";
 
 // slot-portal
 import type * as webSlotPortal from "../../web/components/slot-portal";
-import * as SlotPortal from "./slot-portal";
-const testSlotPortal: typeof webSlotPortal = SlotPortal;
-void testSlotPortal;
+import type * as SlotPortal from "./slot-portal";
+export type TestSlotPortal = AssertAssignable<
+  typeof webSlotPortal,
+  typeof SlotPortal
+>;
 export * from "./slot-portal";
 
 // metric-card
 import type * as webMetricCard from "../../web/components/metric-card";
-import * as MetricCard from "./metric-card";
-const testMetricCard: typeof webMetricCard = MetricCard;
-void testMetricCard;
+import type * as MetricCard from "./metric-card";
+export type TestMetricCard = AssertAssignable<
+  typeof webMetricCard,
+  typeof MetricCard
+>;
 export * from "./metric-card";
 
 // metric-grid
 import type * as webMetricGrid from "../../web/components/metric-grid";
-import * as MetricGrid from "./metric-grid";
-const testMetricGrid: typeof webMetricGrid = MetricGrid;
-void testMetricGrid;
+import type * as MetricGrid from "./metric-grid";
+export type TestMetricGrid = AssertAssignable<
+  typeof webMetricGrid,
+  typeof MetricGrid
+>;
 export * from "./metric-grid";
 
 // status-pill
 import type * as webStatusPill from "../../web/components/status-pill";
-import * as StatusPill from "./status-pill";
-const testStatusPill: typeof webStatusPill = StatusPill;
-void testStatusPill;
+import type * as StatusPill from "./status-pill";
+export type TestStatusPill = AssertAssignable<
+  typeof webStatusPill,
+  typeof StatusPill
+>;
 export * from "./status-pill";
 
 // detail-grid
 import type * as webDetailGrid from "../../web/components/detail-grid";
-import * as DetailGrid from "./detail-grid";
-const testDetailGrid: typeof webDetailGrid = DetailGrid;
-void testDetailGrid;
+import type * as DetailGrid from "./detail-grid";
+export type TestDetailGrid = AssertAssignable<
+  typeof webDetailGrid,
+  typeof DetailGrid
+>;
 export * from "./detail-grid";
 
 // list-item
 import type * as webListItem from "../../web/components/list-item";
-import * as ListItem from "./list-item";
-const testListItem: typeof webListItem = ListItem;
-void testListItem;
+import type * as ListItem from "./list-item";
+export type TestListItem = AssertAssignable<
+  typeof webListItem,
+  typeof ListItem
+>;
 export * from "./list-item";
 
 // section-group
 import type * as webSectionGroup from "../../web/components/section-group";
-import * as SectionGroup from "./section-group";
-const testSectionGroup: typeof webSectionGroup = SectionGroup;
-void testSectionGroup;
+import type * as SectionGroup from "./section-group";
+export type TestSectionGroup = AssertAssignable<
+  typeof webSectionGroup,
+  typeof SectionGroup
+>;
 export * from "./section-group";
 
 // empty-block
 import type * as webEmptyBlock from "../../web/components/empty-block";
-import * as EmptyBlock from "./empty-block";
-const testEmptyBlock: typeof webEmptyBlock = EmptyBlock;
-void testEmptyBlock;
+import type * as EmptyBlock from "./empty-block";
+export type TestEmptyBlock = AssertAssignable<
+  typeof webEmptyBlock,
+  typeof EmptyBlock
+>;
 export * from "./empty-block";
 
 // loading-block
 import type * as webLoadingBlock from "../../web/components/loading-block";
-import * as LoadingBlock from "./loading-block";
-const testLoadingBlock: typeof webLoadingBlock = LoadingBlock;
-void testLoadingBlock;
+import type * as LoadingBlock from "./loading-block";
+export type TestLoadingBlock = AssertAssignable<
+  typeof webLoadingBlock,
+  typeof LoadingBlock
+>;
 export * from "./loading-block";
 
 // progress-block
 import type * as webProgressBlock from "../../web/components/progress-block";
-import * as ProgressBlock from "./progress-block";
-const testProgressBlock: typeof webProgressBlock = ProgressBlock;
-void testProgressBlock;
+import type * as ProgressBlock from "./progress-block";
+export type TestProgressBlock = AssertAssignable<
+  typeof webProgressBlock,
+  typeof ProgressBlock
+>;
 export * from "./progress-block";
 
 // action-card
 import type * as webActionCard from "../../web/components/action-card";
-import * as ActionCard from "./action-card";
-const testActionCard: typeof webActionCard = ActionCard;
-void testActionCard;
+import type * as ActionCard from "./action-card";
+export type TestActionCard = AssertAssignable<
+  typeof webActionCard,
+  typeof ActionCard
+>;
 export * from "./action-card";
 
 // result-banner
 import type * as webResultBanner from "../../web/components/result-banner";
-import * as ResultBanner from "./result-banner";
-const testResultBanner: typeof webResultBanner = ResultBanner;
-void testResultBanner;
+import type * as ResultBanner from "./result-banner";
+export type TestResultBanner = AssertAssignable<
+  typeof webResultBanner,
+  typeof ResultBanner
+>;
 export * from "./result-banner";
