@@ -5,8 +5,7 @@
  */
 
 import { once } from "node:events";
-import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
+import { createServer, type Socket } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 
@@ -447,12 +446,25 @@ describe("error cases", () => {
   });
 
   it("closes the renderer socket when a buffered POST caller disconnects before headers", async () => {
+    const body = JSON.stringify({ fixture: true });
     const requestReceived = Promise.withResolvers<void>();
-    const responseClosed = Promise.withResolvers<boolean>();
-    const renderer = createHttpServer((request, response) => {
-      request.once("end", () => requestReceived.resolve());
-      response.once("close", () => responseClosed.resolve(response.writableFinished));
-      request.resume();
+    const rendererClosed = Promise.withResolvers<void>();
+    const sockets = new Set<Socket>();
+    // Both Node and Bun send TCP FIN here. Bun's node:http server does not
+    // emit ServerResponse.close for this disconnect before response headers.
+    const renderer = createServer((socket) => {
+      sockets.add(socket);
+      let received = "";
+      socket.on("data", (chunk: Buffer) => {
+        received += chunk.toString("utf8");
+        if (received.endsWith(`\r\n\r\n${body}`)) {
+          requestReceived.resolve();
+        }
+      });
+      socket.once("close", () => {
+        sockets.delete(socket);
+        rendererClosed.resolve();
+      });
     });
     renderer.listen(0, "127.0.0.1");
     await once(renderer, "listening");
@@ -466,17 +478,19 @@ describe("error cases", () => {
       const pending = proxy("/api/en-US/vibe/agent/ai-stream/stream", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fixture: true }),
+        body,
         signal: controller.signal,
       }, { nextPort: address.port });
       await requestReceived.promise;
       controller.abort();
       expect((await pending).status).toBe(499);
-      expect(await responseClosed.promise).toBe(false);
+      await rendererClosed.promise;
     } finally {
       controller.abort();
       const closed = once(renderer, "close");
-      renderer.closeAllConnections();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       renderer.close();
       await closed;
     }

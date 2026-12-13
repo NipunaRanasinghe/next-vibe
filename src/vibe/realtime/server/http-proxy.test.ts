@@ -254,9 +254,11 @@ it("identifies Next asset responses while preserving upstream timing", async () 
 
 it("correlates framework API failures and preserves the upstream responses", async () => {
   const error = mock<EndpointLogger["error"]>();
+  const edgeRequestId = "9ab03112-b995-4f48-9000-1f93eaef91b2";
   const headers = {
     accept: "application/json",
     "x-request-id": "fixture-request-error",
+    "x-vibe-edge-request-id": edgeRequestId,
   };
   const responses = await Promise.all(
     ["failing", "unmatched", "missing-resource"].map((path) =>
@@ -281,6 +283,7 @@ it("correlates framework API failures and preserves the upstream responses", asy
     "[Proxy] Upstream returned an HTTP failure",
     expect.objectContaining({
       requestId: "fixture-request-error",
+      edgeRequestId,
       path: "/api/en-US/failing",
       status: 500,
       transport: "native-fetch",
@@ -305,7 +308,7 @@ it("correlates framework API failures and preserves the upstream responses", asy
   const post = await handleHttpProxy(
     new Request("http://127.0.0.1:3000/api/en-US/failing", {
       method: "POST",
-      headers,
+      headers: { ...headers, "x-vibe-edge-request-id": "invalid-edge-id" },
     }),
     { nextPort, logger: { ...logger, error }, isShuttingDown: () => false },
   );
@@ -316,6 +319,7 @@ it("correlates framework API failures and preserves the upstream responses", asy
     "[Proxy] Upstream returned an HTTP failure",
     expect.objectContaining({
       requestId: "fixture-request-error",
+      edgeRequestId: null,
       method: "POST",
       transport: "node-http",
       failureKind: "server-status",

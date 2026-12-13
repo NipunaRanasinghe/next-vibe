@@ -53,6 +53,7 @@ import {
   LEAD_CHECKOUT_DELAY_HEADER,
   LEAD_DATABASE_PHASE_HEADER,
   proxyTimingHeader,
+  readEdgeRequestId,
   readLeadCheckoutDelayHeader,
   readLeadDatabasePhaseHeader,
   readLeadFailureTimingHeader,
@@ -628,6 +629,11 @@ function finishUpstreamHeaders(r: UpstreamHeadersReport): void {
       headers.get(REQUEST_ID_HEADER_NAME) === requestId;
     logger.error("[Proxy] Upstream returned an HTTP failure", {
       requestId,
+      // The public ingress assigns this UUID and relays preserve it. Keep
+      // the application request ID alongside it to join both failure logs.
+      edgeRequestId: readEdgeRequestId(
+        req.headers.get("x-vibe-edge-request-id") ?? undefined,
+      ),
       path: sanitizeRoutePath(url.pathname),
       method: req.method,
       status,
