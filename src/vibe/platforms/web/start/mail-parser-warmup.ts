@@ -10,11 +10,9 @@ import { startStartupPhase } from "./startup-phases";
  * deploy by 160-700 ms (prod [EventLoop] CusD5zUc/5UNrcYvC/GLYNoEjW).
  * Resolve each slice from the package that depends on it.
  *
- * mailparser ships separate CJS and ESM builds. The mail code loads it with
- * `import()`, which resolves the ESM build: a second module graph that
- * compiles linkify-it's patterns on first evaluation. Warming only the CJS
- * build left that for the first mail run after boot (prod [EventLoop]
- * 4b939968 12-11, 6 s after warmup: linkify-it compile under mail-parser.js).
+ * The mailbox uses the ESM build. Warm the CommonJS charset dependencies
+ * used by mailsplit, then the ESM parser. Loading the CommonJS parser as well
+ * evaluates a second copy of the parser and compiles its linkifier a second time.
  */
 export async function warmMailParser(
   beginPhase: (label: string) => () => void = startStartupPhase,
@@ -27,7 +25,6 @@ export async function warmMailParser(
     ["iconv-lite", requireMime],
     ["libmime", requireParser],
     ["@zone-eu/mailsplit", requireParser],
-    ["mailparser", requireApp],
   ] as const) {
     const endPhase = beginPhase(`mail-parser-import:${step}`);
     try {

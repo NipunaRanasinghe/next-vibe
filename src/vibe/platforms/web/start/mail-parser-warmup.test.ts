@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 import { warmMailParser } from "./mail-parser-warmup";
 
-it("loads the mail parser and its charset tables in profiled slices", async () => {
+it("warms the ESM mail parser and its charset tables in profiled slices", async () => {
   const phases: string[] = [];
   await warmMailParser((phase) => {
     phases.push(phase);
@@ -17,7 +17,6 @@ it("loads the mail parser and its charset tables in profiled slices", async () =
       "iconv-lite",
       "libmime",
       "@zone-eu/mailsplit",
-      "mailparser",
       "mailparser-esm",
     ].flatMap((step) => [
       `mail-parser-import:${step}`,
@@ -25,5 +24,9 @@ it("loads the mail parser and its charset tables in profiled slices", async () =
     ]),
   );
   const requireApp = createRequire(import.meta.url);
-  expect(requireApp.cache[requireApp.resolve("mailparser")]).toBeDefined();
+  expect(requireApp.cache[requireApp.resolve("mailparser")]).toBeUndefined();
+  const { simpleParser } = await import("mailparser");
+  const mail = await simpleParser("Subject: Warming check\r\n\r\nMessage body");
+  expect(mail.subject).toBe("Warming check");
+  expect(mail.text?.trim()).toBe("Message body");
 });
