@@ -162,6 +162,282 @@ class Evidence(unittest.TestCase):
         access["logger"] = "http.log.access.writes"
         self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(access), domain))
 
+    def test_tls_renewal_diagnostics_filter_other_domains_and_label_own_domain(self):
+        domain = "example.test"
+        other_retry = {
+            "level": "error",
+            "logger": "tls.renew",
+            "msg": "will retry",
+            "error": "[other.example] Renew: [other.example] creating new order: HTTP 503",
+        }
+        other_job = {
+            "level": "error",
+            "logger": "tls",
+            "msg": "job failed",
+            "error": "www.other.example: renewing certificate: context canceled (order=https://ca.example/order/secret)",
+        }
+        self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(other_retry), domain))
+        self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(other_job), domain))
+
+        own_retry = {
+            "level": "error",
+            "logger": "tls.renew",
+            "msg": "will retry",
+            "error": "[example.test] Renew: [example.test] creating new order: HTTP 503",
+        }
+        own_job = {
+            "level": "error",
+            "logger": "tls",
+            "msg": "job failed",
+            "error": "s2.example.test: renewing certificate: context canceled (order=https://ca.example/order/secret)",
+        }
+        http_retry = {
+            "level": "warn",
+            "msg": "HTTP request failed; retrying",
+            "url": "https://ca.example/authz/secret",
+            "error": "context canceled",
+        }
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(own_retry), domain),
+            ("error", "Caddy certificate renewal retrying"),
+        )
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(own_job), domain),
+            ("error", "Caddy certificate job failed"),
+        )
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(http_retry), domain),
+            ("warn", "Caddy HTTP client request retrying"),
+        )
+
+    def test_drained_scheduled_admission_health_is_archived_while_real_failures_report_receipts(self):
+        domain = "example.test"
+        drained_health = {
+            "level": "error",
+            "logger": edge.FAILURE_LOGGER,
+            "msg": "handled request",
+            "status": 503,
+            "edge_phase": "drained-peer-admission",
+            "edge_path": "/_ha/admit",
+            "surface": "ha-admission-health",
+            "upstream": None,
+            "upstream_readiness": "",
+            "edge_request_id": "11111111-1111-4111-8111-111111111111",
+        }
+        # Only scheduled health checks against an active drain marker stay out of reports.
+        self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(drained_health), domain))
+
+        # Real admission/drain/readiness/500 failures MUST stay error and retain bounded receipts.
+        drained_selection = {**drained_health, "surface": None}
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(drained_selection), domain),
+            ("error", "Caddy admission returned HTTP 503"),
+        )
+        drained_user = {**drained_health, "surface": "api", "edge_path": "/api/en-US/chat"}
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(drained_user), domain),
+            ("error", "Caddy health or drain check returned HTTP 503"),
+        )
+        undrained_health_fail = {
+            **drained_health,
+            "edge_phase": "peer-relay",
+            "upstream": "127.0.0.1",
+            "upstream_readiness": "v1-db-unavailable",
+        }
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(undrained_health_fail), domain),
+            ("error", "Caddy admission returned HTTP 503"),
+        )
+
+        readiness_steal = {
+            "level": "error",
+            "logger": edge.FAILURE_LOGGER,
+            "msg": "handled request",
+            "status": 503,
+            "edge_phase": "readiness",
+            "edge_path": "/_ha/ready",
+            "upstream_readiness": "v1-renderer-cpu-steal",
+            "edge_request_id": "22222222-2222-4222-8222-222222222222",
+        }
+        readiness_stall = {
+            **readiness_steal,
+            "upstream_readiness": "v1-renderer-unavailable",
+            "edge_request_id": "33333333-3333-4333-8333-333333333333",
+        }
+        app_500 = {
+            "level": "error",
+            "logger": edge.FAILURE_LOGGER,
+            "msg": "handled request",
+            "status": 500,
+            "edge_phase": "local-first-selection",
+            "surface": "api",
+            "edge_path": "/api/en-US/vibe/agent/text-to-speech/123456789012345?secret=1",
+            "edge_request_id": "44444444-4444-4444-8444-444444444444",
+        }
+        proc = MagicMock()
+        proc.stderr = io.StringIO(
+            f"2026-12-13T02:09:24Z {json.dumps(drained_health)}\n"
+            f"2026-12-13T02:09:26Z {json.dumps(drained_health)}\n"
+            f"2026-12-13T02:00:06Z {json.dumps(readiness_steal)}\n"
+            f"2026-12-13T00:44:02Z {json.dumps(readiness_stall)}\n"
+            f"2026-12-13T00:03:54Z {json.dumps(app_500)}\n"
+        )
+        proc.stdout = io.StringIO()
+        proc.wait.return_value = 0
+        with closing(sqlite3.connect(":memory:")) as db, patch.object(
+            host.subprocess, "Popen", return_value=proc
+        ):
+            edge.spool(db)
+            db.execute("CREATE TABLE lines(day,source,line)")
+            host.collect_logs(
+                db, "caddy", 1, 2, "caddy", {"node": "s2", "domain": domain}
+            )
+            reports = [
+                json.loads(row[0])
+                for row in db.execute("SELECT payload FROM reports ORDER BY id").fetchall()
+            ]
+            archive_lines = [
+                json.loads(row[0])
+                for row in db.execute("SELECT line FROM lines ORDER BY rowid").fetchall()
+            ]
+        self.assertEqual(len(reports), 3)
+        by_path_readiness = {
+            (r["message"], r["metadata"][0].get("upstreamReadiness")): r
+            for r in reports
+        }
+        steal_meta = by_path_readiness[
+            ("Caddy health or drain check returned HTTP 503", "v1-renderer-cpu-steal")
+        ]["metadata"][0]
+        self.assertEqual(steal_meta["edgePhase"], "readiness")
+        self.assertEqual(steal_meta["edgePath"], "/_ha/ready")
+        self.assertEqual(
+            steal_meta["edgeRequestIds"], "22222222-2222-4222-8222-222222222222"
+        )
+        stall_meta = by_path_readiness[
+            ("Caddy health or drain check returned HTTP 503", "v1-renderer-unavailable")
+        ]["metadata"][0]
+        self.assertEqual(
+            stall_meta["edgeRequestIds"], "33333333-3333-4333-8333-333333333333"
+        )
+        app_meta = by_path_readiness[("Caddy request returned HTTP 500", None)][
+            "metadata"
+        ][0]
+        self.assertEqual(app_meta["edgePath"], "/api/en-US/vibe/agent/text-to-speech/:id")
+        self.assertEqual(app_meta["surface"], "api")
+        self.assertEqual(
+            app_meta["edgeRequestIds"], "44444444-4444-4444-8444-444444444444"
+        )
+        self.assertNotIn("secret", json.dumps(reports))
+        self.assertNotIn("123456789012345", json.dumps(reports))
+        drained_archived = [
+            line
+            for line in archive_lines
+            if line.get("message")
+            == "Drained edge refused scheduled peer admission health checks"
+        ]
+        self.assertEqual(len(drained_archived), 1)
+        self.assertEqual(drained_archived[0]["occurrences"], 2)
+
+    def test_incomplete_response_retains_warn_severity_and_bounded_hop_attribution(self):
+        domain = "example.test"
+        wav_client = {
+            "level": "warn",
+            "logger": "http.handlers.reverse_proxy",
+            "msg": "aborting with incomplete response",
+            "upstream": "127.0.0.1:19382",
+            "error": "writing: http2: stream closed",
+            "request": {
+                "remote_ip": "198.51.100.25",
+                "proto": "HTTP/2.0",
+                "method": "GET",
+                "host": domain,
+                "uri": "/api/en-GLOBAL/vibe/agent/chat/threads/files/private-thread/private.wav?token=secret",
+                "headers": {
+                    "Range": ["bytes=0-"],
+                    "Sec-Fetch-Dest": ["audio"],
+                    "Cookie": ["session=secret"],
+                },
+            },
+        }
+        loopback_echo = {
+            "level": "warn",
+            "logger": "http.handlers.reverse_proxy",
+            "msg": "aborting with incomplete response",
+            "upstream": "203.0.113.10:443",
+            "error": "writing: write tcp 127.0.0.1:19382->127.0.0.1:40000: write: broken pipe",
+            "request": {
+                "remote_ip": "127.0.0.1",
+                "proto": "HTTP/1.1",
+                "method": "GET",
+                "host": domain,
+                "uri": "/api/en-GLOBAL/vibe/agent/chat/threads/files/private-thread/private.wav",
+                "headers": {"Range": ["bytes=0-"], "X-Ha-Relay": ["1"]},
+            },
+        }
+        admit_cancel = {
+            "level": "warn",
+            "logger": "http.handlers.reverse_proxy",
+            "msg": "aborting with incomplete response",
+            "upstream": "203.0.113.10:443",
+            "error": "reading: context canceled",
+            "request": {
+                "remote_ip": "127.0.0.1",
+                "proto": "HTTP/1.1",
+                "method": "GET",
+                "host": domain,
+                "uri": "/_ha/admit",
+                "headers": {"X-Ha-Relay": ["1"]},
+            },
+        }
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
+        self.assertEqual(
+            receipt,
+            (
+                "warn",
+                "Caddy incomplete response (stream closed)",
+                {
+                    "responsePhase": "writing",
+                    "targetClass": "peer-loopback",
+                    "edgeHop": "public-edge",
+                    "requestClass": "media-range",
+                },
+                None,
+            ),
+        )
+        loop_receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(loopback_echo), domain)
+        self.assertEqual(
+            loop_receipt,
+            (
+                "warn",
+                "Caddy incomplete response (broken pipe)",
+                {
+                    "responsePhase": "writing",
+                    "targetClass": "peer-edge",
+                    "edgeHop": "internal-loopback",
+                    "requestClass": "media-range",
+                },
+                None,
+            ),
+        )
+        admit_receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(admit_cancel), domain)
+        self.assertEqual(
+            admit_receipt,
+            (
+                "warn",
+                "Caddy incomplete response (context canceled)",
+                {
+                    "responsePhase": "reading",
+                    "targetClass": "peer-edge",
+                    "edgeHop": "internal-loopback",
+                    "requestClass": "admission-probe",
+                },
+                None,
+            ),
+        )
+        serialized = json.dumps([receipt, loop_receipt, admit_receipt])
+        for private in ("198.51.100.25", "203.0.113.10", "private-thread", "secret"):
+            self.assertNotIn(private, serialized)
+
     def test_collected_postgres_errors_reach_spool_and_redacted_archive(self):
         proc = MagicMock()
         proc.stderr = io.StringIO(

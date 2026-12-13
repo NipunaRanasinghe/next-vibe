@@ -179,15 +179,123 @@ CADDY_MESSAGES = {
     "aborting with incomplete response": "incomplete response",
     "challenge failed": "certificate challenge failed",
     "validating authorization": "certificate authorization failed",
+    "deactivating authorization": "certificate authorization cleanup failed",
     "could not get certificate from issuer": "certificate issuance failed",
     "stapling OCSP": "OCSP stapling",
     "HTTP/2 skipped because it requires TLS": "HTTP/2 listener configuration",
     "HTTP/3 skipped because it requires TLS": "HTTP/3 listener configuration",
+    "HTTP request failed; retrying": "HTTP client request retrying",
 }
+TLS_ERROR_IDENTIFIER = re.compile(
+    r"^(?:\[([A-Za-z0-9*._-]+)\]\s+(?:Renew|Obtain):|([A-Za-z0-9*._-]+):\s+(?:renewing|obtaining)\s+certificate:)"
+)
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+MEDIA_EXTENSIONS = (".wav", ".mp3", ".mp4", ".webm", ".ogg", ".m4a", ".pcm")
 
 
-def runtime_diagnostic(role, line, domain):
-    """Return bounded reporting labels. Never forward SQL, request data, or TLS names."""
+def sanitize_edge_path(value):
+    if not isinstance(value, str) or not value.startswith("/"):
+        return None
+    path = value.split("?", 1)[0]
+    parts = [
+        ":id" if len(segment) >= 15 and any(ch.isdigit() for ch in segment) else segment
+        for segment in path.split("/")
+    ]
+    return "/".join(parts)[:120]
+
+
+def is_expected_drained_admission_health(event):
+    """Scheduled peer health probes hitting an active deploy drain marker."""
+    return (
+        isinstance(event, dict)
+        and event.get("logger") == reporter.FAILURE_LOGGER
+        and event.get("msg") == "handled request"
+        and event.get("status") == 503
+        and event.get("edge_phase") == "drained-peer-admission"
+        and event.get("edge_path") == "/_ha/admit"
+        and event.get("surface") == "ha-admission-health"
+        and not event.get("upstream")
+        and not event.get("edge_error_class")
+        and not event.get("upstream_error_class")
+        and not event.get("upstream_readiness")
+    )
+
+
+def classify_upstream_target(upstream):
+    if not isinstance(upstream, str) or not upstream:
+        return None
+    if upstream in ("127.0.0.1:19381", "[::1]:19381"):
+        return "origin-loopback"
+    if upstream in ("127.0.0.1:19382", "[::1]:19382"):
+        return "peer-loopback"
+    if upstream.endswith(":443"):
+        return "peer-edge"
+    if upstream.endswith(":3000"):
+        return "app-origin"
+    if upstream.endswith(":3099"):
+        return "readiness-origin"
+    return "other"
+
+
+def incomplete_response_details(event, error_lower):
+    details = {}
+    if error_lower.startswith("writing:"):
+        details["responsePhase"] = "writing"
+    elif error_lower.startswith("reading:"):
+        details["responsePhase"] = "reading"
+    target = classify_upstream_target(event.get("upstream"))
+    if target:
+        details["targetClass"] = target
+    request = event.get("request")
+    if not isinstance(request, dict):
+        return details
+    method = request.get("method") if isinstance(request.get("method"), str) else ""
+    headers = request.get("headers")
+    hdrs = (
+        {k.lower(): v for k, v in headers.items() if isinstance(k, str)}
+        if isinstance(headers, dict)
+        else {}
+    )
+    remote_ip = request.get("remote_ip")
+    if remote_ip in ("127.0.0.1", "::1"):
+        details["edgeHop"] = "internal-loopback"
+    elif hdrs.get("x-ha-relay") == ["1"]:
+        details["edgeHop"] = "peer-relay-in"
+    else:
+        details["edgeHop"] = "public-edge"
+    raw_uri = request.get("uri")
+    path = raw_uri.split("?", 1)[0] if isinstance(raw_uri, str) else ""
+    dest = next(
+        (v.lower() for v in (hdrs.get("sec-fetch-dest") or []) if isinstance(v, str)),
+        "",
+    )
+    if path in ("/_ha/admit", "/_ha/ready"):
+        req_class = "admission-probe"
+    elif hdrs.get("range") and (
+        dest in ("audio", "video") or path.lower().endswith(MEDIA_EXTENSIONS)
+    ):
+        req_class = "media-range"
+    elif hdrs.get("rsc"):
+        req_class = "rsc-prefetch"
+    elif path.startswith("/ws"):
+        req_class = "websocket"
+    elif path.startswith("/_next/"):
+        req_class = "next-asset"
+    elif path.startswith("/api/"):
+        req_class = "api"
+    elif method in ("GET", "HEAD"):
+        req_class = "page"
+    else:
+        req_class = "other"
+    details["requestClass"] = req_class
+    return details
+
+
+def runtime_diagnostic_receipt(role, line, domain):
+    """Return bounded reporting labels and safe receipt metadata.
+
+    Never forward SQL, raw request data, IPs, credentials, or third-party TLS names.
+    """
     if role == "postgres":
         match = PG_LEVEL.match(line)
         if match:
@@ -205,21 +313,23 @@ def runtime_diagnostic(role, line, domain):
             return (
                 "warn" if source == "WARNING" else "error",
                 f"PostgreSQL {source}: {cause}",
+                {},
+                None,
             )
     elif role == "app":
         line = re.sub(r"^\[\d{2}:\d{2}:\d{2}(?:\.\d+)?\]\s*", "", line).lstrip()
         if re.match(
             r"\(node:\d+\) \[AISDK_DEP_IMAGE_CONTENT_PART\] DeprecationWarning:", line
         ):
-            return "warn", "AI SDK deprecated image content part"
+            return "warn", "AI SDK deprecated image content part", {}, None
         if re.match(r"\(node:\d+\) (?:\[[A-Z0-9_]+\] )?\w*Warning:", line):
-            return "warn", "Node runtime warning"
+            return "warn", "Node runtime warning", {}, None
         if line.startswith(
             "Error: The Server Reference ID did not match the expected format."
         ):
-            return "error", "App renderer rejected an invalid server reference"
+            return "error", "App renderer rejected an invalid server reference", {}, None
         if "Docker unavailable (continuing without managed DB)" in line and "⚠" in line:
-            return "warn", "App startup could not reach Docker for managed database"
+            return "warn", "App startup could not reach Docker for managed database", {}, None
     elif role == "caddy":
         try:
             event = json.loads(line)
@@ -231,13 +341,21 @@ def runtime_diagnostic(role, line, domain):
         if level not in ("warn", "error", "fatal", "panic"):
             return None
         level = "warn" if level == "warn" else "error"
+        logger = event.get("logger") if isinstance(event.get("logger"), str) else ""
         request = event.get("request")
         host = request.get("host") if isinstance(request, dict) else None
         # A shared edge can serve other applications. Keep their requests and
         # certificate identifiers out of this project's monitor.
         names = [host, event.get("identifier"), event.get("domain")]
-        if isinstance(event.get("identifiers"), list):
-            names.extend(event["identifiers"])
+        for key in ("identifiers", "sans"):
+            if isinstance(event.get(key), list):
+                names.extend(event[key])
+        if logger == "tls" or logger.startswith("tls."):
+            err_text = event.get("error")
+            if isinstance(err_text, str):
+                tls_match = TLS_ERROR_IDENTIFIER.match(err_text)
+                if tls_match:
+                    names.append(tls_match.group(1) or tls_match.group(2))
         identified = [
             value.lower().partition(":")[0].removeprefix("*.")
             for value in names
@@ -250,12 +368,14 @@ def runtime_diagnostic(role, line, domain):
             return None
         message = event.get("msg")
         if message == "handled request":
-            if event.get("logger") != reporter.FAILURE_LOGGER:
+            if logger != reporter.FAILURE_LOGGER:
                 return None  # The same request can also appear in the write log.
             if reporter.is_reportable_failure(event) and not reporter.is_app_counted(
                 event
             ):
                 return None  # The edge reporter owns this exact failure.
+            if is_expected_drained_admission_health(event):
+                return None
             status = event.get("status")
             if type(status) is not int or not 400 <= status < 600:
                 return None
@@ -270,14 +390,46 @@ def runtime_diagnostic(role, line, domain):
                 surface = "health or drain check"
             else:
                 surface = "request"
-            return level, f"Caddy {surface} returned HTTP {status}"
+            details = {}
+            for src, dst in (
+                ("edge_phase", "edgePhase"),
+                ("upstream_readiness", "upstreamReadiness"),
+                ("surface", "surface"),
+            ):
+                val = event.get(src)
+                if isinstance(val, str) and val:
+                    details[dst] = val[:64]
+            err_class = event.get("edge_error_class") or event.get(
+                "upstream_error_class"
+            )
+            if isinstance(err_class, str) and err_class:
+                details["edgeErrorClass"] = err_class[:64]
+            edge_path = sanitize_edge_path(event.get("edge_path"))
+            if edge_path:
+                details["edgePath"] = edge_path
+            raw_id = event.get("edge_request_id") or event.get("uuid")
+            request_id = (
+                raw_id
+                if isinstance(raw_id, str) and UUID_RE.match(raw_id)
+                else None
+            )
+            return level, f"Caddy {surface} returned HTTP {status}", details, request_id
         if not isinstance(message, str):
-            return level, "Caddy runtime diagnostic"
+            return level, "Caddy runtime diagnostic", {}, None
         cause = CADDY_MESSAGES.get(message)
+        details = {}
         if message.startswith("server is listening only on the HTTP port"):
             cause = "HTTP-only listener"
         elif message.startswith("Caddyfile input is not formatted"):
             cause = "Caddyfile format"
+        elif (logger == "tls" or logger.startswith("tls.")) and message == "will retry":
+            cause = (
+                "certificate renewal retrying"
+                if logger == "tls.renew"
+                else "certificate issuance retrying"
+            )
+        elif (logger == "tls" or logger.startswith("tls.")) and message == "job failed":
+            cause = "certificate job failed"
         elif message == "aborting with incomplete response":
             error = str(event.get("error", "")).lower()
             detail = next(
@@ -296,8 +448,15 @@ def runtime_diagnostic(role, line, domain):
                 "unspecified",
             )
             cause = f"incomplete response ({detail})"
-        return level, "Caddy " + (cause or "runtime diagnostic")
+            details = incomplete_response_details(event, error)
+        return level, "Caddy " + (cause or "runtime diagnostic"), details, None
     return None
+
+
+def runtime_diagnostic(role, line, domain):
+    """Return bounded reporting labels. Never forward SQL, request data, or TLS names."""
+    receipt = runtime_diagnostic_receipt(role, line, domain)
+    return (receipt[0], receipt[1]) if receipt else None
 
 
 def local_drain_active(cfg):
@@ -371,6 +530,7 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
     for reader in readers:
         reader.start()
     groups = {}
+    drained_health = None
     docker_errors = []
     completed = 0
     while completed < len(readers):
@@ -381,18 +541,42 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
         line, stderr = item
         if LOG_TIMESTAMP.match(line):
             timestamp, _, content = line.rstrip().partition(" ")
-            diagnostic = (
-                runtime_diagnostic(role, ANSI.sub("", content), cfg["domain"])
+            clean_content = ANSI.sub("", content)
+            receipt = (
+                runtime_diagnostic_receipt(role, clean_content, cfg["domain"])
                 if cfg and not archive_only
                 else None
             )
-            if diagnostic:
-                count, first, last = groups.get(diagnostic, (0, timestamp, timestamp))
-                groups[diagnostic] = (
+            if receipt:
+                level, message, details, request_id = receipt
+                key = (level, message, tuple(sorted(details.items())))
+                count, first, last, sample_ids = groups.get(
+                    key, (0, timestamp, timestamp, [])
+                )
+                if (
+                    request_id
+                    and request_id not in sample_ids
+                    and len(sample_ids) < reporter.SAMPLE_IDS
+                ):
+                    sample_ids.append(request_id)
+                groups[key] = (
                     count + 1,
                     min(timestamp, first),
                     max(timestamp, last),
+                    sample_ids,
                 )
+            elif role == "caddy" and cfg and not archive_only and clean_content.startswith("{"):
+                try:
+                    event = json.loads(clean_content)
+                except ValueError:
+                    event = None
+                if is_expected_drained_admission_health(event):
+                    count, first, last = drained_health or (0, timestamp, timestamp)
+                    drained_health = (
+                        count + 1,
+                        min(timestamp, first),
+                        max(timestamp, last),
+                    )
             if role == "app":
                 db.execute(
                     "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
@@ -413,14 +597,41 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
                 f"docker logs failed for {name} (exit {code}): {error or 'no Docker stderr'}"
             )
         record_log_gap(db, name, start, end, reason)
-    for (level, message), (count, first, last) in sorted(groups.items()):
+    if drained_health:
+        count, first, last = drained_health
+        db.execute(
+            "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
+            (
+                last[:10],
+                name,
+                json.dumps(
+                    {
+                        "message": "Drained edge refused scheduled peer admission health checks",
+                        "reportedBy": cfg["node"],
+                        "container": name,
+                        "occurrences": count,
+                        "firstSeen": first,
+                        "lastSeen": last,
+                        "edgePhase": "drained-peer-admission",
+                        "edgePath": "/_ha/admit",
+                        "surface": "ha-admission-health",
+                    }
+                ),
+            ),
+        )
+    for (level, message, detail_items), (count, first, last, sample_ids) in sorted(
+        groups.items()
+    ):
         metadata = {
             "reportedBy": cfg["node"],
             "container": name,
             "occurrences": count,
             "firstSeen": first,
             "lastSeen": last,
+            **dict(detail_items),
         }
+        if sample_ids:
+            metadata["edgeRequestIds"] = ",".join(sample_ids)
         reporter.store_reports(
             db,
             [
