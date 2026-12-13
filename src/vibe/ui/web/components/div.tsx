@@ -178,20 +178,22 @@ export const Div = React.forwardRef<DivRefObject, DivProps>(
     },
     ref,
   ): JSX.Element => {
+    const attachRef = React.useCallback(
+      (element: HTMLDivElement | null) => {
+        if (typeof ref === "function") {
+          return ref(element);
+        }
+        if (ref) {
+          ref.current = element;
+        }
+        return undefined;
+      },
+      [ref],
+    );
     return (
       // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Generic wrapper component passes all event handlers
       <div
-        ref={
-          ref
-            ? (el): void => {
-                if (typeof ref === "function") {
-                  ref(el);
-                } else {
-                  ref.current = el;
-                }
-              }
-            : undefined
-        }
+        ref={ref ? attachRef : null}
         className={className}
         style={style}
         role={role ?? (onClick !== undefined ? "button" : undefined)}
