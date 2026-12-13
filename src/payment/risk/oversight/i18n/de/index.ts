@@ -46,6 +46,15 @@ export const translations: typeof enTranslations = {
     conflict: "Die Liste hat sich geändert. Laden Sie sie neu.",
   },
   evidence: {
+    checkoutCountry: "Land beim Bezahlen",
+    avsAddressFailed: "Rechnungsadresse nicht bestätigt",
+    avsZipFailed: "Postleitzahl nicht bestätigt",
+    crossContinent: "Abweichende Kontinente",
+    rapidPaidPurchases: "Abgeschlossene Käufe kurz nach Anmeldung",
+    earlyAvsFailedPayments:
+      "Fehlgeschlagene Adressprüfungen für dieselbe Karte",
+    billingNameIssue: "Auffälligkeit beim Rechnungsnamen",
+
     cardCount: "Karten",
     providerAccountCount: "Anbieterkonten",
     state: "Bundesstaat laut Adresse",
@@ -64,6 +73,11 @@ export const translations: typeof enTranslations = {
     verified: "3DS bestätigt",
     ipBased: "Land anhand der IP-Adresse ermittelt",
     level: "Risikostufe des Anbieters",
+  },
+  billingNameIssue: {
+    placeholder: "Platzhalter",
+    city: "Entspricht dem Rechnungsort",
+    business_word: "Allgemeiner Geschäftsbegriff",
   },
   processorLevel: {
     normal: "Normal",

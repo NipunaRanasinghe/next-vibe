@@ -508649,6 +508649,7 @@
                                     "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                     "EMAIL_COUNTRY": "signal.emailCountry",
                                     "ADDRESS": "signal.address",
+                                    "BILLING_NAME": "signal.billingName",
                                     "LADDER": "signal.ladder",
                                     "LOW_USAGE": "signal.lowUsage",
                                     "FAST_PAYMENT": "signal.fastPayment",
@@ -508670,6 +508671,7 @@
                                   "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                   "EMAIL_COUNTRY": "signal.emailCountry",
                                   "ADDRESS": "signal.address",
+                                  "BILLING_NAME": "signal.billingName",
                                   "LADDER": "signal.ladder",
                                   "LOW_USAGE": "signal.lowUsage",
                                   "FAST_PAYMENT": "signal.fastPayment",
@@ -508689,6 +508691,7 @@
                                   "signal.newEmailDomain",
                                   "signal.emailCountry",
                                   "signal.address",
+                                  "signal.billingName",
                                   "signal.ladder",
                                   "signal.lowUsage",
                                   "signal.fastPayment",
@@ -508895,6 +508898,7 @@
                                   "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                   "EMAIL_COUNTRY": "signal.emailCountry",
                                   "ADDRESS": "signal.address",
+                                  "BILLING_NAME": "signal.billingName",
                                   "LADDER": "signal.ladder",
                                   "LOW_USAGE": "signal.lowUsage",
                                   "FAST_PAYMENT": "signal.fastPayment",
@@ -508916,6 +508920,7 @@
                                 "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                 "EMAIL_COUNTRY": "signal.emailCountry",
                                 "ADDRESS": "signal.address",
+                                "BILLING_NAME": "signal.billingName",
                                 "LADDER": "signal.ladder",
                                 "LOW_USAGE": "signal.lowUsage",
                                 "FAST_PAYMENT": "signal.fastPayment",
@@ -508935,6 +508940,7 @@
                                 "signal.newEmailDomain",
                                 "signal.emailCountry",
                                 "signal.address",
+                                "signal.billingName",
                                 "signal.ladder",
                                 "signal.lowUsage",
                                 "signal.fastPayment",
@@ -509582,6 +509588,7 @@
                                   "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                   "EMAIL_COUNTRY": "signal.emailCountry",
                                   "ADDRESS": "signal.address",
+                                  "BILLING_NAME": "signal.billingName",
                                   "LADDER": "signal.ladder",
                                   "LOW_USAGE": "signal.lowUsage",
                                   "FAST_PAYMENT": "signal.fastPayment",
@@ -509603,6 +509610,7 @@
                                 "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                 "EMAIL_COUNTRY": "signal.emailCountry",
                                 "ADDRESS": "signal.address",
+                                "BILLING_NAME": "signal.billingName",
                                 "LADDER": "signal.ladder",
                                 "LOW_USAGE": "signal.lowUsage",
                                 "FAST_PAYMENT": "signal.fastPayment",
@@ -509622,6 +509630,7 @@
                                 "signal.newEmailDomain",
                                 "signal.emailCountry",
                                 "signal.address",
+                                "signal.billingName",
                                 "signal.ladder",
                                 "signal.lowUsage",
                                 "signal.fastPayment",
@@ -509828,6 +509837,7 @@
                                 "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                                 "EMAIL_COUNTRY": "signal.emailCountry",
                                 "ADDRESS": "signal.address",
+                                "BILLING_NAME": "signal.billingName",
                                 "LADDER": "signal.ladder",
                                 "LOW_USAGE": "signal.lowUsage",
                                 "FAST_PAYMENT": "signal.fastPayment",
@@ -509849,6 +509859,7 @@
                               "NEW_EMAIL_DOMAIN": "signal.newEmailDomain",
                               "EMAIL_COUNTRY": "signal.emailCountry",
                               "ADDRESS": "signal.address",
+                              "BILLING_NAME": "signal.billingName",
                               "LADDER": "signal.ladder",
                               "LOW_USAGE": "signal.lowUsage",
                               "FAST_PAYMENT": "signal.fastPayment",
@@ -509868,6 +509879,7 @@
                               "signal.newEmailDomain",
                               "signal.emailCountry",
                               "signal.address",
+                              "signal.billingName",
                               "signal.ladder",
                               "signal.lowUsage",
                               "signal.fastPayment",
@@ -652077,6 +652089,42 @@
                                   "type": "boolean"
                                 },
                                 "type": "boolean"
+                              },
+                              "avsFailed": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "boolean"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "crossContinent": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "boolean"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "billingNameAnomaly": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "boolean"
+                                  }
+                                },
+                                "type": "optional"
                               }
                             }
                           },
@@ -652267,6 +652315,42 @@
                                 "type": "boolean"
                               },
                               "type": "boolean"
+                            },
+                            "avsFailed": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "boolean"
+                                  },
+                                  "type": "boolean"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "crossContinent": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "boolean"
+                                  },
+                                  "type": "boolean"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "billingNameAnomaly": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "boolean"
+                                  },
+                                  "type": "boolean"
+                                }
+                              },
+                              "type": "optional"
                             }
                           }
                         },

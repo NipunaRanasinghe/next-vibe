@@ -10,6 +10,7 @@ import {
   cardholderComparisonKey,
   whopCardIdentity,
 } from "../providers/whop/attempt-evidence";
+import { billingNameIssueSchema, classifyBillingName } from "./billing-name";
 import { stripeChargeIntent, webhookPayload } from "./provider-payload";
 
 export const WHOP_PAYMENT_PREFIX = "whop_payment_";
@@ -17,6 +18,8 @@ export const whopPaymentData = sql`${webhookPayload(paymentWebhooks.data)}->'dat
 const whopCard = sql`(${whopPaymentData}->'payment_instrument'->'card')`;
 const whopIin = sql`(${whopCard}->>'issuer_identification_number')`;
 const whopLastFour = sql`(${whopCard}->>'last4')`;
+const whopBillingAddress = sql`(${whopPaymentData}->'billing_address')`;
+const whopChecks = sql`(${whopPaymentData}->'verification_checks')`;
 const stripeChargeData = sql`${webhookPayload(paymentWebhooks.data)}->'data'->'object'`;
 const stripeChargeEvent = sql`${paymentWebhooks.eventType} in ('charge.succeeded', 'charge.updated')`;
 const riskScoreSchema = z.number().min(0).max(100).nullish().catch(null);
@@ -26,7 +29,7 @@ const riskLevelSchema = z
   .nullish()
   .catch(null);
 
-const whopEvidenceSchema = z.object({
+const cardEvidenceSchema = z.object({
   riskScore: riskScoreSchema,
   threeDsVerified: z.boolean().nullish().catch(null),
   country: textField,
@@ -40,8 +43,23 @@ const whopEvidenceSchema = z.object({
   cardholderKey: textField,
   providerAccount: textField,
   riskLevel: riskLevelSchema,
+  // Used in memory to look up checkout country.
+  checkoutIp: textField,
+  avsAddressFailed: z.boolean().optional(),
+  avsZipFailed: z.boolean().optional(),
+  billingNameIssue: billingNameIssueSchema.optional(),
 });
-export type CardPaymentEvidence = z.infer<typeof whopEvidenceSchema>;
+export type CardPaymentEvidence = z.infer<typeof cardEvidenceSchema>;
+
+const whopEvidenceRowSchema = cardEvidenceSchema.extend({
+  cardholderName: textField,
+  avsAddressCheck: textField,
+  avsZipCheck: textField,
+});
+
+export function whopAvsFailed(value: string | null | undefined): boolean {
+  return value?.toLowerCase() === "fail";
+}
 
 export async function loadWhopEvidence(
   paymentIds: readonly string[],
@@ -55,20 +73,21 @@ export async function loadWhopEvidence(
       id: paymentWebhooks.providerEventId,
       riskScore: sql`${whopPaymentData}->'risk_score'`,
       threeDsVerified: sql`${whopPaymentData}->'three_ds_verified'`,
-      country: sql`${whopPaymentData}->'billing_address'->>'country'`,
+      country: sql`${whopBillingAddress}->>'country'`,
       cardCountry: sql`${whopPaymentData}->'payment_instrument'->'card'->>'issuing_country'`,
-      city: sql`${whopPaymentData}->'billing_address'->>'city'`,
-      state: sql`${whopPaymentData}->'billing_address'->>'state'`,
-      postal_code: sql`${whopPaymentData}->'billing_address'->>'postal_code'`,
+      city: sql`${whopBillingAddress}->'city'`,
+      state: sql`${whopBillingAddress}->>'state'`,
+      postal_code: sql`${whopBillingAddress}->>'postal_code'`,
       paidAt: sql`${whopPaymentData}->>'paid_at'`,
       method: sql`${whopPaymentData}->>'payment_method_type'`,
       // Only used to count distinct instruments and profiles for this account.
       iin: sql<string | null>`${whopIin}`,
       last4: sql<string | null>`${whopLastFour}`,
       providerAccount: sql`${whopPaymentData}->'user'->>'id'`,
-      cardholderName: sql<
-        string | null
-      >`${whopPaymentData}->'billing_address'->>'name'`,
+      cardholderName: sql`${whopBillingAddress}->'name'`,
+      checkoutIp: sql`${whopPaymentData}->'ip_address'`,
+      avsAddressCheck: sql`${whopChecks}->'address_line1'`,
+      avsZipCheck: sql`${whopChecks}->'zip_code'`,
     })
     .from(paymentWebhooks)
     .where(
@@ -85,12 +104,20 @@ export async function loadWhopEvidence(
     );
   // The signed body is recorded before fulfillment, which includes sending the mail.
   for (const row of rows) {
-    const parsed = whopEvidenceSchema.safeParse(row);
+    const parsed = whopEvidenceRowSchema.safeParse(row);
     if (parsed.success) {
+      const { cardholderName, avsAddressCheck, avsZipCheck, ...cardEvidence } =
+        parsed.data;
       evidence.set(row.id.slice(WHOP_PAYMENT_PREFIX.length), {
-        ...parsed.data,
+        ...cardEvidence,
         cardIdentity: whopCardIdentity(row.iin, row.last4),
-        cardholderKey: cardholderComparisonKey(row.cardholderName),
+        cardholderKey: cardholderComparisonKey(cardholderName),
+        avsAddressFailed: whopAvsFailed(avsAddressCheck),
+        avsZipFailed: whopAvsFailed(avsZipCheck),
+        billingNameIssue: classifyBillingName(
+          cardholderName,
+          cardEvidence.city,
+        ),
       });
     }
   }

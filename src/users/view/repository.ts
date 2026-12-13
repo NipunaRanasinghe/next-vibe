@@ -51,6 +51,7 @@ import {
   loadBillingCountries,
   loadLatestUpgradeAt,
   loadPurchaseRisk,
+  resolveCheckoutCountry,
 } from "@/payment/risk/repository";
 import { referralCodes, referralEarnings, userReferrals } from "@/referral/db";
 import { ReferralEarningStatus } from "@/referral/enum";
@@ -483,6 +484,14 @@ export class UserViewRepository {
       loadWhopEvidence(whopIds),
       whopIds.length > 0 ? loadBillingCountries(userId, logger) : [],
     ]);
+    const checkoutCountries = new Map(
+      await Promise.all(
+        [...evidence].map(
+          async ([id, payment]) =>
+            [id, await resolveCheckoutCountry(payment, logger)] as const,
+        ),
+      ),
+    );
     return rows.map((r) => ({
       id: r.id,
       createdAt: r.createdAt,
@@ -500,7 +509,11 @@ export class UserViewRepository {
       cryptoRefundReview: r.failureCode === NOWPAYMENTS_REFUND_REVIEW_CODE,
       cardRisk:
         r.provider === PaymentProvider.WHOP && r.providerPaymentIntentId
-          ? cardRisk(evidence.get(r.providerPaymentIntentId), countries)
+          ? cardRisk(
+              evidence.get(r.providerPaymentIntentId),
+              countries,
+              checkoutCountries.get(r.providerPaymentIntentId),
+            )
           : undefined,
       riskAssessment:
         r.riskScore !== null && r.riskLevel !== null

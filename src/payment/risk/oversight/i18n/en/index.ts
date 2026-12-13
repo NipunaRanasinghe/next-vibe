@@ -44,6 +44,14 @@ export const translations = {
     conflict: "The listing changed. Refresh and try again.",
   },
   evidence: {
+    checkoutCountry: "Checkout country",
+    avsAddressFailed: "Billing address verification failed",
+    avsZipFailed: "Postal code verification failed",
+    crossContinent: "Intercontinental billing mismatch",
+    rapidPaidPurchases: "Early settled purchases",
+    earlyAvsFailedPayments: "Repeated AVS failures on the card",
+    billingNameIssue: "Billing name issue",
+
     cardCount: "Cards",
     providerAccountCount: "Provider accounts",
     state: "Billing state",
@@ -62,6 +70,11 @@ export const translations = {
     verified: "3DS verified",
     ipBased: "Country based on IP",
     level: "Provider risk level",
+  },
+  billingNameIssue: {
+    placeholder: "Placeholder name",
+    city: "Matches billing city",
+    business_word: "Generic business word",
   },
   processorLevel: {
     normal: "Normal",

@@ -21,6 +21,7 @@ import {
   loadWhopEvidence,
   paymentEvidenceDate,
 } from "./provider-evidence";
+import { EARLY_PURCHASE_WINDOW_MINUTES } from "./rules";
 
 const attemptMetadataSchema = z.object({
   whopAttempt: whopAttemptEvidenceSchema,
@@ -49,13 +50,20 @@ export async function loadPaymentAttemptActivity({
   observedAt,
   currentEvidence,
   currentPaymentId,
+  earlyWindow,
 }: {
   userId: string;
   provider: typeof PaymentProvider.WHOP | typeof PaymentProvider.STRIPE;
   observedAt: Date;
   currentEvidence?: CardPaymentEvidence;
   currentPaymentId?: string;
-}): Promise<PaymentAttemptActivity & { recentPaidCount: number }> {
+  earlyWindow?: { signedUpAt: Date; currentPaidAt: Date };
+}): Promise<
+  PaymentAttemptActivity & {
+    recentPaidCount: number;
+    earlyAvsFailedPayments: number;
+  }
+> {
   const since = new Date(
     observedAt.getTime() - CARD_IDENTITY_WINDOW_DAYS * 86_400_000,
   );
@@ -108,6 +116,14 @@ export async function loadPaymentAttemptActivity({
             ),
           ),
         );
+  const sameCardAvsFailures = new Set<string>();
+  const earlyEnd = earlyWindow
+    ? Math.min(
+        earlyWindow.signedUpAt.getTime() +
+          EARLY_PURCHASE_WINDOW_MINUTES * 60_000,
+        earlyWindow.currentPaidAt.getTime(),
+      )
+    : 0;
   const failures = new Map<string, PaymentAttemptObservation>();
   const paid = new Map<string, PaymentAttemptObservation>();
   const attempts = rows.map((row) => {
@@ -152,11 +168,22 @@ export async function loadPaymentAttemptActivity({
           ? currentEvidence
           : paidEvidence.get(key);
       if (source && (!source.method || isCardPaymentMethod(source.method))) {
+        const attemptedAt = paymentEvidenceDate(source.paidAt) ?? row.updatedAt;
+        if (
+          earlyWindow &&
+          currentEvidence?.cardIdentity &&
+          source.cardIdentity === currentEvidence.cardIdentity &&
+          (source.avsAddressFailed || source.avsZipFailed) &&
+          attemptedAt >= earlyWindow.signedUpAt &&
+          attemptedAt.getTime() <= earlyEnd
+        ) {
+          sameCardAvsFailures.add(key);
+        }
         paid.set(key, {
           cardIdentity: source.cardIdentity,
           providerAccount: source.providerAccount,
           cardholderKey: source.cardholderKey,
-          attemptedAt: paymentEvidenceDate(source.paidAt) ?? row.updatedAt,
+          attemptedAt,
           failureCode: null,
           failed: false,
         });
@@ -178,6 +205,7 @@ export async function loadPaymentAttemptActivity({
       [...failures.values(), ...paid.values()],
       observedAt,
     ),
+    earlyAvsFailedPayments: sameCardAvsFailures.size,
     recentPaidCount: [...paid.values()].filter(
       ({ attemptedAt }) =>
         attemptedAt.getTime() >= recent && attemptedAt <= observedAt,

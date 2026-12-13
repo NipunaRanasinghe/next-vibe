@@ -48,6 +48,14 @@ export const translations: typeof enTranslations = {
     conflict: "L’elenco è cambiato. Aggiornalo e riprova.",
   },
   evidence: {
+    checkoutCountry: "Paese al pagamento",
+    avsAddressFailed: "Verifica dell’indirizzo non riuscita",
+    avsZipFailed: "Verifica del codice postale non riuscita",
+    crossContinent: "Continenti diversi",
+    rapidPaidPurchases: "Acquisti completati dopo la registrazione",
+    earlyAvsFailedPayments: "Verifiche fallite più volte sulla stessa carta",
+    billingNameIssue: "Anomalia del nome di fatturazione",
+
     cardCount: "Carte",
     providerAccountCount: "Account del gestore",
     state: "Stato di fatturazione",
@@ -66,6 +74,11 @@ export const translations: typeof enTranslations = {
     verified: "3DS verificato",
     ipBased: "Paese ricavato dall’indirizzo IP",
     level: "Livello di rischio del gestore",
+  },
+  billingNameIssue: {
+    placeholder: "Nome segnaposto",
+    city: "Coincide con la città",
+    business_word: "Termine commerciale generico",
   },
   processorLevel: {
     normal: "Normale",

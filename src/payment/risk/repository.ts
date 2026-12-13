@@ -19,6 +19,7 @@ import {
 import { paymentTransactions, paymentWebhooks } from "../db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "../enum";
 import { decimalToMinor } from "../money";
+import { crossContinentBillingMismatch, knownCountry } from "./geography";
 import {
   type CardPaymentEvidence,
   loadWhopEvidence,
@@ -26,11 +27,11 @@ import {
   WHOP_PAYMENT_PREFIX,
   whopPaymentData,
 } from "./provider-evidence";
-import { knownCountry, LOW_USAGE_CREDITS } from "./rules";
+import { EARLY_PURCHASE_WINDOW_MINUTES, LOW_USAGE_CREDITS } from "./rules";
 import type { CardRisk, PurchaseRisk } from "./signals";
 import { usAddressMismatch } from "./us-address";
 
-const LADDER_WINDOW_MS = 15 * 60_000;
+const LADDER_WINDOW_MS = EARLY_PURCHASE_WINDOW_MINUTES * 60_000;
 
 export async function loadBillingCountries(
   userId: string,
@@ -53,29 +54,49 @@ export async function loadBillingCountries(
   const firstCountry = knownCountry(journey?.country);
   const leadCountry = knownCountry(lead?.country);
   return [
-    firstCountry,
     leadCountry ??
       (firstCountry ? null : await geoCountryForIp(lead?.ip, logger)),
+    firstCountry,
   ];
+}
+
+export async function resolveCheckoutCountry(
+  evidence: CardPaymentEvidence | undefined,
+  logger: EndpointLogger,
+): Promise<string | null> {
+  return knownCountry(
+    await geoCountryForIp(evidence?.checkoutIp, logger, { allowStale: true }),
+  );
 }
 
 export function cardRisk(
   evidence: CardPaymentEvidence | undefined,
   countries: ReadonlyArray<string | null>,
+  checkoutCountry: string | null = null,
 ): CardRisk | undefined {
   if (!evidence) {
     return undefined;
   }
   const billingCountry = knownCountry(evidence.country);
-  const knownCountries = countries.map(knownCountry).filter(Boolean);
+  const leadCountry =
+    countries.map(knownCountry).find((code) => code !== null) ?? null;
+  const buyerCountry = checkoutCountry ?? leadCountry;
   return {
     whopScore: evidence.riskScore ?? null,
     threeDsUnverified: evidence.threeDsVerified === false,
     countryMismatch:
       billingCountry !== null &&
-      knownCountries.length > 0 &&
-      !knownCountries.includes(billingCountry),
+      buyerCountry !== null &&
+      billingCountry !== buyerCountry,
+    crossContinent: crossContinentBillingMismatch(
+      billingCountry,
+      checkoutCountry,
+      leadCountry,
+    ),
     addressMismatch: billingCountry === "US" && usAddressMismatch(evidence),
+    avsFailed:
+      evidence.avsAddressFailed === true || evidence.avsZipFailed === true,
+    billingNameAnomaly: evidence.billingNameIssue !== undefined,
   };
 }
 
@@ -149,47 +170,115 @@ function risingAttempts(attempts: readonly PurchaseAttempt[]): number {
   return longest;
 }
 
-export async function loadEarlyRisingAttempts(
+interface PaidConversion {
+  sessionId: string;
+  amountMinor: number;
+  currency: string;
+  paidAt: Date;
+}
+
+export async function loadEarlyPurchaseActivity(
   userId: string,
   signedUpAt: Date,
   asOf: Date,
-  conversion?: { sessionId: string; amountMinor: number; currency: string },
-): Promise<number> {
+  conversion?: PaidConversion,
+): Promise<{ earlyRisingAttempts: number; earlyPaidPurchases: number }> {
   const end = new Date(
     Math.min(signedUpAt.getTime() + LADDER_WINDOW_MS, asOf.getTime()),
   );
   const rows = await db
     .select({
+      id: paymentTransactions.id,
+      provider: paymentTransactions.provider,
       sessionId: paymentTransactions.providerSessionId,
-      at: paymentTransactions.createdAt,
+      checkoutId: sql<
+        string | null
+      >`${paymentTransactions.metadata}->>'checkoutSessionId'`,
+      intentId: paymentTransactions.providerPaymentIntentId,
+      createdAt: paymentTransactions.createdAt,
+      updatedAt: paymentTransactions.updatedAt,
+      status: paymentTransactions.status,
       amount: paymentTransactions.amount,
       currency: paymentTransactions.currency,
+      paidAt: sql<string | null>`${whopPaymentData}->>'paid_at'`,
     })
     .from(paymentTransactions)
+    .leftJoin(
+      paymentWebhooks,
+      and(
+        eq(paymentTransactions.provider, PaymentProvider.WHOP),
+        eq(
+          paymentWebhooks.providerEventId,
+          sql`${WHOP_PAYMENT_PREFIX} || ${paymentTransactions.providerPaymentIntentId}`,
+        ),
+        eq(paymentWebhooks.eventType, "checkout.session.completed"),
+      ),
+    )
     .where(
       and(
         eq(paymentTransactions.userId, userId),
-        gte(paymentTransactions.createdAt, signedUpAt),
         lte(paymentTransactions.createdAt, end),
+        or(
+          gte(paymentTransactions.createdAt, signedUpAt),
+          gte(paymentTransactions.updatedAt, signedUpAt),
+        ),
         ne(paymentTransactions.mode, CheckoutMode.SETUP),
         sql`${paymentTransactions.metadata}->>'type' is distinct from 'subscription_renewal'`,
       ),
     );
-  const attempts = rows.map((row) => ({
-    at: row.at,
-    amountMinor: decimalToMinor(row.amount) ?? 0,
-    currency: row.currency.toUpperCase(),
-  }));
-  // Some providers only write a checkout row once the payment webhook arrives.
-  if (
-    conversion &&
-    asOf <= end &&
-    asOf >= signedUpAt &&
-    !rows.some((row) => row.sessionId === conversion.sessionId)
-  ) {
-    attempts.push({ ...conversion, at: asOf });
+  const attempts = new Map<string, PurchaseAttempt>();
+  const paid = new Set<string>();
+  let conversionCounted = false;
+  for (const row of rows) {
+    const amountMinor = decimalToMinor(row.amount) ?? 0;
+    if (amountMinor <= 0) {
+      continue;
+    }
+    const sessionId = row.checkoutId ?? row.sessionId ?? row.id;
+    const checkout = `${row.provider}:${sessionId}`;
+    const previous = attempts.get(checkout);
+    if (
+      row.createdAt >= signedUpAt &&
+      (!previous || row.createdAt < previous.at)
+    ) {
+      attempts.set(checkout, {
+        at: row.createdAt,
+        amountMinor,
+        currency: row.currency.toUpperCase(),
+      });
+    }
+    const paidAt = paymentEvidenceDate(row.paidAt) ?? row.updatedAt;
+    if (
+      (row.status === PaymentStatus.SUCCEEDED ||
+        row.status === PaymentStatus.REFUNDED) &&
+      paidAt >= signedUpAt &&
+      paidAt <= end
+    ) {
+      paid.add(`${row.provider}:${row.intentId ?? sessionId}`);
+      conversionCounted ||= row.sessionId === conversion?.sessionId;
+    }
   }
-  return risingAttempts(attempts);
+  // Some flows send the conversion mail before they update the checkout row.
+  const earlyConversion =
+    conversion && conversion.paidAt >= signedUpAt && conversion.paidAt <= end;
+  if (
+    earlyConversion &&
+    !rows.some(
+      (row) =>
+        row.sessionId === conversion.sessionId ||
+        row.checkoutId === conversion.sessionId,
+    )
+  ) {
+    attempts.set(conversion.sessionId, {
+      ...conversion,
+      at: conversion.paidAt,
+    });
+  }
+  return {
+    earlyRisingAttempts: risingAttempts([...attempts.values()]),
+    earlyPaidPurchases:
+      paid.size + (earlyConversion && !conversionCounted ? 1 : 0),
+  };
 }
 
 export async function loadCreditUsageBefore(
@@ -275,21 +364,24 @@ export async function loadPurchaseRisk(params: {
   signedUpAt: Date;
   asOf: Date;
   upgradeAt: Date | null;
-  conversion?: { sessionId: string; amountMinor: number; currency: string };
+  conversion?: Omit<PaidConversion, "paidAt">;
 }): Promise<PurchaseRisk> {
-  const [risingCount, usage] = await Promise.all([
-    loadEarlyRisingAttempts(
+  const [activity, usage] = await Promise.all([
+    loadEarlyPurchaseActivity(
       params.userId,
       params.signedUpAt,
       params.asOf,
-      params.conversion,
+      params.conversion
+        ? { ...params.conversion, paidAt: params.asOf }
+        : undefined,
     ),
     params.upgradeAt
       ? loadCreditUsageBefore(params.userId, params.upgradeAt)
       : null,
   ]);
   return {
-    rapidLadder: risingCount >= 2,
+    rapidLadder:
+      activity.earlyRisingAttempts >= 2 || activity.earlyPaidPurchases >= 2,
     lowUsageCredits:
       usage !== null && usage <= LOW_USAGE_CREDITS ? usage : null,
   };

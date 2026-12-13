@@ -47,6 +47,15 @@ export const translations: typeof enTranslations = {
     conflict: "La lista ha cambiado. Actualízala e inténtalo de nuevo.",
   },
   evidence: {
+    checkoutCountry: "País al pagar",
+    avsAddressFailed: "No se verificó la dirección",
+    avsZipFailed: "No se verificó el código postal",
+    crossContinent: "Continentes distintos",
+    rapidPaidPurchases: "Compras completadas tras el registro",
+    earlyAvsFailedPayments:
+      "Fallos repetidos de verificación con la misma tarjeta",
+    billingNameIssue: "Incidencia con el nombre de facturación",
+
     cardCount: "Tarjetas",
     providerAccountCount: "Cuentas del proveedor",
     state: "Estado de facturación",
@@ -65,6 +74,11 @@ export const translations: typeof enTranslations = {
     verified: "3DS verificado",
     ipBased: "País deducido de la IP",
     level: "Nivel de riesgo del proveedor",
+  },
+  billingNameIssue: {
+    placeholder: "Nombre de relleno",
+    city: "Coincide con la ciudad",
+    business_word: "Término comercial genérico",
   },
   processorLevel: {
     normal: "Normal",

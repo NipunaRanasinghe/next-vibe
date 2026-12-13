@@ -46,6 +46,14 @@ export const translations: typeof enTranslations = {
     conflict: "सूची बदल गई है। रीफ़्रेश करके फिर कोशिश करें।",
   },
   evidence: {
+    checkoutCountry: "चेकआउट का देश",
+    avsAddressFailed: "बिलिंग पते की पुष्टि विफल",
+    avsZipFailed: "पोस्टल कोड की पुष्टि विफल",
+    crossContinent: "अलग-अलग महाद्वीप",
+    rapidPaidPurchases: "साइनअप के बाद पूरी हुई खरीदारी",
+    earlyAvsFailedPayments: "इसी कार्ड पर पते की पुष्टि कई बार विफल",
+    billingNameIssue: "बिलिंग नाम में समस्या",
+
     cardCount: "कार्ड",
     providerAccountCount: "भुगतान सेवा के खाते",
     state: "बिलिंग राज्य",
@@ -64,6 +72,11 @@ export const translations: typeof enTranslations = {
     verified: "3DS की पुष्टि हुई",
     ipBased: "देश की पहचान IP से हुई",
     level: "प्रोवाइडर के अनुसार जोखिम का स्तर",
+  },
+  billingNameIssue: {
+    placeholder: "अस्थायी नाम",
+    city: "बिलिंग शहर से मेल",
+    business_word: "सामान्य व्यावसायिक शब्द",
   },
   processorLevel: {
     normal: "सामान्य",

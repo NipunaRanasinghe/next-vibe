@@ -35,6 +35,7 @@ import {
   cardRisk,
   loadConversionWhopEvidence,
   loadPurchaseRisk,
+  resolveCheckoutCountry,
 } from "@/payment/risk/repository";
 import { knownCountry } from "@/payment/risk/rules";
 import {
@@ -589,7 +590,7 @@ export async function loadConversionContext(
         )
       : undefined;
   const paidAt = paid ? (paymentEvidenceDate(evidence?.paidAt) ?? now) : null;
-  const [purchasesRisk, attemptActivity] = paidAt
+  const [purchasesRisk, attemptActivity, checkoutCountry] = paidAt
     ? await Promise.all([
         safe(
           "purchase risk",
@@ -625,13 +626,19 @@ export async function loadConversionContext(
               logger,
             )
           : undefined,
+        safe(
+          "checkout country",
+          () => resolveCheckoutCountry(evidence, logger),
+          null,
+          logger,
+        ),
       ])
     : [];
-  const paymentRisk = cardRisk(evidence, [
-    journey?.firstGeoCountry ?? null,
-    lead?.geoCountry ?? null,
-    ipCountry,
-  ]);
+  const paymentRisk = cardRisk(
+    evidence,
+    [lead?.geoCountry ?? null, journey?.firstGeoCountry ?? null, ipCountry],
+    checkoutCountry,
+  );
   const source = describeSource(journey, t, user.referralCode);
   const abuse = [
     ...cardRiskLabels(paymentRisk, locale),

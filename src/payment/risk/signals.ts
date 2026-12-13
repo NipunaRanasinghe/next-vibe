@@ -15,6 +15,9 @@ export const cardRiskSchema = z.object({
   threeDsUnverified: z.boolean(),
   countryMismatch: z.boolean(),
   addressMismatch: z.boolean(),
+  avsFailed: z.boolean().optional(),
+  crossContinent: z.boolean().optional(),
+  billingNameAnomaly: z.boolean().optional(),
 });
 export type CardRisk = z.infer<typeof cardRiskSchema>;
 
@@ -48,7 +51,8 @@ export function strongSignalCount(
 ): number {
   return [
     typeof card?.whopScore === "number" && card.whopScore >= 50,
-    card?.addressMismatch,
+    card?.addressMismatch || card?.avsFailed,
+    card?.crossContinent,
     purchases?.rapidLadder,
     attempts && attempts.processorBlockedAttempts >= 2,
     attempts &&
@@ -123,8 +127,14 @@ export function cardRiskLabels(
   return [
     card.whopScore === null ? "" : t("whopScore", { score: card.whopScore }),
     card.threeDsUnverified ? t("threeDsUnverified") : "",
-    card.countryMismatch ? t("countryMismatch") : "",
+    card.crossContinent
+      ? t("crossContinent")
+      : card.countryMismatch
+        ? t("countryMismatch")
+        : "",
     card.addressMismatch ? t("addressMismatch") : "",
+    card.avsFailed ? t("avsFailed") : "",
+    card.billingNameAnomaly ? t("signal.billingName") : "",
   ].filter(Boolean);
 }
 

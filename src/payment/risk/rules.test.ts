@@ -167,6 +167,120 @@ describe("Card payment risk", () => {
     );
   });
 
+  it("rates a rapid purchase sequence with repeated AVS failures on one card as clear", () => {
+    const shared: PaymentRiskFacts = {
+      ...missingEvidence,
+      processorScore: 29,
+      cardCountry: "US",
+      billingCountry: "US",
+      accountIpCountry: "TN",
+      checkoutIpCountry: "TN",
+      threeDsVerified: false,
+      billingNameIssue: "placeholder",
+    };
+    const first = scorePaymentRisk({
+      ...shared,
+      earlyPaidPurchases: 1,
+      avsAddressFailed: true,
+      avsZipFailed: true,
+      earlyAvsFailedPayments: 1,
+    });
+    expect(first).toMatchObject({
+      score: 72,
+      level: PaymentRiskLevel.HIGH_UNCLEAR,
+    });
+    expect(
+      first.signals.filter(
+        ({ code }) => code === PaymentRiskSignalCode.ADDRESS,
+      ),
+    ).toEqual([
+      {
+        code: PaymentRiskSignalCode.ADDRESS,
+        points: 30,
+        evidence: { country: "US", avsAddressFailed: true, avsZipFailed: true },
+      },
+    ]);
+    const second = scorePaymentRisk({
+      ...shared,
+      earlyRisingAttempts: 2,
+      earlyPaidPurchases: 2,
+      earlyAvsFailedPayments: 1,
+    });
+    expect(second).toMatchObject({
+      score: 62,
+      level: PaymentRiskLevel.HIGH_UNCLEAR,
+    });
+    expect(
+      second.signals.some(({ code }) => code === PaymentRiskSignalCode.LADDER),
+    ).toBe(true);
+    expect(
+      second.signals.some(({ code }) => code === PaymentRiskSignalCode.ADDRESS),
+    ).toBe(false);
+    const third = {
+      ...shared,
+      earlyRisingAttempts: 3,
+      earlyPaidPurchases: 3,
+      avsZipFailed: true,
+      earlyAvsFailedPayments: 2,
+      recentPaidCount: 3,
+      observedUsageCredits: 125,
+    };
+    expect(scorePaymentRisk(third)).toMatchObject({
+      score: 100,
+      level: PaymentRiskLevel.CLEAR,
+      action: PaymentRiskAction.REFUND_REVIEW,
+    });
+    for (const weaker of [
+      { earlyAvsFailedPayments: 1 },
+      { earlyPaidPurchases: 2 },
+      { billingNameIssue: undefined },
+      { threeDsVerified: true },
+      { checkoutIpCountry: "CA" },
+    ]) {
+      expect(scorePaymentRisk({ ...third, ...weaker }).level).toBe(
+        PaymentRiskLevel.HIGH_UNCLEAR,
+      );
+    }
+  });
+
+  it("uses verified geography for cross-continent weight and leaves ordinary mismatches at their existing weight", () => {
+    const facts = { ...missingEvidence, billingCountry: "CA" };
+    const countrySignal = (
+      changes: Partial<PaymentRiskFacts>,
+    ): number | undefined =>
+      scorePaymentRisk({ ...facts, ...changes }).signals.find(
+        ({ code }) => code === PaymentRiskSignalCode.PAYMENT_COUNTRY,
+      )?.points;
+    expect(countrySignal({ accountIpCountry: "US" })).toBe(12);
+    expect(countrySignal({ accountIpCountry: "DE" })).toBe(22);
+    expect(countrySignal({ checkoutIpCountry: "DE" })).toBe(22);
+    expect(
+      countrySignal({ checkoutIpCountry: "DE", accountIpCountry: "CA" }),
+    ).toBe(12);
+    expect(countrySignal({ accountLocaleCountry: "DE" })).toBe(4);
+    expect(
+      countrySignal({ accountIpCountry: "ZZ", accountLocaleCountry: "GLOBAL" }),
+    ).toBeUndefined();
+  });
+
+  it("flags a second settled purchase even when checkout amounts did not rise", () => {
+    const { level, signals } = scorePaymentRisk({
+      ...missingEvidence,
+      earlyPaidPurchases: 2,
+    });
+    expect(level).toBe(PaymentRiskLevel.LOW);
+    expect(signals).toEqual([
+      {
+        code: PaymentRiskSignalCode.LADDER,
+        points: 16,
+        evidence: { count: 2, minutes: 15, rapidPaidPurchases: true },
+      },
+    ]);
+    expect(
+      scorePaymentRisk({ ...missingEvidence, earlyPaidPurchases: 1 }).signals,
+    ).toEqual([]);
+  });
+
   it("routes rapid repeat payments on two cards with no usage to review", () => {
     expect(
       scorePaymentRisk({

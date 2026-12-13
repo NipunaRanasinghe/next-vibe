@@ -54,7 +54,8 @@ import {
 import {
   loadBillingCountries,
   loadCreditUsageBefore,
-  loadEarlyRisingAttempts,
+  loadEarlyPurchaseActivity,
+  resolveCheckoutCountry,
 } from "./repository";
 import {
   emailDomainCountry,
@@ -261,7 +262,8 @@ async function assessPayment(
   const amountMinor = decimalToMinor(payment.amount);
   const [
     countries,
-    earlyRisingAttempts,
+    earlyPurchases,
+    checkoutIpCountry,
     emailDomainFirstSeenDays,
     hadCredits,
     observedUsageCredits,
@@ -270,7 +272,7 @@ async function assessPayment(
     activity,
   ] = await Promise.all([
     loadBillingCountries(userId, logger),
-    loadEarlyRisingAttempts(
+    loadEarlyPurchaseActivity(
       userId,
       user.createdAt,
       observedAt,
@@ -279,9 +281,11 @@ async function assessPayment(
             sessionId: payment.providerSessionId,
             amountMinor,
             currency: payment.currency,
+            paidAt,
           }
         : undefined,
     ),
+    resolveCheckoutCountry(evidence, logger),
     firstSeenEmailDomainDays(domain, paidAt),
     hasExistingCreditsPurchase(payment, userId, paidAt),
     loadCreditUsageBefore(userId, paidAt),
@@ -296,9 +300,11 @@ async function assessPayment(
       observedAt,
       currentEvidence: evidence,
       currentPaymentId: payment.id,
+      earlyWindow: { signedUpAt: user.createdAt, currentPaidAt: paidAt },
     }),
   ]);
-  const { recentPaidCount, ...attemptActivity } = activity;
+  const { recentPaidCount, earlyAvsFailedPayments, ...attemptActivity } =
+    activity;
   const billingCountry = knownCountry(evidence.country);
   const addressStates =
     billingCountry === "US" ? usAddressStates(evidence) : undefined;
@@ -308,6 +314,7 @@ async function assessPayment(
     threeDsVerified: evidence.threeDsVerified ?? null,
     cardCountry: knownCountry(evidence.cardCountry),
     billingCountry,
+    checkoutIpCountry,
     accountIpCountry:
       countries.map(knownCountry).find((code) => code !== null) ?? null,
     accountLocaleCountry: knownCountry(user.locale.split("-")[1]),
@@ -317,7 +324,11 @@ async function assessPayment(
     addressStates,
     billingAddressMismatch:
       billingCountry === "US" && usAddressMismatch(evidence),
-    earlyRisingAttempts,
+    avsAddressFailed: evidence.avsAddressFailed,
+    avsZipFailed: evidence.avsZipFailed,
+    billingNameIssue: evidence.billingNameIssue,
+    ...earlyPurchases,
+    earlyAvsFailedPayments,
     usageCredits: hadCredits ? observedUsageCredits : null,
     observedUsageCredits,
     paymentDelayMinutes: Math.max(

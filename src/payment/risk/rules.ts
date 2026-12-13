@@ -8,7 +8,12 @@ import {
   type PaymentRiskLevelValue,
   PaymentRiskSignalCode,
 } from "./enum";
+import { crossContinentBillingMismatch, knownCountry } from "./geography";
 import { scopedTranslation } from "./i18n";
+
+export { knownCountry } from "./geography";
+
+export const EARLY_PURCHASE_WINDOW_MINUTES = 15;
 
 export const paymentRiskFactsSchema = z.object({
   processorScore: z.number().nullable(),
@@ -17,11 +22,15 @@ export const paymentRiskFactsSchema = z.object({
   cardCountry: z.string().nullable(),
   billingCountry: z.string().nullable(),
   accountIpCountry: z.string().nullable(),
+  checkoutIpCountry: z.string().nullish(),
   accountLocaleCountry: z.string().nullable(),
   emailDisposable: z.boolean(),
   emailDomainFirstSeenDays: z.number().nullable(),
   emailCountry: z.string().nullable(),
   billingAddressMismatch: z.boolean(),
+  avsAddressFailed: z.boolean().optional(),
+  avsZipFailed: z.boolean().optional(),
+  billingNameIssue: z.enum(["placeholder", "city", "business_word"]).optional(),
   addressStates: z
     .object({
       state: z.string().nullable(),
@@ -30,6 +39,8 @@ export const paymentRiskFactsSchema = z.object({
     })
     .optional(),
   earlyRisingAttempts: z.number(),
+  earlyPaidPurchases: z.number().int().nonnegative().optional(),
+  earlyAvsFailedPayments: z.number().int().nonnegative().optional(),
   usageCredits: z.number().nullable(),
   paymentDelayMinutes: z.number().nonnegative().optional(),
   recentCardCount: z.number().nonnegative().optional(),
@@ -63,13 +74,7 @@ export interface PaymentRiskAssessment {
 }
 
 export const LOW_USAGE_CREDITS = 25;
-export const PAYMENT_RISK_RULES_VERSION = 4;
-
-/** A lead's locale region is a preference. Prefer its recorded IP geography. */
-export function knownCountry(value: string | null | undefined): string | null {
-  const code = value?.trim().toUpperCase();
-  return code && /^[A-Z]{2}$/.test(code) && code !== "ZZ" ? code : null;
-}
+export const PAYMENT_RISK_RULES_VERSION = 5;
 
 /** Provider-agnostic scoring. Missing evidence cannot fire a signal. */
 export function scorePaymentRisk(
@@ -124,7 +129,14 @@ export function scorePaymentRisk(
       evidence: { verified: false },
     });
   }
-  const ipCountry = knownCountry(accountIpCountry);
+  const checkoutCountry = knownCountry(facts.checkoutIpCountry);
+  const leadCountry = knownCountry(accountIpCountry);
+  const ipCountry = checkoutCountry ?? leadCountry;
+  const crossContinent = crossContinentBillingMismatch(
+    billingCountry,
+    checkoutCountry,
+    leadCountry,
+  );
   const accountCountry = ipCountry ?? knownCountry(accountLocaleCountry);
   const paymentCountryMismatch =
     accountCountry !== null &&
@@ -133,11 +145,13 @@ export function scorePaymentRisk(
   if (paymentCountryMismatch) {
     signals.push({
       code: PaymentRiskSignalCode.PAYMENT_COUNTRY,
-      points: ipCountry ? 12 : 4,
+      points: crossContinent ? 22 : ipCountry ? 12 : 4,
       evidence: {
         billingCountry,
         cardCountry,
         accountCountry,
+        checkoutCountry,
+        crossContinent,
         ipBased: ipCountry !== null,
       },
     });
@@ -166,18 +180,41 @@ export function scorePaymentRisk(
       evidence: { emailCountry, cardCountry },
     });
   }
-  if (billingAddressMismatch) {
+  const { avsAddressFailed, avsZipFailed, billingNameIssue } = facts;
+  const avsFailed = avsAddressFailed === true || avsZipFailed === true;
+  const earlyAvsFailedPayments = facts.earlyAvsFailedPayments ?? 0;
+  const addressMismatch = billingAddressMismatch || avsFailed;
+  if (addressMismatch) {
     signals.push({
       code: PaymentRiskSignalCode.ADDRESS,
-      points: 20,
-      evidence: { country: billingCountry, ...facts.addressStates },
+      points: avsFailed ? 30 : 20,
+      evidence: {
+        country: billingCountry,
+        ...facts.addressStates,
+        ...(avsAddressFailed && { avsAddressFailed }),
+        ...(avsZipFailed && { avsZipFailed }),
+        ...(earlyAvsFailedPayments >= 2 && { earlyAvsFailedPayments }),
+      },
     });
   }
-  if (earlyRisingAttempts >= 2) {
+  if (billingNameIssue) {
+    signals.push({
+      code: PaymentRiskSignalCode.BILLING_NAME,
+      points: billingNameIssue === "business_word" ? 6 : 12,
+      evidence: { billingNameIssue },
+    });
+  }
+  const earlyPaidPurchases = facts.earlyPaidPurchases ?? 0;
+  const rapidPaidPurchases = earlyRisingAttempts < 2 && earlyPaidPurchases >= 2;
+  if (earlyRisingAttempts >= 2 || rapidPaidPurchases) {
     signals.push({
       code: PaymentRiskSignalCode.LADDER,
-      points: earlyRisingAttempts >= 3 ? 26 : 20,
-      evidence: { count: earlyRisingAttempts, minutes: 15 },
+      points: rapidPaidPurchases ? 16 : earlyRisingAttempts >= 3 ? 26 : 20,
+      evidence: {
+        count: rapidPaidPurchases ? earlyPaidPurchases : earlyRisingAttempts,
+        minutes: EARLY_PURCHASE_WINDOW_MINUTES,
+        ...(rapidPaidPurchases && { rapidPaidPurchases }),
+      },
     });
   }
   if (usageCredits !== null && usageCredits <= LOW_USAGE_CREDITS) {
@@ -226,7 +263,7 @@ export function scorePaymentRisk(
       },
     });
   }
-  if (recentPaidCount >= 3) {
+  if (recentPaidCount >= 3 && !rapidPaidPurchases) {
     signals.push({
       code: PaymentRiskSignalCode.REPEATED_PAYMENTS,
       points: lowObservedUsage ? 20 : 10,
@@ -281,20 +318,27 @@ export function scorePaymentRisk(
     threeDsVerified === false &&
     ipCountry !== null &&
     paymentCountryMismatch &&
-    billingAddressMismatch &&
+    addressMismatch &&
     earlyRisingAttempts >= 2 &&
     usageCredits !== null &&
     usageCredits <= LOW_USAGE_CREDITS;
+  const repeatedVerificationFailure =
+    avsFailed &&
+    earlyAvsFailedPayments >= 2 &&
+    earlyPaidPurchases >= 3 &&
+    crossContinent &&
+    (billingNameIssue === "placeholder" || billingNameIssue === "city") &&
+    threeDsVerified === false;
   const clear =
-    (score >= 95 && immediateEscalation) ||
+    (score >= 95 && (immediateEscalation || repeatedVerificationFailure)) ||
     (score >= 95 &&
       highProcessorRisk &&
       ((priorLostFraudDisputes > 0 &&
-        (billingAddressMismatch || earlyRisingAttempts >= 2)) ||
+        (addressMismatch || earlyRisingAttempts >= 2)) ||
         (threeDsVerified === false &&
           ipCountry !== null &&
           paymentCountryMismatch &&
-          billingAddressMismatch &&
+          addressMismatch &&
           earlyRisingAttempts >= 3)));
   const needsIdentityReview =
     score >= 50 ||

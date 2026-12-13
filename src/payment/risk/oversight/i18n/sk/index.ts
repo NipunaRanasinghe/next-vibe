@@ -47,6 +47,15 @@ export const translations: typeof enTranslations = {
     conflict: "Zoznam sa zmenil. Obnovte ho a skúste znova.",
   },
   evidence: {
+    checkoutCountry: "Krajina pri platbe",
+    avsAddressFailed: "Overenie fakturačnej adresy zlyhalo",
+    avsZipFailed: "Overenie PSČ zlyhalo",
+    crossContinent: "Rôzne kontinenty",
+    rapidPaidPurchases: "Uhradené nákupy po registrácii",
+    earlyAvsFailedPayments:
+      "Opakované neúspešné overenie adresy pri rovnakej karte",
+    billingNameIssue: "Nezvyčajné fakturačné meno",
+
     cardCount: "Karty",
     providerAccountCount: "Účty u spracovateľa",
     state: "Fakturačný štát",
@@ -65,6 +74,11 @@ export const translations: typeof enTranslations = {
     verified: "Overené cez 3DS",
     ipBased: "Krajina určená podľa IP adresy",
     level: "Stupeň rizika podľa poskytovateľa",
+  },
+  billingNameIssue: {
+    placeholder: "Zástupné meno",
+    city: "Zhoduje sa s mestom",
+    business_word: "Všeobecný obchodný výraz",
   },
   processorLevel: {
     normal: "Bežný",

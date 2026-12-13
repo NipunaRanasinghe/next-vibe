@@ -5,8 +5,12 @@ export const translations: typeof enTranslations = {
   whopScore: "Punteggio di rischio Whop: {{score}}",
   threeDsUnverified: "3D Secure non verificato",
   countryMismatch: "Paese di fatturazione diverso",
+  crossContinent:
+    "Indirizzo di fatturazione e acquirente in continenti diversi",
+  avsFailed:
+    "Il gestore dei pagamenti non ha potuto verificare l’indirizzo di fatturazione",
   addressMismatch: "Indirizzo di fatturazione USA incoerente",
-  rapidLadder: "Importi crescenti subito dopo l’iscrizione",
+  rapidLadder: "Acquisti ravvicinati dopo la registrazione",
   lowUsage:
     "Pochi crediti usati prima del passaggio a un piano superiore ({{credits}})",
   assessmentScore: "Rischio di pagamento {{score}}/100",
@@ -43,8 +47,9 @@ export const translations: typeof enTranslations = {
     disposableEmail: "Indirizzo email usa e getta",
     newEmailDomain: "Dominio email comparso da poco sul servizio",
     emailCountry: "Il dominio email e la carta indicano paesi diversi",
-    address: "Indirizzo di fatturazione USA incoerente",
-    ladder: "Importi crescenti subito dopo l’iscrizione",
+    address: "Problema nella verifica dell’indirizzo di fatturazione",
+    billingName: "Nome di fatturazione insolito",
+    ladder: "Acquisti ravvicinati dopo la registrazione",
     lowUsage: "Pochi crediti usati prima dell’acquisto",
     fastPayment: "Pagamento subito dopo l’iscrizione",
     repeatedPayments: "Più pagamenti ravvicinati",

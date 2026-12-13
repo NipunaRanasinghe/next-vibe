@@ -46,6 +46,15 @@ export const translations: typeof enTranslations = {
     conflict: "Daftar telah berubah. Muat ulang dan coba lagi.",
   },
   evidence: {
+    checkoutCountry: "Negara saat pembayaran",
+    avsAddressFailed: "Verifikasi alamat penagihan gagal",
+    avsZipFailed: "Verifikasi kode pos gagal",
+    crossContinent: "Benua berbeda",
+    rapidPaidPurchases: "Pembelian selesai setelah mendaftar",
+    earlyAvsFailedPayments:
+      "Verifikasi alamat berulang kali gagal pada kartu yang sama",
+    billingNameIssue: "Masalah nama penagihan",
+
     cardCount: "Kartu",
     providerAccountCount: "Akun penyedia",
     state: "Negara bagian penagihan",
@@ -64,6 +73,11 @@ export const translations: typeof enTranslations = {
     verified: "3DS terverifikasi",
     ipBased: "Negara ditentukan dari alamat IP",
     level: "Tingkat risiko menurut penyedia",
+  },
+  billingNameIssue: {
+    placeholder: "Nama isian",
+    city: "Sama dengan kota penagihan",
+    business_word: "Istilah bisnis umum",
   },
   processorLevel: {
     normal: "Normal",

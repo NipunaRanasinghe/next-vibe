@@ -2,6 +2,7 @@ import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { toIntlLocale } from "next-vibe/core/i18n/core/language-utils";
 import { z } from "zod";
 
+import { billingNameIssueSchema } from "../billing-name";
 import {
   assessmentSignalLabel,
   type PaymentRiskSignal,
@@ -31,6 +32,7 @@ const NUMBER_KEYS = [
   "credits",
   "cardCount",
   "providerAccountCount",
+  "earlyAvsFailedPayments",
 ] as const;
 const STATE_KEYS = ["state", "zipState", "cityState"] as const;
 const COUNTRY_KEYS = [
@@ -39,8 +41,16 @@ const COUNTRY_KEYS = [
   "cardCountry",
   "accountCountry",
   "emailCountry",
+  "checkoutCountry",
 ] as const;
-const BOOLEAN_KEYS = ["verified", "ipBased"] as const;
+const BOOLEAN_KEYS = [
+  "verified",
+  "ipBased",
+  "avsAddressFailed",
+  "avsZipFailed",
+  "crossContinent",
+  "rapidPaidPurchases",
+] as const;
 const processorLevels = z.enum([
   "normal",
   "elevated",
@@ -64,14 +74,21 @@ export function describeOversightSignal(
 
   for (const key of NUMBER_KEYS) {
     const value = signal.evidence[key];
-    if (typeof value === "number" && Number.isFinite(value)) {
-      evidence.push({
-        key,
-        label: t(`evidence.${key}`),
-        value,
-        displayValue: number.format(value),
-      });
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      continue;
     }
+    if (
+      key === "earlyAvsFailedPayments" &&
+      (!Number.isSafeInteger(value) || value < 2)
+    ) {
+      continue;
+    }
+    evidence.push({
+      key,
+      label: t(`evidence.${key}`),
+      value,
+      displayValue: number.format(value),
+    });
   }
   for (const key of COUNTRY_KEYS) {
     const value = signal.evidence[key];
@@ -113,6 +130,17 @@ export function describeOversightSignal(
       label: t("evidence.level"),
       value: level.data,
       displayValue: t(`processorLevel.${level.data}`),
+    });
+  }
+  const billingNameIssue = billingNameIssueSchema.safeParse(
+    signal.evidence.billingNameIssue,
+  );
+  if (billingNameIssue.success) {
+    evidence.push({
+      key: "billingNameIssue",
+      label: t("evidence.billingNameIssue"),
+      value: billingNameIssue.data,
+      displayValue: t(`billingNameIssue.${billingNameIssue.data}`),
     });
   }
 
