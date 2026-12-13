@@ -93,8 +93,12 @@ const logger: EndpointLogger = {
 const CACHE_KEY = "messages-thread-resync";
 const THREAD_ID = "thread-resync";
 
-async function mountSubscription(initialReadEnabled = true): Promise<{
+async function mountSubscription(
+  initialReadEnabled = true,
+  initialThreadId = THREAD_ID,
+): Promise<{
   setReadEnabled: (next: boolean) => Promise<void>;
+  setThreadId: (next: string) => Promise<void>;
   unmount: () => Promise<void>;
 }> {
   const { act } = await import("react");
@@ -107,13 +111,15 @@ async function mountSubscription(initialReadEnabled = true): Promise<{
   );
   function Subscriber({
     readEnabled,
+    threadId,
   }: {
     readEnabled: boolean;
+    threadId: string;
   }): JSX.Element | null {
     useEndpointSubscription(
       messagesDefinition.GET,
       true,
-      { threadId: THREAD_ID },
+      { threadId },
       { rootFolderId: "private" },
       logger,
       CACHE_KEY,
@@ -125,14 +131,22 @@ async function mountSubscription(initialReadEnabled = true): Promise<{
   }
   const container = dom.window.document.createElement("div");
   const root = createRoot(container);
-  await act(async () => {
-    root.render(<Subscriber readEnabled={initialReadEnabled} />);
-  });
+  let readEnabled = initialReadEnabled;
+  let threadId = initialThreadId;
+  const render = async (): Promise<void> => {
+    await act(async () => {
+      root.render(<Subscriber readEnabled={readEnabled} threadId={threadId} />);
+    });
+  };
+  await render();
   return {
     setReadEnabled: async (next: boolean): Promise<void> => {
-      await act(async () => {
-        root.render(<Subscriber readEnabled={next} />);
-      });
+      readEnabled = next;
+      await render();
+    },
+    setThreadId: async (next: string): Promise<void> => {
+      threadId = next;
+      await render();
     },
     unmount: async (): Promise<void> => {
       await act(async () => {
@@ -153,6 +167,35 @@ async function resync(): Promise<void> {
 }
 
 describe("useEndpointSubscription resync replays missed side effects", () => {
+  it("replays a gap once the subscription receives its missing thread id", async () => {
+    const { queryClient } = await import("./store");
+    const response = {
+      success: true,
+      data: { streamingState: "idle", backgroundTasks: [], messages: [] },
+    };
+    const queryFn = mock(() => Promise.resolve(response));
+    const observer = new QueryObserver(queryClient, {
+      queryKey: [CACHE_KEY],
+      queryFn,
+      staleTime: Infinity,
+    });
+    queryClient.setQueryData([CACHE_KEY], response);
+    const stopObserving = observer.subscribe(() => undefined);
+    const handlerCount = resyncHandlers.length;
+    const subscription = await mountSubscription(true, "");
+    try {
+      expect(resyncHandlers).toHaveLength(handlerCount);
+      await subscription.setThreadId(THREAD_ID);
+      expect(resyncHandlers.length).toBeGreaterThan(handlerCount);
+      await resync();
+      expect(queryFn).toHaveBeenCalledTimes(1);
+    } finally {
+      stopObserving();
+      await subscription.unmount();
+      queryClient.removeQueries({ queryKey: [CACHE_KEY], exact: true });
+    }
+  });
+
   it("clears a stuck stop state only after a fresh idle response", async () => {
     const { useAIStreamStore } = await import(
       "../../agent/ai-stream/stream/hooks/store"

@@ -281,20 +281,6 @@ export function useEndpointSubscription(
       return;
     }
 
-    // Exactly-once application per cache key across overlapping subscription
-    // instances (see eventApplierRegistry above).
-    const applierToken = Symbol("endpoint-subscription");
-    if (cacheKey !== undefined) {
-      registerEventApplier(cacheKey, applierToken);
-    }
-    // Writes of events applied while a read of this key was in flight, and
-    // whether a resync needs one more read once that read lands (its gap
-    // ended after the read had started).
-    const inFlight: { writes: InFlightEventWrite[]; readAgain: boolean } = {
-      writes: [],
-      readAgain: false,
-    };
-
     const resolvedParams = resolvedUrlPathParams ?? {};
     const missingParams = missingSubscriptionPathParams(
       endpoint.path,
@@ -313,6 +299,20 @@ export function useEndpointSubscription(
       });
       return;
     }
+
+    // Exactly-once application per cache key across overlapping subscription
+    // instances. A skipped subscription must never claim ownership.
+    const applierToken = Symbol("endpoint-subscription");
+    if (cacheKey !== undefined) {
+      registerEventApplier(cacheKey, applierToken);
+    }
+    // Writes of events applied while a read of this key was in flight, and
+    // whether a resync needs one more read once that read lands (its gap
+    // ended after the read had started).
+    const inFlight: { writes: InFlightEventWrite[]; readAgain: boolean } = {
+      writes: [],
+      readAgain: false,
+    };
     const clientRoles = filterUserPermissionRoles(
       endpoint.allowedClientRoles ?? [],
     );
