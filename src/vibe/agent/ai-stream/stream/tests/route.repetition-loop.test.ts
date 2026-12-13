@@ -223,12 +223,18 @@ it("aborts a looping answer, keeps it once and bills only what streamed", async 
   const [debit] = ledger;
   expect(debit?.amount ?? 0).toBeLessThan(0);
   const metadata = debit?.metadata;
-  expect(metadata && "billingBasis" in metadata ? metadata.billingBasis : undefined).toBe(
-    "token_price",
-  );
-  expect(
-    metadata && "fallbackCostUsd" in metadata ? (metadata.fallbackCostUsd ?? 0) : 0,
-  ).toBeGreaterThan(0);
+  // Venice stores the catalog estimate in the upstream total and attributes
+  // the estimated portion separately so the ledger counts the cost once.
+  const estimatedCostUsd =
+    metadata && "estimatedUpstreamCostUsd" in metadata
+      ? (metadata.estimatedUpstreamCostUsd ?? 0)
+      : 0;
+  expect(estimatedCostUsd).toBeGreaterThan(0);
+  expect(metadata).toMatchObject({
+    billingBasis: "token_price",
+    upstreamCostUsd: estimatedCostUsd,
+    fallbackCostUsd: 0,
+  });
   const fullLoopCredits = estimateCutOffStepCost(
     getChatModelById(MODEL),
     900,

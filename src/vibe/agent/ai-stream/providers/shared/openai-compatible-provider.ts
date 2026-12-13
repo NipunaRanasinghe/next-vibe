@@ -17,6 +17,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { OpenAIChatLanguageModel } from "@ai-sdk/openai/internal";
 import { OpenAICompatibleChatLanguageModel } from "@ai-sdk/openai-compatible";
+import { parseJsonData } from "next-vibe/core/utils/json";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
@@ -267,10 +268,13 @@ export function createPromptEngineeredProvider(
           parameters: tool.inputSchema,
         },
       }));
-    const parsedRequest = openAiRequestBodySchema.safeParse({
-      ...rawJson.data,
-      ...(promptTools ? { tools: promptTools } : {}),
-    });
+    // Captured tools bypass SDK serialization. Apply the same JSON encoding
+    // before validating so omitted schema properties stay omitted on the wire.
+    const parsedRequest = openAiRequestBodySchema.safeParse(
+      promptTools
+        ? { ...rawJson.data, tools: parseJsonData(JSON.stringify(promptTools)) }
+        : rawJson.data,
+    );
     if (!parsedRequest.success) {
       logger.error(`[${config.label}] Invalid request body`);
       return new Response(JSON.stringify({ error: "Invalid request body" }), {
