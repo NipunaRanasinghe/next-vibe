@@ -5,6 +5,7 @@ import {
   CUT_OFF_COST_LATE_RETRY_DELAYS_MS,
   CUT_OFF_COST_RETRY_DELAYS_MS,
   readOpenRouterGenerationId,
+  readRawStreamResponseId,
   reconcileCutOffStepCost,
 } from "./cut-off-cost";
 
@@ -56,6 +57,21 @@ describe("readOpenRouterGenerationId", () => {
     ).toBeNull();
     expect(
       readOpenRouterGenerationId({ type: "raw", rawValue: "data" }),
+    ).toBeNull();
+  });
+
+  it("reads bounded completion ids for other OpenAI-compatible streams", () => {
+    expect(
+      readRawStreamResponseId({
+        type: "raw",
+        rawValue: { id: "chatcmpl-fixture-1", choices: [] },
+      }),
+    ).toBe("chatcmpl-fixture-1");
+    expect(
+      readRawStreamResponseId({
+        type: "raw",
+        rawValue: { id: "bad id with spaces", choices: [] },
+      }),
     ).toBeNull();
   });
 });

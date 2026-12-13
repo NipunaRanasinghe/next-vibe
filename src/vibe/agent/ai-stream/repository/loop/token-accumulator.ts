@@ -77,6 +77,10 @@ export interface StepUpstreamCost {
   nanoGptCostEvidence?: JSONValue;
   /** Provider key carrying this usage, which may differ from the initial route. */
   metadataProvider?: ApiProvider;
+  /** Proxy request ID from response headers (e.g. Supabase sb-request-id). */
+  proxyRequestId?: string;
+  /** Edge ray ID from response headers (e.g. cf-ray). */
+  edgeRayId?: string;
   /**
    * "<apiProvider>:<providerModel>" of the next route when an OpenUncensored
    * request was failed over to it (route-failover.ts). That request is
@@ -353,6 +357,14 @@ export function readStepUpstreamCost(
     typeof entry?.provider === "string" && entry.provider !== ""
       ? entry.provider
       : null;
+  const proxyRequestId =
+    typeof entry?.proxyRequestId === "string" && entry.proxyRequestId !== ""
+      ? entry.proxyRequestId
+      : undefined;
+  const edgeRayId =
+    typeof entry?.edgeRayId === "string" && entry.edgeRayId !== ""
+      ? entry.edgeRayId
+      : undefined;
   const usage = entry?.usage;
   const reportedUsage = usage ?? null;
   if (!isJsonRecord(usage)) {
@@ -381,6 +393,8 @@ export function readStepUpstreamCost(
     costUsd: costs.length ? Math.max(...costs) : null,
     provider,
     reportedUsage,
+    ...(proxyRequestId ? { proxyRequestId } : {}),
+    ...(edgeRayId ? { edgeRayId } : {}),
     ...(costs.length === 0 && costKey !== undefined
       ? { metadataProvider: costKey }
       : {}),
@@ -393,7 +407,10 @@ export type BillableTokens = StepTokens;
 
 /** Accumulates per-step token counts for accurate multi-step credit billing. */
 export class TokenAccumulator {
-  static recordGabRefusal(ctx: TokenCounters, usage: JSONValue | undefined): boolean {
+  static recordGabRefusal(
+    ctx: TokenCounters,
+    usage: JSONValue | undefined,
+  ): boolean {
     const usd = isJsonRecord(usage) ? usage.cost : undefined;
     if (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0) {
       return false;
@@ -613,6 +630,10 @@ export class TokenAccumulator {
       nanoGptCostEvidence: upstream.nanoGptCostEvidence,
       upstreamCostEvidence,
       completedStep,
+      ...(upstream.proxyRequestId
+        ? { proxyRequestId: upstream.proxyRequestId }
+        : {}),
+      ...(upstream.edgeRayId ? { edgeRayId: upstream.edgeRayId } : {}),
       fallbackRateEvidence: {
         credits,
         basis:
@@ -629,9 +650,14 @@ export class TokenAccumulator {
           Number.isFinite(usage.cost) &&
           usage.cost >= 0,
       },
-      // No tokens at all = the step failed upstream before any usage (its
-      // error part is logged separately). Flat pricing may omit usage.
-      emptyStep: step.inputTokens === 0 && step.outputTokens === 0,
+      // No tokens and no delivered output = the step failed upstream before output.
+      emptyStep:
+        step.inputTokens === 0 &&
+        step.outputTokens === 0 &&
+        !(typeof usage?.outputTokens === "number" && usage.outputTokens > 0) &&
+        !completedStep?.deliveredText &&
+        (completedStep?.deliveredToolCalls ?? 0) === 0 &&
+        (completedStep?.deliveredFiles ?? 0) === 0,
     };
     // The step ended with finishReason=error and the provider's own error
     // part (logged by the stream-level error logs): no usage frame can follow,
@@ -685,13 +711,18 @@ export class TokenAccumulator {
     if (ctx.gabPaidRefusal && modelConfig.apiProvider === ApiProvider.GAB_AI) {
       const { usd, steps } = ctx.gabPaidRefusal;
       const regularSteps = ctx.tokenStepCount - steps;
-      const regular = regularSteps > 0
-        ? TokenAccumulator.resolveCharge(
-            { ...ctx, tokenStepCount: regularSteps, gabPaidRefusal: undefined },
-            modelConfig,
-            tokens,
-          )
-        : { credits: 0, upstreamCost: undefined };
+      const regular =
+        regularSteps > 0
+          ? TokenAccumulator.resolveCharge(
+              {
+                ...ctx,
+                tokenStepCount: regularSteps,
+                gabPaidRefusal: undefined,
+              },
+              modelConfig,
+              tokens,
+            )
+          : { credits: 0, upstreamCost: undefined };
       return {
         credits: regular.credits + mediaRefusalCredits(usd, ApiProvider.GAB_AI),
         upstreamCost: {

@@ -49,6 +49,7 @@ export const CUT_OFF_COST_LATE_RETRY_DELAYS_MS: readonly number[] = [
 
 /** OpenRouter generation ids ("gen-<digits>-<alnum>"). Bounded for logs/URLs. */
 const OPENROUTER_GENERATION_ID = /^gen-[a-z0-9_-]{1,120}$/i;
+const STREAM_RESPONSE_ID = /^[a-z0-9_.:-]{1,128}$/i;
 
 const rawChunkIdSchema = z.object({ id: z.string() });
 
@@ -58,6 +59,16 @@ export function readOpenRouterGenerationId(
 ): string | null {
   const parsed = rawChunkIdSchema.safeParse(part.rawValue);
   return parsed.success && OPENROUTER_GENERATION_ID.test(parsed.data.id)
+    ? parsed.data.id
+    : null;
+}
+
+/** Completion id streamed on an OpenAI-compatible chunk (e.g. UncensoredAI/Venice). */
+export function readRawStreamResponseId(
+  part: Extract<TextStreamPart<ToolSet>, { type: "raw" }>,
+): string | null {
+  const parsed = rawChunkIdSchema.safeParse(part.rawValue);
+  return parsed.success && STREAM_RESPONSE_ID.test(parsed.data.id)
     ? parsed.data.id
     : null;
 }

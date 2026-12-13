@@ -850,4 +850,29 @@ describe("parseToolCalls entry validation", () => {
     expect(result.toolCalls).toEqual([]);
     expect(result.finishReason).toBe("stop");
   });
+
+  it("preserves safe proxy and edge trace headers on the wrapped SSE response", async () => {
+    const raw = new Response(
+      'data: {"id":"chatcmpl-1","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      {
+        status: 200,
+        headers: {
+          "content-type": "text/event-stream",
+          "sb-request-id": "fixture-proxy-req-1",
+          "cf-ray": "1234567890abcdef-AMS",
+          "x-unrelated-secret": "do-not-copy",
+        },
+      },
+    );
+    const wrapped = await processStreamingResponseWithToolCalls(
+      raw,
+      logger,
+      "UncensoredAI",
+      true,
+    );
+    expect(wrapped.headers.get("sb-request-id")).toBe("fixture-proxy-req-1");
+    expect(wrapped.headers.get("cf-ray")).toBe("1234567890abcdef-AMS");
+    expect(wrapped.headers.get("x-unrelated-secret")).toBeNull();
+    await wrapped.text();
+  });
 });

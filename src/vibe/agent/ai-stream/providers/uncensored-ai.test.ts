@@ -987,4 +987,37 @@ describe("Uncensored.ai billing and usage accounting", () => {
     expect(readStepUpstreamCost(first.providerMetadata).costUsd).toBe(0.04);
     expect(readStepUpstreamCost(second.providerMetadata).costUsd).toBe(0.09);
   });
+
+  it("carries proxy and edge trace headers into providerMetadata on interrupted streams", async () => {
+    const logger = createEndpointLogger(false, "en-US");
+    const fetchMock = mock(() =>
+      Promise.resolve(
+        new Response(
+          'data: {"id":"chatcmpl-cut","choices":[{"index":0,"delta":{"content":"Partial reply"}}]}\n\n',
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/event-stream",
+              "sb-request-id": "fixture-proxy-req-1",
+              "cf-ray": "1234567890abcdef-AMS",
+            },
+          },
+        ),
+      ),
+    );
+    const provider = createUncensoredAI(
+      logger,
+      Object.assign(fetchMock, { preconnect: fetch.preconnect }),
+      flatModel,
+    );
+    const result = streamText({
+      model: provider.chat("uncensored-lm"),
+      prompt: "Cut stream",
+      onError: () => undefined,
+    });
+    expect(await result.text).toBe("Partial reply");
+    const upstream = readStepUpstreamCost(await result.providerMetadata);
+    expect(upstream.proxyRequestId).toBe("fixture-proxy-req-1");
+    expect(upstream.edgeRayId).toBe("1234567890abcdef-AMS");
+  });
 });

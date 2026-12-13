@@ -317,9 +317,15 @@ async function retryConcurrencyRefusals<T>(
   });
 }
 
-/** Per-call reported USD cost captured before SSE re-emission strips unknown fields. */
+/** Per-call reported USD cost and trace receipts captured before SSE re-emission strips them. */
 interface UncensoredAiCallCapture {
   costUsd: number | null;
+  proxyRequestId: string | null;
+  edgeRayId: string | null;
+}
+
+function readUncensoredTraceHeader(value: string | null): string | null {
+  return value && /^[a-zA-Z0-9_.:-]{1,128}$/.test(value) ? value : null;
 }
 
 const uncensoredAiCalls = new AsyncLocalStorage<UncensoredAiCallCapture>();
@@ -551,7 +557,11 @@ class UncensoredAiChatModel extends OpenAICompatibleChatLanguageModel {
   }
 
   override async doGenerate(options: CallOptions): Promise<GenerateResult> {
-    const capture: UncensoredAiCallCapture = { costUsd: null };
+    const capture: UncensoredAiCallCapture = {
+      costUsd: null,
+      proxyRequestId: null,
+      edgeRayId: null,
+    };
     const result = await retryConcurrencyRefusals(
       () => uncensoredAiCalls.run(capture, () => super.doGenerate(options)),
       {
@@ -584,6 +594,10 @@ class UncensoredAiChatModel extends OpenAICompatibleChatLanguageModel {
           ...result.providerMetadata?.[ApiProvider.UNCENSORED_AI],
           provider: ApiProvider.UNCENSORED_AI,
           model: this.modelId,
+          ...(capture.proxyRequestId
+            ? { proxyRequestId: capture.proxyRequestId }
+            : {}),
+          ...(capture.edgeRayId ? { edgeRayId: capture.edgeRayId } : {}),
           usage: {
             ...tokens,
             costBasis: pricing.costBasis,
@@ -599,7 +613,11 @@ class UncensoredAiChatModel extends OpenAICompatibleChatLanguageModel {
   }
 
   override async doStream(options: CallOptions): Promise<StreamResult> {
-    const capture: UncensoredAiCallCapture = { costUsd: null };
+    const capture: UncensoredAiCallCapture = {
+      costUsd: null,
+      proxyRequestId: null,
+      edgeRayId: null,
+    };
     const result = await retryConcurrencyRefusals(
       () => uncensoredAiCalls.run(capture, () => super.doStream(options)),
       {
@@ -665,6 +683,12 @@ class UncensoredAiChatModel extends OpenAICompatibleChatLanguageModel {
                   ...part.providerMetadata?.[ApiProvider.UNCENSORED_AI],
                   provider: ApiProvider.UNCENSORED_AI,
                   model: this.modelId,
+                  ...(capture.proxyRequestId
+                    ? { proxyRequestId: capture.proxyRequestId }
+                    : {}),
+                  ...(capture.edgeRayId
+                    ? { edgeRayId: capture.edgeRayId }
+                    : {}),
                   usage: {
                     ...tokens,
                     costBasis: pricing.costBasis,
@@ -797,6 +821,14 @@ export function createUncensoredAI(
 
     // Make the actual request to uncensored AI API
     const response = await fetchImpl(input, modifiedInit);
+    if (costCapture) {
+      costCapture.proxyRequestId =
+        readUncensoredTraceHeader(response.headers.get("sb-request-id")) ??
+        readUncensoredTraceHeader(response.headers.get("x-request-id"));
+      costCapture.edgeRayId = readUncensoredTraceHeader(
+        response.headers.get("cf-ray"),
+      );
+    }
 
     if (!response.ok) {
       if (await isWrappedConcurrencyRefusal(response)) {

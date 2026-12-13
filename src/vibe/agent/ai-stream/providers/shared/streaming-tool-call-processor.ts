@@ -851,7 +851,10 @@ export async function processStreamingResponseWithToolCalls(
 
                 // If we already have usage (or don't need to wait), send final chunks immediately
                 // Otherwise, we'll wait for the usage chunk
-                if (usage || (!waitForUsage && finishReason !== "content_filter")) {
+                if (
+                  usage ||
+                  (!waitForUsage && finishReason !== "content_filter")
+                ) {
                   sendFinalChunks(controller);
                 }
               } else if (!hasFinished && !data.usage && hasContentInThisChunk) {
@@ -1058,12 +1061,20 @@ export async function processStreamingResponseWithToolCalls(
     },
   });
 
+  const proxyRequestId = readStreamTraceId(
+    response.headers.get("sb-request-id"),
+  );
+  const requestId = readStreamTraceId(response.headers.get("x-request-id"));
+  const edgeRayId = readStreamTraceId(response.headers.get("cf-ray"));
   return new Response(stream, {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
+      ...(proxyRequestId ? { "sb-request-id": proxyRequestId } : {}),
+      ...(requestId ? { "x-request-id": requestId } : {}),
+      ...(edgeRayId ? { "cf-ray": edgeRayId } : {}),
     },
   });
 }

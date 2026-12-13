@@ -575,9 +575,16 @@ describe("TokenAccumulator actual upstream cost billing", () => {
       TokenAccumulator.recordUpstreamCost(
         freshCounters(),
         model,
-        FIRST_STEP,
+        {
+          inputTokens: 0,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          cacheWriteTokens: 0,
+        },
         readStepUpstreamCost({
           [ApiProvider.UNCENSORED_AI]: {
+            proxyRequestId: "fixture-proxy-req-1",
+            edgeRayId: "1234567890abcdef-AMS",
             usage: {
               cost: null,
               costBasis: "stream-error-flat-estimate",
@@ -588,10 +595,20 @@ describe("TokenAccumulator actual upstream cost billing", () => {
           },
         }),
         logger,
+        {
+          finishReason: "error",
+          providerRequestId: "chatcmpl-fixture-1",
+          deliveredText: true,
+          deliveredToolCalls: 0,
+          deliveredFiles: 0,
+        },
       );
       expect(warn).toHaveBeenCalledWith(
         "[AI Stream] UncensoredAI interrupted stream did not report cost - billing flat estimate",
         expect.objectContaining({
+          emptyStep: false,
+          proxyRequestId: "fixture-proxy-req-1",
+          edgeRayId: "1234567890abcdef-AMS",
           fallbackRateEvidence: expect.objectContaining({
             basis: "flat",
             reportedCostPresent: false,

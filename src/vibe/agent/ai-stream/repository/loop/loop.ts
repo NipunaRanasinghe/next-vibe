@@ -114,7 +114,10 @@ import {
 } from "../core/stream";
 import { estimateInputTokens } from "../core/token-estimator";
 import { abortInterruptionMessage } from "../errors/abort-message";
-import { readOpenRouterGenerationId } from "../errors/cut-off-cost";
+import {
+  readOpenRouterGenerationId,
+  readRawStreamResponseId,
+} from "../errors/cut-off-cost";
 import {
   upstreamConnectionCodes,
   upstreamHttpAttempt,
@@ -706,7 +709,8 @@ export class StreamLoop implements StreamLoopState {
           // An SDK no-output wrapper can follow an HTTP 429 error part.
           // Keep the original status, headers and retry evidence for the card.
           return await Promise.reject(
-            NoOutputGeneratedError.isInstance(error) && this.lastProviderRateLimit
+            NoOutputGeneratedError.isInstance(error) &&
+              this.lastProviderRateLimit
               ? this.lastProviderRateLimit
               : error,
           );
@@ -1682,6 +1686,13 @@ export class StreamLoop implements StreamLoopState {
         ctx.activeProviderRequestId === null
       ) {
         ctx.activeProviderRequestId = readOpenRouterGenerationId(part);
+      } else if (
+        this.p.modelConfig.apiProvider !== ApiProvider.OPENROUTER &&
+        this.p.modelConfig.apiProvider !== ApiProvider.OPENUNCENSORED &&
+        this.p.modelConfig.apiProvider !== ApiProvider.NANO_GPT &&
+        ctx.activeProviderRequestId === null
+      ) {
+        ctx.activeProviderRequestId = readRawStreamResponseId(part);
       }
       const retry = garbledRetryMarkerSchema.safeParse(part.rawValue);
       if (retry.success) {
@@ -2265,9 +2276,10 @@ export class StreamLoop implements StreamLoopState {
         partialOutputChars: this.p.ctx.currentAssistantContent.length,
       };
       this.p.ctx.lastProviderErrorText = errorText;
-      this.lastProviderRateLimit = upstreamError?.statusCode === 429
-        ? retryError ?? upstreamError
-        : null;
+      this.lastProviderRateLimit =
+        upstreamError?.statusCode === 429
+          ? (retryError ?? upstreamError)
+          : null;
       if (transient) {
         logger.error(
           "[AI Stream] Provider emitted transient error part",
