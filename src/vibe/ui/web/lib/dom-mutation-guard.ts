@@ -365,10 +365,12 @@ function describeNode(node: Node | null): string {
   }
   if (node instanceof Element) {
     const id = node.id ? `#${node.id}` : "";
-    const cls =
-      typeof node.className === "string" && node.className
-        ? `.${node.className.trim().split(/\s+/).slice(0, 3).join(".")}`
-        : "";
+    // SVG className is an SVGAnimatedString. The attribute gives the same
+    // bounded class sample for an icon that we already record for HTML.
+    const className = node.getAttribute("class")?.trim();
+    const cls = className
+      ? `.${className.split(/\s+/).slice(0, 3).join(".")}`
+      : "";
     return `${node.nodeName.toLowerCase()}${id}${cls}`.slice(0, 120);
   }
   return node.nodeName;
@@ -448,6 +450,8 @@ function mutationStructure(parent: Node, target: Node): string {
         ? "one-direct-wrapper"
         : "multiple-direct-wrappers",
     wrappers.join("+"),
+    isReactOwned(parent) ? "parent-react-marker" : "parent-no-react-marker",
+    isReactOwned(target) ? "target-react-marker" : "target-no-react-marker",
   ].join("/");
 }
 
@@ -473,7 +477,7 @@ function beforeRepair(
     : null;
   const targetExtensionMarkers = getMutationTargetMarkers(target);
   const structure = mutationStructure(parent, target);
-  const mutation = `${parent.nodeName} > ${target.nodeName} > ${target.parentNode?.nodeName ?? "detached"} @ ${path}`;
+  const mutation = `${parent.nodeName} > ${targetNode} > ${target.parentNode?.nodeName ?? "detached"} @ ${path}`;
   // Identify whether an uncertain insertion shares the parent with foreign
   // children. For an already detached removal, zero means no replacement
   // from another script can still be visible in the parent's direct children.

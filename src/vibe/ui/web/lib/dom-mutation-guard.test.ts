@@ -264,6 +264,27 @@ it("keeps uncertain summary details and repairs a verified replacement across ob
       ),
     });
 
+    const iconButton = Object.assign(document.createElement("button"), {
+      __reactFiber$fixture: true,
+    });
+    const detachedIcon = Object.assign(
+      document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      { __reactFiber$fixture: true },
+    );
+    detachedIcon.setAttribute("class", "lucide lucide-send size-4 unused");
+    iconButton.append(document.createElement("span"), document.createElement("i"));
+    document.body.append(iconButton);
+    iconButton.removeChild(detachedIcon);
+    jest.advanceTimersByTime(30_000);
+    expect(events.at(-1)).toMatchObject({
+      uncertainCount: 1,
+      targetNode: "svg.lucide.lucide-send.size-4",
+      domGuardStructure: expect.stringContaining(
+        "parent-react-marker/target-react-marker",
+      ),
+      mutationSamples: expect.stringContaining("svg.lucide.lucide-send.size-4"),
+    });
+
     const translated = document.createElement("button");
     const unrelated = document.createElement("div");
     const originalText = document.createTextNode("Original");
