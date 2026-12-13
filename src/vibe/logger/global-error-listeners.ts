@@ -1568,7 +1568,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         responseSource: details.responseSource,
         responseStatus: details.responseStatus,
       });
-      let retriedWhenVisible = false;
+      let visibleRetryStartedAt: number | null = null;
       // The one retry of an unanswered file: waiting for a usable network, or sent.
       let retryAfterFailure: "waiting" | "sent" | null = null;
       let cancelRetryWait: (() => void) | null = null;
@@ -1588,7 +1588,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
           event.isTrusted &&
           (retryableUnanswered || retryableBadgeBody) &&
           retryAfterFailure === null &&
-          !retriedWhenVisible &&
+          visibleRetryStartedAt === null &&
           retryTarget.isConnected &&
           (!retryableBadgeBody || image?.src === src) &&
           !resourceRecovered(retryTarget, src, failedAt)
@@ -1751,6 +1751,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                 imageStaysConnected: image.isConnected,
                 imageHasLayoutBoxAtRecheck: image.getClientRects().length > 0,
                 imageSourceChanged: (image.currentSrc || image.src) !== src,
+                imageCompleteAtRecheck: image.complete,
                 imageDecodedAtRecheck: image.complete && image.naturalWidth > 0,
                 ...(resource !== null && !resource.startsWith("/")
                   ? {
@@ -1780,7 +1781,14 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
               null,
           },
           ...(hiddenUnansweredImage || hiddenAbortedEdgeImage
-            ? { retriedWhenVisible }
+            ? {
+                retriedWhenVisible: visibleRetryStartedAt !== null,
+                ...(visibleRetryStartedAt !== null && {
+                  visibleRetryElapsedMs: Math.round(
+                    performance.now() - visibleRetryStartedAt,
+                  ),
+                }),
+              }
             : {}),
           ...(retryAfterFailure !== null ? { retryAfterFailure } : {}),
           ...(completed
@@ -1860,7 +1868,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                 retrySrc &&
                 !resourceRecovered(target, src, failedAt)
               ) {
-                retriedWhenVisible = true;
+                visibleRetryStartedAt = performance.now();
                 reloadFailedResource(image);
               }
               timer = setTimeout(
