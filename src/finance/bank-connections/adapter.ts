@@ -30,12 +30,14 @@ export type BankFeedResult<T> =
   | { success: true; data: T }
   | { success: false; reason: BankFeedError };
 
-export type BankBalanceResult =
+export type BankBalanceResult = {
+  providerRequestId?: string;
+  observedTypes?: string[];
+} & (
   | { success: true; data: BankFeedBalance }
   | {
       success: false;
       reason: BankFeedError;
-      providerRequestId?: string;
       evidence?:
         | { kind: "invalid-balance-schema" }
         | {
@@ -45,7 +47,8 @@ export type BankBalanceResult =
             inCurrencyTypes: string[];
             invalidBookedAmounts: number;
           };
-    };
+    }
+);
 
 /** Read-only access. Provider-specific account and consent credentials stay inside the adapter. */
 export interface BankFeedAdapter {

@@ -397,6 +397,35 @@ describe("detectProviderAnomalies", () => {
     },
   );
 
+  it("keeps a reconciled free-tier spend spike at warning with funding evidence", () => {
+    const alert = detectProviderAnomalies({
+      ...base,
+      spendUsd: 2.2,
+      elapsedHours: 1.0148616667,
+      trailing: baselineAt(0.54),
+      ledgerUsage: {
+        upstreamCostUsd: 2.1,
+        calls: 37,
+        billedCredits: 344.4,
+        packCredits: 0,
+        freeCredits: 344.4,
+        walletCount: 21,
+        topWallets: [],
+      },
+    }).find((candidate) => candidate.type === FinanceAlertType.BALANCE_DRAIN);
+    expect(alert).toMatchObject({
+      severity: AlertSeverity.WARNING,
+      message: expect.stringMatching(/^Usage spike explained by ledger:/),
+      metadata: {
+        ledgerAction: "reconciled-provider-debit",
+        ledgerCalls: 37,
+        ledgerWallets: 21,
+        ledgerFreeCredits: 344.4,
+        ledgerPackCredits: 0,
+      },
+    });
+  });
+
   it("counts absorbed generation attempts next to the ledger", () => {
     // Wallet $10, ledger $7 (outside the 20% tolerance alone), plus $2.40
     // of attempts OpenRouter billed that no user was charged for.

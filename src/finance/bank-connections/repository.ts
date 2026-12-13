@@ -208,6 +208,14 @@ async function readFeedBalance(
     return;
   }
   const balance = await adapter.readBalance(feed.currency, today);
+  if (balance.observedTypes) {
+    logger.info("[EnableBanking] Routine sync observed balance types", {
+      bankInstitution: feed.institution,
+      providerRequestId: balance.providerRequestId,
+      observedTypes: balance.observedTypes,
+      selectedBookedType: balance.success ? balance.data.type : null,
+    });
+  }
   if (!balance.success) {
     logger.error("Bank feed sync could not read the account balance", {
       provider: "enable-banking",

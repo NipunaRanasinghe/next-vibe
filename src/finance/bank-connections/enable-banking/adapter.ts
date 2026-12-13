@@ -73,6 +73,11 @@ export function enableBankingBalance(
   currency: string | null,
   today: string,
 ): BankBalanceResult {
+  const observedTypes = [
+    ...new Set(data.balances.map(
+      (row) => balanceTypeSchema.safeParse(row.balance_type).data ?? "unknown",
+    )),
+  ].toSorted();
   const balance = pickBankBalance(
     data.balances.map((entry) => ({
       type: entry.balance_type,
@@ -88,7 +93,7 @@ export function enableBankingBalance(
     today,
   );
   if (balance) {
-    return { success: true, data: balance };
+    return { success: true, data: balance, observedTypes };
   }
   const inCurrency = data.balances.filter(
     (row) => !currency || row.balance_amount.currency === currency,
@@ -96,6 +101,7 @@ export function enableBankingBalance(
   return {
     success: false,
     reason: "invalidResponse",
+    observedTypes,
     evidence: {
       kind: "no-eligible-balance",
       returned: data.balances.length,
@@ -201,7 +207,7 @@ export function createEnableBankingAdapter(
               reason: "invalidResponse",
               evidence: { kind: "invalid-balance-schema" },
             };
-        return balance.success ? balance : { ...balance, ...receipt };
+        return { ...balance, ...receipt };
       } catch {
         return { success: false, reason: "unavailable" };
       }

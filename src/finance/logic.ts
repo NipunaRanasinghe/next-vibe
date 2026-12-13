@@ -722,6 +722,11 @@ const providerSpendAlertMetadata = z.object({
   ledgerEstimatedUpstreamCostUsd: z.number().optional(),
   ledgerAbsorbedCostUsd: z.number().optional(),
   ledgerShortfallUsd: z.number().optional(),
+  ledgerAction: z.literal("reconciled-provider-debit").optional(),
+  ledgerCalls: z.number().optional(),
+  ledgerWallets: z.number().optional(),
+  ledgerFreeCredits: z.number().optional(),
+  ledgerPackCredits: z.number().optional(),
   topWallets: z.string(),
   spendUsd: z.number(),
   spendDay: z.string().optional(),
@@ -919,6 +924,7 @@ export function detectProviderAnomalies(input: {
     trailingCoverage: input.trailing.coverage,
     balanceUsd: input.balanceUsd === null ? null : round2(input.balanceUsd),
   };
+  const reconciledUsage = ledgerExplained ? input.ledgerUsage : undefined;
   const providerFacts = {
     ...spendFacts,
     spendBasis: "provider-api",
@@ -932,6 +938,13 @@ export function detectProviderAnomalies(input: {
       ? { ledgerAbsorbedCostUsd: round2(absorbedCost) }
       : {}),
     ledgerShortfallUsd: round2(Math.max(0, ledgerShortfall)),
+    ...(reconciledUsage && {
+      ledgerAction: "reconciled-provider-debit",
+      ledgerCalls: reconciledUsage.calls,
+      ledgerWallets: reconciledUsage.walletCount,
+      ledgerFreeCredits: reconciledUsage.freeCredits,
+      ledgerPackCredits: reconciledUsage.packCredits,
+    }),
     topWallets: input.ledgerUsage ? describeTopWallets(input.ledgerUsage) : "",
     hourlySpendCapUsd: th.hourlySpendCapUsd,
     ...(isDaily && comparedBaseline !== null
