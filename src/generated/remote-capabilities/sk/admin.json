@@ -1059881,6 +1059881,18 @@
                                           },
                                           "type": "optional"
                                         },
+                                        "taper": {
+                                          "def": {
+                                            "type": "optional",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "boolean"
+                                              },
+                                              "type": "boolean"
+                                            }
+                                          },
+                                          "type": "optional"
+                                        },
                                         "resetsAt": {
                                           "def": {
                                             "type": "string"
@@ -1060328,6 +1060340,18 @@
                                             },
                                             "type": "number",
                                             "isFinite": true
+                                          }
+                                        },
+                                        "type": "optional"
+                                      },
+                                      "taper": {
+                                        "def": {
+                                          "type": "optional",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "boolean"
+                                            },
+                                            "type": "boolean"
                                           }
                                         },
                                         "type": "optional"
