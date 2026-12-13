@@ -75,7 +75,7 @@ class FixtureImap extends EventEmitter {
   }
 }
 
-mock.module("@/messenger/providers/email/imap-client/safe-imap", () => ({
+void mock.module("@/messenger/providers/email/imap-client/safe-imap", () => ({
   createImap: ({ password }: SystemMailboxConfig["imap"]): FixtureImap =>
     new FixtureImap(password),
 }));
