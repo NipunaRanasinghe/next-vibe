@@ -198,19 +198,19 @@ class Evidence(unittest.TestCase):
             "error": "context canceled",
         }
         self.assertEqual(
-            host.runtime_diagnostic("caddy", json.dumps(own_retry), domain),
-            ("error", "Caddy certificate renewal retrying"),
+            host.runtime_diagnostic_receipt("caddy", json.dumps(own_retry), domain),
+            ("error", "Caddy runtime diagnostic", {"caddyCause": "certificate-renewal-retrying"}, None),
         )
         self.assertEqual(
-            host.runtime_diagnostic("caddy", json.dumps(own_job), domain),
-            ("error", "Caddy certificate job failed"),
+            host.runtime_diagnostic_receipt("caddy", json.dumps(own_job), domain),
+            ("error", "Caddy runtime diagnostic", {"caddyCause": "certificate-job-failed"}, None),
         )
         self.assertEqual(
-            host.runtime_diagnostic("caddy", json.dumps(http_retry), domain),
-            ("warn", "Caddy HTTP client request retrying"),
+            host.runtime_diagnostic_receipt("caddy", json.dumps(http_retry), domain),
+            ("warn", "Caddy runtime diagnostic", {"caddyCause": "http-client-retrying"}, None),
         )
 
-    def test_drained_scheduled_admission_health_is_archived_while_real_failures_report_receipts(self):
+    def test_drained_scheduled_admission_health_keeps_error_severity_and_receipts(self):
         domain = "example.test"
         drained_health = {
             "level": "error",
@@ -225,7 +225,10 @@ class Evidence(unittest.TestCase):
             "edge_request_id": "11111111-1111-4111-8111-111111111111",
         }
         # Only scheduled health checks against an active drain marker stay out of reports.
-        self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(drained_health), domain))
+        self.assertEqual(
+            host.runtime_diagnostic("caddy", json.dumps(drained_health), domain),
+            ("error", "Caddy admission returned HTTP 503"),
+        )
 
         # Real admission/drain/readiness/500 failures MUST stay error and retain bounded receipts.
         drained_selection = {**drained_health, "surface": None}
@@ -271,7 +274,7 @@ class Evidence(unittest.TestCase):
             "status": 500,
             "edge_phase": "local-first-selection",
             "surface": "api",
-            "edge_path": "/api/en-US/vibe/agent/text-to-speech/123456789012345?secret=1",
+            "edge_path": "/api/en-US/vibe/agent/text-to-speech?secret=1",
             "edge_request_id": "44444444-4444-4444-8444-444444444444",
         }
         proc = MagicMock()
@@ -296,11 +299,7 @@ class Evidence(unittest.TestCase):
                 json.loads(row[0])
                 for row in db.execute("SELECT payload FROM reports ORDER BY id").fetchall()
             ]
-            archive_lines = [
-                json.loads(row[0])
-                for row in db.execute("SELECT line FROM lines ORDER BY rowid").fetchall()
-            ]
-        self.assertEqual(len(reports), 3)
+        self.assertEqual(len(reports), 4)
         by_path_readiness = {
             (r["message"], r["metadata"][0].get("upstreamReadiness")): r
             for r in reports
@@ -322,21 +321,18 @@ class Evidence(unittest.TestCase):
         app_meta = by_path_readiness[("Caddy request returned HTTP 500", None)][
             "metadata"
         ][0]
-        self.assertEqual(app_meta["edgePath"], "/api/en-US/vibe/agent/text-to-speech/:id")
+        self.assertEqual(app_meta["edgePath"], "/api/en-US/vibe/agent/text-to-speech")
         self.assertEqual(app_meta["surface"], "api")
         self.assertEqual(
             app_meta["edgeRequestIds"], "44444444-4444-4444-8444-444444444444"
         )
         self.assertNotIn("secret", json.dumps(reports))
-        self.assertNotIn("123456789012345", json.dumps(reports))
-        drained_archived = [
-            line
-            for line in archive_lines
-            if line.get("message")
-            == "Drained edge refused scheduled peer admission health checks"
-        ]
-        self.assertEqual(len(drained_archived), 1)
-        self.assertEqual(drained_archived[0]["occurrences"], 2)
+        drained_report = by_path_readiness[("Caddy admission returned HTTP 503", None)]
+        self.assertEqual(drained_report["level"], "error")
+        self.assertEqual(drained_report["metadata"][0]["occurrences"], 2)
+        self.assertEqual(drained_report["metadata"][0]["edgePhase"], "drained-peer-admission")
+        self.assertIsNone(host.sanitize_edge_path("/api/en-US/contacts/private-name"))
+        self.assertIsNone(host.sanitize_edge_path("/en-US/threads/private/shortslug"))
 
     def test_incomplete_response_retains_warn_severity_and_bounded_hop_attribution(self):
         domain = "example.test"

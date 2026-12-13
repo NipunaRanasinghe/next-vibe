@@ -179,46 +179,29 @@ CADDY_MESSAGES = {
     "aborting with incomplete response": "incomplete response",
     "challenge failed": "certificate challenge failed",
     "validating authorization": "certificate authorization failed",
-    "deactivating authorization": "certificate authorization cleanup failed",
     "could not get certificate from issuer": "certificate issuance failed",
     "stapling OCSP": "OCSP stapling",
     "HTTP/2 skipped because it requires TLS": "HTTP/2 listener configuration",
     "HTTP/3 skipped because it requires TLS": "HTTP/3 listener configuration",
-    "HTTP request failed; retrying": "HTTP client request retrying",
 }
 TLS_ERROR_IDENTIFIER = re.compile(
     r"^(?:\[([A-Za-z0-9*._-]+)\]\s+(?:Renew|Obtain):|([A-Za-z0-9*._-]+):\s+(?:renewing|obtaining)\s+certificate:)"
 )
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 MEDIA_EXTENSIONS = (".wav", ".mp3", ".mp4", ".webm", ".ogg", ".m4a", ".pcm")
+AI_DIAGNOSTIC_PATH = re.compile(
+    r"^/api/[a-z]{2}(?:-[A-Za-z]{2,6})?/vibe/agent/"
+    r"(?:text-to-speech|image-generation|ai-stream/stream)$"
+)
 
 
 def sanitize_edge_path(value):
-    if not isinstance(value, str) or not value.startswith("/"):
+    if not isinstance(value, str):
         return None
     path = value.split("?", 1)[0]
-    parts = [
-        ":id" if len(segment) >= 15 and any(ch.isdigit() for ch in segment) else segment
-        for segment in path.split("/")
-    ]
-    return "/".join(parts)[:120]
-
-
-def is_expected_drained_admission_health(event):
-    """Scheduled peer health probes hitting an active deploy drain marker."""
-    return (
-        isinstance(event, dict)
-        and event.get("logger") == reporter.FAILURE_LOGGER
-        and event.get("msg") == "handled request"
-        and event.get("status") == 503
-        and event.get("edge_phase") == "drained-peer-admission"
-        and event.get("edge_path") == "/_ha/admit"
-        and event.get("surface") == "ha-admission-health"
-        and not event.get("upstream")
-        and not event.get("edge_error_class")
-        and not event.get("upstream_error_class")
-        and not event.get("upstream_readiness")
-    )
+    if path in ("/_ha/admit", "/_ha/ready") or AI_DIAGNOSTIC_PATH.fullmatch(path):
+        return path
+    return None
 
 
 def classify_upstream_target(upstream):
@@ -374,8 +357,6 @@ def runtime_diagnostic_receipt(role, line, domain):
                 event
             ):
                 return None  # The edge reporter owns this exact failure.
-            if is_expected_drained_admission_health(event):
-                return None
             status = event.get("status")
             if type(status) is not int or not 400 <= status < 600:
                 return None
@@ -422,14 +403,18 @@ def runtime_diagnostic_receipt(role, line, domain):
             cause = "HTTP-only listener"
         elif message.startswith("Caddyfile input is not formatted"):
             cause = "Caddyfile format"
+        elif message == "HTTP request failed; retrying":
+            details["caddyCause"] = "http-client-retrying"
+        elif message == "deactivating authorization":
+            details["caddyCause"] = "certificate-authorization-cleanup-failed"
         elif (logger == "tls" or logger.startswith("tls.")) and message == "will retry":
-            cause = (
-                "certificate renewal retrying"
+            details["caddyCause"] = (
+                "certificate-renewal-retrying"
                 if logger == "tls.renew"
-                else "certificate issuance retrying"
+                else "certificate-issuance-retrying"
             )
         elif (logger == "tls" or logger.startswith("tls.")) and message == "job failed":
-            cause = "certificate job failed"
+            details["caddyCause"] = "certificate-job-failed"
         elif message == "aborting with incomplete response":
             error = str(event.get("error", "")).lower()
             detail = next(
@@ -530,7 +515,6 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
     for reader in readers:
         reader.start()
     groups = {}
-    drained_health = None
     docker_errors = []
     completed = 0
     while completed < len(readers):
@@ -565,18 +549,6 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
                     max(timestamp, last),
                     sample_ids,
                 )
-            elif role == "caddy" and cfg and not archive_only and clean_content.startswith("{"):
-                try:
-                    event = json.loads(clean_content)
-                except ValueError:
-                    event = None
-                if is_expected_drained_admission_health(event):
-                    count, first, last = drained_health or (0, timestamp, timestamp)
-                    drained_health = (
-                        count + 1,
-                        min(timestamp, first),
-                        max(timestamp, last),
-                    )
             if role == "app":
                 db.execute(
                     "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
@@ -597,28 +569,6 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
                 f"docker logs failed for {name} (exit {code}): {error or 'no Docker stderr'}"
             )
         record_log_gap(db, name, start, end, reason)
-    if drained_health:
-        count, first, last = drained_health
-        db.execute(
-            "INSERT INTO lines(day,source,line) VALUES (?,?,?)",
-            (
-                last[:10],
-                name,
-                json.dumps(
-                    {
-                        "message": "Drained edge refused scheduled peer admission health checks",
-                        "reportedBy": cfg["node"],
-                        "container": name,
-                        "occurrences": count,
-                        "firstSeen": first,
-                        "lastSeen": last,
-                        "edgePhase": "drained-peer-admission",
-                        "edgePath": "/_ha/admit",
-                        "surface": "ha-admission-health",
-                    }
-                ),
-            ),
-        )
     for (level, message, detail_items), (count, first, last, sample_ids) in sorted(
         groups.items()
     ):
