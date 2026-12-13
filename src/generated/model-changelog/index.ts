@@ -4,7 +4,7 @@
  *
  * command: vibe gen
  * source: git history of the model registry and price factor files since 5ea48c1386
- * events: 1043
+ * events: 1044
  */
 
 import type { ModelChangelogEvent } from "next-vibe/agent/models/model-changelog/types";
@@ -14,6 +14,19 @@ export const MODEL_CHANGELOG_TRACKING_START = "2026-07-13";
 
 /** Newest first. */
 export const MODEL_CHANGELOG_EVENTS: readonly ModelChangelogEvent[] = [
+  {
+    date: "2026-12-13",
+    commit: "a8c14c53cf",
+    type: "repriced",
+    modelId: "grok-4.7",
+    modelType: "text",
+    name: "Grok 4.7",
+    content: "open",
+    priceChanges: [
+      { metric: "input", from: 4.07321, to: 4.61872 },
+      { metric: "output", from: 12.2196, to: 13.8562 },
+    ],
+  },
   {
     date: "2026-12-12",
     commit: "9bc6961570",
