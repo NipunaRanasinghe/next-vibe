@@ -70,6 +70,8 @@ With `probe.s2` temporarily present in S2's Caddy drain directory, an HTTPS GET 
 
 The replay route enters `attempt.caddy` directly. To verify recovery when both cached health checks have excluded their origins, run `python3 ha/edge-lb/test-routing.py /path/to/caddy` with each deployed Caddy version. The test checks the `edge_selection_rechecked` log field, refuses a write while both origins reject admission, and counts one delivery after an origin recovers.
 
+A planned drain returns 204 to authenticated peer health and selection probes. The selector only admits a lane on 200. Actual requests sent to a drained peer and probes reaching an undrained but unhealthy origin still receive 503. Stage the ingress, selection, fresh probe and origin handler snippets together.
+
 When S1 is suffering sustained CPU steal and S2 has spare capacity, install the current ingress routing file on S1, validate the Caddyfile and reload. Create `/srv/caddy-primary/ha-drain/prefer-peer.s1` to make S1's edge try S2 first for new dynamic requests. Both DNS answers and the normal admission checks stay active. The credits path used by older DNS daemons and `/robots.txt` used by the deploy canary keep local-first admission. S1 can serve a request if S2 is unavailable. Already accepted AI loops and sockets stay on their original origin. Check `/en-US` pinned to each edge and read the `X-HA-Upstream` response header. Run the existing edge canary and check both authoritative DNS answers after the next health sweep. Move the marker out of the drain directory to resume local-first routing. Deploy drains and a database handoff take precedence over this preference.
 
 ### One serving node during a drain (2026-12-09)

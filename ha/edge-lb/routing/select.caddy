@@ -5,6 +5,7 @@ reverse_proxy {args[0]} {args[1]} {
 	method GET
 	rewrite /_ha/admit?
 	header_up -*
+	header_up X-HA-Admission-Selection 1
 	lb_policy first
 	lb_try_duration 2s
 	lb_retries 2

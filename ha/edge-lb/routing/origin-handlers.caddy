@@ -63,6 +63,7 @@ handle /_ha/admit {
 						rewrite /_ha/admit?
 						header_up -*
 						header_up X-HA-Steal-Check 1
+						header_up X-HA-Admission-Selection 1
 						transport http {
 							dial_timeout 500ms
 							response_header_timeout 1s

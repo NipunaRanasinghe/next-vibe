@@ -700,6 +700,11 @@ https://:{h2_ingress} {{
             response, _ = request("/_ha/admit?fixture=selection", port=peer_ingress, headers=relay)
             assert response.status == 503
             assert response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
+            selection_relay = {**relay, "X-HA-Admission-Selection": "1"}
+            response, _ = request("/_ha/admit?fixture=tagged-selection", port=peer_ingress, headers=selection_relay)
+            assert response.status == 204
+            response, _ = request("/_ha/admit?fixture=tagged-write", "POST", port=peer_ingress, headers=selection_relay)
+            assert response.status == 503 and response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
             response, _ = request("/payment?fixture=other-path", port=peer_ingress, headers=tagged_relay)
             assert response.status == 503
             response, _ = request("/_ha/admit?fixture=forged", port=peer_ingress, headers={
@@ -709,6 +714,9 @@ https://:{h2_ingress} {{
             peer_drain.rename(work / "peer-drain-finished")
             warm.ready = False
             response, _ = request("/_ha/admit?fixture=readiness-failed", port=peer_ingress, headers=tagged_relay)
+            assert response.status == 503
+            assert response.getheader("X-HA-Readiness") == "v1-db-unavailable"
+            response, _ = request("/_ha/admit?fixture=selection-failed", port=peer_ingress, headers=selection_relay)
             assert response.status == 503
             assert response.getheader("X-HA-Readiness") == "v1-db-unavailable"
             warm.ready = True
@@ -876,6 +884,9 @@ https://:{h2_ingress} {{
             assert classified == {
                 "/_ha/admit?fixture=health": "ha-admission-health",
                 "/_ha/admit?fixture=selection": None,
+                "/_ha/admit?fixture=tagged-selection": None,
+                "/_ha/admit?fixture=tagged-write": None,
+                "/_ha/admit?fixture=selection-failed": None,
                 "/payment?fixture=other-path": None,
                 "/_ha/admit?fixture=forged": None,
                 "/_ha/admit?fixture=readiness-failed": "ha-admission-health",

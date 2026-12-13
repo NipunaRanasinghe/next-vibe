@@ -45,9 +45,17 @@ route {
 		path /_ha/admit
 		header X-HA-Admission-Health 1
 	}
-	vars @peer_admission_health edge_scheduled_admission_check 1
+	vars @peer_admission_health edge_admission_probe 1
 	log_append @peer_admission_health surface ha-admission-health
 	request_header -X-HA-Admission-Health
+	@peer_admission_selection {
+		vars edge_verified_relay 1
+		method GET
+		path /_ha/admit
+		header X-HA-Admission-Selection 1
+	}
+	vars @peer_admission_selection edge_admission_probe 1
+	request_header -X-HA-Admission-Selection
 	# Public story badges are static files from the app image. A request for
 	# a staged image does not need a healthy renderer or writable database.
 	@cached_badge {
@@ -127,11 +135,11 @@ route {
 			handle @peer_admission_closed {
 			route {
 				vars edge_phase drained-peer-admission
-				# Scheduled peer health checks accept exactly 200. A planned
-				# drain answers the authenticated check with 204, keeping the
+				# Scheduled and selection probes accept exactly 200. A planned
+				# drain answers an authenticated probe with 204, keeping the
 				# lane out of rotation without asking the stopped application.
-				@scheduled_check vars edge_scheduled_admission_check 1
-				respond @scheduled_check 204
+				@admission_probe vars edge_admission_probe 1
+				respond @admission_probe 204
 				header X-HA-Request-Outcome pre-dispatch
 				import /data/ha-routing/unavailable.caddy
 			}

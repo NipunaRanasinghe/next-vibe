@@ -4,6 +4,7 @@ reverse_proxy {args[0]} {
 	method GET
 	rewrite /_ha/admit?
 	header_up -*
+	header_up X-HA-Admission-Selection 1
 	transport http {
 		dial_timeout 500ms
 		response_header_timeout 2s
