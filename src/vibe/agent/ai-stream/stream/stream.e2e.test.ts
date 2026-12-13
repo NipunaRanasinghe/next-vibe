@@ -26,6 +26,7 @@ import { chatMessages, chatThreads } from "../../chat/db";
 import { ChatMessageRole, ThreadStreamingState } from "../../chat/enum";
 import { scopedTranslation as settingsScopedTranslation } from "../../chat/settings/i18n";
 import { ChatSettingsRepository } from "../../chat/settings/repository";
+import { chatReady } from "../../chat/testing/e2e-seed";
 import { stripThinking } from "../../chat/threads/[threadId]/messages/widget/details-display";
 import { ChatModelId } from "../models";
 import {
@@ -99,7 +100,7 @@ async function openComposer({
 describe("E2E: chat stream", () => {
   const e2e = useE2E("vibe/agent/ai-stream/stream", { fixtures: true });
 
-  e2e.it("sends a message from the composer and renders the streamed answer", async ({ page, goto, context, baseUrl, loginAs, capture, cleanup }) => {
+  e2e.it("sends a message from the composer and renders the streamed answer", async ({ page, goto, gotoReady, context, baseUrl, loginAs, capture, cleanup }) => {
     const buyer = await createE2ECreditUser("chat-stream", 100);
     // Deleting the account cascades its threads + messages
     cleanup(buyer.remove);
@@ -181,6 +182,27 @@ describe("E2E: chat stream", () => {
     expect(timing?.phases.httpIntake).toBeTypeOf("number");
     expect(timing?.firstTextEmittedAtMs).toBeTypeOf("number");
     expect(timing?.steps[0]?.attempts[0]?.firstByteAtMs).toBeTypeOf("number");
+
+    const threadUrl = page.url();
+    const streamCalls: string[] = [];
+    page.on("request", (request) => {
+      if (STREAM_API.test(new URL(request.url()).pathname)) {
+        streamCalls.push(request.url());
+      }
+    });
+
+    // Load the same thread in a fresh document and wait for its transcript.
+    const threadReady = chatReady(page);
+    await gotoReady(`/threads/private/${threadId}`, async () => {
+      await threadReady();
+      await page
+        .getByText(PROMPT, { exact: true })
+        .first()
+        .waitFor({ state: "visible" });
+      await page.getByText("pong", { exact: true }).waitFor({ state: "visible" });
+    });
+    expect(page.url()).toBe(threadUrl);
+    expect(streamCalls).toEqual([]);
   });
 
   e2e.it("locks the composer the moment the balance runs out and never calls the AI", async ({ page, goto, context, loginAs, cleanup }) => {
