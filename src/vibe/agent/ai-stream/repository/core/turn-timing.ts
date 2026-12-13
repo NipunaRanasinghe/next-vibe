@@ -1016,7 +1016,7 @@ export class TurnTiming {
       if (media && "attempts" in media && step.longestToolMs !== undefined) {
         const providerMsByVendor = new Map<string, number>();
         let providerMs = 0;
-        // Audio provider attempts run in sequence, including any fallback.
+        // Media provider attempts are measured in sequence, including retries.
         for (const attempt of media.attempts) {
           if (attempt.requestCount === 0) {
             continue;

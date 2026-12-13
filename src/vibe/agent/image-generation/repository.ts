@@ -72,6 +72,11 @@ import {
   parseBase64DataUri,
   resolveMediaReference,
 } from "../shared/media-generation";
+import {
+  type MediaProviderAttempt,
+  recordMediaToolTiming,
+} from "../shared/media-tool-timing";
+import { normalizeProviderJobId } from "../shared/provider-job-id";
 import { NO_SKILL_ID } from "../skills/constants";
 import { buildFavoriteConfig } from "../skills/favorites/repository";
 import { labelAiGeneratedImage } from "./ai-label";
@@ -516,6 +521,9 @@ export class ImageGenerationRepository {
     }
     const { tCredits, holdId, releaseHold } = balanceCheck.data;
     let holdSettled = false;
+    let referenceMs = 0;
+    let deliveryMs = 0;
+    let providerAttempt: MediaProviderAttempt | undefined;
 
     try {
       // One fixture-aware fetch per generation - carries the repeat counter for
@@ -527,6 +535,7 @@ export class ImageGenerationRepository {
       // so a private-thread URL 404s for them); browser uploads already are one.
       let inputMediaUrl: string | undefined;
       if (data.inputMediaUrl) {
+        const referenceStartedAt = performance.now();
         const reference = await this.resolveReference(
           data,
           user,
@@ -534,6 +543,7 @@ export class ImageGenerationRepository {
           locale,
           t,
         );
+        referenceMs = Math.round(performance.now() - referenceStartedAt);
         if (!reference.success) {
           return reference;
         }
@@ -541,6 +551,7 @@ export class ImageGenerationRepository {
       }
 
       const dispatchedAt = new Date();
+      const providerStartedAt = performance.now();
       let generationResult: ResponseType<{
         imageUrl: string;
         /** Final credits to bill for a remote instance's result (UNBOTTLED). */
@@ -694,6 +705,17 @@ export class ImageGenerationRepository {
           });
       }
 
+      providerAttempt = {
+        provider: imageModel.apiProvider,
+        model: imageModel.providerModel,
+        elapsedMs: Math.round(performance.now() - providerStartedAt),
+        requestId: generationResult.success
+          ? normalizeProviderJobId(generationResult.data.providerJobId)?.match(
+              /^[a-z0-9_.:-]{1,160}$/i,
+            )?.[0]
+          : undefined,
+      };
+
       if (!generationResult.success) {
         // The remote instance runs this same repository: its message is
         // already classified (refusal vs outage), never wrap it twice.
@@ -797,6 +819,7 @@ export class ImageGenerationRepository {
       let undelivered: Extract<MediaDownload, { delivered: false }> | null =
         null;
       let blackImage: ImageDimensions | null = null;
+      const deliveryStartedAt = performance.now();
       try {
         const download = await readDeliveredMedia(await fetchImpl(imageUrl));
         if (!download.delivered) {
@@ -846,6 +869,7 @@ export class ImageGenerationRepository {
             uploadErr instanceof Error ? uploadErr.message : String(uploadErr),
         });
       }
+      deliveryMs = Math.round(performance.now() - deliveryStartedAt);
       if (undelivered) {
         logger.error("[ImageGen] Provider returned no image - not billed", {
           model: imageModel.id,
@@ -1024,6 +1048,14 @@ export class ImageGenerationRepository {
         ...deliveredSize(dimensions),
       });
     } finally {
+      if (providerAttempt) {
+        recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+          tool: "generate_image",
+          referenceMs,
+          deliveryMs,
+          attempts: [providerAttempt],
+        });
+      }
       await releaseHold?.(holdSettled);
     }
   }

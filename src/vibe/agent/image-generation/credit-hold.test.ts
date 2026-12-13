@@ -34,6 +34,7 @@ import * as envAvailability from "../env-availability";
 import { ApiProvider } from "../models/models";
 import { UncensoredConsentRepository } from "../models/uncensored-consent/repository";
 import * as media from "../shared/media-generation";
+import { takeMediaToolTiming } from "../shared/media-tool-timing";
 import definition from "./definition";
 import { scopedTranslation } from "./i18n";
 import * as models from "./models";
@@ -146,10 +147,21 @@ describe("ImageGenerationRepository credit hold lifecycle", () => {
       "en-US",
       logger,
       t,
-      rootlessToolExecutionContext(),
+      { ...rootlessToolExecutionContext(), callerToolCallId: "image-timing-fixture" },
       Platform.NEXT_API,
     );
     expect(ok.success, JSON.stringify(ok)).toBe(true);
+    expect(takeMediaToolTiming("image-timing-fixture")).toMatchObject({
+      tool: "generate_image",
+      referenceMs: 0,
+      deliveryMs: expect.any(Number),
+      attempts: [{
+        provider: ApiProvider.MODELSLAB,
+        model: model.providerModel,
+        elapsedMs: expect.any(Number),
+        requestId: "195872464",
+      }],
+    });
     expect(balance.mock.calls[0]?.[5]).toEqual({ reserve: true });
     expect(deduct).toHaveBeenCalledTimes(1);
     expect(deduct.mock.calls[0]?.[8]).toEqual(["hold-image-1"]);

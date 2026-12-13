@@ -43,6 +43,12 @@ export type MediaToolTiming =
       tool: "text-to-speech";
       storeMs: number;
       attempts: MediaProviderAttempt[];
+    }
+  | {
+      tool: "generate_image";
+      referenceMs: number;
+      deliveryMs: number;
+      attempts: MediaProviderAttempt[];
     };
 
 const timings = new Map<string, MediaToolTiming>();

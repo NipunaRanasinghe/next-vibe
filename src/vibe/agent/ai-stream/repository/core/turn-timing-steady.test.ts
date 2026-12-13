@@ -646,6 +646,40 @@ it("counts a fetch-url call spent at the scraping supplier", () => {
   );
 });
 
+it("keeps a slow image tool warning on the supplier's measured generation", () => {
+  const timing = new TurnTiming(performance.now());
+  timing.startStep(0);
+  recordMediaToolTiming("slow-image", {
+    tool: "generate_image",
+    referenceMs: 200,
+    deliveryMs: 1_000,
+    attempts: [{
+      provider: "openrouter",
+      model: "bytedance-seed/seedream-5-5",
+      elapsedMs: 18_919,
+      requestId: "fixture-seedream-receipt",
+    }],
+  });
+  timing.sdkStepEnded(0, 25_000, 4_633, { "slow-image": 20_367 }, {
+    toolCalls: [{ toolCallId: "slow-image", toolName: "generate_image", input: {} }],
+    content: [],
+  });
+  const warn = mock<typeof logger.warn>(() => undefined);
+  timing.log({ ...logger, warn }, ChatModelId.GLM_5_3_UNCENSORED, "openuncensored", undefined);
+  expect(warn).toHaveBeenCalledWith(
+    "[AI Stream] Slow upstream wait: openrouter",
+    expect.objectContaining({
+      slowPhase: "tool-execution",
+      upstreamMs: 18_919,
+      slowTurnTiming: expect.objectContaining({
+        mediaTool: expect.objectContaining({ tool: "generate_image" }),
+      }),
+    }),
+  );
+  expect(warn).not.toHaveBeenCalledWith("[AI Stream] Slow turn phase", expect.anything());
+  expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-seedream-receipt");
+});
+
 it("leaves a nested AI run's length to its own turn timing", () => {
   // Prod 2026-12-11 16:24 (6132f843): a 154 s ai-run tool reported as this
   // turn's slow tool execution; the inner run logs its own slow phases.
