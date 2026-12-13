@@ -490,7 +490,9 @@ describe("model tool arguments", () => {
     expect(result.systemPrompt).toContain(
       "Use a favorite ID returned by favorites.",
     );
-    expect(result.systemPrompt).toContain("Omit instanceId for local tools.");
+    expect(result.systemPrompt).toContain(
+      "Use the local tool name exactly as listed, without an instance prefix. Omit instanceId.",
+    );
     const schema = asSchema(tool?.inputSchema);
     const input = {
       prompt: "Delegate the offline fixture.",
@@ -608,8 +610,12 @@ describe("model tool arguments", () => {
       firstFrame: "https://example.test/first.png",
       lastFrame: "https://example.test/last.png",
       inputMediaUrl: "https://example.test/reference.png",
+      imageUrls: ["https://example.test/frame-a.png"],
     });
     expect(result.error?.message).toContain("Use duration in seconds");
+    expect(result.error?.issues[0]?.message).toContain(
+      "Put each media URL in frameReferences as { url, role }",
+    );
     for (const role of ["first", "last", "reference"]) {
       expect(result.error?.issues[0]?.message).toContain(
         `frameReferences with role: "${role}"`,

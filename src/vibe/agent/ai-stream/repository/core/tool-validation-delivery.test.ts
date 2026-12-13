@@ -96,6 +96,26 @@ it("records a paid tool call's credit refusal", () => {
   ).toEqual([toolValidationReceipt("call-paid", "result", message)]);
 });
 
+it("reads OpenAI-wrapped error-text validation receipts on native and prompt-engineered routes", () => {
+  // @ai-sdk/openai serializes error-text tool outputs as {"error": "..."}.
+  const wrapped = JSON.stringify({ error: sdkError });
+  expect(
+    wireToolValidationReceipts({
+      model: "venice-uncensored-1-2",
+      messages: [
+        { role: "tool", tool_call_id: "call-openai", content: wrapped },
+        {
+          role: "user",
+          content: `[Tool Result for call-venice]\n${wrapped}\n\n${TOOL_FORMAT_REMINDER}`,
+        },
+      ],
+    }),
+  ).toEqual([
+    toolValidationReceipt("call-openai", "sdk", sdkError),
+    toolValidationReceipt("call-venice", "sdk", sdkError),
+  ]);
+});
+
 it("ignores results that are not argument or credit refusals", () => {
   expect(
     wireToolValidationReceipts({

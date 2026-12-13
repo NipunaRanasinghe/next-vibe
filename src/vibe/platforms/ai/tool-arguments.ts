@@ -278,7 +278,10 @@ export function unknownToolFields(
             : `Omit ${key} from ${path}`,
         );
       } else if (properties && Object.hasOwn(properties, "aspectRatio")) {
-        if (key === "inputMediaUrls" && Object.hasOwn(properties, "inputMediaUrl")) {
+        if (
+          key === "inputMediaUrls" &&
+          Object.hasOwn(properties, "inputMediaUrl")
+        ) {
           hints.push("Use inputMediaUrl with one image URL as a string");
         } else if (key === "aspect_ratio" || key === "ratio") {
           hints.push(
@@ -293,11 +296,29 @@ export function unknownToolFields(
           hints.push("Use duration in seconds");
         } else if (
           Object.hasOwn(properties, "frameReferences") &&
-          (key === "firstFrame" || key === "lastFrame" || key === "inputMediaUrl")
+          (key === "firstFrame" ||
+            key === "lastFrame" ||
+            key === "inputMediaUrl")
         ) {
           const role =
-            key === "firstFrame" ? "first" : key === "lastFrame" ? "last" : "reference";
-          hints.push(`Put the media URL in frameReferences with role: "${role}"`);
+            key === "firstFrame"
+              ? "first"
+              : key === "lastFrame"
+                ? "last"
+                : "reference";
+          hints.push(
+            `Put the media URL in frameReferences with role: "${role}"`,
+          );
+        } else if (
+          Object.hasOwn(properties, "frameReferences") &&
+          (key === "imageUrls" ||
+            key === "imageUrl" ||
+            key === "images" ||
+            key === "inputMediaUrls")
+        ) {
+          hints.push(
+            'Put each media URL in frameReferences as { url, role } (for example role: "first" or "reference")',
+          );
         } else if (key === "resolution") {
           hints.push("Omit resolution. Use aspectRatio to set the shape");
         } else if (key === "style" && Object.hasOwn(properties, "prompt")) {

@@ -49,6 +49,8 @@ export function toolValidationReceipt(
 
 const promptToolResult = /^\[Tool Result for ([^\]\n]+)\]\n([\s\S]*)$/;
 const textPart = z.object({ type: z.literal("text"), text: z.string() });
+// @ai-sdk/openai serializes error-text tool results as {"error": "..."}.
+const wrappedSdkErrorSchema = z.object({ error: z.string() });
 
 /**
  * One tool result of the wire prompt: a native `tool` message, or the user
@@ -120,7 +122,16 @@ export function wireToolValidationReceipts(
       continue;
     }
     try {
-      const error = errorResponseSchema.safeParse(JSON.parse(content)).data;
+      const decoded = z.json().safeParse(JSON.parse(content));
+      if (!decoded.success) {
+        continue;
+      }
+      const wrappedSdk = wrappedSdkErrorSchema.safeParse(decoded.data).data;
+      if (wrappedSdk && isSdkToolValidationMessage(wrappedSdk.error)) {
+        receipts.push(toolValidationReceipt(id, "sdk", wrappedSdk.error));
+        continue;
+      }
+      const error = errorResponseSchema.safeParse(decoded.data).data;
       // Argument refusals: schema validation, or a handler's bad request
       // (e.g. a reference image sent to a text-only image model), and the
       // credits layer's refusal of a paid tool call.
