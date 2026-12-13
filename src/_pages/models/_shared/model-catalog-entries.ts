@@ -29,7 +29,6 @@ import { videoGenModelDefinitions } from "next-vibe/agent/video-generation/model
 import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icons";
 
 import {
-  formatTokenCount,
   isModelPageAlias,
   PUBLIC_CHAT_MODEL_IDS,
   toModelSlug,
@@ -61,8 +60,8 @@ export interface CatalogEntry {
   isLegacy: boolean;
   /** Cheapest visible provider price, for ordering inside a group */
   sortPrice: number;
-  /** Language-neutral fact line, e.g. "200K context" (chat only) */
-  meta: string | null;
+  /** Context window size in tokens (chat only); formatted at render time per locale */
+  contextWindow: number | null;
   /** Slug of the public /models/<slug> page; null when not publicly visible */
   slug: string | null;
 }
@@ -146,10 +145,8 @@ export function listCatalogEntries(
       content: def.content,
       isLegacy: def.utilities.includes(ModelUtility.LEGACY),
       sortPrice: getProviderPrice(first),
-      meta:
-        type === "text" && def.contextWindow > 0
-          ? formatTokenCount(def.contextWindow)
-          : null,
+      contextWindow:
+        type === "text" && def.contextWindow > 0 ? def.contextWindow : null,
       slug:
         type === "text"
           ? publicChatId === undefined

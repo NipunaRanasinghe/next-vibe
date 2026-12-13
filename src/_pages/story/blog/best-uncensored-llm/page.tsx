@@ -13,6 +13,7 @@
 
 import type { Metadata } from "next";
 import { ChatModelId } from "next-vibe/agent/ai-stream/models";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import {
   ModelUtility,
   type ModelUtilityValue,
@@ -37,7 +38,6 @@ import type { JSX } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
 import { BEST_UNCENSORED_PAIRS } from "@/_pages/models/_shared/editorial-comparison-pairs";
-import { formatTokenCount } from "@/_pages/models/_shared/model-facts";
 import { modelHref } from "@/_pages/models/_shared/model-format";
 import { configScopedTranslation } from "@/env/i18n";
 
@@ -322,7 +322,7 @@ export function TanstackPage({
                           </Link>
                         </TableCell>
                         <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
-                          {formatTokenCount(row.contextWindow)}
+                          {formatContextWindow(row.contextWindow, locale)}
                         </TableCell>
                         <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
                           {row.messagePrice}
@@ -374,7 +374,7 @@ export function TanstackPage({
                 ...stats,
                 number: index + 1,
                 model: row.name,
-                context: formatTokenCount(row.contextWindow),
+                context: formatContextWindow(row.contextWindow, locale),
                 price: row.messagePrice,
                 strengths: row.strengthText,
               };

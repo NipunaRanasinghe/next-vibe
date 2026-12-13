@@ -6,6 +6,7 @@
 import type { Metadata } from "next";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
 import { getAvailableChatModelCount } from "next-vibe/agent/models/all-models";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { isUncensoredContent } from "next-vibe/agent/models/uncensored-consent/constants";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
@@ -52,7 +53,6 @@ import {
   type DirectoryGroup,
   ModelDirectory,
 } from "./_shared/model-directory";
-import { formatTokenCount } from "./_shared/model-facts";
 import { formatNumber, modelHref } from "./_shared/model-format";
 import { listMediaFacts } from "./_shared/model-media-facts";
 import {
@@ -313,7 +313,7 @@ function UncensoredModelsAnswerSection({
                         : t(`uncensoredKind.${row.kind}.name`)}
                     </TableCell>
                     <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
-                      {formatTokenCount(row.contextWindow)}
+                      {formatContextWindow(row.contextWindow, locale)}
                     </TableCell>
                     <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
                       {t("uncensoredList.creditsValue", {

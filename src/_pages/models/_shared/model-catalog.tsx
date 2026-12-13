@@ -10,6 +10,7 @@
  * ModelCreditDisplay.
  */
 
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { ModelCreditDisplay } from "next-vibe/agent/models/widget/model-credit-display";
 import { ContentLevel } from "next-vibe/agent/skills/enum";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
@@ -109,7 +110,11 @@ function EntryRow({
   const { t } = scopedTranslation.scopedT(locale);
   const sub = [
     showLab ? entry.labName : null,
-    entry.meta === null ? null : t("catalog.context", { size: entry.meta }),
+    entry.contextWindow === null
+      ? null
+      : t("catalog.context", {
+          size: formatContextWindow(entry.contextWindow, locale),
+        }),
   ]
     .filter((part) => part !== null)
     .join(" · ");

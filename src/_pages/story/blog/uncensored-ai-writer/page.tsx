@@ -11,6 +11,7 @@
 
 import type { Metadata } from "next";
 import { ChatModelId } from "next-vibe/agent/ai-stream/models";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { ModelUtility } from "next-vibe/agent/models/enum";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
@@ -24,7 +25,6 @@ import type { JSX } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
 import { WRITING_PAIRS } from "@/_pages/models/_shared/editorial-comparison-pairs";
-import { formatTokenCount } from "@/_pages/models/_shared/model-facts";
 import { formatNumber } from "@/_pages/models/_shared/model-format";
 import { configScopedTranslation } from "@/env/i18n";
 
@@ -311,7 +311,7 @@ export function TanstackPage({
               const params = {
                 ...stats,
                 model: row.name,
-                context: formatTokenCount(row.contextWindow),
+                context: formatContextWindow(row.contextWindow, locale),
                 pages: formatNumber(row.contextPages, locale),
                 price: row.messagePrice,
               };

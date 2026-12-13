@@ -16,6 +16,7 @@ import {
   ChatModelId,
 } from "next-vibe/agent/ai-stream/models";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { ModelUtility } from "next-vibe/agent/models/enum";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
@@ -37,10 +38,7 @@ import {
 import type { JSX } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
-import {
-  formatTokenCount,
-  getModelFacts,
-} from "@/_pages/models/_shared/model-facts";
+import { getModelFacts } from "@/_pages/models/_shared/model-facts";
 import {
   chatHref,
   formatMoney,
@@ -170,7 +168,7 @@ export async function tanstackLoader({
         reasoning: model.strengths.includes(ModelUtility.REASONING),
         images: model.inputs.includes("image"),
         params: model.parameterCount,
-        context: formatTokenCount(model.contextWindow),
+        context: formatContextWindow(model.contextWindow, locale),
         messagePrice: formatMoney(model.creditsPerMessage, locale),
         chatHref: chatHref(locale, model),
       },

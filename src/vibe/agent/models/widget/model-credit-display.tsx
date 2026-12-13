@@ -48,6 +48,7 @@ import {
 import { ttsModelOptions } from "../../text-to-speech/models";
 import { videoGenModelOptions } from "../../video-generation/models";
 import type { AnyModelOptionWithVision } from "../all-models";
+import { formatContextWindow } from "../context-window";
 import { scopedTranslation } from "../i18n";
 import { mediaRefusalQuote } from "../media-refusal";
 import {
@@ -170,14 +171,6 @@ function creditNumberFormat(locale: CountryLanguage): Intl.NumberFormat {
   });
   creditNumberFormats.set(locale, formatter);
   return formatter;
-}
-
-/** Format token count for display (e.g., "32K" instead of "32,000") */
-function formatTokenThreshold(tokens: number): string {
-  if (tokens >= 1000) {
-    return `${Math.floor(tokens / 1000)}K`;
-  }
-  return tokens.toString();
 }
 
 /**
@@ -627,7 +620,7 @@ export function ModelCreditDisplay({
           <Span className="text-xs text-muted-foreground block leading-relaxed">
             <Strong>{t("creditDisplay.tokenBased.compactingLabel")}</Strong>
             {t("creditDisplay.tokenBased.compactingExplanation", {
-              threshold: formatTokenThreshold(effectiveTrigger),
+              threshold: formatContextWindow(effectiveTrigger, locale),
             })}
           </Span>
           <Span className="text-xs text-muted-foreground block">

@@ -43,6 +43,7 @@ import type { JSX } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CONTENT_DISPLAY } from "../../skills/enum";
+import { formatContextWindow } from "../context-window";
 import { ModelUtility } from "../enum";
 import { scopedTranslation as modelsScopedTranslation } from "../i18n";
 import { ModelCreditDisplay } from "../widget/model-credit-display";
@@ -113,19 +114,6 @@ function utilityLabel(utility: string, tModels: ModelsT): string {
   return key ? tModels(key) : utility;
 }
 
-function formatContext(ctx: number | null): string | null {
-  if (!ctx) {
-    return null;
-  }
-  if (ctx >= 1_000_000) {
-    return `${String(Math.round(ctx / 1_000_000))}M`;
-  }
-  if (ctx >= 1_000) {
-    return `${String(Math.round(ctx / 1_000))}k`;
-  }
-  return String(ctx);
-}
-
 const MAX_TAGS = 3;
 
 // ── Model Card ────────────────────────────────────────────────────────────────
@@ -145,7 +133,10 @@ function ModelCard({
 }): JSX.Element {
   const intelligenceKey = INTELLIGENCE_LABELS[model.intelligence];
   const contentKey = CONTENT_LABELS[model.content];
-  const context = formatContext(model.contextWindow);
+  const context =
+    model.contextWindow && model.contextWindow > 0
+      ? formatContextWindow(model.contextWindow, locale)
+      : null;
   // The content level already shows as a pill; don't repeat it as a tag.
   const tags = model.utilities.filter(
     (u) => u !== model.content && u !== model.intelligence,

@@ -15,6 +15,7 @@ import {
   ChatModelId,
 } from "next-vibe/agent/ai-stream/models";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { coreClientEnv as envClient } from "next-vibe/core/env-client";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
@@ -36,10 +37,7 @@ import {
 import type { JSX } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
-import {
-  formatTokenCount,
-  getModelFacts,
-} from "@/_pages/models/_shared/model-facts";
+import { getModelFacts } from "@/_pages/models/_shared/model-facts";
 import {
   formatMoney,
   formatNumber,
@@ -280,7 +278,7 @@ export function TanstackPage({
         return row === undefined
           ? t("table.unknown")
           : t("table.contextValue", {
-              tokens: formatTokenCount(row.contextWindow),
+              tokens: formatContextWindow(row.contextWindow, locale),
               pages: formatNumber(row.contextPages, locale),
             });
       case "tools":

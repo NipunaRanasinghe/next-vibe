@@ -10,6 +10,7 @@
  */
 
 import type { Metadata } from "next";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
 import { Div } from "next-vibe/ui/components/div";
@@ -31,7 +32,6 @@ import type { JSX, ReactNode } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
 import { buildBreadcrumbList } from "@/_pages/_components/structured-data";
-import { formatTokenCount } from "@/_pages/models/_shared/model-facts";
 import { formatNumber, modelHref } from "@/_pages/models/_shared/model-format";
 import { scopedTranslation as modelsScopedTranslation } from "@/_pages/models/i18n";
 import { GITHUB_REPO_URL } from "@/env/constants";
@@ -399,7 +399,7 @@ export function TanstackPage(data: UncensoredFaqPageData): JSX.Element {
                 cells: [
                   model.name,
                   modelsT(`uncensoredKind.${model.kind}.name`),
-                  formatTokenCount(model.contextWindow),
+                  formatContextWindow(model.contextWindow, locale),
                   formatNumber(model.creditsPerMessage, locale),
                 ],
               }))}

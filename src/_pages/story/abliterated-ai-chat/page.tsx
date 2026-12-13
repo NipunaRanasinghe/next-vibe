@@ -1,4 +1,5 @@
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { CHAT_MESSAGE_PRICE_REFERENCE } from "next-vibe/agent/models/models";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { formatCurrency } from "next-vibe/core/i18n/core/localization-utils";
@@ -24,7 +25,6 @@ import { buildBreadcrumbList } from "@/_pages/_components/structured-data";
 import {
   canonicalComparisonPath,
   findAbliteratedBase,
-  formatTokenCount,
   listModelFacts,
   type ModelRef,
 } from "@/_pages/models/_shared/model-facts";
@@ -360,7 +360,7 @@ export function TanstackPage({
                         {modelsT(`uncensoredKind.${model.kind}.name`)}
                       </TableCell>
                       <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
-                        {formatTokenCount(model.contextWindow)}
+                        {formatContextWindow(model.contextWindow, locale)}
                       </TableCell>
                       <TableCell className="align-top text-sm tabular-nums text-foreground">
                         <Span className="font-semibold">

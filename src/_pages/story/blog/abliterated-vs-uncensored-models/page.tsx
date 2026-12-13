@@ -14,6 +14,7 @@ import type { Metadata } from "next";
 import type { ChatModelId } from "next-vibe/agent/ai-stream/models";
 import { chatModelDefinitions } from "next-vibe/agent/ai-stream/models";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import type { UncensoredModelMethod } from "next-vibe/agent/models/models";
 import {
   ContentLevel,
@@ -43,7 +44,6 @@ import type { JSX } from "react";
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
 import { ABLITERATED_PAIRS } from "@/_pages/models/_shared/editorial-comparison-pairs";
 import {
-  formatTokenCount,
   getModelFacts,
   listModelFacts,
   OWN_WORLDVIEW_UNCENSORED_MODEL_ID,
@@ -287,7 +287,7 @@ export function TanstackPage({
     abliteratedCount: countOf("abliterated"),
     fineTunedCount: countOf("fineTuned"),
     ownName,
-    ownContext: formatTokenCount(ownContext),
+    ownContext: formatContextWindow(ownContext, locale),
     guestCredits: FREE_CREDIT_ALLOWANCE.guest,
     freeCredits: FREE_CREDIT_SIGNED_IN_TOTAL,
     maxCredits: FREE_CREDIT_MAX_TOTAL,
@@ -469,7 +469,10 @@ export function TanstackPage({
                         {t(`pairs.method.${pair.method}`)}
                       </TableCell>
                       <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
-                        {formatTokenCount(pair.uncensored.contextWindow)}
+                        {formatContextWindow(
+                          pair.uncensored.contextWindow,
+                          locale,
+                        )}
                       </TableCell>
                       <TableCell className="align-top text-sm tabular-nums text-foreground">
                         {t("pairs.price", {

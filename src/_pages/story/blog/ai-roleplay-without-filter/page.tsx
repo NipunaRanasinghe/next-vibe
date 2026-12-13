@@ -15,6 +15,7 @@ import {
   ChatModelId,
 } from "next-vibe/agent/ai-stream/models";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { roleplaySkillSkill } from "next-vibe/agent/skills/default-skills/roleplay-character/skill";
 import {
   ContentLevel,
@@ -47,7 +48,6 @@ import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data
 import { ROLEPLAY_PAIRS } from "@/_pages/models/_shared/editorial-comparison-pairs";
 import {
   canonicalComparisonPath,
-  formatTokenCount,
   getModelFacts,
   isIndexableComparison,
 } from "@/_pages/models/_shared/model-facts";
@@ -360,14 +360,17 @@ export function TanstackPage({
     uncensoredPrice: cheapestUncensored?.messagePrice ?? "",
     uncensoredPerUnit: num(cheapestUncensored?.perUnit ?? 0),
     longestName: longest?.name ?? "",
-    longestContext: formatTokenCount(longest?.contextWindow ?? 0),
+    longestContext: formatContextWindow(longest?.contextWindow ?? 0, locale),
     longestPages: num(longest?.contextPages ?? 0),
     ownName: ownWorldview?.name ?? "",
-    ownContext: formatTokenCount(ownWorldview?.contextWindow ?? 0),
+    ownContext: formatContextWindow(ownWorldview?.contextWindow ?? 0, locale),
     ownPages: num(ownWorldview?.contextPages ?? 0),
     ownPrice: ownWorldview?.messagePrice ?? "",
     roleplayName: roleplayRow?.name ?? "",
-    roleplayContext: formatTokenCount(roleplayRow?.contextWindow ?? 0),
+    roleplayContext: formatContextWindow(
+      roleplayRow?.contextWindow ?? 0,
+      locale,
+    ),
     guestCredits: FREE_CREDIT_ALLOWANCE.guest,
     freeCredits: FREE_CREDIT_SIGNED_IN_TOTAL,
     maxCredits: FREE_CREDIT_MAX_TOTAL,
@@ -463,7 +466,10 @@ export function TanstackPage({
                       </TableCell>
                       <TableCell className="align-top text-sm tabular-nums text-muted-foreground">
                         {t("table.memory", {
-                          context: formatTokenCount(row.contextWindow),
+                          context: formatContextWindow(
+                            row.contextWindow,
+                            locale,
+                          ),
                           pages: num(row.contextPages),
                         })}
                       </TableCell>

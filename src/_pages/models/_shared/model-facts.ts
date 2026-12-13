@@ -702,18 +702,6 @@ export function suggestComparisons(
   return picks;
 }
 
-/** "1M", "200K", "32K" - compact token counts for tables and titles. */
-export function formatTokenCount(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    const millions = Math.round((tokens / 1_000_000) * 10) / 10;
-    return `${millions}M`;
-  }
-  if (tokens >= 1000) {
-    return `${Math.round(tokens / 1000)}K`;
-  }
-  return String(tokens);
-}
-
 /** One row in the compare-model picker. */
 export interface PickerModel extends ModelRef {
   labName: string;

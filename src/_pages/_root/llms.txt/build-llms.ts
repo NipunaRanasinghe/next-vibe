@@ -11,6 +11,7 @@ import {
   getAvailableChatProviderCount,
   getCurrentChatModelCountsByContentLevel,
 } from "next-vibe/agent/models/all-models";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { formatModelCountClaim } from "next-vibe/agent/models/model-count-claim";
 import {
   type CountryLanguage,
@@ -38,7 +39,6 @@ import { REFERRAL_CONFIG } from "@/referral/config";
 import { CHAT_MESSAGE_PRICE_REFERENCE } from "@/vibe/agent/models/models";
 
 import {
-  formatTokenCount,
   listModelFacts,
   type ModelFacts,
 } from "../../models/_shared/model-facts";
@@ -48,7 +48,6 @@ import { scopedTranslation as keyFactsTranslation } from "../../story/_shared/ke
 import type { KeyFactId } from "../../story/_shared/key-facts/key-facts";
 import { loadKeyFacts } from "../../story/_shared/key-facts/key-facts-loader";
 import { scopedTranslation as abliteratedChatTranslation } from "../../story/abliterated-ai-chat/i18n";
-import { scopedTranslation as securityTranslation } from "../../story/security/i18n";
 import { listBlogPostCards } from "../../story/blog/posts-cards";
 import { UNCENSORED_AI_FAQ_PATH } from "../../story/blog/topics";
 import {
@@ -58,6 +57,7 @@ import {
   versusPath,
 } from "../../story/compare/_shared/platforms";
 import { scopedTranslation as compareScopedTranslation } from "../../story/compare/i18n";
+import { scopedTranslation as securityTranslation } from "../../story/security/i18n";
 import { scopedTranslation as uncensoredChatTranslation } from "../../story/uncensored-ai/i18n";
 import {
   FAQ_ANCHORS,
@@ -436,7 +436,7 @@ export async function buildLlmsTxt(
         t("full.chatLine", {
           lab: model.labName,
           tier: tierName(model.content, locale),
-          context: formatTokenCount(model.contextWindow),
+          context: formatContextWindow(model.contextWindow, locale),
           credits: formatNumber(model.creditsPerMessage, locale),
         }),
       );
@@ -456,9 +456,13 @@ export async function buildLlmsTxt(
     sections.push(
       `## ${t("full.chatHeading")}`,
       t("full.chatIntro", {
-        inputTokens: formatTokenCount(CHAT_MESSAGE_PRICE_REFERENCE.inputTokens),
-        outputTokens: formatTokenCount(
+        inputTokens: formatContextWindow(
+          CHAT_MESSAGE_PRICE_REFERENCE.inputTokens,
+          locale,
+        ),
+        outputTokens: formatContextWindow(
           CHAT_MESSAGE_PRICE_REFERENCE.outputTokens,
+          locale,
         ),
       }),
       currentChat.map(chatLink).join("\n"),

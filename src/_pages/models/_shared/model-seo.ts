@@ -11,6 +11,7 @@
 
 import { ChatModelId } from "next-vibe/agent/ai-stream/models";
 import type { AgentEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { ModelUtility } from "next-vibe/agent/models/enum";
 import { scopedTranslation as modelsScopedTranslation } from "next-vibe/agent/models/i18n";
 import {
@@ -34,7 +35,6 @@ import type { FaqItem } from "../../_components/faq-structured-data";
 import type { BlogPostSlug } from "../../story/blog/posts-meta";
 import { scopedTranslation } from "../i18n";
 import {
-  formatTokenCount,
   isUncensoredVariantOf,
   listModelFacts,
   type ModelFacts,
@@ -188,7 +188,7 @@ export function chatModelMeta(
     model: facts.name,
     lab: facts.labName,
     tier: tierName(facts.content, locale),
-    context: formatTokenCount(facts.contextWindow),
+    context: formatContextWindow(facts.contextWindow, locale),
     credits: formatNumber(facts.creditsPerMessage, locale),
     money: formatMoney(facts.creditsPerMessage, locale),
     input:
@@ -410,8 +410,8 @@ export function compareMeta(
     moneyB: formatMoney(right.creditsPerMessage, locale),
     tierA: tierName(left.content, locale),
     tierB: tierName(right.content, locale),
-    contextA: formatTokenCount(left.contextWindow),
-    contextB: formatTokenCount(right.contextWindow),
+    contextA: formatContextWindow(left.contextWindow, locale),
+    contextB: formatContextWindow(right.contextWindow, locale),
   };
   const compact = {
     ...vars,
@@ -647,7 +647,7 @@ export function bestForContent(
       t(`bestFor.skipItems.${key}`, {
         lab: facts.labName,
         successor: facts.successor?.name ?? "",
-        tokens: formatTokenCount(facts.contextWindow),
+        tokens: formatContextWindow(facts.contextWindow, locale),
         credits: formatNumber(facts.creditsPerMessage, locale),
       }),
     ),
@@ -947,7 +947,7 @@ export function nearestRows(
     name: model.name,
     tier: tierName(model.content, locale),
     intelligence: skillsT(model.intelligence),
-    context: formatTokenCount(model.contextWindow),
+    context: formatContextWindow(model.contextWindow, locale),
     price:
       model.creditsPerMessage > 0
         ? t("related.perMessage", {
@@ -1065,8 +1065,8 @@ function versusFaqItem(
         other: other.name,
         credits: formatNumber(facts.creditsPerMessage, locale),
         otherCredits: formatNumber(other.creditsPerMessage, locale),
-        context: formatTokenCount(facts.contextWindow),
-        otherContext: formatTokenCount(other.contextWindow),
+        context: formatContextWindow(facts.contextWindow, locale),
+        otherContext: formatContextWindow(other.contextWindow, locale),
         tier: tierName(facts.content, locale),
         otherTier: tierName(other.content, locale),
       }),

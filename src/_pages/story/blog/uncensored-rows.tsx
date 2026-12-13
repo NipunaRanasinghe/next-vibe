@@ -12,6 +12,7 @@
  */
 
 import type { ChatModelId } from "next-vibe/agent/ai-stream/models";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Div } from "next-vibe/ui/components/div";
 import { Link } from "next-vibe/ui/components/link";
@@ -26,10 +27,7 @@ import {
 } from "next-vibe/ui/components/table";
 import type { JSX } from "react";
 
-import {
-  formatTokenCount,
-  OWN_WORLDVIEW_UNCENSORED_MODEL_ID,
-} from "@/_pages/models/_shared/model-facts";
+import { OWN_WORLDVIEW_UNCENSORED_MODEL_ID } from "@/_pages/models/_shared/model-facts";
 import {
   formatNumber,
   modelHref,
@@ -177,7 +175,7 @@ export function UncensoredModelTable({
       case "apiId":
         return <InlineCode>{row.id}</InlineCode>;
       case "context":
-        return <>{formatTokenCount(row.contextWindow)}</>;
+        return <>{formatContextWindow(row.contextWindow, locale)}</>;
       case "pages": {
         const pages = formatNumber(row.contextPages, locale);
         return <>{labels.pagesValue?.(pages) ?? pages}</>;

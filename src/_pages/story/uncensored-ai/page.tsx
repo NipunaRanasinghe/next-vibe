@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import { CHAT_MESSAGE_PRICE_REFERENCE } from "next-vibe/agent/models/models";
 import { isUncensoredContent } from "next-vibe/agent/models/uncensored-consent/constants";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
@@ -16,7 +17,6 @@ import { buildBreadcrumbList } from "@/_pages/_components/structured-data";
 import {
   canonicalComparisonPath,
   FEATURED_COMPARISON_PAIRS,
-  formatTokenCount,
   isIndexableComparison,
   listModelFacts,
   type ModelRef,
@@ -186,7 +186,7 @@ export function TanstackPage({
   );
   const pickVars = {
     cheapest: firstModel?.name ?? "",
-    context: formatTokenCount(maxContext),
+    context: formatContextWindow(maxContext, locale),
     model: worldviewModel?.name ?? "",
   };
   const appName = configT("appName");

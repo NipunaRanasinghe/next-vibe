@@ -92,6 +92,7 @@ import {
 } from "../../ai-stream/repository/core/constants";
 import type { AgentEnvAvailability } from "../../env-availability";
 import { useProviderAvailability } from "../../env-availability-store";
+import { formatContextWindow } from "../../models/context-window";
 import { ModelCreditDisplay } from "../../models/widget/model-credit-display";
 import { SpeechLanguageSelect } from "../../shared/speech-language-select";
 import { TurnCreditLimitInput } from "../../shared/turn-credit-limit-input";
@@ -140,14 +141,6 @@ const PULSE_SESSION_CAP_CREDITS =
   TASK_WATCHDOG_CONFIG.budgetDefaults.perTaskCredits;
 
 const STEP = 1_000;
-
-/** Format token count as "32K", "128K", "2M" etc. */
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
-  }
-  return `${Math.round(n / 1_000)}K`;
-}
 
 /**
  * Highest compact trigger the runtime will use for the resolved model
@@ -251,7 +244,7 @@ function CardHeader({
                 <Span className="text-muted-foreground">
                   {t("post.contextMemory.tooltipModelCap").replace(
                     "{cap}",
-                    formatTokens(modelCap),
+                    formatContextWindow(modelCap, locale),
                   )}
                 </Span>
               </Div>
@@ -382,7 +375,7 @@ export function CompactTriggerEdit({
 
         {/* Value readout + scale */}
         <Div className="flex items-center justify-between text-xs text-muted-foreground">
-          <Span>{formatTokens(COMPACT_TRIGGER_MIN)}</Span>
+          <Span>{formatContextWindow(COMPACT_TRIGGER_MIN, locale)}</Span>
           <Div className="flex flex-col items-center gap-0.5">
             <Span
               className={cn(
@@ -390,14 +383,14 @@ export function CompactTriggerEdit({
                 isDefault ? "text-muted-foreground" : "text-foreground",
               )}
             >
-              {formatTokens(cappedValue)}
+              {formatContextWindow(cappedValue, locale)}
             </Span>
             <Span className="text-[10px]">
               {t("post.contextMemory.tokens")}
             </Span>
           </Div>
           <Div className="flex flex-col items-end gap-0.5">
-            <Span>{formatTokens(modelCap)}</Span>
+            <Span>{formatContextWindow(modelCap, locale)}</Span>
             <Span className="text-[10px]">
               {t("post.contextMemory.modelMax")}
             </Span>
@@ -420,7 +413,7 @@ export function CompactTriggerEdit({
           <RotateCcw className="h-3 w-3" />
           {t("post.contextMemory.resetToDefault").replace(
             "{value}",
-            formatTokens(COMPACT_TRIGGER),
+            formatContextWindow(COMPACT_TRIGGER, locale),
           )}
         </Button>
       )}

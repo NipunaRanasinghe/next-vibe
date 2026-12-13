@@ -17,6 +17,7 @@ import {
   ChatModelId,
 } from "next-vibe/agent/ai-stream/models";
 import { getEnvAvailability } from "next-vibe/agent/env-availability";
+import { formatContextWindow } from "next-vibe/agent/models/context-window";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { metadataGenerator } from "next-vibe/core/i18n/core/metadata";
 import { Div } from "next-vibe/ui/components/div";
@@ -37,10 +38,7 @@ import {
 import type { JSX } from "react";
 
 import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data";
-import {
-  formatTokenCount,
-  getModelFacts,
-} from "@/_pages/models/_shared/model-facts";
+import { getModelFacts } from "@/_pages/models/_shared/model-facts";
 import { chatHref, formatMoney } from "@/_pages/models/_shared/model-format";
 import { configScopedTranslation } from "@/env/i18n";
 
@@ -180,14 +178,14 @@ async function loadFamilyRows(
         name: facts.name.trim(),
         chatHref: chatHref(locale, facts),
         inputs: facts.inputs.filter(isShownModality),
-        context: formatTokenCount(facts.contextWindow),
+        context: formatContextWindow(facts.contextWindow, locale),
         messagePrice: formatMoney(facts.creditsPerMessage, locale),
         creditsPerMessage: facts.creditsPerMessage,
         inputPrice: formatMoney(facts.tokenPrice.inputCredits, locale),
         outputPrice: formatMoney(facts.tokenPrice.outputCredits, locale),
         longPromptTokens:
           longTier !== undefined && "minPromptTokens" in longTier
-            ? formatTokenCount(longTier.minPromptTokens)
+            ? formatContextWindow(longTier.minPromptTokens, locale)
             : null,
         supportsTools: facts.supportsTools,
       },

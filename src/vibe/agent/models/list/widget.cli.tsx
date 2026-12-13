@@ -12,6 +12,7 @@
 
 import chalk from "chalk";
 import { Box, Text } from "ink";
+import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Platform } from "next-vibe/platforms/platforms";
 import {
   useWidgetLocale,
@@ -21,6 +22,7 @@ import type { JSX } from "react";
 import { useMemo } from "react";
 
 import { hasVariableSttPrice } from "../../speech-to-text/models";
+import { formatContextWindow } from "../context-window";
 import { scopedTranslation } from "../i18n";
 import type { ModelListGetResponseOutput, ModelListItem } from "./definition";
 
@@ -81,17 +83,11 @@ function priceLabel(item: ModelListItem, variablePrice: string): string {
   return chalk.red(`${String(price)}cr`);
 }
 
-function formatContext(ctx: number | null): string {
+function formatContext(ctx: number | null, locale: CountryLanguage): string {
   if (!ctx) {
     return "";
   }
-  if (ctx >= 1_000_000) {
-    return `${String(Math.round(ctx / 1_000_000))}M ctx`;
-  }
-  if (ctx >= 1_000) {
-    return `${String(Math.round(ctx / 1_000))}k ctx`;
-  }
-  return `${String(ctx)} ctx`;
+  return `${formatContextWindow(ctx, locale)} ctx`;
 }
 
 // ── Detail Mode (≤5 models) ───────────────────────────────────────────────────
@@ -99,6 +95,7 @@ function formatContext(ctx: number | null): string {
 function renderDetailCli(
   items: ModelListItem[],
   variablePrice: string,
+  locale: CountryLanguage,
 ): string {
   const lines: string[] = [];
 
@@ -118,7 +115,7 @@ function renderDetailCli(
     );
     if (item.contextWindow) {
       lines.push(
-        `  ${chalk.dim("Context:")} ${formatContext(item.contextWindow)}`,
+        `  ${chalk.dim("Context:")} ${formatContext(item.contextWindow, locale)}`,
       );
     }
     if (item.supportsTools) {
@@ -139,6 +136,7 @@ function renderDetailCli(
 function renderDetailMcp(
   items: ModelListItem[],
   variablePrice: string,
+  locale: CountryLanguage,
 ): string {
   const lines: string[] = [];
 
@@ -153,7 +151,7 @@ function renderDetailMcp(
       `  ${hasVariableSttPrice(item.id) ? variablePrice : `Price: ${price} ${item.priceUnit}`}`,
     );
     if (item.contextWindow) {
-      lines.push(`  Context: ${formatContext(item.contextWindow)}`);
+      lines.push(`  Context: ${formatContext(item.contextWindow, locale)}`);
     }
     lines.push(`  Tools: ${item.supportsTools ? "yes" : "no"}`);
     if (item.utilities.length > 0) {
@@ -173,6 +171,7 @@ function renderDetailMcp(
 function renderListCli(
   data: ModelListGetResponseOutput,
   variablePrice: string,
+  locale: CountryLanguage,
 ): string {
   const lines: string[] = [];
   const { models } = data;
@@ -199,8 +198,8 @@ function renderListCli(
       const content = contentLabel(m.content, 10);
       const price = priceLabel(m, variablePrice);
       const ctx = m.contextWindow
-        ? chalk.dim(formatContext(m.contextWindow).padEnd(8))
-        : "        ";
+        ? chalk.dim(formatContext(m.contextWindow, locale).padEnd(9))
+        : "         ";
       lines.push(`    ${name} ${provider} ${intel} ${content} ${price} ${ctx}`);
     }
     lines.push("");
@@ -265,14 +264,14 @@ export function ModelsListCliWidget({ field }: CliWidgetProps): JSX.Element {
 
     if (count <= DETAIL_THRESHOLD) {
       return isMcp
-        ? renderDetailMcp(value.models, variablePrice)
-        : renderDetailCli(value.models, variablePrice);
+        ? renderDetailMcp(value.models, variablePrice, locale)
+        : renderDetailCli(value.models, variablePrice, locale);
     }
 
     return isMcp
       ? renderListMcp(value, variablePrice)
-      : renderListCli(value, variablePrice);
-  }, [field.value, isMcp, variablePrice]);
+      : renderListCli(value, variablePrice, locale);
+  }, [field.value, isMcp, locale, variablePrice]);
 
   if (!output) {
     return <Box />;
