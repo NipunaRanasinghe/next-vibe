@@ -5,7 +5,7 @@ import "server-only";
  * Exposes past web search results as markdown files at /searches/<YYYY-MM>/<query-slug>-<messageId>.md
  * Reconstructed from chatMessages where metadata.toolCall.toolName = "web-search"
  */
-import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 import { z } from "zod";
 
@@ -304,16 +304,8 @@ export async function listSearchPath(
   return [];
 }
 
-/**
- * Get search counts by month
- */
-export async function getSearchCounts(
-  userId: string,
-): Promise<{ total: number; byMonth: Record<string, number> }> {
-  // COUNT in SQL — the previous impl loaded up to 500 FULL metadata rows just to
-  // take `.length` for a per-turn "searches: N" system-prompt number. Callers
-  // only read `.total`; byMonth is left empty rather than paying the row scan.
-  const [row] = await db
+export function searchCountExpression(userId: string): SQL {
+  const query = db
     .select({ total: sql<string | number>`COUNT(*)` })
     .from(chatMessages)
     .innerJoin(chatThreads, eq(chatMessages.threadId, chatThreads.id))
@@ -331,6 +323,15 @@ export async function getSearchCounts(
         sql`(${chatMessages.metadata}->'toolCall'->'result') IS NOT NULL`,
       ),
     );
+  return sql`(${query})`;
+}
 
-  return { total: Number(row?.total ?? 0), byMonth: {} };
+/** Get the number of completed search results in the user's threads. */
+export async function getSearchCounts(
+  userId: string,
+): Promise<{ total: number; byMonth: Record<string, number> }> {
+  const { rows } = await db.execute<{ total: string | number }>(
+    sql`SELECT ${searchCountExpression(userId)} AS total`,
+  );
+  return { total: Number(rows[0]?.total ?? 0), byMonth: {} };
 }

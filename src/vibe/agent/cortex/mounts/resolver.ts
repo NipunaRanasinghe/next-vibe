@@ -1,5 +1,6 @@
 import "server-only";
 
+import { sql } from "drizzle-orm";
 import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
@@ -154,6 +155,29 @@ export async function resolveVirtualList(
 
 type TrackMountCount = <T>(stage: string, query: Promise<T>) => Promise<T>;
 
+/** A prompt uses both counts together, so they share one pool checkout. */
+async function getPromptActivityCounts(
+  userId: string,
+): Promise<{ searches: number; gens: number }> {
+  const [{ db }, { searchCountExpression }, { generationCountExpression }] =
+    await Promise.all([
+      import("next-vibe/database"),
+      import("./searches"),
+      import("./gens"),
+    ]);
+  const { rows } = await db.execute<{
+    searches: string | number;
+    gens: string | number;
+  }>(sql`
+    SELECT ${searchCountExpression(userId)} AS searches,
+      ${generationCountExpression(userId)} AS gens
+  `);
+  return {
+    searches: Number(rows[0]?.searches ?? 0),
+    gens: Number(rows[0]?.gens ?? 0),
+  };
+}
+
 async function getWorkspaceMountCounts(
   userId: string,
   trackCount: TrackMountCount,
@@ -163,7 +187,7 @@ async function getWorkspaceMountCounts(
   searches: number;
   gens: number;
 }> {
-  const [documents, uploads, searches, gens] = await Promise.all([
+  const [documents, uploads, activity] = await Promise.all([
     trackCount(
       "document-count",
       import("./documents").then((m) => m.countDocuments(userId)),
@@ -172,20 +196,12 @@ async function getWorkspaceMountCounts(
       "upload-count",
       import("./uploads").then((m) => m.getUploadCounts(userId)),
     ),
-    trackCount(
-      "search-count",
-      import("./searches").then((m) => m.getSearchCounts(userId)),
-    ),
-    trackCount(
-      "generation-count",
-      import("./gens").then((m) => m.getGenCounts(userId)),
-    ),
+    trackCount("search-and-generation-count", getPromptActivityCounts(userId)),
   ]);
   return {
     documents,
     uploads: uploads.total,
-    searches: searches.total,
-    gens: gens.total,
+    ...activity,
   };
 }
 

@@ -122,13 +122,11 @@ it("queries only the mount counts rendered in a Cortex prompt", async () => {
   });
   expect(stages.toSorted()).toEqual([
     "document-count",
-    "generation-count",
-    "search-count",
+    "search-and-generation-count",
     "thread-count",
     "upload-count",
   ]);
-  // Generation counts include both chat and Studio, so five counts use six queries.
-  expect(queries.slice(start)).toHaveLength(6);
+  expect(queries.slice(start)).toHaveLength(4);
 });
 
 it("counts only completed tool rows for searches and generations and uses the partial tool index", async () => {

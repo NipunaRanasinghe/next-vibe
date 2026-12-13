@@ -437,25 +437,25 @@ export async function listGenPath(
   return [];
 }
 
-/**
- * Get gen counts by type
- */
+export function generationCountExpression(userId: string): SQL {
+  const chat = db
+    .select({ total: count() })
+    .from(chatMessages)
+    .innerJoin(chatThreads, eq(chatMessages.threadId, chatThreads.id))
+    .where(chatGenFilter(userId));
+  const studio = db
+    .select({ total: count() })
+    .from(studioGenerations)
+    .where(studioVideoFilter(userId));
+  return sql`(${chat}) + (${studio})`;
+}
+
+/** Get the number of available media generations across chats and Studio. */
 export async function getGenCounts(
   userId: string,
 ): Promise<{ total: number; byType: Record<string, number> }> {
-  // COUNT in SQL — the previous impl loaded up to 500 FULL metadata rows just to
-  // take `.length` for a per-turn "gens: N" system-prompt number. Callers only
-  // read `.total`; byType is left empty rather than paying the row scan.
-  const [[chat], [studio]] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(chatMessages)
-      .innerJoin(chatThreads, eq(chatMessages.threadId, chatThreads.id))
-      .where(chatGenFilter(userId)),
-    db
-      .select({ total: count() })
-      .from(studioGenerations)
-      .where(studioVideoFilter(userId)),
-  ]);
-  return { total: (chat?.total ?? 0) + (studio?.total ?? 0), byType: {} };
+  const { rows } = await db.execute<{ total: string | number }>(
+    sql`SELECT ${generationCountExpression(userId)} AS total`,
+  );
+  return { total: Number(rows[0]?.total ?? 0), byType: {} };
 }
