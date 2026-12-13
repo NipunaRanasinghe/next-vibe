@@ -44,6 +44,7 @@ const ALLOWED_MIME_TYPES = [
   "text/plain",
   "text/markdown",
   "text/csv",
+  "text/x-c",
   // Office documents
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

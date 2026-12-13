@@ -20,7 +20,7 @@ test.each([DefaultFolderId.PRIVATE, DefaultFolderId.INCOGNITO])(
   async (rootFolderId) => {
     const logger = createEndpointLogger(false, defaultLocale);
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
-    const valid = new File(["saved sample"], "notes.txt", { type: "text/plain" });
+    const valid = new File(["int total = 1;"], "fixture.c", { type: "text/x-c" });
     const invalid = new File(["<p>saved sample</p>"], "fixture.html", {
       type: "text/html",
     });
