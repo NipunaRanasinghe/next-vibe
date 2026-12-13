@@ -30,6 +30,7 @@ export interface FetchUrlTurnTiming {
   supplierAntibotProvider?: string;
   /** Supplier identifiers for diagnostics only. */
   supplierReceipt?: FetchUrlSupplierReceipt;
+  alternateSupplierReceipt?: FetchUrlSupplierReceipt;
   /** The site answered with this refusal status instead of the page. */
   siteRefusalStatus?: number;
   /** Our server's direct fetch of the site after both scraper lanes failed. */

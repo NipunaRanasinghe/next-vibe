@@ -275,7 +275,10 @@ export class TurnTiming {
   private readonly stepSpeechAttempts = new Map<number, readonly MediaProviderAttempt[]>();
   private readonly fetchSupplierReceipts = new Map<
     number,
-    FetchUrlSupplierReceipt
+    {
+      fetchSupplierReceipt?: FetchUrlSupplierReceipt;
+      fetchAlternateSupplierReceipt?: FetchUrlSupplierReceipt;
+    }
   >();
   private initialCompactionProvider?: CompactionProviderTiming;
   /** Longest time per stage inside the turn's system prompt build. */
@@ -545,9 +548,13 @@ export class TurnTiming {
               // still say whose time it was (prod ppUNMVzo 12-11 16:41).
               const observed = takeFetchUrlTurnTiming(slowest.toolCallId);
               if (observed) {
-                const { supplierReceipt, ...lanes } = observed;
-                if (supplierReceipt) {
-                  this.fetchSupplierReceipts.set(index, supplierReceipt);
+                const { supplierReceipt, alternateSupplierReceipt, ...lanes } =
+                  observed;
+                if (supplierReceipt || alternateSupplierReceipt) {
+                  this.fetchSupplierReceipts.set(index, {
+                    fetchSupplierReceipt: supplierReceipt,
+                    fetchAlternateSupplierReceipt: alternateSupplierReceipt,
+                  });
                 }
                 step.longestToolFetchUrl = { ...returned, lanes };
               } else {
@@ -1351,10 +1358,9 @@ export class TurnTiming {
           slowPhase === "tool-execution" && slowStepIndex !== undefined
             ? this.mediaToolTimings.get(slowStepIndex)
             : undefined,
-        fetchSupplierReceipt:
-          slowPhase === "tool-execution" && slowStepIndex !== undefined
+        ...(slowPhase === "tool-execution" && slowStepIndex !== undefined
             ? this.fetchSupplierReceipts.get(slowStepIndex)
-            : undefined,
+            : undefined),
         speechAttempts:
           slowPhase === "step-finalization-speech" && slowStepIndex !== undefined
             ? this.stepSpeechAttempts.get(slowStepIndex)

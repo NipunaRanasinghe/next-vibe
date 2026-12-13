@@ -52,6 +52,7 @@ import {
 } from "./scrappey-envelope";
 import { decodeScrappeyBody } from "./scrappey-response";
 import {
+  type FetchUrlSupplierReceipt,
   type FetchUrlTurnTiming,
   recordFetchUrlTurnTiming,
 } from "./turn-timing-evidence";
@@ -2034,6 +2035,18 @@ export class FetchUrlContentRepository {
       relayReceiver: toolExecutionContext.relayReceiver === true,
       subAgent: toolExecutionContext.subAgentDepth > 0,
     };
+    const receiptFor = (
+      attempt: ScrapeAttempt | undefined,
+    ): FetchUrlSupplierReceipt | undefined =>
+      attempt &&
+      (attempt.proxyRequestId || attempt.proxyEdgeRequestId || attempt.proxySessionId)
+        ? {
+            mode: attempt.mode,
+            requestId: attempt.proxyRequestId,
+            edgeId: attempt.proxyEdgeRequestId,
+            sessionId: attempt.proxySessionId,
+          }
+        : undefined;
     // Split supplier and local time. If the scraper never serves a response,
     // measure through its last completion and keep direct site time separate.
     const recordLaneTiming = (
@@ -2081,15 +2094,8 @@ export class FetchUrlContentRepository {
             ? undefined
             : Math.max(0, lane.elapsedMs - lane.proxyReportedElapsedMs),
         supplierAntibotProvider: lane.supplierAntibotProvider,
-        supplierReceipt:
-          lane.proxyRequestId || lane.proxyEdgeRequestId || lane.proxySessionId
-            ? {
-                mode: lane.mode,
-                requestId: lane.proxyRequestId,
-                edgeId: lane.proxyEdgeRequestId,
-                sessionId: lane.proxySessionId,
-              }
-            : undefined,
+        supplierReceipt: receiptFor(lane),
+        alternateSupplierReceipt: receiptFor(loser),
         siteRefusalStatus,
         directLaneMs,
         otherLane: loser && {

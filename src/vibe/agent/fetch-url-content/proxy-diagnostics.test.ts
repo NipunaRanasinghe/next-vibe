@@ -1510,20 +1510,24 @@ describe("Scrappey proxy failures", () => {
       const service = FetchUrlContentRepository.getFetchUrlService();
       const fetchUrl = service.fetchUrl.bind(service);
       let attempts = 0;
+      const toolCallId = `scraper-fallback-${crypto.randomUUID()}`;
       const fixture: typeof fetch = Object.assign(
         async () => {
           if (++attempts === 1) {
-            return Response.json({
-              data: "success",
-              solution: { verified: true, statusCode: 503 },
-            });
+            return Response.json(
+              { data: "success", solution: { verified: true, statusCode: 503 } },
+              { headers: { "x-request-id": "browser-status-receipt" } },
+            );
           }
           if (fallback === "timeout") {
             return Promise.reject(new DOMException("Fixture deadline", "TimeoutError"));
           }
           return Response.json(
             { data: "error", error: "CODE-0031" },
-            { status: fallback === "proxy-outage" ? 500 : 429 },
+            {
+              status: fallback === "proxy-outage" ? 500 : 429,
+              headers: { "x-request-id": "request-failure-receipt" },
+            },
           );
         },
         { preconnect: fetch.preconnect },
@@ -1538,7 +1542,7 @@ describe("Scrappey proxy failures", () => {
           undefined,
           logger,
           t,
-          rootlessToolExecutionContext(),
+          { ...rootlessToolExecutionContext(), callerToolCallId: toolCallId },
         );
         if (expectedStatus === undefined) {
           expect(result).toMatchObject({
@@ -1553,6 +1557,13 @@ describe("Scrappey proxy failures", () => {
           });
         }
         expect(attempts).toBe(2);
+        const lanes = takeFetchUrlTurnTiming(toolCallId);
+        if (fallback === "proxy-outage") {
+          expect(lanes).toMatchObject({
+            supplierReceipt: { mode: "browser", requestId: "browser-status-receipt" },
+            alternateSupplierReceipt: { mode: "request", requestId: "request-failure-receipt" },
+          });
+        }
         expect(report).toHaveBeenCalledWith(
           "Fetch URL error",
           expect.objectContaining({
