@@ -121,10 +121,10 @@ export function BillLineAddWidget({
   const hasSearched = submittedQuery.trim().length > 0 && !isSearching;
 
   // Live preview values
-  const qty = Number(form?.watch("quantity") ?? 1);
-  const unitPrice = Number(form?.watch("unitPrice") ?? 0);
-  const taxRate = Number(form?.watch("taxRate") ?? 0);
-  const description = String(form?.watch("description") ?? "");
+  const qty = form?.watch("quantity") ?? 1;
+  const unitPrice = form?.watch("unitPrice") ?? 0;
+  const taxRate = form?.watch("taxRate") ?? 0;
+  const description = form?.watch("description") ?? "";
   const hasAccounting = Boolean(
     form.getValues("expenseAccountId") || form.getValues("dimensionId"),
   );

@@ -18,6 +18,7 @@ import { db } from "next-vibe/database";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import Stripe from "stripe";
+import { z } from "zod";
 
 import { productsRepository } from "@/products/repository-client";
 import { stripeCancellationDetails } from "@/subscription/cancellation-details";
@@ -417,7 +418,7 @@ export class StripeProvider implements PaymentProvider {
       // Extract common fields from Stripe event data
       const eventData = event.data.object;
       const webhookData: WebhookData = {
-        id: "id" in eventData ? String(eventData.id) : event.id,
+        id: "id" in eventData ? eventData.id : event.id,
       };
 
       // Add optional fields if they exist
@@ -427,7 +428,7 @@ export class StripeProvider implements PaymentProvider {
         eventData.metadata
       ) {
         webhookData.metadata = Object.fromEntries(
-          Object.entries(eventData.metadata).map(([k, v]) => [k, String(v)]),
+          Object.entries(eventData.metadata).map(([k, v]) => [k, v]),
         );
       }
       if ("customer" in eventData) {
@@ -715,7 +716,8 @@ export class StripeProvider implements PaymentProvider {
       const parsed = parseError(error);
       logger.error("Failed to verify Stripe webhook", {
         errorName: parsed.name,
-        signatureError: error instanceof Stripe.errors.StripeSignatureVerificationError,
+        signatureError:
+          error instanceof Stripe.errors.StripeSignatureVerificationError,
         hasSignatureTimestamp: /(?:^|,)t=\d+(?:,|$)/.test(signature),
         hasSignatureV1: /(?:^|,)v1=[a-f0-9]{64}(?:,|$)/i.test(signature),
       });
@@ -887,13 +889,21 @@ export class StripeProvider implements PaymentProvider {
       // Stripe SDK errors carry .type/.code (e.g. "resource_missing" = bad
       // subscriptionId on our side vs a transient API/network error) -
       // surface them so the two causes aren't indistinguishable in logs.
+      const stripeErrorDetails = z
+        .object({
+          type: z.string().optional(),
+          code: z.string().optional(),
+        })
+        .safeParse(error);
       logger.error("Failed to cancel Stripe subscription", {
         error: parseError(error),
         subscriptionId,
-        stripeErrorType:
-          error instanceof Object ? Reflect.get(error, "type") : undefined,
-        stripeErrorCode:
-          error instanceof Object ? Reflect.get(error, "code") : undefined,
+        stripeErrorType: stripeErrorDetails.success
+          ? stripeErrorDetails.data.type
+          : undefined,
+        stripeErrorCode: stripeErrorDetails.success
+          ? stripeErrorDetails.data.code
+          : undefined,
       });
       const { t } = scopedTranslation.scopedT(locale);
       return fail({

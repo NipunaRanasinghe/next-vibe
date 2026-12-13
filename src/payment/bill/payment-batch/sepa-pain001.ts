@@ -166,11 +166,13 @@ export function sanitizeSepaText(
   maxLength: number,
   fallback = "NOTPROVIDED",
 ): string {
-  const transliterated = [...value]
-    .map((ch) =>
-      Object.hasOwn(SEPA_TRANSLITERATIONS, ch) ? SEPA_TRANSLITERATIONS[ch] : ch,
-    )
-    .join("")
+  let mapped = "";
+  for (const ch of value) {
+    mapped += Object.hasOwn(SEPA_TRANSLITERATIONS, ch)
+      ? SEPA_TRANSLITERATIONS[ch]
+      : ch;
+  }
+  const transliterated = mapped
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "");
 

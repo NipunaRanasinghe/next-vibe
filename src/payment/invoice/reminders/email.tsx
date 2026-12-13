@@ -69,6 +69,19 @@ const detailLineStyle = {
   margin: "0 0 6px 0",
 } as const;
 
+const SUBJECT_KEYS: Record<
+  ReminderStage,
+  | "email.subject.pre_due"
+  | "email.subject.stage_1"
+  | "email.subject.stage_2"
+  | "email.subject.stage_3"
+> = {
+  pre_due: "email.subject.pre_due",
+  stage_1: "email.subject.stage_1",
+  stage_2: "email.subject.stage_2",
+  stage_3: "email.subject.stage_3",
+};
+
 function subjectKey(
   stage: ReminderStage,
 ):
@@ -76,17 +89,21 @@ function subjectKey(
   | "email.subject.stage_1"
   | "email.subject.stage_2"
   | "email.subject.stage_3" {
-  switch (stage) {
-    case "pre_due":
-      return "email.subject.pre_due";
-    case "stage_1":
-      return "email.subject.stage_1";
-    case "stage_2":
-      return "email.subject.stage_2";
-    case "stage_3":
-      return "email.subject.stage_3";
-  }
+  return SUBJECT_KEYS[stage];
 }
+
+const HEADLINE_KEYS: Record<
+  ReminderStage,
+  | "email.headline.pre_due"
+  | "email.headline.stage_1"
+  | "email.headline.stage_2"
+  | "email.headline.stage_3"
+> = {
+  pre_due: "email.headline.pre_due",
+  stage_1: "email.headline.stage_1",
+  stage_2: "email.headline.stage_2",
+  stage_3: "email.headline.stage_3",
+};
 
 function headlineKey(
   stage: ReminderStage,
@@ -95,17 +112,21 @@ function headlineKey(
   | "email.headline.stage_1"
   | "email.headline.stage_2"
   | "email.headline.stage_3" {
-  switch (stage) {
-    case "pre_due":
-      return "email.headline.pre_due";
-    case "stage_1":
-      return "email.headline.stage_1";
-    case "stage_2":
-      return "email.headline.stage_2";
-    case "stage_3":
-      return "email.headline.stage_3";
-  }
+  return HEADLINE_KEYS[stage];
 }
+
+const INTRO_KEYS: Record<
+  ReminderStage,
+  | "email.intro.pre_due"
+  | "email.intro.stage_1"
+  | "email.intro.stage_2"
+  | "email.intro.stage_3"
+> = {
+  pre_due: "email.intro.pre_due",
+  stage_1: "email.intro.stage_1",
+  stage_2: "email.intro.stage_2",
+  stage_3: "email.intro.stage_3",
+};
 
 function introKey(
   stage: ReminderStage,
@@ -114,16 +135,7 @@ function introKey(
   | "email.intro.stage_1"
   | "email.intro.stage_2"
   | "email.intro.stage_3" {
-  switch (stage) {
-    case "pre_due":
-      return "email.intro.pre_due";
-    case "stage_1":
-      return "email.intro.stage_1";
-    case "stage_2":
-      return "email.intro.stage_2";
-    case "stage_3":
-      return "email.intro.stage_3";
-  }
+  return INTRO_KEYS[stage];
 }
 
 function InvoiceReminderEmail({

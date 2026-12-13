@@ -93,36 +93,36 @@ export const PaymentBatchExportFormatOptions: Array<{
   { value: "json", label: "enums.exportFormat.json" },
 ];
 
+const PAYMENT_BATCH_STATUS_LABEL_KEYS: Record<
+  PaymentBatchStatusValue,
+  PaymentBatchTranslationKey
+> = {
+  DRAFT: "enums.batchStatus.DRAFT",
+  PENDING_APPROVAL: "enums.batchStatus.PENDING_APPROVAL",
+  APPROVED: "enums.batchStatus.APPROVED",
+  EXPORTED: "enums.batchStatus.EXPORTED",
+  CANCELLED: "enums.batchStatus.CANCELLED",
+};
+
 export function paymentBatchStatusLabelKey(
   status: PaymentBatchStatusValue,
 ): PaymentBatchTranslationKey {
-  switch (status) {
-    case "DRAFT":
-      return "enums.batchStatus.DRAFT";
-    case "PENDING_APPROVAL":
-      return "enums.batchStatus.PENDING_APPROVAL";
-    case "APPROVED":
-      return "enums.batchStatus.APPROVED";
-    case "EXPORTED":
-      return "enums.batchStatus.EXPORTED";
-    case "CANCELLED":
-      return "enums.batchStatus.CANCELLED";
-  }
+  return PAYMENT_BATCH_STATUS_LABEL_KEYS[status];
 }
+
+const PAYMENT_BATCH_STATUS_VARIANTS: Record<
+  PaymentBatchStatusValue,
+  "default" | "success" | "warning" | "danger" | "info" | "muted"
+> = {
+  DRAFT: "muted",
+  PENDING_APPROVAL: "warning",
+  APPROVED: "info",
+  EXPORTED: "success",
+  CANCELLED: "danger",
+};
 
 export function paymentBatchStatusVariant(
   status: PaymentBatchStatusValue,
 ): "default" | "success" | "warning" | "danger" | "info" | "muted" {
-  switch (status) {
-    case "DRAFT":
-      return "muted";
-    case "PENDING_APPROVAL":
-      return "warning";
-    case "APPROVED":
-      return "info";
-    case "EXPORTED":
-      return "success";
-    case "CANCELLED":
-      return "danger";
-  }
+  return PAYMENT_BATCH_STATUS_VARIANTS[status];
 }

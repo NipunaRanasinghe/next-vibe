@@ -305,7 +305,7 @@ export class BillReversePaymentRepository {
           .from(payments)
           .where(sql`${payments.billId} = ${bill.id}`);
         const openCents =
-          Math.round(Number(bill.total) * 100) -
+          Math.round(bill.total * 100) -
           Math.round(Number(paidRow?.paid ?? 0) * 100);
         if (bill.status === BillStatus.PAID && openCents > 0) {
           await tx

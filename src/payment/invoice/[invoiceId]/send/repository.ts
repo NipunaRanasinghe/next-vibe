@@ -56,8 +56,10 @@ import { InvoiceDeliveryRepository } from "./delivery-repository";
 import { scopedTranslation } from "./i18n";
 
 export class InvoiceSendRepository {
-  static shareInvoice = InvoiceDeliveryRepository.share;
-  static emailInvoice = InvoiceDeliveryRepository.send;
+  static shareInvoice: typeof InvoiceDeliveryRepository.share = (...args) =>
+    InvoiceDeliveryRepository.share(...args);
+  static emailInvoice: typeof InvoiceDeliveryRepository.send = (...args) =>
+    InvoiceDeliveryRepository.send(...args);
 
   static async sendInvoice(
     userId: string,

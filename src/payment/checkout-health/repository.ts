@@ -101,9 +101,9 @@ export class PaymentCheckoutHealthRepository {
 
       const snapshot = {
         now,
-        checkoutsStarted: Number(started?.value ?? 0),
-        buyersStarted: Number(started?.buyers ?? 0),
-        checkoutsPaid: Number(paid?.inWindow ?? 0),
+        checkoutsStarted: started?.value ?? 0,
+        buyersStarted: started?.buyers ?? 0,
+        checkoutsPaid: paid?.inWindow ?? 0,
         bankDeclineCodes: started?.declineCodes ?? [],
         lastPaidAt: paid?.lastPaidAt ?? null,
       };

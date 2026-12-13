@@ -287,7 +287,7 @@ export async function tagPostedLines(
     if (!shares || shares.length === 0) {
       continue;
     }
-    const lineUnits = Math.round(Number(line.amount) * 10_000);
+    const lineUnits = Math.round(line.amount * 10_000);
     let assignedUnits = 0;
     for (const [index, share] of shares.entries()) {
       const units =
@@ -344,7 +344,7 @@ export async function dimensionSharesByLine(
     const list = shares.get(row.journalEntryLineId) ?? [];
     list.push({
       dimensionId: row.dimensionId,
-      percentage: Number(row.percentage),
+      percentage: row.percentage,
     });
     shares.set(row.journalEntryLineId, list);
   }

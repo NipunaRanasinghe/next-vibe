@@ -14,6 +14,8 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { z } from "zod";
+
 export const WHOP_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
 export interface WhopSignatureHeaders {
@@ -21,6 +23,12 @@ export interface WhopSignatureHeaders {
   timestamp: string;
   signature: string;
 }
+
+const whopSignatureHeadersSchema = z.object({
+  id: z.string(),
+  timestamp: z.string(),
+  signature: z.string(),
+});
 
 /**
  * The webhook route passes the three headers as one string through the
@@ -36,20 +44,8 @@ export function decodeWhopSignatureHeaders(
   value: string,
 ): WhopSignatureHeaders | null {
   try {
-    const parsed: { id?: string; timestamp?: string; signature?: string } =
-      JSON.parse(value);
-    if (
-      typeof parsed.id === "string" &&
-      typeof parsed.timestamp === "string" &&
-      typeof parsed.signature === "string"
-    ) {
-      return {
-        id: parsed.id,
-        timestamp: parsed.timestamp,
-        signature: parsed.signature,
-      };
-    }
-    return null;
+    const parsed = whopSignatureHeadersSchema.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

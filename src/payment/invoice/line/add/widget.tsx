@@ -133,15 +133,15 @@ export function InvoiceLineAddWidget({
   const hasSearched = submittedQuery.trim().length > 0 && !isSearching;
 
   // Live preview values
-  const qty = Number(form?.watch("quantity") ?? 1);
-  const unitPrice = Number(form?.watch("unitPrice") ?? 0);
-  const taxRate = Number(form?.watch("taxRate") ?? 0);
+  const qty = form?.watch("quantity") ?? 1;
+  const unitPrice = form?.watch("unitPrice") ?? 0;
+  const taxRate = form?.watch("taxRate") ?? 0;
   useEffect(() => {
     if (exemptionNotice && taxRate !== 0) {
       form.setValue("taxRate", 0);
     }
   }, [exemptionNotice, form, taxRate]);
-  const description = String(form?.watch("description") ?? "");
+  const description = form?.watch("description") ?? "";
   const hasAccounting = Boolean(
     form.getValues("revenueAccountId") || form.getValues("dimensionId"),
   );

@@ -67,39 +67,46 @@ export const MutualOffsetPostActionOptions: Array<{
   { value: "REVERSE", label: "enums.postAction.REVERSE" },
 ];
 
+const MUTUAL_OFFSET_STATUS_LABEL_KEYS: Record<
+  MutualOffsetStatus,
+  MutualOffsetTranslationKey
+> = {
+  DRAFT: "enums.offsetStatus.DRAFT",
+  POSTED: "enums.offsetStatus.POSTED",
+  REVERSED: "enums.offsetStatus.REVERSED",
+};
+
 export function mutualOffsetStatusLabelKey(
   status: MutualOffsetStatus,
 ): MutualOffsetTranslationKey {
-  switch (status) {
-    case "DRAFT":
-      return "enums.offsetStatus.DRAFT";
-    case "POSTED":
-      return "enums.offsetStatus.POSTED";
-    case "REVERSED":
-      return "enums.offsetStatus.REVERSED";
-  }
+  return MUTUAL_OFFSET_STATUS_LABEL_KEYS[status];
 }
+
+const MUTUAL_OFFSET_SIDE_LABEL_KEYS: Record<
+  MutualOffsetSide,
+  MutualOffsetTranslationKey
+> = {
+  RECEIVABLE: "enums.offsetSide.RECEIVABLE",
+  PAYABLE: "enums.offsetSide.PAYABLE",
+};
 
 export function mutualOffsetSideLabelKey(
   side: MutualOffsetSide,
 ): MutualOffsetTranslationKey {
-  switch (side) {
-    case "RECEIVABLE":
-      return "enums.offsetSide.RECEIVABLE";
-    case "PAYABLE":
-      return "enums.offsetSide.PAYABLE";
-  }
+  return MUTUAL_OFFSET_SIDE_LABEL_KEYS[side];
 }
+
+const MUTUAL_OFFSET_STATUS_VARIANTS: Record<
+  MutualOffsetStatus,
+  "default" | "success" | "warning" | "danger" | "info" | "muted"
+> = {
+  DRAFT: "warning",
+  POSTED: "success",
+  REVERSED: "danger",
+};
 
 export function mutualOffsetStatusVariant(
   status: MutualOffsetStatus,
 ): "default" | "success" | "warning" | "danger" | "info" | "muted" {
-  switch (status) {
-    case "DRAFT":
-      return "warning";
-    case "POSTED":
-      return "success";
-    case "REVERSED":
-      return "danger";
-  }
+  return MUTUAL_OFFSET_STATUS_VARIANTS[status];
 }

@@ -48,7 +48,7 @@ export function useVendorCredit(creditNoteId: string): {
   const note = read?.data;
   return {
     note: note?.id === creditNoteId ? note : undefined,
-    loading: Boolean(read?.isLoading),
+    loading: read?.isLoading,
   };
 }
 

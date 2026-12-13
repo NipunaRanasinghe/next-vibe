@@ -357,9 +357,9 @@ export class PaymentProcessorRepository {
       totals: totals.map((row) => ({
         currency: row.currency,
         collected: Number(row.gross) - Number(row.refundedAmount),
-        succeeded: Number(row.succeeded),
-        failed: Number(row.failed),
-        refunded: Number(row.refunded),
+        succeeded: row.succeeded,
+        failed: row.failed,
+        refunded: row.refunded,
         refundedAmount: Number(row.refundedAmount),
         gross: Number(row.gross),
       })),

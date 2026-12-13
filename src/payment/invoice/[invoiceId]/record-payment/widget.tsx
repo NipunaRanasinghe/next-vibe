@@ -109,8 +109,8 @@ export function InvoiceRecordPaymentWidget({
   const companyId = invoice?.companyId ?? undefined;
   const currency = invoice?.currency;
   const amountDue =
-    invoice && currency && Number(invoice.amountDue) > 0
-      ? Number(invoice.amountDue)
+    invoice && currency && invoice.amountDue > 0
+      ? invoice.amountDue
       : undefined;
   const reference = [
     invoice?.invoiceNumber ?? invoice?.invoiceSequenceNumber,

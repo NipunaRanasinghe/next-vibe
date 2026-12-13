@@ -130,11 +130,10 @@ export function InvoiceGetWidget({
       : data.invoiceSequenceNumber === null
         ? t("widget.invoiceNumber")
         : `INV-${data.invoiceSequenceNumber}`);
-  const canRecord = Boolean(
+  const canRecord =
     isInteractive &&
     hasBalance &&
-    (data.companyId ? data.canCreateCreditNote : data.canManage),
-  );
+    (data.companyId ? data.canCreateCreditNote : data.canManage);
   const canIssue =
     isInteractive && data.canManage && isDraft && totalAmount > 0;
   const isOverdue =
@@ -251,17 +250,17 @@ export function InvoiceGetWidget({
     }
   }
 
-  const eInvoiceT =
-    invoiceEInvoiceDefinitions.GET.scopedTranslation.scopedT(locale).t;
-  const { t: shareT } =
+  const eInvoiceI18n =
+    invoiceEInvoiceDefinitions.GET.scopedTranslation.scopedT(locale);
+  const shareI18n =
     invoiceSendDefinitions.GET.scopedTranslation.scopedT(locale);
-  const { t: duplicateT } =
+  const duplicateI18n =
     invoiceDuplicateDefinitions.POST.scopedTranslation.scopedT(locale);
-  const { t: removeLineT } =
+  const removeLineI18n =
     invoiceLineRemoveDefinitions.POST.scopedTranslation.scopedT(locale);
-  const { t: deliveryT } =
+  const deliveryI18n =
     invoicePdfDefinitions.GET.scopedTranslation.scopedT(locale);
-  const { t: checkoutT } =
+  const checkoutI18n =
     invoiceCheckoutDefinitions.POST.scopedTranslation.scopedT(locale);
   const openPdf = (): void => {
     navigate(invoicePdfDefinitions.GET, {
@@ -338,27 +337,27 @@ export function InvoiceGetWidget({
       )}
       {canDuplicate && (
         <Button type="button" variant="outline" onClick={handleDuplicate}>
-          {duplicateT("widget.duplicate")}
+          {duplicateI18n.t("widget.duplicate")}
         </Button>
       )}
       {!isVoid && (
         <Button type="button" variant="outline" onClick={openPdf}>
-          {deliveryT("pdf.downloadAction")}
+          {deliveryI18n.t("pdf.downloadAction")}
         </Button>
       )}
       {canShare && (
         <Button type="button" variant="outline" onClick={openEmailDeliver}>
-          {deliveryT("deliver.sendAction")}
+          {deliveryI18n.t("deliver.sendAction")}
         </Button>
       )}
       {canShare && (
         <Button type="button" variant="outline" onClick={openDeliveryLog}>
-          {deliveryT("deliver.logTitle")}
+          {deliveryI18n.t("deliver.logTitle")}
         </Button>
       )}
       {data.canManage && hasBalance && (
         <Button type="button" variant="outline" onClick={openCheckoutLink}>
-          {checkoutT("checkout.action")}
+          {checkoutI18n.t("checkout.action")}
         </Button>
       )}
       {data.canManage && isOverdue && (
@@ -524,7 +523,7 @@ export function InvoiceGetWidget({
                   })
                 }
               >
-                {shareT("delivery.share")}
+                {shareI18n.t("delivery.share")}
               </Button>
             )}
             {isInteractive && !isDraft && !isVoid && (
@@ -538,7 +537,7 @@ export function InvoiceGetWidget({
                   })
                 }
               >
-                {eInvoiceT("titleShort")}
+                {eInvoiceI18n.t("titleShort")}
               </Button>
             )}
             {secondaryActions}
@@ -611,19 +610,19 @@ export function InvoiceGetWidget({
                 action={
                   isInteractive && isDraft && data.canManage
                     ? {
-                        label: removeLineT("widget.lineActions"),
+                        label: removeLineI18n.t("widget.lineActions"),
                         render: (line): JSX.Element => (
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
                             className="min-h-10 self-start text-destructive"
-                            aria-label={removeLineT("widget.removeNamed", {
+                            aria-label={removeLineI18n.t("widget.removeNamed", {
                               description: line.description,
                             })}
                             onClick={() => handleRemoveLine(line)}
                           >
-                            {removeLineT("widget.remove")}
+                            {removeLineI18n.t("widget.remove")}
                           </Button>
                         ),
                       }

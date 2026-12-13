@@ -162,7 +162,7 @@ export class EstimateListRepository {
       );
 
       const lineCountMap = new Map(
-        lineCounts.map((lc) => [lc.estimateId, Number(lc.cnt)]),
+        lineCounts.map((lc) => [lc.estimateId, lc.cnt]),
       );
 
       logger.debug("Estimates listed", {

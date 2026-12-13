@@ -87,8 +87,7 @@ export function InvoiceEInvoiceWidget({
   );
   const { read } = useEndpoint(definition, options, logger, user);
   const prepared = request ? read?.response : undefined;
-  const preparing =
-    Boolean(request) && (!prepared || Boolean(read?.isFetching));
+  const preparing = Boolean(request) && (!prepared || read?.isFetching);
   const data = prepared?.success ? prepared.data : initial;
   const canDownload =
     !preparing && (request?.sandbox || prepared?.success !== false);

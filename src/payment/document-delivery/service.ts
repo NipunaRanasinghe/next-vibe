@@ -327,7 +327,7 @@ export class DocumentDeliveryService {
       };
 
       const total = Number(invoice.amount);
-      const taxAmount = lines.reduce((sum, l) => sum + Number(l.taxAmount), 0);
+      const taxAmount = lines.reduce((sum, l) => sum + l.taxAmount, 0);
       const subtotal = Math.round((total - taxAmount) * 100) / 100;
       const issueDateStr = invoice.invoiceDate;
       const dueDateStr = invoice.dueDate ? isoDate(invoice.dueDate) : null;
@@ -421,14 +421,11 @@ export class DocumentDeliveryService {
               },
               lines: lines.map((l) => ({
                 description: l.description,
-                quantity: Number(l.quantity),
-                unitPrice: Number(l.unitPrice),
-                netAmount:
-                  Math.round(
-                    (Number(l.lineTotal) - Number(l.taxAmount)) * 100,
-                  ) / 100,
-                taxRate: Number(l.taxRate),
-                taxAmount: Number(l.taxAmount),
+                quantity: l.quantity,
+                unitPrice: l.unitPrice,
+                netAmount: Math.round((l.lineTotal - l.taxAmount) * 100) / 100,
+                taxRate: l.taxRate,
+                taxAmount: l.taxAmount,
               })),
             })
           : null;
@@ -448,11 +445,11 @@ export class DocumentDeliveryService {
         buyer,
         lines: lines.map((l) => ({
           description: l.description,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
-          taxRate: Number(l.taxRate),
-          taxAmount: Number(l.taxAmount),
-          lineTotal: Number(l.lineTotal),
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          taxRate: l.taxRate,
+          taxAmount: l.taxAmount,
+          lineTotal: l.lineTotal,
         })),
         subtotal,
         taxAmount,
@@ -572,11 +569,11 @@ export class DocumentDeliveryService {
         buyer,
         lines: lines.map((l) => ({
           description: l.description,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
-          taxRate: Number(l.taxRate),
-          taxAmount: Number(l.taxAmount),
-          lineTotal: Number(l.lineTotal),
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          taxRate: l.taxRate,
+          taxAmount: l.taxAmount,
+          lineTotal: l.lineTotal,
         })),
         subtotal: estimate.subtotal,
         taxAmount: estimate.taxAmount,

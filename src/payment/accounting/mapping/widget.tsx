@@ -95,6 +95,14 @@ type AccountFieldName =
   | "vatAccountId"
   | "expenseAccountId";
 
+const ACCOUNT_FIELD_NAMES: readonly AccountFieldName[] = [
+  "receivableAccountId",
+  "clearingAccountId",
+  "considerationAccountId",
+  "vatAccountId",
+  "expenseAccountId",
+];
+
 export function AccountMappingWidget({
   field: { children },
 }: {
@@ -187,9 +195,7 @@ export function AccountMappingWidget({
   );
 
   // Smart default: when the chart has exactly one account for a role, use it.
-  const singleChoices = (
-    Object.keys(requiredOptions) as AccountFieldName[]
-  ).flatMap((name) =>
+  const singleChoices = ACCOUNT_FIELD_NAMES.flatMap((name) =>
     requiredOptions[name].length === 1 && !form.getValues(name)
       ? [{ name, id: requiredOptions[name][0].id }]
       : [],

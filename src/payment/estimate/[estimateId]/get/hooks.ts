@@ -42,6 +42,6 @@ export function useEstimateActionContext(
       response?.success && response.data.id === estimateId
         ? response.data
         : undefined,
-    loading: active && Boolean(read?.isLoading || read?.isFetching),
+    loading: active && (read?.isLoading || read?.isFetching),
   };
 }

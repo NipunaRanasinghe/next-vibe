@@ -107,11 +107,10 @@ export async function readInvoiceReminderAutomationState(
 
     return {
       policyEnabled: companyPolicy?.enabled ?? false,
-      customerExcluded: Boolean(
-        companyPolicy?.excluded ||
-        customerOverride?.excluded ||
-        (customerOverride && !customerOverride.enabled),
-      ),
+      customerExcluded:
+        (companyPolicy?.excluded ?? false) ||
+        (customerOverride?.excluded ?? false) ||
+        (customerOverride !== undefined && !customerOverride.enabled),
       holdReason: activeHold?.reason ?? null,
       holdNote: activeHold?.note ?? null,
       lastDeliveryStage: lastDelivery?.stage ?? null,

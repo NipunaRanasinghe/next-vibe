@@ -321,7 +321,7 @@ export class CreditControlInstalmentsRepository {
           if (
             data.totalAgreedAmount !== undefined &&
             data.totalAgreedAmount !== null &&
-            String(data.totalAgreedAmount).trim() !== ""
+            data.totalAgreedAmount.trim() !== ""
           ) {
             const parsed = parseMoneyToCents(data.totalAgreedAmount);
             if (parsed === null || parsed <= BigInt(0)) {
@@ -411,7 +411,7 @@ export class CreditControlInstalmentsRepository {
         if (
           data.paymentAmount === undefined ||
           data.paymentAmount === null ||
-          String(data.paymentAmount).trim() === ""
+          data.paymentAmount.trim() === ""
         ) {
           return fail({
             message: t("instalments.invalidPayment"),
@@ -767,7 +767,7 @@ export class CreditControlInstalmentsRepository {
           if (
             data.totalAgreedAmount !== undefined &&
             data.totalAgreedAmount !== null &&
-            String(data.totalAgreedAmount).trim() !== ""
+            data.totalAgreedAmount.trim() !== ""
           ) {
             const parsedNewTotal = parseMoneyToCents(data.totalAgreedAmount);
             if (

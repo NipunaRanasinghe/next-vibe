@@ -133,7 +133,7 @@ export async function withholdNowPaymentsEvent(
 
     if (checkout?.status === PaymentStatus.SUCCEEDED) {
       return {
-        withheld: owner?.isBanned === true && providerStatus === "finished",
+        withheld: (owner?.isBanned ?? false) && providerStatus === "finished",
         review: false,
       };
     }
@@ -144,7 +144,7 @@ export async function withholdNowPaymentsEvent(
       checkout?.failureCode === NOWPAYMENTS_REFUND_REVIEW_CODE ||
       checkout?.status === PaymentStatus.REFUNDED ||
       deposits.size > 0 ||
-      owner?.isBanned === true;
+      (owner?.isBanned ?? false);
     if (!checkout) {
       return { withheld, review: withheld && fundsStarted };
     }

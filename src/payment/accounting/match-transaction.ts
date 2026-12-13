@@ -17,6 +17,19 @@ const testPayment = z.object({
   seed: testFlag,
 });
 
+function matchesBooleanFlag(
+  value: z.infer<typeof testFlag>,
+  expected: boolean,
+): boolean {
+  if (typeof value === "boolean") {
+    return value === expected;
+  }
+  if (typeof value === "string") {
+    return value.toLowerCase() === (expected ? "true" : "false");
+  }
+  return false;
+}
+
 const whopExtraPayment = z.object({ checkoutSessionId: z.string() });
 
 /**
@@ -100,9 +113,9 @@ export function saleRowMatchesEvidence(
   const markedTest =
     row.providerSessionId?.startsWith("cs_test_") ||
     (test.success &&
-      (String(test.data.livemode).toLowerCase() === "false" ||
-        [test.data.testMode, test.data.test, test.data.seed].some(
-          (value) => String(value).toLowerCase() === "true",
+      (matchesBooleanFlag(test.data.livemode, false) ||
+        [test.data.testMode, test.data.test, test.data.seed].some((value) =>
+          matchesBooleanFlag(value, true),
         )));
   const production =
     evidence.merchantId.startsWith("production:") ||

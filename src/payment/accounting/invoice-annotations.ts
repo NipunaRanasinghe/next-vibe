@@ -179,7 +179,7 @@ export async function applyInvoiceAnnotations(
         regime: regime.code,
         metadata: { customerId, supplyDate: day(record.paidAt) },
         issueDate: record.paidAt,
-        lineRates: lines.map((line) => Number(line.taxRate)),
+        lineRates: lines.map((line) => line.taxRate),
         locale,
       });
       legal = issued.snapshot;

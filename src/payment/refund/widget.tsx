@@ -200,8 +200,7 @@ function RefundTransactionReview({
       !canReview ||
       confirmed.current ||
       current.transactionId?.toLowerCase() !== transaction.id ||
-      (current.amount === undefined ? undefined : Number(current.amount)) !==
-        review.amount ||
+      current.amount !== review.amount ||
       current.reason !== review.reason
     ) {
       return;

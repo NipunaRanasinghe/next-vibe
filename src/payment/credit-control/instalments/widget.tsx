@@ -56,32 +56,35 @@ import { buildInstalmentSchedule, parseMoneyToCents } from "../calculator";
 import type { InstalmentItemStatus, InstalmentPlanStatus } from "../enum";
 import definition from "./definition";
 
+const PLAN_STATUS_VARIANTS: Record<
+  InstalmentPlanStatus,
+  "info" | "success" | "danger" | "muted"
+> = {
+  ACTIVE: "info",
+  COMPLETED: "success",
+  DEFAULTED: "danger",
+  CANCELLED: "muted",
+};
+
 function planStatusVariant(
   status: InstalmentPlanStatus,
 ): "info" | "success" | "danger" | "muted" {
-  switch (status) {
-    case "ACTIVE":
-      return "info";
-    case "COMPLETED":
-      return "success";
-    case "DEFAULTED":
-      return "danger";
-    case "CANCELLED":
-      return "muted";
-  }
+  return PLAN_STATUS_VARIANTS[status];
 }
+
+const ITEM_STATUS_VARIANTS: Record<
+  InstalmentItemStatus,
+  "info" | "success" | "danger"
+> = {
+  PENDING: "info",
+  PAID: "success",
+  OVERDUE: "danger",
+};
 
 function itemStatusVariant(
   status: InstalmentItemStatus,
 ): "info" | "success" | "danger" {
-  switch (status) {
-    case "PENDING":
-      return "info";
-    case "PAID":
-      return "success";
-    case "OVERDUE":
-      return "danger";
-  }
+  return ITEM_STATUS_VARIANTS[status];
 }
 
 export function InstalmentPlansGetWidget(): JSX.Element {
@@ -571,10 +574,10 @@ export function InstalmentPlansPostWidget({
     }
     return buildInstalmentSchedule({
       totalCents: cents,
-      instalmentCount: Number(instalmentCount) || 3,
+      instalmentCount: instalmentCount || 3,
       firstDueDate,
       cadence,
-      intervalDays: Number(intervalDays) || 30,
+      intervalDays: intervalDays || 30,
     });
   }, [
     action,

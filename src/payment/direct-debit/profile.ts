@@ -94,12 +94,12 @@ export function directDebitProfile(
 }
 
 function lettersToDigits(value: string): string {
-  return [...value]
-    .map((ch) => {
-      const code = ch.charCodeAt(0);
-      return code >= 65 && code <= 90 ? String(code - 55) : ch;
-    })
-    .join("");
+  let result = "";
+  for (const ch of value) {
+    const code = ch.charCodeAt(0);
+    result += code >= 65 && code <= 90 ? String(code - 55) : ch;
+  }
+  return result;
 }
 
 function mod97(digits: string): number {

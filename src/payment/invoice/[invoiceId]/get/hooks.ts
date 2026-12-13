@@ -42,6 +42,6 @@ export function useInvoiceActionContext(
       response?.success && response.data.id === invoiceId
         ? response.data
         : undefined,
-    loading: active && Boolean(read?.isLoading || read?.isFetching),
+    loading: active && (read?.isLoading || read?.isFetching),
   };
 }

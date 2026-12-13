@@ -8,18 +8,21 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import type { RequestSchema } from "./definition";
 import type { NowpaymentsCliT } from "./i18n";
 
-interface NgrokTunnel {
-  proto: string;
-  public_url: string;
-}
-
-interface NgrokApiResponse {
-  tunnels: NgrokTunnel[];
-}
+const ngrokApiResponseSchema = z.object({
+  tunnels: z
+    .array(
+      z.object({
+        proto: z.string(),
+        public_url: z.string(),
+      }),
+    )
+    .optional(),
+});
 
 export class CliNowpaymentsRepositoryImpl {
   static async execute(
@@ -27,7 +30,7 @@ export class CliNowpaymentsRepositoryImpl {
     locale: string,
     t: NowpaymentsCliT,
   ): Promise<ResponseType<never>> {
-    const { port = 3000 } = params;
+    const { port } = params;
 
     const installed = await CliNowpaymentsRepositoryImpl.isNgrokInstalled();
     if (!installed) {
@@ -106,8 +109,11 @@ export class CliNowpaymentsRepositoryImpl {
     try {
       // oxlint-disable-next-line restricted/no-raw-fetch
       const response = await fetch("http://localhost:4040/api/tunnels");
-      const data = (await response.json()) as NgrokApiResponse;
-      const tunnel = data.tunnels?.find((t) => t.proto === "https");
+      const parsed = ngrokApiResponseSchema.safeParse(await response.json());
+      if (!parsed.success) {
+        return null;
+      }
+      const tunnel = parsed.data.tunnels?.find((t) => t.proto === "https");
       return tunnel?.public_url ?? null;
     } catch {
       return null;

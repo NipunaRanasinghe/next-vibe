@@ -62,24 +62,22 @@ export function translateOffsetValidationError(
   code: OffsetValidationErrorCode,
   documentNumber?: string,
 ): ReturnType<MutualOffsetT> {
-  switch (code) {
-    case "INVALID_CURRENCY":
-      return t("errors.invalidCurrency");
-    case "EMPTY_ALLOCATIONS":
-      return t("errors.emptyAllocations");
-    case "DUPLICATE_DOCUMENT":
-      return t("errors.duplicateDocument");
-    case "INVALID_AMOUNT":
-      return t("errors.invalidAllocationAmount");
-    case "MIXED_CURRENCY":
-      return t("errors.mixedCurrency");
-    case "OVER_ALLOCATION":
-      return t("errors.overAllocation", {
+  const translators: Record<
+    OffsetValidationErrorCode,
+    () => ReturnType<MutualOffsetT>
+  > = {
+    INVALID_CURRENCY: () => t("errors.invalidCurrency"),
+    EMPTY_ALLOCATIONS: () => t("errors.emptyAllocations"),
+    DUPLICATE_DOCUMENT: () => t("errors.duplicateDocument"),
+    INVALID_AMOUNT: () => t("errors.invalidAllocationAmount"),
+    MIXED_CURRENCY: () => t("errors.mixedCurrency"),
+    OVER_ALLOCATION: () =>
+      t("errors.overAllocation", {
         documentNumber: documentNumber ?? "",
-      });
-    case "UNBALANCED":
-      return t("errors.unbalancedAllocations");
-  }
+      }),
+    UNBALANCED: () => t("errors.unbalancedAllocations"),
+  };
+  return translators[code]();
 }
 
 /** Allocate the next company-wide annual offset number (`OFF-YYYY-NNNN`) while holding the company lock. */

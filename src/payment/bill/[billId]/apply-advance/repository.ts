@@ -82,8 +82,7 @@ async function readOpenCents(
     .from(payments)
     .where(sql`${payments.billId} = ${bill.id}`);
   return (
-    Math.round(Number(bill.total) * 100) -
-    Math.round(Number(paidRow?.paid ?? 0) * 100)
+    Math.round(bill.total * 100) - Math.round(Number(paidRow?.paid ?? 0) * 100)
   );
 }
 

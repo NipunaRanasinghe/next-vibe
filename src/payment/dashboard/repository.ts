@@ -199,7 +199,7 @@ export class PaymentDashboardRepository {
         })),
         recent: recentEstimates.map((row) => ({
           ...row,
-          total: Number(row.total),
+          total: row.total,
           validUntil: row.validUntil ?? null,
         })),
       };

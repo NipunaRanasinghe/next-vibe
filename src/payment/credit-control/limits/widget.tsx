@@ -54,31 +54,31 @@ import { DocumentScopePicker } from "@/finance/document-list-ui";
 import type { CreditLimitAlertStatus } from "../enum";
 import definition from "./definition";
 
+const ALERT_PILL_VARIANTS: Record<
+  CreditLimitAlertStatus,
+  "success" | "warning" | "danger" | "info"
+> = {
+  OK: "success",
+  WARNING: "warning",
+  BREACHED: "danger",
+  HOLD: "danger",
+};
+
 function alertPillVariant(
   status: CreditLimitAlertStatus,
 ): "success" | "warning" | "danger" | "info" {
-  switch (status) {
-    case "OK":
-      return "success";
-    case "WARNING":
-      return "warning";
-    case "BREACHED":
-      return "danger";
-    case "HOLD":
-      return "danger";
-  }
+  return ALERT_PILL_VARIANTS[status];
 }
 
+const PROGRESS_BAR_COLORS: Record<CreditLimitAlertStatus, string> = {
+  OK: "bg-success",
+  WARNING: "bg-warning",
+  BREACHED: "bg-destructive",
+  HOLD: "bg-destructive",
+};
+
 function progressBarColor(status: CreditLimitAlertStatus): string {
-  switch (status) {
-    case "OK":
-      return "bg-success";
-    case "WARNING":
-      return "bg-warning";
-    case "BREACHED":
-    case "HOLD":
-      return "bg-destructive";
-  }
+  return PROGRESS_BAR_COLORS[status];
 }
 
 export function CreditLimitsGetWidget(): JSX.Element {

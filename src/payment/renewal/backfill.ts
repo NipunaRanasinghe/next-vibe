@@ -76,10 +76,10 @@ async function unrecordedLoggedRenewals(
       customerId: sql<string | null>`${object} ->> 'customer'`,
       paymentIntentId: sql<string | null>`${object} ->> 'payment_intent'`,
       paidAtSec: sql<
-        number | null
+        string | null
       >`(${object} #>> '{status_transitions,paid_at}')::bigint`,
       periodEndSec: sql<
-        number | null
+        string | null
       >`(${object} #>> '{lines,data,0,period,end}')::bigint`,
     })
     .from(paymentWebhooks)
@@ -97,8 +97,7 @@ async function unrecordedLoggedRenewals(
     .orderBy(sql`${object} ->> 'id'`, paymentWebhooks.createdAt);
   return rows.map((r) => ({
     ...r,
-    amountPaidMinor:
-      r.amountPaidMinor === null ? null : Number(r.amountPaidMinor),
+    amountPaidMinor: r.amountPaidMinor,
     paidAtSec: r.paidAtSec === null ? null : Number(r.paidAtSec),
     periodEndSec: r.periodEndSec === null ? null : Number(r.periodEndSec),
   }));

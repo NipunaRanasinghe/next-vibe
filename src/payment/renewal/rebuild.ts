@@ -131,7 +131,7 @@ export async function planStripePaymentRebuild(
       invoiceId: row.invoiceId,
       subscriptionId: row.subscriptionId,
       billingReason: row.billingReason,
-      amountPaidMinor: Number(row.amountPaidMinor),
+      amountPaidMinor: row.amountPaidMinor,
       currency: row.currency,
       customerId: row.customerId,
       paymentIntentId: row.paymentIntentId,

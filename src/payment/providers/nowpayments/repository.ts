@@ -48,80 +48,90 @@ import { checkCryptoAmount } from "./min-amounts";
  * NOWPayments API Response Types
  */
 
+const nowPaymentsErrorSchema = z.object({
+  code: z.string().optional(),
+  message: z.string().optional(),
+});
+
 // One-time payment invoice
-interface NOWPaymentsInvoiceResponse {
-  id: string;
-  token_id: string;
-  order_id: string;
-  order_description: string;
-  price_amount: string;
-  price_currency: string;
-  pay_currency?: string;
-  ipn_callback_url?: string;
-  invoice_url: string;
-  success_url?: string;
-  cancel_url?: string;
-  partially_paid_url?: string;
-  created_at: string;
-  updated_at: string;
-  is_fixed_rate?: boolean;
-  is_fee_paid_by_user?: boolean;
-}
+const nowPaymentsInvoiceResponseSchema = z.object({
+  id: z.union([z.string(), z.number()]).transform(String),
+  token_id: z.string().optional(),
+  order_id: z.string().optional(),
+  order_description: z.string().optional(),
+  price_amount: z.union([z.string(), z.number()]).transform(String).optional(),
+  price_currency: z.string().optional(),
+  pay_currency: z.string().optional(),
+  ipn_callback_url: z.string().optional(),
+  invoice_url: z.string(),
+  success_url: z.string().optional(),
+  cancel_url: z.string().optional(),
+  partially_paid_url: z.string().optional(),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+  is_fixed_rate: z.boolean().optional(),
+  is_fee_paid_by_user: z.boolean().optional(),
+});
 
 // Subscription plan
-interface NOWPaymentsSubscriptionPlan {
-  id: number;
-  title: string;
-  interval_day: number; // Billing interval in days
-  amount: number;
-  currency: string;
-  ipn_callback_url?: string;
-  success_url?: string;
-  cancel_url?: string;
-  partially_paid_url?: string;
-  created_at: string;
-  updated_at: string;
-}
+const nowPaymentsSubscriptionPlanSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  interval_day: z.number(), // Billing interval in days
+  amount: z.number(),
+  currency: z.string(),
+  ipn_callback_url: z.string().optional(),
+  success_url: z.string().optional(),
+  cancel_url: z.string().optional(),
+  partially_paid_url: z.string().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
 
 // Email subscription (recurring payment)
-interface NOWPaymentsSubscription {
-  id: number;
-  subscription_plan_id: number;
-  email: string;
-  status: "ACTIVE" | "INACTIVE" | "PAID" | "UNPAID" | "CANCELLED";
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  next_payment_date?: string;
-}
+const nowPaymentsSubscriptionSchema = z.object({
+  id: z.number(),
+  subscription_plan_id: z.number(),
+  email: z.string(),
+  status: z.enum(["ACTIVE", "INACTIVE", "PAID", "UNPAID", "CANCELLED"]),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  next_payment_date: z.string().optional(),
+});
 
-interface NOWPaymentsPaymentStatus {
-  payment_id: string;
-  payment_status:
-    | "waiting"
-    | "confirming"
-    | "confirmed"
-    | "sending"
-    | "partially_paid"
-    | "finished"
-    | "failed"
-    | "refunded"
-    | "expired";
-  pay_address: string;
-  price_amount: number;
-  price_currency: string;
-  pay_amount: number;
-  pay_currency: string;
-  order_id?: string;
-  order_description?: string;
-  ipn_callback_url?: string;
-  created_at: string;
-  updated_at: string;
-  purchase_id: string;
-  invoice_id?: string;
-  outcome_amount?: number;
-  outcome_currency?: string;
-}
+type NOWPaymentsSubscription = z.infer<typeof nowPaymentsSubscriptionSchema>;
+
+const nowPaymentsPaymentStatusSchema = z.looseObject({
+  payment_id: z.union([z.string(), z.number()]),
+  payment_status: z.enum([
+    "waiting",
+    "confirming",
+    "confirmed",
+    "sending",
+    "partially_paid",
+    "finished",
+    "failed",
+    "refunded",
+    "expired",
+  ]),
+  pay_address: z.string().optional(),
+  price_amount: z.number().optional(),
+  price_currency: z.string().optional(),
+  pay_amount: z.number().optional(),
+  pay_currency: z.string().optional(),
+  order_id: z.string().optional(),
+  order_description: z.string().optional(),
+  ipn_callback_url: z.string().optional(),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+  purchase_id: z.string().optional(),
+  invoice_id: z.union([z.string(), z.number()]).nullish(),
+  outcome_amount: z.number().optional(),
+  outcome_currency: z.string().optional(),
+});
+
+type NOWPaymentsPaymentStatus = z.infer<typeof nowPaymentsPaymentStatusSchema>;
 
 const webhookPayloadSchema = z.object({
   payment_id: z.union([z.string().min(1), z.number()]),
@@ -353,7 +363,12 @@ export class NOWPaymentsProvider implements PaymentProvider {
       // Parse error response
       let errorDetails: { code?: string; message?: string } = {};
       try {
-        errorDetails = JSON.parse(errorText);
+        const parsedError = nowPaymentsErrorSchema.safeParse(
+          JSON.parse(errorText),
+        );
+        errorDetails = parsedError.success
+          ? parsedError.data
+          : { message: errorText };
       } catch {
         // If parsing fails, use raw error text
         errorDetails = { message: errorText };
@@ -380,7 +395,24 @@ export class NOWPaymentsProvider implements PaymentProvider {
       });
     }
 
-    const invoice: NOWPaymentsInvoiceResponse = await response.json();
+    const parsedInvoice = nowPaymentsInvoiceResponseSchema.safeParse(
+      await response.json(),
+    );
+    if (!parsedInvoice.success) {
+      logger.error("Unexpected NOWPayments invoice response", {
+        issues: parsedInvoice.error.issues.map(({ code, path }) => ({
+          code,
+          path: path.map(String).join("."),
+        })),
+      });
+      return fail({
+        message: t("errors.invoiceCreationFailed.detail", {
+          error: "Unexpected NOWPayments invoice response",
+        }),
+        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+      });
+    }
+    const invoice = parsedInvoice.data;
     const checkoutMetadata = {
       ...params.metadata,
       nowpaymentsOrderId: invoiceData.order_id,
@@ -589,7 +621,18 @@ export class NOWPaymentsProvider implements PaymentProvider {
         });
       }
 
-      const subscription: NOWPaymentsSubscription = await response.json();
+      const parsedSubscription = nowPaymentsSubscriptionSchema.safeParse(
+        await response.json(),
+      );
+      if (!parsedSubscription.success) {
+        return fail({
+          message: t("errors.subscriptionRetrievalFailed.detail", {
+            error: "Unexpected NOWPayments subscription response",
+          }),
+          errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        });
+      }
+      const subscription = parsedSubscription.data;
 
       // Get the subscription plan to determine billing interval
       // oxlint-disable-next-line restricted/no-raw-fetch -- external API
@@ -609,9 +652,10 @@ export class NOWPaymentsProvider implements PaymentProvider {
         });
       }
 
-      const plan: NOWPaymentsSubscriptionPlan | null = planResponse.ok
-        ? await planResponse.json()
+      const parsedPlan = planResponse.ok
+        ? nowPaymentsSubscriptionPlanSchema.safeParse(await planResponse.json())
         : null;
+      const plan = parsedPlan?.success ? parsedPlan.data : null;
 
       // Calculate period dates
       const createdAt = new Date(subscription.created_at).getTime();
@@ -735,7 +779,7 @@ export class NOWPaymentsProvider implements PaymentProvider {
     value: z.output<typeof NOWPaymentsProvider.webhookJson>,
   ): z.output<typeof NOWPaymentsProvider.webhookJson> {
     if (Array.isArray(value)) {
-      return value.map(NOWPaymentsProvider.sortWebhookJson);
+      return value.map((item) => NOWPaymentsProvider.sortWebhookJson(item));
     }
     if (value === null || typeof value !== "object") {
       return value;
@@ -992,7 +1036,25 @@ export class NOWPaymentsProvider implements PaymentProvider {
         });
       }
 
-      const paymentStatus: NOWPaymentsPaymentStatus = await response.json();
+      const parsedStatus = nowPaymentsPaymentStatusSchema.safeParse(
+        await response.json(),
+      );
+      if (!parsedStatus.success) {
+        logger.error("Unexpected NOWPayments payment status response", {
+          ...context,
+          issues: parsedStatus.error.issues.map(({ code, path }) => ({
+            code,
+            path: path.map(String).join("."),
+          })),
+        });
+        return fail({
+          message: t("errors.paymentStatusFailed.detail", {
+            error: "Unexpected NOWPayments payment status response",
+          }),
+          errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        });
+      }
+      const paymentStatus = parsedStatus.data;
 
       logger.debug("Retrieved NOWPayments payment status", {
         paymentId,
@@ -1075,7 +1137,18 @@ export class NOWPaymentsProvider implements PaymentProvider {
         });
       }
 
-      const subscriptions: NOWPaymentsSubscription[] = await response.json();
+      const parsedSubscriptions = z
+        .array(nowPaymentsSubscriptionSchema)
+        .safeParse(await response.json());
+      if (!parsedSubscriptions.success) {
+        return fail({
+          message: t("errors.subscriptionListFailed.detail", {
+            error: "Unexpected NOWPayments subscriptions response",
+          }),
+          errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        });
+      }
+      const subscriptions = parsedSubscriptions.data;
 
       logger.debug("Listed NOWPayments subscriptions", {
         count: subscriptions.length,

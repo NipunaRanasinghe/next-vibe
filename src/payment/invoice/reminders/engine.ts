@@ -154,17 +154,15 @@ export function buildDeliveryKey(
   return `${companyId}:${invoiceId}:${stage}`;
 }
 
+const STAGE_RANKS: Record<ReminderStage, number> = {
+  pre_due: 0,
+  stage_1: 1,
+  stage_2: 2,
+  stage_3: 3,
+};
+
 export function stageRank(stage: ReminderStage): number {
-  switch (stage) {
-    case "pre_due":
-      return 0;
-    case "stage_1":
-      return 1;
-    case "stage_2":
-      return 2;
-    case "stage_3":
-      return 3;
-  }
+  return STAGE_RANKS[stage];
 }
 
 export function nextStageAfter(stage: ReminderStage): ReminderStage | null {
@@ -262,16 +260,13 @@ function customTextForStage(
   stage: ReminderStage,
   policy: EffectiveReminderPolicy,
 ): string {
-  switch (stage) {
-    case "pre_due":
-      return "";
-    case "stage_1":
-      return policy.customStage1Text?.trim() ?? "";
-    case "stage_2":
-      return policy.customStage2Text?.trim() ?? "";
-    case "stage_3":
-      return policy.customStage3Text?.trim() ?? "";
-  }
+  const customTexts: Record<ReminderStage, string | null | undefined> = {
+    pre_due: null,
+    stage_1: policy.customStage1Text,
+    stage_2: policy.customStage2Text,
+    stage_3: policy.customStage3Text,
+  };
+  return customTexts[stage]?.trim() ?? "";
 }
 
 export function extractInvoiceNumber(invoice: {

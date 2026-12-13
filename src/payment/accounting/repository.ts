@@ -1181,7 +1181,7 @@ export class SalesAccountingRepository {
             const unusedAndRecovered =
               transaction.status === PaymentStatus.REFUNDED &&
               original?.grossMinor === evidence.grossMinor &&
-              pack?.fullyClawedBack === true &&
+              pack?.fullyClawedBack &&
               pack.remaining === 0 &&
               pack.consumed === 0 &&
               recognizedMinor === 0;

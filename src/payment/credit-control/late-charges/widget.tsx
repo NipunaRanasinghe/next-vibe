@@ -65,17 +65,19 @@ import {
 } from "../enum";
 import definition from "./definition";
 
+const DRAFT_STATUS_VARIANTS: Record<
+  LateChargeDraftStatus,
+  "warning" | "success" | "muted"
+> = {
+  DRAFT: "warning",
+  APPROVED: "success",
+  WAIVED: "muted",
+};
+
 function draftStatusVariant(
   status: LateChargeDraftStatus,
 ): "warning" | "success" | "muted" {
-  switch (status) {
-    case "DRAFT":
-      return "warning";
-    case "APPROVED":
-      return "success";
-    case "WAIVED":
-      return "muted";
-  }
+  return DRAFT_STATUS_VARIANTS[status];
 }
 
 export function LateChargesGetWidget(): JSX.Element {

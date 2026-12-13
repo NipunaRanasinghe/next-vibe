@@ -166,7 +166,7 @@ export async function loadPaymentPlan(
     const date = choosePlanDate({
       billDate: bill.billDate,
       dueDate: bill.dueDate,
-      total: Number(bill.total),
+      total: bill.total,
       openCents: snapshot.openCents,
       termLines: bill.vendorId
         ? (termLinesByVendor.get(bill.vendorId) ?? null)
