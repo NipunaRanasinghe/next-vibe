@@ -15,11 +15,47 @@ import {
   checkStorageFileAccess,
   parseStorageUrl,
 } from "next-vibe/agent/chat/storage/url-utils";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { WidgetData } from "next-vibe/core/utils/json";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 type StorageRef = { threadId: string; fileId: string };
+type ToolCallMetadata = NonNullable<
+  NonNullable<ChatMessage["metadata"]>["toolCall"]
+>;
+type PrunedToolPatch = { id: string; toolCall: ToolCallMetadata };
+type SyncPrunedToolMessages = (
+  threadId: string,
+  patches: readonly PrunedToolPatch[],
+  user: JwtPayloadType,
+  logger: EndpointLogger,
+) => Promise<void> | void;
+
+async function emitPrunedIncognitoToolMessages(
+  threadId: string,
+  patches: readonly PrunedToolPatch[],
+  user: JwtPayloadType,
+  logger: EndpointLogger,
+): Promise<void> {
+  try {
+    const { createMessagesGetEmitter } =
+      await import("next-vibe/agent/chat/threads/[threadId]/messages/emitter");
+    createMessagesGetEmitter(logger, user, {
+      threadId,
+      rootFolderId: DefaultFolderId.INCOGNITO,
+    })("tool-result-updated", {
+      responseData: {
+        messages: patches.map(({ id, toolCall }) => ({
+          id,
+          metadata: { toolCall },
+        })),
+      },
+    });
+  } catch {
+    // Best-effort client cleanup; the sanitized in-memory history still applies.
+  }
+}
 type AccessVerdict =
   | Awaited<ReturnType<typeof checkStorageFileAccess>>
   | "storage-metadata-unavailable";
@@ -81,6 +117,7 @@ export async function restrictIncognitoHistoryStorage(
   logger: EndpointLogger,
   canRead: AccessCheck = (ref, caller) =>
     checkStorageFileAccess(ref, caller, { strict: true }),
+  syncPrunedToolMessages: SyncPrunedToolMessages = emitPrunedIncognitoToolMessages,
 ): Promise<ChatMessage[]> {
   const verdicts = new Map<string, Promise<AccessVerdict>>();
   // Per refused reference: why (file gone vs owned by someone else) and where.
@@ -121,16 +158,25 @@ export async function restrictIncognitoHistoryStorage(
     }
     return verdict;
   };
-  const urlAllowed = async (
-    url: string | undefined,
-    source: RefSource,
-  ): Promise<boolean> => {
-    const ref = url ? parseStorageUrl(url) : null;
-    return !ref || (await recordAccess(ref, source)) === "allowed";
-  };
 
   let removed = 0;
   let preservedToolResults = 0;
+  const affectedToolNames = new Set<string>();
+  let oldestMissingCreatedAtMs: number | undefined;
+  const prunedToolMessagesByThread = new Map<string, PrunedToolPatch[]>();
+  const noteMissingMessageAge = (createdAt: Date | string | undefined): void => {
+    if (!createdAt) {
+      return;
+    }
+    const ms =
+      createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
+    if (!Number.isFinite(ms)) {
+      return;
+    }
+    if (oldestMissingCreatedAtMs === undefined || ms < oldestMissingCreatedAtMs) {
+      oldestMissingCreatedAtMs = ms;
+    }
+  };
   const result: ChatMessage[] = [];
   for (const message of history) {
     const metadata = message.metadata;
@@ -139,21 +185,37 @@ export async function restrictIncognitoHistoryStorage(
       continue;
     }
 
+    let messageHasMissingRef = false;
     const attachments = metadata.attachments
       ? (
           await Promise.all(
-            metadata.attachments.map(async (attachment) =>
-              (await urlAllowed(attachment.url, "attachment"))
-                ? attachment
-                : null,
-            ),
+            metadata.attachments.map(async (attachment) => {
+              const ref = attachment.url
+                ? parseStorageUrl(attachment.url)
+                : null;
+              if (!ref) {
+                return attachment;
+              }
+              const verdict = await recordAccess(ref, "attachment");
+              if (verdict === "storage-metadata-missing") {
+                messageHasMissingRef = true;
+              }
+              return verdict === "allowed" ? attachment : null;
+            }),
           )
         ).filter((attachment) => attachment !== null)
       : undefined;
-    const keepMedia = await urlAllowed(
-      metadata.generatedMedia?.url,
-      "generatedMedia",
-    );
+    let keepMedia = true;
+    const generatedMediaRef = metadata.generatedMedia?.url
+      ? parseStorageUrl(metadata.generatedMedia.url)
+      : null;
+    if (generatedMediaRef) {
+      const verdict = await recordAccess(generatedMediaRef, "generatedMedia");
+      if (verdict === "storage-metadata-missing") {
+        messageHasMissingRef = true;
+      }
+      keepMedia = verdict === "allowed";
+    }
 
     let toolCall = metadata.toolCall;
     if (toolCall?.result !== undefined) {
@@ -167,9 +229,17 @@ export async function restrictIncognitoHistoryStorage(
       );
       const refused = access.filter(({ verdict }) => verdict !== "allowed");
       if (refused.length > 0) {
+        if (toolCall.toolName) {
+          affectedToolNames.add(toolCall.toolName);
+        }
         const allMissing = refused.every(
           ({ verdict }) => verdict === "storage-metadata-missing",
         );
+        if (
+          refused.some(({ verdict }) => verdict === "storage-metadata-missing")
+        ) {
+          messageHasMissingRef = true;
+        }
         const missing = new Set(
           refused.map(({ ref }) => `${ref.threadId}/${ref.fileId}`),
         );
@@ -182,8 +252,16 @@ export async function restrictIncognitoHistoryStorage(
         if (toolCall.result !== undefined) {
           preservedToolResults += 1;
         }
+        if (allMissing && message.threadId && message.id) {
+          const patches = prunedToolMessagesByThread.get(message.threadId) ?? [];
+          patches.push({ id: message.id, toolCall });
+          prunedToolMessagesByThread.set(message.threadId, patches);
+        }
         removed += 1;
       }
+    }
+    if (messageHasMissingRef) {
+      noteMissingMessageAge(message.createdAt);
     }
 
     const droppedAttachments =
@@ -232,6 +310,20 @@ export async function restrictIncognitoHistoryStorage(
           .digest("base64url")
           .slice(0, 16)
       : undefined;
+    let syncedClientToolResults = 0;
+    for (const [threadId, patches] of prunedToolMessagesByThread) {
+      await syncPrunedToolMessages(threadId, patches, user, logger);
+      syncedClientToolResults += patches.length;
+    }
+    const toolNames = [...affectedToolNames].toSorted();
+    const oldestMissingMessageAgeHours =
+      missingFiles > 0 && oldestMissingCreatedAtMs !== undefined
+        ? Math.max(
+            0,
+            Math.round(((Date.now() - oldestMissingCreatedAtMs) / 3_600_000) * 10) /
+              10,
+          )
+        : undefined;
     const refusalDetail = {
       removed,
       historyLength: history.length,
@@ -240,6 +332,11 @@ export async function restrictIncognitoHistoryStorage(
       unavailableFiles,
       ...(missingSetTag && { missingSetTag }),
       ...(preservedToolResults > 0 && { preservedToolResults }),
+      ...(syncedClientToolResults > 0 && { syncedClientToolResults }),
+      ...(toolNames.length > 0 && { toolNames }),
+      ...(oldestMissingMessageAgeHours !== undefined && {
+        oldestMissingMessageAgeHours,
+      }),
       sources: [
         ...new Set(refused.flatMap((refusal) => [...refusal.sources])),
       ].toSorted(),

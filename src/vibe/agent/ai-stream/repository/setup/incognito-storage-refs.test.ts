@@ -11,6 +11,7 @@ import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { applyPartialToCache } from "next-vibe/unified-ui/hooks/cache-merger";
 
 import { restrictIncognitoHistoryStorage } from "./incognito-storage-refs";
 
@@ -169,27 +170,59 @@ describe("restrictIncognitoHistoryStorage", () => {
 
   it("keeps owned files and other result data when one output is missing", async () => {
     const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    const synced: Array<{
+      threadId: string;
+      patches: ReadonlyArray<{
+        id: string;
+        toolCall: NonNullable<NonNullable<ChatMessage["metadata"]>["toolCall"]>;
+      }>;
+    }> = [];
+    const createdAt = new Date(Date.now() - 3 * 3_600_000);
+    const toolMsg = {
+      ...message(
+        {
+          toolCall: {
+            toolCallId: "result-with-missing-output",
+            toolName: "generate_image",
+            args: {},
+            result: { status: "completed", files: [foreignUrl, ownUrl] },
+          },
+        },
+        ChatMessageRole.TOOL,
+      ),
+      createdAt,
+    };
     try {
       const [filtered] = await restrictIncognitoHistoryStorage(
-        [
-          message({
-            toolCall: {
-              toolCallId: "result-with-missing-output",
-              toolName: "generate_image",
-              args: {},
-              result: { status: "completed", files: [foreignUrl, ownUrl] },
-            },
-          }, ChatMessageRole.TOOL),
-        ],
+        [toolMsg],
         user,
         logger,
         async (ref) =>
           ref.fileId === ownFile ? "allowed" : "storage-metadata-missing",
+        (threadId, patches) => {
+          synced.push({ threadId, patches });
+        },
       );
       expect(filtered?.metadata?.toolCall?.result).toEqual({
         status: "completed",
         files: [null, ownUrl],
       });
+      expect(synced).toEqual([
+        {
+          threadId: ownThread,
+          patches: [
+            {
+              id: toolMsg.id,
+              toolCall: {
+                toolCallId: "result-with-missing-output",
+                toolName: "generate_image",
+                args: {},
+                result: { status: "completed", files: [null, ownUrl] },
+              },
+            },
+          ],
+        },
+      ]);
       expect(warn).toHaveBeenCalledWith(
         "[Setup] Removed references to storage files that no longer exist from incognito history",
         expect.objectContaining({
@@ -197,12 +230,91 @@ describe("restrictIncognitoHistoryStorage", () => {
             missingFiles: 1,
             missingSetTag: expect.stringMatching(/^[a-zA-Z0-9_-]{16}$/u),
             preservedToolResults: 1,
+            syncedClientToolResults: 1,
+            toolNames: ["generate_image"],
+            oldestMissingMessageAgeHours: 3,
           }),
         }),
       );
       expect(JSON.stringify(warn.mock.calls)).not.toContain(foreignFile);
+
+      // Applying the emitted tool-result-updated patch through the client
+      // cache merger removes the missing URL so the next turn sends zero stale refs.
+      const merged = applyPartialToCache(
+        { messages: [toolMsg] },
+        {
+          messages: synced[0].patches.map(({ id, toolCall }) => ({
+            id,
+            metadata: { toolCall },
+          })),
+        },
+      );
+      const nextHistory = chatMessageTolerantSchema.parse(
+        merged &&
+          typeof merged === "object" &&
+          !Array.isArray(merged) &&
+          !(merged instanceof Date) &&
+          Array.isArray(merged.messages)
+          ? merged.messages[0]
+          : undefined,
+      );
+      warn.mockClear();
+      const secondSync: string[] = [];
+      await restrictIncognitoHistoryStorage(
+        [nextHistory],
+        user,
+        logger,
+        async (ref) =>
+          ref.fileId === ownFile ? "allowed" : "storage-metadata-missing",
+        (threadId) => {
+          secondSync.push(threadId);
+        },
+      );
+      expect(warn).not.toHaveBeenCalled();
+      expect(secondSync).toEqual([]);
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("does not sync client tool results when a file is denied or storage is unavailable", async () => {
+    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const synced: string[] = [];
+    const toolMsg = message(
+      {
+        toolCall: {
+          toolCallId: "denied-or-unavailable",
+          toolName: "generate_image",
+          args: {},
+          result: { imageUrl: foreignUrl },
+        },
+      },
+      ChatMessageRole.TOOL,
+    );
+    try {
+      await restrictIncognitoHistoryStorage(
+        [toolMsg],
+        user,
+        logger,
+        canRead,
+        (threadId) => {
+          synced.push(threadId);
+        },
+      );
+      await restrictIncognitoHistoryStorage(
+        [toolMsg],
+        user,
+        logger,
+        () => Promise.reject(new Error("storage offline")),
+        (threadId) => {
+          synced.push(threadId);
+        },
+      );
+      expect(synced).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
     }
   });
 
