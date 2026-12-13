@@ -439,8 +439,28 @@ type StreamOutcome = {
   finishBoundary: ReturnType<typeof finishBoundary> | null;
   elapsedMs?: number;
   toolInputEvents?: number;
+  parsedEvents?: number;
+  bodyBytes?: number;
+  answerChars?: number;
+  reasoningChars?: number;
+  usageEvents?: number;
   cancelled: boolean;
+  cancelSource: "caller-abort" | "consumer-cancel" | null;
+  abortReason: string | null;
 };
+
+function readAbortReason(
+  signal: AbortSignal | null | undefined,
+): string | null {
+  const err = z.instanceof(Error).safeParse(signal?.reason).data;
+  if (err && isStreamAbort(err)) {
+    return err.reason;
+  }
+  if (err instanceof DOMException && err.name === "TimeoutError") {
+    return "signal_timeout";
+  }
+  return null;
+}
 
 export interface ToolCallBufferOptions {
   /** Provider label for logs and evidence ("openrouter", "nano-gpt"). */
@@ -543,13 +563,23 @@ export function bufferToolCallDeltas(
       if (started) {
         await events.return(undefined);
       } else {
+        const callerAborted = opts.retry?.signal?.aborted === true;
         opts.onStreamOutcome?.({
           recovered: false,
           providerRequestId: opts.providerRequestId ?? null,
           providerEdgeId: opts.providerEdgeId ?? null,
           servingHost: opts.responseHost ?? null,
           finishBoundary: null,
+          parsedEvents: 0,
+          bodyBytes: 0,
+          answerChars: 0,
+          reasoningChars: 0,
+          usageEvents: 0,
           cancelled: true,
+          cancelSource: callerAborted ? "caller-abort" : "consumer-cancel",
+          abortReason: callerAborted
+            ? readAbortReason(opts.retry?.signal)
+            : null,
         });
         await body.cancel(reason);
       }
@@ -660,6 +690,8 @@ async function* transformEvents(
   }
 
   function streamOutcome(recovered: boolean): StreamOutcome {
+    const callerAborted = opts.retry?.signal?.aborted === true;
+    const consumerCancelled = !responseCompleted && signal.aborted;
     return {
       recovered,
       providerRequestId: providerRequestId ?? null,
@@ -668,7 +700,18 @@ async function* transformEvents(
       finishBoundary: readProgress.finishBoundary,
       elapsedMs: Math.round(performance.now() - openedAt),
       toolInputEvents: readProgress.toolInputEvents,
-      cancelled: signal.aborted || opts.retry?.signal?.aborted === true,
+      parsedEvents: readProgress.parsedEvents,
+      bodyBytes: readProgress.bodyBytes,
+      answerChars: readProgress.answerChars,
+      reasoningChars: readProgress.reasoningChars,
+      usageEvents: readProgress.usageEvents,
+      cancelled: callerAborted || consumerCancelled,
+      cancelSource: callerAborted
+        ? "caller-abort"
+        : consumerCancelled
+          ? "consumer-cancel"
+          : null,
+      abortReason: callerAborted ? readAbortReason(opts.retry?.signal) : null,
     };
   }
 
@@ -1716,9 +1759,10 @@ async function* transformEvents(
     yield* flush("eof");
     responseCompleted = true;
   } finally {
+    // Once [DONE] has been yielded (responseCompleted), the consumer cancelling
+    // the underlying stream is normal teardown, not a mid-stream cancellation.
     const recovered =
       responseCompleted &&
-      !signal.aborted &&
       !opts.retry?.signal?.aborted &&
       !reportedError &&
       ((readProgress.finishBoundary === "tool-calls" && toolCallsForwarded) ||

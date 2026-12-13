@@ -11,6 +11,7 @@ export type WireOutputKind = "text" | "reasoning" | "tool-input";
 export type WirePreludeKind = "comment" | "control";
 export type ProviderResponseTiming = {
   edgeRequestId?: string;
+  server?: string;
   serverTiming?: Array<{ metric: string; duration: number }>;
 };
 
@@ -29,11 +30,16 @@ function readProviderResponseTiming(
     "cf-ray",
     "x-edge-request-id",
   ])?.match(/^[a-z0-9._:-]{1,128}$/i)?.[0];
+  const server = headers.get("server")?.match(/^[a-z0-9_./-]{1,64}$/i)?.[0];
   const serverTiming: NonNullable<ProviderResponseTiming["serverTiming"]> = [];
   const entries =
-    headers.get("server-timing")?.slice(0, 2048).match(/(?:[^,"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
+    headers
+      .get("server-timing")
+      ?.slice(0, 2048)
+      .match(/(?:[^,"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
   for (const entry of entries) {
-    const [name, ...parameters] = entry.match(/(?:[^;"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
+    const [name, ...parameters] =
+      entry.match(/(?:[^;"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
     const metric = name?.trim().toLowerCase();
     if (!metric || !providerTimingMetrics.has(metric)) {
       continue;
@@ -52,8 +58,12 @@ function readProviderResponseTiming(
       break;
     }
   }
-  return edgeRequestId || serverTiming.length > 0
-    ? { edgeRequestId, ...(serverTiming.length > 0 && { serverTiming }) }
+  return edgeRequestId || server || serverTiming.length > 0
+    ? {
+        ...(edgeRequestId && { edgeRequestId }),
+        ...(server && { server }),
+        ...(serverTiming.length > 0 && { serverTiming }),
+      }
     : undefined;
 }
 

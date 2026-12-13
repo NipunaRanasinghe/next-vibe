@@ -673,6 +673,7 @@ describe("NanoGPT upstream errors", () => {
         viaHeaderPresent: false,
         proxyStatusHeaderPresent: false,
         retryAfterMs: "120000",
+        attemptElapsedMs: expect.any(Number),
       },
     }));
   });
@@ -955,5 +956,78 @@ describe("NanoGPT provider account hold", () => {
     const result = await generateText({ model, prompt: "Fresh fixture" });
     expect(result.text).toBe("Complete");
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("records gateway elapsed duration and inline video shape on an empty 502", async () => {
+    const reporter = createEndpointLogger(false, "en-US");
+    const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+    const request = mock(async () =>
+      new Response("", {
+        status: 502,
+        statusText: "Bad Gateway",
+        headers: { server: "Caddy" },
+      }),
+    );
+    const provider = createNanoGPT(
+      reporter,
+      Object.assign(request, { preconnect: fetch.preconnect }),
+    );
+    const response = await provider.chatCompletionRequest(
+      "TEE/qwen4-35b-a3b-uncensored",
+      JSON.stringify({
+        model: "TEE/qwen4-35b-a3b-uncensored",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Describe this clip." },
+              {
+                type: "video_url",
+                video_url: { url: "data:video/mp4;base64,AAAA" },
+              },
+            ],
+          },
+        ],
+      }),
+      undefined,
+    );
+    expect(response.status).toBe(502);
+    // Abort or single non-retried check: call twice more to exhaust retries.
+    await provider.chatCompletionRequest(
+      "TEE/qwen4-35b-a3b-uncensored",
+      JSON.stringify({
+        model: "TEE/qwen4-35b-a3b-uncensored",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "video_url",
+                video_url: { url: "data:video/mp4;base64,AAAA" },
+              },
+            ],
+          },
+        ],
+      }),
+      AbortSignal.abort(),
+    );
+    expect(error).toHaveBeenCalledWith(
+      "[NanoGPT] API Error",
+      expect.objectContaining({
+        status: 502,
+        upstreamResponseKind: "empty-gateway",
+        gatewayEvidence: expect.objectContaining({
+          server: "Caddy",
+          attemptElapsedMs: expect.any(Number),
+          inlineVideoShape: {
+            inline: 1,
+            remote: 0,
+            other: 0,
+            mediaTypes: ["video/mp4"],
+            maxEncodedChars: 4,
+          },
+        }),
+      }),
+    );
   });
 });

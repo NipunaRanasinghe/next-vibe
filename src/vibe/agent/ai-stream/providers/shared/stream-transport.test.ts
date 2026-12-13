@@ -210,6 +210,57 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
 });
 
+it("retains the slow failed gateway attempt with server header and status even without a request id", async () => {
+  let now = 0;
+  const clock = spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const timing = new TurnTiming(now);
+    timing.startStep(0);
+    let callCount = 0;
+    const fetcher = fixtureFetch(async () => {
+      if (callCount++ === 0) {
+        now = 120_264;
+        return new Response("", {
+          status: 502,
+          statusText: "Bad Gateway",
+          headers: { server: "Caddy" },
+        });
+      }
+      now += 1_000;
+      return new Response('data: {"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', {
+        status: 200,
+        headers: { ...sseHeaders, "x-request-id": "req_recovered" },
+      });
+    });
+    const guarded = waitForProviderStream(fetcher, timing);
+    await (await guarded(input, { method: "POST", body: '{"stream":true}' })).text();
+    await (await guarded(input, { method: "POST", body: '{"stream":true}' })).text();
+
+    const warn = mock<typeof logger.warn>(() => undefined);
+    const info = mock<typeof logger.info>(() => undefined);
+    timing.log({ ...logger, warn, info }, ChatModelId.QWEN4_UNCENSORED_TEE, "nano-gpt", undefined);
+    expect(warn).toHaveBeenCalledWith(
+      "[AI Stream] Slow upstream wait: nano-gpt",
+      expect.objectContaining({
+        slowPhase: "provider-response-headers",
+        upstreamMs: 120_264,
+        slowTurnTiming: expect.objectContaining({
+          slowAttemptIndex: 0,
+          providerAttempts: expect.arrayContaining([
+            expect.objectContaining({
+              index: 0,
+              httpStatus: 502,
+              responseTiming: { server: "Caddy" },
+            }),
+          ]),
+        }),
+      }),
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("attributes preparation after an SDK step to the pending step and isolates its provider attempts", () => {
   let now = 0;
   const clock = spyOn(performance, "now").mockImplementation(() => now);

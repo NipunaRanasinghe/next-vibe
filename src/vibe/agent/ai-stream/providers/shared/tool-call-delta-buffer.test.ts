@@ -1156,6 +1156,86 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
     expect(errors).toBe(0);
     expect(answer).toBe("Recovered.");
   });
+
+  it("keeps recovery true when consumer cancels right after [DONE] and records caller abort progress on early cancel", async () => {
+    const outcomes: Array<
+      Parameters<
+        NonNullable<Parameters<typeof withBufferedToolCalls>[1]["onStreamOutcome"]>
+      >[0]
+    > = [];
+    const completed = withBufferedToolCalls(
+      sse([text("Done."), finish("stop")]),
+      {
+        provider: "NanoGPT",
+        logger,
+        onStreamOutcome: (outcome) => {
+          outcomes.push({ ...outcome });
+        },
+      },
+    );
+    const reader = completed.body?.getReader();
+    const chunks: string[] = [];
+    const decoder = new TextDecoder();
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) {
+        break;
+      }
+      const chunk = decoder.decode(value);
+      chunks.push(chunk);
+      if (chunk.includes("[DONE]")) {
+        // Consumer cancels right after [DONE] without calling pull() again.
+        await reader.cancel();
+        break;
+      }
+    }
+    expect(chunks.join("")).toContain("Done.");
+    expect(outcomes[0]).toMatchObject({
+      recovered: true,
+      cancelled: false,
+      cancelSource: null,
+      abortReason: null,
+      finishBoundary: "stop",
+      answerChars: 5,
+    });
+
+    const callerAbort = new AbortController();
+    const wire = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = wire.writable.getWriter();
+    const encoder = new TextEncoder();
+    const partial = withBufferedToolCalls(
+      new Response(wire.readable, {
+        headers: { "content-type": "text/event-stream" },
+      }),
+      {
+        provider: "NanoGPT",
+        logger,
+        retry: {
+          replaceVisible: true,
+          signal: callerAbort.signal,
+          resend: async () => sse([text("unused"), finish("stop")]),
+        },
+        onStreamOutcome: (outcome) => {
+          outcomes.push({ ...outcome });
+        },
+      },
+    );
+    const partialReader = partial.body?.getReader();
+    await writer.write(encoder.encode(text("Partial")));
+    const first = await partialReader?.read();
+    expect(first?.done).toBe(false);
+    callerAbort.abort(new DOMException("Timed out", "TimeoutError"));
+    await partialReader?.cancel();
+    await writer.close().catch(() => undefined);
+    expect(outcomes[1]).toMatchObject({
+      recovered: false,
+      cancelled: true,
+      cancelSource: "caller-abort",
+      abortReason: "signal_timeout",
+      answerChars: 7,
+      parsedEvents: 1,
+    });
+  });
 });
 
 describe("malformed tool call retry (OpenRouter host shape)", () => {

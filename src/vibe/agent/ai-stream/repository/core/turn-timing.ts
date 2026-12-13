@@ -264,7 +264,10 @@ export class TurnTiming {
   private readonly activePhases = new Map<Phase, number>();
   private readonly steps: Step[] = [];
   private readonly providerRequestIds = new WeakMap<Attempt, string>();
-  private readonly providerResponseTiming = new WeakMap<Attempt, ProviderResponseTiming>();
+  private readonly providerResponseTiming = new WeakMap<
+    Attempt,
+    ProviderResponseTiming
+  >();
   private readonly providerWireOutput = new WeakMap<
     Attempt,
     WireOutputTiming
@@ -291,7 +294,10 @@ export class TurnTiming {
   >();
   private readonly slowestToolCallIds = new Map<number, string>();
   private readonly mediaToolTimings = new Map<number, MediaToolTiming>();
-  private readonly stepSpeechAttempts = new Map<number, readonly MediaProviderAttempt[]>();
+  private readonly stepSpeechAttempts = new Map<
+    number,
+    readonly MediaProviderAttempt[]
+  >();
   private readonly fetchSupplierReceipts = new Map<
     number,
     {
@@ -1028,13 +1034,25 @@ export class TurnTiming {
       let providerMs = 0;
       for (const attempt of attempts) {
         if (attempt.requestCount !== 0) {
-          byVendor.set(attempt.provider, (byVendor.get(attempt.provider) ?? 0) + attempt.elapsedMs);
+          byVendor.set(
+            attempt.provider,
+            (byVendor.get(attempt.provider) ?? 0) + attempt.elapsedMs,
+          );
           providerMs += attempt.elapsedMs;
         }
       }
       consider(phase, elapsed - providerMs, stepIndex);
       for (const [vendor, elapsedMs] of byVendor) {
-        consider(phase, elapsed, stepIndex, undefined, SLOW_PHASE_MS, elapsedMs, vendor, false);
+        consider(
+          phase,
+          elapsed,
+          stepIndex,
+          undefined,
+          SLOW_PHASE_MS,
+          elapsedMs,
+          vendor,
+          false,
+        );
       }
     };
     const bridgeCalls = this.attachmentBridgeCalls.toSorted(
@@ -1141,7 +1159,12 @@ export class TurnTiming {
         (step.longestToolTarget ?? step.longestToolName) === AI_RUN_ALIAS;
       const media = this.mediaToolTimings.get(step.index);
       if (media && "attempts" in media && step.longestToolMs !== undefined) {
-        considerSequentialMedia("tool-execution", step.longestToolMs, step.index, media.attempts);
+        considerSequentialMedia(
+          "tool-execution",
+          step.longestToolMs,
+          step.index,
+          media.attempts,
+        );
       } else {
         consider(
           "tool-execution",
@@ -1380,11 +1403,22 @@ export class TurnTiming {
           const responseTiming = this.providerResponseTiming.get(attempt);
           const wireOutput = this.providerWireOutput.get(attempt);
           const wirePrelude = this.providerWirePrelude.get(attempt);
-          return requestId || responseTiming || wireOutput || wirePrelude
+          const failedStatus =
+            attempt.httpStatus !== undefined && attempt.httpStatus >= 400
+              ? attempt.httpStatus
+              : undefined;
+          return requestId ||
+            responseTiming ||
+            wireOutput ||
+            wirePrelude ||
+            index === slowAttemptIndex
             ? [
                 {
                   index,
                   requestId,
+                  ...(failedStatus !== undefined && {
+                    httpStatus: failedStatus,
+                  }),
                   ...(responseTiming && { responseTiming }),
                   ...(wireOutput && { wireOutput }),
                   ...(wirePrelude && { wirePrelude }),
@@ -1430,10 +1464,11 @@ export class TurnTiming {
             ? this.mediaToolTimings.get(slowStepIndex)
             : undefined,
         ...(slowPhase === "tool-execution" && slowStepIndex !== undefined
-            ? this.fetchSupplierReceipts.get(slowStepIndex)
-            : undefined),
+          ? this.fetchSupplierReceipts.get(slowStepIndex)
+          : undefined),
         speechAttempts:
-          slowPhase === "step-finalization-speech" && slowStepIndex !== undefined
+          slowPhase === "step-finalization-speech" &&
+          slowStepIndex !== undefined
             ? this.stepSpeechAttempts.get(slowStepIndex)
             : undefined,
         compactionProvider:

@@ -263,6 +263,10 @@ const nanoGptRequestSchema = z.object({
                 .object({ url: z.string() })
                 .optional()
                 .catch(undefined),
+              video_url: z
+                .object({ url: z.string() })
+                .optional()
+                .catch(undefined),
             }),
           ),
         ])
@@ -297,6 +301,13 @@ async function describeRequestShape(
     textImageRoles: string;
   };
   inlineImageShape?: {
+    mediaTypes: string[];
+    maxEncodedChars: number;
+  };
+  inlineVideoShape?: {
+    remote: number;
+    inline: number;
+    other: number;
     mediaTypes: string[];
     maxEncodedChars: number;
   };
@@ -371,6 +382,33 @@ async function describeRequestShape(
       imageTransportCounts.other++;
     }
   }
+  const videos = parts.filter(({ type }) => type === "video_url");
+  const videoTransportCounts = { remote: 0, inline: 0, other: 0 };
+  const inlineVideoTypes = new Set<string>();
+  let maxInlineVideoChars = 0;
+  for (const video of videos) {
+    const url = video.video_url?.url ?? "";
+    if (/^https?:\/\//i.test(url)) {
+      videoTransportCounts.remote++;
+    } else if (/^data:/i.test(url)) {
+      videoTransportCounts.inline++;
+      const encodedVideo =
+        /^data:(video\/(?:mp4|webm|quicktime|x-matroska|ogg|mpeg));base64,/i.exec(
+          url,
+        );
+      inlineVideoTypes.add(
+        encodedVideo?.[1]?.toLowerCase() ?? "other-data-uri",
+      );
+      if (encodedVideo) {
+        maxInlineVideoChars = Math.max(
+          maxInlineVideoChars,
+          url.length - encodedVideo[0].length,
+        );
+      }
+    } else {
+      videoTransportCounts.other++;
+    }
+  }
   return {
     model: request.model,
     // Kept in this key: it stays outside the error fingerprint.
@@ -385,6 +423,13 @@ async function describeRequestShape(
       mediaTypes: [...inlineImageTypes].toSorted(),
       maxEncodedChars: maxInlineImageChars,
     },
+    ...(videos.length > 0 && {
+      inlineVideoShape: {
+        ...videoTransportCounts,
+        mediaTypes: [...inlineVideoTypes].toSorted(),
+        maxEncodedChars: maxInlineVideoChars,
+      },
+    }),
     requestShape: {
       chars: body.length,
       parsed: true,
@@ -609,6 +654,7 @@ export function createNanoGPT(
       }
       // The SDK's retry of a held failure has started.
       clearTimeout(retryArrivalTimer);
+      const attemptStartedAt = performance.now();
       const pending = fetchAttempt(input, init);
       // A transport failure still rejects to the SDK and the loop; the
       // earlier HTTP failure of this request is logged here.
@@ -620,6 +666,9 @@ export function createNanoGPT(
       });
       const response = await pending;
       if (!response.ok) {
+        const attemptElapsedMs = Math.round(
+          performance.now() - attemptStartedAt,
+        );
         const upstreamError = summarizeUpstreamError(
           "NanoGPT",
           response.status,
@@ -627,7 +676,8 @@ export function createNanoGPT(
           await response.text(),
         );
         const requestEvidence = await describeRequestShape(init?.body);
-        const { inlineImageShape, ...requestShapeEvidence } = requestEvidence;
+        const { inlineImageShape, inlineVideoShape, ...requestShapeEvidence } =
+          requestEvidence;
         const modelUnavailable =
           response.status === 503 && !upstreamError.isHtmlPage
             ? await safeParseJSON({
@@ -656,8 +706,10 @@ export function createNanoGPT(
                   cfRay: upstreamError.cfRay,
                   retryAfter: response.headers.get("retry-after"),
                   retryAfterMs: response.headers.get("retry-after-ms"),
+                  attemptElapsedMs,
                   requestShape: requestEvidence.requestShape,
                   imageTransportCounts: requestEvidence.imageTransportCounts,
+                  ...(inlineVideoShape && { inlineVideoShape }),
                 },
               },
             },
@@ -911,6 +963,8 @@ export function createNanoGPT(
                   proxyStatusHeaderPresent:
                     response.headers.has("proxy-status"),
                   retryAfterMs: response.headers.get("retry-after-ms"),
+                  attemptElapsedMs,
+                  ...(inlineVideoShape && { inlineVideoShape }),
                 },
               }),
               rateLimitEvidence: rateLimited
