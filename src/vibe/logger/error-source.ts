@@ -133,6 +133,7 @@ export interface ErrorSourceInput {
   /** Full URL of the current page, to recognise inline/document frames. */
   pageUrl?: string | null;
   iosBrave?: boolean;
+  xIosEmbeddedBrowser?: boolean;
 }
 
 export interface ErrorSourceResult {
@@ -160,7 +161,7 @@ const SCRIPT_PATH =
 const MISSING_WEBVIEW_BRIDGE =
   /^(?:WebViewJavascriptBridge is not defined|Can't find variable: WebViewJavascriptBridge)$/;
 const WEBKIT_GAP_FILLER_STACK =
-  /^updateGapFiller@https?:\/\/[^\s]+:\d+:\d+\r?\nupdateFooterPositions@https?:\/\/[^\s]+:\d+:\d+\r?\n@user-script:\d+:\d+:\d+(?:\r?\n|$)/;
+  /^updateGapFiller@(https?:\/\/[^\s]+):\d+:\d+\r?\nupdateFooterPositions@\1:\d+:\d+\r?\n@user-script:\d+:\d+:\d+\s*$/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -228,19 +229,29 @@ export function classifyErrorSource(
     };
   }
 
-  // The host's gap-filler functions report the document URL after a client
-  // navigation. Their WebKit user-script caller is the source receipt. The
-  // generic CONFIG identifier on its own does not identify an injector.
-  if (
-    input.message === "Can't find variable: CONFIG" &&
-    WEBKIT_GAP_FILLER_STACK.test(stack)
-  ) {
-    return {
-      ...base,
-      errorSource: "injected-global",
-      injectedGlobal: "CONFIG",
-      injectedBy: "WebKit user script",
-    };
+  // Both functions report the original document URL even after client
+  // navigation. The third frame identifies the WebKit user-script caller.
+  if (input.message === "Can't find variable: CONFIG") {
+    const gapFillerDocument = WEBKIT_GAP_FILLER_STACK.exec(stack)?.[1];
+    if (gapFillerDocument) {
+      const documentUrl = parseUrl(gapFillerDocument, input.pageOrigin);
+      const eventUrl = filename ? parseUrl(filename, input.pageOrigin) : null;
+      if (
+        documentUrl?.origin === input.pageOrigin &&
+        !SCRIPT_PATH.test(documentUrl.pathname) &&
+        (!filename ||
+          stripHash(eventUrl?.href ?? "") === stripHash(documentUrl.href))
+      ) {
+        return {
+          ...base,
+          errorSource: "injected-global",
+          injectedGlobal: "CONFIG",
+          injectedBy: input.xIosEmbeddedBrowser
+            ? "X iOS embedded browser user script"
+            : "WebKit user script",
+        };
+      }
+    }
   }
 
   // Before the location checks: iOS in-app scripts report the page URL (our

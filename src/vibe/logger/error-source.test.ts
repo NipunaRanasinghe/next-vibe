@@ -39,7 +39,10 @@ it("distinguishes Flight error value shapes without retaining redirect data", ()
 
 function classify(
   message: string,
-  extra: Pick<ErrorSourceInput, "filename" | "lineno" | "stack" | "iosBrave"> = {},
+  extra: Pick<
+    ErrorSourceInput,
+    "filename" | "lineno" | "stack" | "iosBrave" | "xIosEmbeddedBrowser"
+  > = {},
 ): ReturnType<typeof classifyErrorSource> {
   return classifyErrorSource({ message, pageOrigin, pageUrl, ...extra });
 }
@@ -110,7 +113,7 @@ describe("classifyErrorSource", () => {
   });
 
   it("attributes CONFIG only with the WebKit gap-filler caller stack", () => {
-    const originalDocument = "https://example.test/en-US/story";
+    const originalDocument = `${pageOrigin}/en-US/story`;
     const message = "Can't find variable: CONFIG";
     const frames = [
       `updateGapFiller@${originalDocument}:311:46`,
@@ -123,11 +126,38 @@ describe("classifyErrorSource", () => {
     expect(result.errorSource).toBe("injected-global");
     expect(result.injectedBy).toBe("WebKit user script");
     expect(errorSourceTag(result)).toBe("[injected-global: CONFIG]");
+    expect(
+      classify(message, {
+        filename: originalDocument,
+        stack: [...frames, "@user-script:55:464:28"].join("\n"),
+        xIosEmbeddedBrowser: true,
+      }).injectedBy,
+    ).toBe("X iOS embedded browser user script");
 
     expect(classify(message, { stack: frames.join("\n") }).injectedBy).toBeNull();
     expect(
       classify(message, {
+        filename: pageUrl,
+        stack: [...frames, "@user-script:55:464:28"].join("\n"),
+      }).injectedBy,
+    ).toBeNull();
+    expect(
+      classify(message, {
+        stack: [
+          ...frames,
+          "@user-script:55:464:28",
+          `readConfig@${pageOrigin}/_next/static/chunks/app.js:1:20`,
+        ].join("\n"),
+      }).injectedBy,
+    ).toBeNull();
+    expect(
+      classify(message, {
         stack: `readConfig@${pageOrigin}/_next/static/chunks/app.js:1:20\n@user-script:55:464:28`,
+      }).errorSource,
+    ).toBe("our-bundle");
+    expect(
+      classify("CONFIG is not defined", {
+        stack: `ReferenceError: CONFIG is not defined\n    at readConfig (${pageOrigin}/_next/static/chunks/app.js:1:20)`,
       }).errorSource,
     ).toBe("our-bundle");
   });

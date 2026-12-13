@@ -318,11 +318,13 @@ function attributeErrorSource(input: {
   lineno?: number;
   stack?: string;
 }): ErrorSourceResult {
+  const userAgent = getUserAgent();
   return classifyErrorSource({
     ...input,
     pageOrigin: getCurrentOrigin(),
     pageUrl: getCurrentUrl(),
-    iosBrave: isIosBraveWebKit(getUserAgent(), getMaxTouchPoints()),
+    iosBrave: isIosBraveWebKit(userAgent, getMaxTouchPoints()),
+    xIosEmbeddedBrowser: /\bTwitter for iPhone\//i.test(userAgent),
   });
 }
 
@@ -807,7 +809,7 @@ function sourceReport(
       injectedBy: source.injectedBy,
       extensionScheme: source.extensionScheme,
       extensionName: source.extensionName,
-      ...(source.injectedBy === "WebKit user script" &&
+      ...(source.injectedGlobal === "CONFIG" &&
       /\bTwitter for iPhone\//i.test(getUserAgent())
         ? { embeddedBrowser: "x-ios" }
         : {}),
