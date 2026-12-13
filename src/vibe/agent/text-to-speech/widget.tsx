@@ -282,9 +282,10 @@ export function TextToSpeechContainer({
       if (!audio || !duration) {
         return;
       }
-      // DivMouseEvent has clientX and currentTarget with getBoundingClientRect
-      const target = e.currentTarget as HTMLDivElement;
-      const rect = target.getBoundingClientRect();
+      const rect = e.currentTarget.getBoundingClientRect?.();
+      if (!rect || rect.width === 0) {
+        return;
+      }
       const ratio = (e.clientX - rect.left) / rect.width;
       audio.currentTime = ratio * duration;
     },

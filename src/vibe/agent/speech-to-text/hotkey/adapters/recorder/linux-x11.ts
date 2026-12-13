@@ -57,7 +57,7 @@ export class LinuxX11FfmpegPulseRecorder extends BaseRecorder {
 
     return {
       command: "ffmpeg",
-      args: args as readonly string[],
+      args,
     };
   }
 
@@ -123,7 +123,7 @@ export class LinuxX11FfmpegAlsaRecorder extends BaseRecorder {
 
     return {
       command: "ffmpeg",
-      args: args as readonly string[],
+      args,
     };
   }
 

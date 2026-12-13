@@ -14,6 +14,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { createFixtureFetch } from "../../ai-stream/testing/fetch-cache";
 import { agentEnv } from "../../env";
@@ -58,6 +59,30 @@ interface BraveSearchConfig {
   safesearch?: "off" | "moderate" | "strict";
   observeSupplier?: WebSearchOptions["observeSupplier"];
 }
+
+const braveWebResultSchema: z.ZodType<BraveWebResult> = z.object({
+  title: z.string(),
+  url: z.string(),
+  description: z.string(),
+  age: z.json().optional(),
+  page_age: z.json().optional(),
+  thumbnail: z.object({ src: z.string() }).optional(),
+});
+
+const braveNewsResultSchema: z.ZodType<BraveNewsResult> = z.object({
+  title: z.string(),
+  url: z.string(),
+  description: z.string(),
+  age: z.json().optional(),
+  source: z.string(),
+});
+
+const braveSearchApiResponseSchema: z.ZodType<BraveSearchApiResponse> =
+  z.object({
+    web: z.object({ results: z.array(braveWebResultSchema) }).optional(),
+    news: z.object({ results: z.array(braveNewsResultSchema) }).optional(),
+    query: z.object({ original: z.string() }),
+  });
 
 /**
  * Brave Search Repository Implementation
@@ -229,13 +254,24 @@ export class BraveSearchRepository {
         });
       }
 
-      const data = (await response.json()) as BraveSearchApiResponse;
+      const parsedData = braveSearchApiResponseSchema.safeParse(
+        await response.json(),
+      );
+      if (!parsedData.success) {
+        logger.error("Brave Search API invalid response", { query });
+        return fail({
+          message: t("get.errors.searchFailed.title"),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+      const data = parsedData.data;
       const results = this.parseResults(data, logger, config.includeNews);
       const webResults = data.web?.results;
       const newsResults = config.includeNews ? data.news?.results : undefined;
       config.observeSupplier?.({
         status: response.status,
-        resultSectionPresent: Array.isArray(webResults) || Array.isArray(newsResults),
+        resultSectionPresent:
+          Array.isArray(webResults) || Array.isArray(newsResults),
         suppliedCount: (webResults?.length ?? 0) + (newsResults?.length ?? 0),
         acceptedCount: results.length,
       });

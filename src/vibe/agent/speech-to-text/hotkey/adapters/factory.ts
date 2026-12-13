@@ -144,7 +144,7 @@ export async function createBestAdapters(): Promise<{
   if (!typerDepsOk) {
     // eslint-disable-next-line restricted/restricted-syntax, i18next/no-literal-string -- Adapter factory initialization error
     throw new Error(
-      `Typer dependencies not available for ${String(platform)}. Please install required tools.`,
+      `Typer dependencies not available for ${platform}. Please install required tools.`,
     );
   }
 

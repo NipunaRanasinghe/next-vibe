@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -24,6 +25,13 @@ interface ReplicatePrediction {
   output?: string | string[];
   error?: string;
 }
+
+const replicatePredictionSchema: z.ZodType<ReplicatePrediction> = z.object({
+  id: z.string(),
+  status: z.enum(["starting", "processing", "succeeded", "failed", "canceled"]),
+  output: z.union([z.string(), z.array(z.string())]).optional(),
+  error: z.string().optional(),
+});
 
 // Real interval ALWAYS (pollDelay collapses replays via the header) — a
 // test-only shortcut would time out a RECORDING before the gen finishes.
@@ -69,7 +77,7 @@ async function pollPrediction(
       });
     }
 
-    const prediction = (await response.json()) as ReplicatePrediction;
+    const prediction = replicatePredictionSchema.parse(await response.json());
     if (prediction.status === "succeeded") {
       const output = prediction.output;
       const audioUrl = Array.isArray(output) ? output[0] : output;
@@ -174,7 +182,7 @@ export async function generateMusicWithReplicate(params: {
       });
     }
 
-    const prediction = (await response.json()) as ReplicatePrediction;
+    const prediction = replicatePredictionSchema.parse(await response.json());
     const providerJobId =
       normalizeProviderJobId(prediction.id) ??
       extractHeaderRequestId(response.headers);

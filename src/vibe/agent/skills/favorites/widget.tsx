@@ -37,7 +37,7 @@ import {
   AlertDialogTitle,
 } from "next-vibe/ui/components/alert-dialog";
 import { Button } from "next-vibe/ui/components/button";
-import { Div, type DivRefObject } from "next-vibe/ui/components/div";
+import { Div } from "next-vibe/ui/components/div";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -685,7 +685,7 @@ const SortableGroup = React.memo(function SortableGroup({
   if (isModelOnly) {
     const item = group.items[0];
     return (
-      <Div ref={setNodeRef as React.Ref<DivRefObject>} style={sortStyle}>
+      <Div ref={setNodeRef} style={sortStyle}>
         <Div className="group/head relative rounded-xl border border-border bg-card p-1.5">
           {!isPickerMode && !isTouch && (
             <Div
@@ -718,7 +718,7 @@ const SortableGroup = React.memo(function SortableGroup({
   const isMulti = group.items.length > 1;
 
   return (
-    <Div ref={setNodeRef as React.Ref<DivRefObject>} style={sortStyle}>
+    <Div ref={setNodeRef} style={sortStyle}>
       <Div
         className={cn(
           "rounded-xl border bg-card transition-colors",
@@ -1039,9 +1039,10 @@ export function FavoritesListContainer(): React.JSX.Element {
     }
     const { activeSkillId, activeModelId } = favoriteSelectOverride;
     return rawFavoritesList.map((fav) => {
+      const favModelId: string | null = fav.modelId;
       const isActive =
         fav.skillId === activeSkillId &&
-        (activeModelId === null || fav.modelId === activeModelId);
+        (activeModelId === null || favModelId === activeModelId);
       return {
         ...fav,
         activeBadge: isActive ? "active" : null,

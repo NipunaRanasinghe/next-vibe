@@ -156,7 +156,7 @@ export class CortexListRepository {
       const existingPaths = new Set(entries.map((e) => e.entryPath));
       // Templates the user deleted or moved away leave tombstones: skip them.
       const removed = await getRemovedTemplatePaths(userId);
-      const notRemoved = <T extends { path: string }>(item: T): boolean =>
+      const notRemoved = (item: { path: string }): boolean =>
         !removed.has(item.path);
       const now = new Date();
       const normalizedDir = path.endsWith("/") ? path.slice(0, -1) : path;
@@ -168,7 +168,7 @@ export class CortexListRepository {
             continue;
           }
           const relative = item.path.slice(normalizedDir.length + 1);
-          const firstSegment = relative.split("/")[0]!;
+          const firstSegment = relative.split("/")[0];
           if (relative.includes("/")) {
             // Synthesize a dir entry for the immediate subfolder
             const dirPath = `${normalizedDir}/${firstSegment}`;

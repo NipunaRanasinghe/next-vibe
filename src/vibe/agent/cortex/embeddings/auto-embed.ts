@@ -292,7 +292,7 @@ export async function deductEmbeddingCredits(
       options.user!,
       embeddingCreditsForCost(result.costUsd),
       CORTEX_CREDIT_FEATURE[featureKey],
-      options.logger!,
+      options.logger,
       tCredits,
       options.locale!,
       embeddingAttribution(result),

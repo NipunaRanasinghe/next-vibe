@@ -77,7 +77,7 @@ export function CortexListWidget({ field }: CliWidgetProps): JSX.Element {
 
     const maxName = Math.max(...v.entries.map((e) => e.name.length), 4);
     const lines: string[] = [
-      chalk.bold(`${v.responsePath}`) + chalk.dim(` (${v.total} items)`),
+      chalk.bold(v.responsePath) + chalk.dim(` (${v.total} items)`),
       "",
     ];
 

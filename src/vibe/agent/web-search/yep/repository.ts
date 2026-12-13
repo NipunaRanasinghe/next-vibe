@@ -52,6 +52,26 @@ interface YepSearchConfig {
   observeSupplier?: WebSearchOptions["observeSupplier"];
 }
 
+const yepApiResponseSchema: z.ZodType<YepApiResponse> = z.object({
+  results: z
+    .array(
+      z.object({
+        rank: z.number().optional(),
+        fields: z
+          .object({
+            url: z.string().nullable().optional(),
+            title: z.string().nullable().optional(),
+            description: z.string().nullable().optional(),
+            highlights: z.array(z.string()).nullable().optional(),
+            publish_time: z.json().optional(),
+            site_name: z.string().nullable().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
 /**
  * Yep Search Repository Implementation
  */
@@ -303,7 +323,15 @@ export class YepSearchRepository {
         });
       }
 
-      const data = (await response.json()) as YepApiResponse;
+      const parsedData = yepApiResponseSchema.safeParse(await response.json());
+      if (!parsedData.success) {
+        logger.error("Yep Search API invalid response", { query });
+        return fail({
+          message: t("get.errors.searchFailed.title"),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+      const data = parsedData.data;
       const results = this.parseResults(data, logger);
       config.observeSupplier?.({
         status: response.status,

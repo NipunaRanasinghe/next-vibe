@@ -28,7 +28,7 @@ import { useDesktopRead } from "../shared/use-desktop-read";
 import type definition from "./definition";
 import type { DesktopGetAccessibilityTreeResponseOutput } from "./definition";
 
-type T = ReturnType<typeof useWidgetTranslation>;
+type T = ReturnType<typeof useWidgetTranslation<typeof definition.POST>>;
 
 interface CustomWidgetProps {
   field: (typeof definition.POST)["fields"];

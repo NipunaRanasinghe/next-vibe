@@ -57,7 +57,7 @@ export class MacRecorder extends BaseRecorder {
 
     return {
       command: "ffmpeg",
-      args: args as readonly string[],
+      args,
     };
   }
 

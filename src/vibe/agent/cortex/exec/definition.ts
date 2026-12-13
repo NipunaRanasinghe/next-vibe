@@ -47,7 +47,7 @@ export const { POST } = createEndpoint({
         message: "post.dynamicTitle" as const,
         messageParams: {
           path: request.path,
-          command: String(request.command).slice(0, 60),
+          command: request.command.slice(0, 60),
         },
       };
     }

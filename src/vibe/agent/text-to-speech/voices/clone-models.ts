@@ -53,7 +53,7 @@ export function calculateVoiceCloneCredits(
 }
 
 export function isVoiceCloneModelId(value: string): value is VoiceCloneModelId {
-  return Object.values(VoiceCloneModelId).some((id) => id === value);
+  return Object.values(VoiceCloneModelId).some((id: string) => id === value);
 }
 
 /**

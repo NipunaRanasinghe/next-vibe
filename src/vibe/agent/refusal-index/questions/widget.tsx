@@ -32,7 +32,7 @@ export function QuestionsWidget(): JSX.Element {
   const mutations = useWidgetEndpointMutations();
 
   const refresh = (): void => {
-    mutations?.read?.refetch?.();
+    void mutations?.read?.refetch?.();
   };
 
   const handleAdd = (): void => {

@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import {
@@ -27,6 +28,26 @@ interface OpenRouterAudioChunk {
   /** Final chunk: real charge of the call in USD (no markup). */
   usage?: { cost?: number };
 }
+
+const openRouterAudioChunkSchema: z.ZodType<OpenRouterAudioChunk> = z.object({
+  id: z.string().optional(),
+  choices: z
+    .array(
+      z.object({
+        delta: z
+          .object({
+            content: z.string().nullable().optional(),
+            audio: z.object({ data: z.string().optional() }).optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+  error: z
+    .object({ message: z.string(), code: z.number().optional() })
+    .optional(),
+  usage: z.object({ cost: z.number().optional() }).optional(),
+});
 
 /**
  * Music via OpenRouter (Lyria): a chat completion with audio output.
@@ -100,8 +121,11 @@ export async function generateMusicWithOpenRouter(params: {
     if (!response.ok) {
       let message = `HTTP ${response.status}`;
       try {
-        const parsed = JSON.parse(rawText) as OpenRouterAudioChunk;
-        message = parsed.error?.message ?? message;
+        const parsed = openRouterAudioChunkSchema.safeParse(
+          JSON.parse(rawText),
+        );
+        message =
+          (parsed.success ? parsed.data.error?.message : undefined) ?? message;
       } catch {
         // non-JSON error body — keep the status
       }
@@ -122,7 +146,13 @@ export async function generateMusicWithOpenRouter(params: {
       if (!line.startsWith("data: {")) {
         continue;
       }
-      const chunk = JSON.parse(line.slice(6)) as OpenRouterAudioChunk;
+      const parsedChunk = openRouterAudioChunkSchema.safeParse(
+        JSON.parse(line.slice(6)),
+      );
+      if (!parsedChunk.success) {
+        continue;
+      }
+      const chunk = parsedChunk.data;
       if (chunk.error) {
         logger.error("[OpenRouter Music] Stream error", {
           error: chunk.error.message,

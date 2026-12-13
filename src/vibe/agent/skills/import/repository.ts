@@ -394,7 +394,7 @@ export class SkillImportRepository {
       }
     } catch (error) {
       logger.error("Character import failed", {
-        ...parseError(error),
+        error: parseError(error).message,
         url: data.url,
         platform: link.platform,
       });

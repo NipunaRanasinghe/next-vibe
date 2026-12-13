@@ -5,7 +5,7 @@
 import { Methods } from "next-vibe/core/definition/enums";
 import { endpointsHandler } from "next-vibe/core/route/multi";
 
-import closePageEndpoints, { type ClosePageResponseOutput } from "./definition";
+import closePageEndpoints from "./definition";
 import { BrowserSharedRepository, BrowserTool } from "./repository";
 
 export const { POST, tools } = endpointsHandler({
@@ -13,7 +13,7 @@ export const { POST, tools } = endpointsHandler({
   [Methods.POST]: {
     email: undefined,
     handler: ({ data, t, logger, platform, toolExecutionContext }) =>
-      BrowserSharedRepository.executeClosePage<ClosePageResponseOutput>(
+      BrowserSharedRepository.executeClosePage(
         {
           toolName: BrowserTool.CLOSE_PAGE,
           args: BrowserSharedRepository.filterUndefinedArgs({

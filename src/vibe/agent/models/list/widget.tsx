@@ -45,7 +45,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CONTENT_DISPLAY } from "../../skills/enum";
 import { ModelUtility } from "../enum";
 import { scopedTranslation as modelsScopedTranslation } from "../i18n";
-import type { AnyModelId } from "../models";
 import { ModelCreditDisplay } from "../widget/model-credit-display";
 import type definition from "./definition";
 import type { ModelListItem } from "./definition";
@@ -219,7 +218,7 @@ function ModelCard({
         </Span>
         <Div className="shrink-0">
           <ModelCreditDisplay
-            modelId={model.id as AnyModelId}
+            modelId={model.id}
             variant="badge"
             badgeVariant="outline"
             locale={locale}
@@ -366,15 +365,15 @@ export function ModelsListWidget({
       intelligence,
     });
     if (!canFilter || !parsed.success) {
-      return;
+      return undefined;
     }
     const key = JSON.stringify(parsed.data);
     if (scheduledFilters.current === undefined) {
       scheduledFilters.current = key;
-      return;
+      return undefined;
     }
     if (scheduledFilters.current === key) {
-      return;
+      return undefined;
     }
     const timer = setTimeout((): void => {
       scheduledFilters.current = key;

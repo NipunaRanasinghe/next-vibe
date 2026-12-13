@@ -156,7 +156,8 @@ export function parseScrappeyBody(
   upstreamOk: boolean,
 ): ScrappeyEnvelope {
   try {
-    const body = JSON.parse(raw);
+    const parsedJson = z.json().safeParse(JSON.parse(raw));
+    const body = parsedJson.success ? parsedJson.data : undefined;
     const status = proxyStatusSchema.safeParse(body).data;
     if (!upstreamOk) {
       return { outcome: "decoded", status };

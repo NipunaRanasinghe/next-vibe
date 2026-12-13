@@ -55,7 +55,9 @@ export function listBenchmarkModels(): BenchmarkModel[] {
  * marked stale and the pair is asked again. Unknown ids get "".
  */
 export function modelVersionOf(modelId: string): string {
-  const id = Object.values(ChatModelId).find((value) => value === modelId);
+  const id = Object.values(ChatModelId).find(
+    (value: string): boolean => value === modelId,
+  );
   if (id === undefined) {
     return "";
   }
@@ -68,7 +70,9 @@ export function describeModel(modelId: string): {
   name: string;
   tier: typeof ContentLevelValue | null;
 } {
-  const id = Object.values(ChatModelId).find((value) => value === modelId);
+  const id = Object.values(ChatModelId).find(
+    (value: string): boolean => value === modelId,
+  );
   if (id === undefined) {
     return { name: modelId, tier: null };
   }

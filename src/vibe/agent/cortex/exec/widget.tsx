@@ -60,6 +60,7 @@ import {
 } from "react";
 
 import connectionsListDefinitions from "@/ssh/connections/list/definition";
+import { ExecBackend } from "@/ssh/enum";
 
 import cortexListDefinitions from "../list/definition";
 import type endpoints from "./definition";
@@ -656,7 +657,7 @@ export function CortexExecWidget(_props: {
             </Span>
             <StatusPill
               status={value.backend}
-              variant={value.backend === "LOCAL" ? "info" : "default"}
+              variant={value.backend === ExecBackend.LOCAL ? "info" : "default"}
             />
             {value.truncated && (
               <StatusPill

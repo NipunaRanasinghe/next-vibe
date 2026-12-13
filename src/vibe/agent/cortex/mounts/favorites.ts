@@ -14,7 +14,6 @@ import "server-only";
 import { and, count as drizzleCount, eq } from "drizzle-orm";
 import { db } from "next-vibe/database";
 
-import type { ToolConfigItem } from "../../chat/settings/definition";
 import type { FavoriteGetModelSelection } from "../../skills/favorites/[id]/definition";
 import type { VirtualListEntry, VirtualReadResult } from "./resolver";
 
@@ -31,7 +30,7 @@ export async function readFavoritePath(
     return null;
   }
 
-  const fileKey = segments[1]!.replace(/\.md$/, "");
+  const fileKey = segments[1].replace(/\.md$/, "");
 
   const { chatFavorites } = await import("../../skills/favorites/db");
 
@@ -122,13 +121,8 @@ export async function readFavoritePath(
     bodyLines.push(`color: ${fav.color}`);
   }
 
-  if (
-    fav.availableTools &&
-    (fav.availableTools as ToolConfigItem[]).length > 0
-  ) {
-    const toolNames = (fav.availableTools as ToolConfigItem[])
-      .map((t) => t.toolId)
-      .join(", ");
+  if (fav.availableTools && fav.availableTools.length > 0) {
+    const toolNames = fav.availableTools.map((t) => t.toolId).join(", ");
     bodyLines.push(`tools: ${toolNames}`);
   }
 

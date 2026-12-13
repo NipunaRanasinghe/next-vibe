@@ -40,17 +40,15 @@ export function buildMessageEmbedText(msg: {
   content: string | null;
   metadata: MessageMetadata | null;
 }): string | null {
-  if (
-    msg.role === ChatMessageRole.SYSTEM ||
-    msg.role === ChatMessageRole.TOOL
-  ) {
+  const systemRole: string = ChatMessageRole.SYSTEM;
+  const toolRole: string = ChatMessageRole.TOOL;
+  if (msg.role === systemRole || msg.role === toolRole) {
     return null;
   }
 
-  if (
-    msg.role === ChatMessageRole.USER ||
-    msg.role === ChatMessageRole.ASSISTANT
-  ) {
+  const userRole: string = ChatMessageRole.USER;
+  const assistantRole: string = ChatMessageRole.ASSISTANT;
+  if (msg.role === userRole || msg.role === assistantRole) {
     const text = stripThinkTags(msg.content ?? "");
     if (!text) {
       return null;

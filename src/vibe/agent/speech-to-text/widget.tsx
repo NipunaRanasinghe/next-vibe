@@ -104,7 +104,7 @@ export function SpeechToTextContainer(): JSX.Element {
 
   useEffect(() => {
     if (!isRecording) {
-      return;
+      return undefined;
     }
     const timer = setInterval(() => {
       setRecordingSeconds((seconds) => seconds + 1);
@@ -387,7 +387,7 @@ export function SpeechToTextContainer(): JSX.Element {
               )}
               {result?.response?.confidence !== undefined && (
                 <Badge variant="outline" className="text-xs">
-                  {`${Math.round((result.response.confidence as number) * 100)}%`}
+                  {`${Math.round(result.response.confidence * 100)}%`}
                 </Badge>
               )}
               {result?.creditCost !== undefined && (

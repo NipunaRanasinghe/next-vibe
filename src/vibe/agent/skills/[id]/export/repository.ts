@@ -209,7 +209,7 @@ export class SkillExportRepository {
       );
     } catch (error) {
       logger.error("Skill card export failed", {
-        ...parseError(error),
+        error: parseError(error).message,
         skillId,
       });
       return fail({

@@ -20,6 +20,7 @@
 import "server-only";
 
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../../env";
 import { videoGenModelDefinitions } from "../../../video-generation/models";
@@ -42,6 +43,22 @@ interface ORVideoModel {
 interface ORVideoModelsResponse {
   data: ORVideoModel[];
 }
+
+const orVideoModelsResponseSchema: z.ZodType<ORVideoModelsResponse> = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      supported_resolutions: z.array(z.string()).nullable(),
+      supported_aspect_ratios: z.array(z.string()).nullable(),
+      supported_durations: z.array(z.number()).nullable(),
+      supported_frame_images: z.array(z.string()).nullable(),
+      supported_sizes: z.array(z.string()).nullable(),
+      generate_audio: z.boolean().nullable(),
+      pricing_skus: z.record(z.string(), z.string()).nullable(),
+      allowed_passthrough_parameters: z.array(z.string()).nullable(),
+    }),
+  ),
+});
 
 /**
  * Extract a representative $/s price and per-resolution pricing map from pricing_skus.
@@ -284,8 +301,8 @@ export class OpenRouterVideoPriceFetcher extends PriceFetcher {
           error: `OR /api/v1/videos/models returned HTTP ${res.status}`,
         };
       }
-      const data = (await res.json()) as ORVideoModelsResponse;
-      apiModels = data.data ?? [];
+      const parsed = orVideoModelsResponseSchema.safeParse(await res.json());
+      apiModels = parsed.success ? parsed.data.data : [];
     } catch (err) {
       return {
         provider: this.providerName,

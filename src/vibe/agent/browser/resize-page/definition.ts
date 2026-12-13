@@ -39,8 +39,16 @@ const { POST } = createEndpoint({
       return {
         message: "resize-page.dynamicTitle" as const,
         messageParams: {
-          width: String(request.width),
-          height: String(request.height),
+          width:
+            typeof request.width === "number" ||
+            typeof request.width === "string"
+              ? String(request.width)
+              : "",
+          height:
+            typeof request.height === "number" ||
+            typeof request.height === "string"
+              ? String(request.height)
+              : "",
         },
       };
     }

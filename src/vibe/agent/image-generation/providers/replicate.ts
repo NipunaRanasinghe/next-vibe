@@ -11,6 +11,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { Environment } from "next-vibe/env/env-util";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -26,6 +27,13 @@ interface ReplicatePrediction {
   output?: string | string[];
   error?: string;
 }
+
+const replicatePredictionSchema: z.ZodType<ReplicatePrediction> = z.object({
+  id: z.string(),
+  status: z.enum(["starting", "processing", "succeeded", "failed", "canceled"]),
+  output: z.union([z.string(), z.array(z.string())]).optional(),
+  error: z.string().optional(),
+});
 
 const POLL_INTERVAL_MS = coreEnv.NODE_ENV === Environment.TEST ? 50 : 2000;
 const MAX_POLL_ATTEMPTS = 30;
@@ -68,7 +76,7 @@ async function pollPrediction(
       });
     }
 
-    const prediction = (await response.json()) as ReplicatePrediction;
+    const prediction = replicatePredictionSchema.parse(await response.json());
     if (prediction.status === "succeeded") {
       const output = prediction.output;
       const imageUrl = Array.isArray(output) ? output[0] : output;
@@ -183,7 +191,7 @@ export async function generateWithReplicate(params: {
       });
     }
 
-    const prediction = (await response.json()) as ReplicatePrediction;
+    const prediction = replicatePredictionSchema.parse(await response.json());
     const providerJobId =
       normalizeProviderJobId(prediction.id) ??
       extractHeaderRequestId(response.headers);

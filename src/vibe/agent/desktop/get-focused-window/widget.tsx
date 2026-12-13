@@ -81,7 +81,7 @@ export function GetFocusedWindowWidget(_props: CustomWidgetProps): JSX.Element {
   return (
     <Div className="flex flex-col h-full">
       <DesktopNavHeader
-        title={String(data?.windowTitle ?? t("widget.titleGetFocusedWindow"))}
+        title={data?.windowTitle ?? t("widget.titleGetFocusedWindow")}
         right={
           onSubmit && (
             <Button

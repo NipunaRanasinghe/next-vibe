@@ -13,6 +13,7 @@ import { Platform } from "next-vibe/platforms/platforms";
 import { getTranslatorFromEndpoint } from "next-vibe/unified-ui/_shared/field-helpers";
 
 import type { ChatMessage } from "../chat/db";
+import { ChatMessageRole } from "../chat/enum";
 
 /**
  * Strip <think> tags from content
@@ -200,7 +201,7 @@ export async function processMessageForTTS(
   user: JwtPayloadType,
 ): Promise<string> {
   // TOOL message - extract tool title
-  if (message.role === "tool" && message.metadata?.toolCall) {
+  if (message.role === ChatMessageRole.TOOL && message.metadata?.toolCall) {
     const toolName = message.metadata.toolCall.toolName;
     return await extractToolCallText(toolName, locale, logger, user);
   }
@@ -275,7 +276,7 @@ async function formatToolCallForCopy(
     }
   } else {
     // Plain text format
-    parts.push(`${toolTitle}`);
+    parts.push(toolTitle);
 
     if (args && typeof args === "object" && Object.keys(args).length > 0) {
       parts.push("");
@@ -308,7 +309,7 @@ export async function processMessageGroupForCopy(
   const parts: string[] = [];
 
   for (const message of messages) {
-    if (message.role === "tool" && message.metadata?.toolCall) {
+    if (message.role === ChatMessageRole.TOOL && message.metadata?.toolCall) {
       // Format tool call with args and results
       const toolCall = message.metadata.toolCall;
       const formatted = await formatToolCallForCopy(

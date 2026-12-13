@@ -43,6 +43,7 @@ import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/n
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
 import type { JSX } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 
 import { ChatModelId } from "../ai-stream/models";
 import { RecordingInputArea } from "../ai-stream/stream/hooks/recording-input-area";
@@ -289,25 +290,28 @@ export function CodingAgentWidget({ field }: WidgetProps): JSX.Element {
       return result;
     }
     if (rawResponse?.success && rawResponse.data) {
-      const d: Record<string, string | number | boolean | null | undefined> =
-        rawResponse.data;
-      if (typeof d["output"] === "string") {
+      const parsed = z
+        .object({
+          output: z.string(),
+          durationMs: z.number().optional(),
+          nameOut: z.string().optional(),
+          threadId: z.string().optional(),
+          status: z.enum(["completed", "interrupted"]).optional(),
+          taskId: z.string().optional(),
+          hint: z.string().optional(),
+          terminalPending: z.boolean().optional(),
+        })
+        .safeParse(rawResponse.data);
+      if (parsed.success) {
         return {
-          output: d["output"],
-          durationMs: typeof d["durationMs"] === "number" ? d["durationMs"] : 0,
-          nameOut: typeof d["nameOut"] === "string" ? d["nameOut"] : undefined,
-          threadId:
-            typeof d["threadId"] === "string" ? d["threadId"] : undefined,
-          status:
-            d["status"] === "completed" || d["status"] === "interrupted"
-              ? d["status"]
-              : undefined,
-          taskId: typeof d["taskId"] === "string" ? d["taskId"] : undefined,
-          hint: typeof d["hint"] === "string" ? d["hint"] : undefined,
-          terminalPending:
-            typeof d["terminalPending"] === "boolean"
-              ? d["terminalPending"]
-              : undefined,
+          output: parsed.data.output,
+          durationMs: parsed.data.durationMs ?? 0,
+          nameOut: parsed.data.nameOut,
+          threadId: parsed.data.threadId,
+          status: parsed.data.status,
+          taskId: parsed.data.taskId,
+          hint: parsed.data.hint,
+          terminalPending: parsed.data.terminalPending,
         };
       }
     }

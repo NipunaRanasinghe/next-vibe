@@ -32,22 +32,21 @@ export class GetNetworkRequestRepository {
     platform: Platform,
     threadId: string | undefined,
   ): Promise<ResponseType<GetNetworkRequestResponseOutput> | ContentResponse> {
-    const result =
-      await BrowserSharedRepository.executeGetNetworkRequest<GetNetworkRequestResponseOutput>(
-        {
-          toolName: BrowserTool.GET_NETWORK_REQUEST,
-          args: BrowserSharedRepository.filterUndefinedArgs({
-            reqid: data.reqid,
-            requestFilePath: data.requestFilePath,
-            responseFilePath: data.responseFilePath,
-          }),
-          instanceId: data.instanceId,
-        },
-        t,
-        logger,
-        platform,
-        threadId,
-      );
+    const result = await BrowserSharedRepository.executeGetNetworkRequest(
+      {
+        toolName: BrowserTool.GET_NETWORK_REQUEST,
+        args: BrowserSharedRepository.filterUndefinedArgs({
+          reqid: data.reqid,
+          requestFilePath: data.requestFilePath,
+          responseFilePath: data.responseFilePath,
+        }),
+        instanceId: data.instanceId,
+      },
+      t,
+      logger,
+      platform,
+      threadId,
+    );
 
     // Apply maxBodyLength truncation when specified and result has inline bodies
     if (

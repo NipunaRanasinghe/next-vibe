@@ -10,6 +10,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { fetchPublicUrl } from "next-vibe/core/utils/ssrf-guard";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import {
@@ -37,6 +38,23 @@ interface ModelsLabVideoResponse {
   generationTime?: number;
   message?: string;
 }
+
+const modelsLabVideoResponseSchema: z.ZodType<ModelsLabVideoResponse> =
+  z.object({
+    status: z.enum(["success", "processing", "error", "failed"]),
+    id: z.number().optional(),
+    output: z.array(z.string()).optional(),
+    proxy_links: z.array(z.string()).optional(),
+    fetch_result: z.string().optional(),
+    future_links: z.array(z.string()).optional(),
+    eta: z.number().optional(),
+    generationTime: z.number().optional(),
+    message: z.string().optional(),
+  });
+
+const modelsLabErrorBodySchema = z.object({
+  message: z.string().optional(),
+});
 
 /**
  * How a ModelsLab-hosted video model is called. ModelsLab serves the hosted
@@ -336,7 +354,8 @@ async function stageModelsLabImage(params: {
   const text = await response.text();
   let parsed: ModelsLabVideoResponse | null = null;
   try {
-    parsed = JSON.parse(text) as ModelsLabVideoResponse;
+    const result = modelsLabVideoResponseSchema.safeParse(JSON.parse(text));
+    parsed = result.success ? result.data : null;
   } catch {
     parsed = null;
   }
@@ -360,8 +379,8 @@ async function stageModelsLabImage(params: {
 /** "{"status":"error","message":"..."}" body -> the provider's message. */
 function submitErrorMessage(errorText: string): string | undefined {
   try {
-    const parsed = JSON.parse(errorText) as { message?: string };
-    return typeof parsed.message === "string" ? parsed.message : undefined;
+    const parsed = modelsLabErrorBodySchema.safeParse(JSON.parse(errorText));
+    return parsed.success ? parsed.data.message : undefined;
   } catch {
     return undefined;
   }
@@ -576,7 +595,9 @@ export async function generateVideoWithModelsLab(params: {
       });
     }
 
-    const result = (await submitResponse.json()) as ModelsLabVideoResponse;
+    const result = modelsLabVideoResponseSchema.parse(
+      await submitResponse.json(),
+    );
     const providerJobId = extractModelsLabJobId(
       result.id,
       result.fetch_result,
@@ -680,8 +701,9 @@ export async function generateVideoWithModelsLab(params: {
           continue;
         }
 
-        const pollResult =
-          (await pollResponse.json()) as ModelsLabVideoResponse;
+        const pollResult = modelsLabVideoResponseSchema.parse(
+          await pollResponse.json(),
+        );
         const resolvedJobId = extractModelsLabJobId(
           pollResult.id,
           pollResult.fetch_result,

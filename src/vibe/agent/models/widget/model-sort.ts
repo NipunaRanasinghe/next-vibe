@@ -150,6 +150,11 @@ export function modelSortReducer(
     case "resetDefault": {
       return { ...DEFAULT_MODEL_SORT };
     }
+
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
   }
 }
 

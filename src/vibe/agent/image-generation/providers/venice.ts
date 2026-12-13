@@ -60,6 +60,21 @@ interface VeniceImageResponse {
   error?: string | { message?: string };
 }
 
+const veniceImageResponseSchema: z.ZodType<VeniceImageResponse> = z.object({
+  id: z.string().optional(),
+  data: z
+    .array(
+      z.object({
+        b64_json: z.string().optional(),
+        url: z.string().optional(),
+      }),
+    )
+    .optional(),
+  error: z
+    .union([z.string(), z.object({ message: z.string().optional() })])
+    .optional(),
+});
+
 export type VeniceImageResponseEvidence = {
   status: number;
   contentViolation: boolean | null;
@@ -360,7 +375,15 @@ export async function generateWithVenice(params: {
     let data: VeniceImageResponse;
     let responseWasJson = true;
     try {
-      data = JSON.parse(rawText) as VeniceImageResponse;
+      const parsed = veniceImageResponseSchema.safeParse(JSON.parse(rawText));
+      if (parsed.success) {
+        data = parsed.data;
+      } else {
+        responseWasJson = false;
+        data = {
+          error: `HTTP ${String(response.status)}: ${rawText.slice(0, 200)}`,
+        };
+      }
     } catch {
       responseWasJson = false;
       data = {
@@ -535,19 +558,24 @@ function describeRequestFailure(
   abortReason: string | null;
   isCallerAbortReason: boolean;
 } {
-  const reason = abortSignal?.aborted ? abortSignal.reason : undefined;
+  let abortReason: string | null = null;
+  if (abortSignal?.aborted) {
+    if (abortSignal.reason instanceof Error) {
+      abortReason = isStreamAbort(abortSignal.reason)
+        ? `${abortSignal.reason.name}:${abortSignal.reason.reason}:${abortSignal.reason.cancelSource ?? "none"}`
+        : abortSignal.reason.name;
+    } else if (abortSignal.reason !== undefined) {
+      abortReason = typeof abortSignal.reason;
+    }
+  }
   return {
     errorName: error instanceof Error ? error.name : typeof error,
     callerSignalAborted: abortSignal?.aborted ?? false,
-    abortReason:
-      reason instanceof Error
-        ? isStreamAbort(reason)
-          ? `${reason.name}:${reason.reason}:${reason.cancelSource ?? "none"}`
-          : reason.name
-        : reason === undefined
-          ? null
-          : typeof reason,
-    isCallerAbortReason: reason !== undefined && error === reason,
+    abortReason,
+    isCallerAbortReason:
+      abortSignal?.aborted === true &&
+      abortSignal.reason !== undefined &&
+      error === abortSignal.reason,
   };
 }
 

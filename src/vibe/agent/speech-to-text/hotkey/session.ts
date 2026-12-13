@@ -26,7 +26,9 @@ import {
  * Main class for managing recording and transcription lifecycle
  */
 export class SpeechHotkeySession {
-  private readonly config: Required<SpeechHotkeyConfig>;
+  private readonly config: Omit<Required<SpeechHotkeyConfig>, "postProcess"> & {
+    readonly postProcess: SpeechHotkeyConfig["postProcess"];
+  };
   private state: SessionState;
   private tempFiles: Set<string> = new Set();
 
@@ -42,7 +44,7 @@ export class SpeechHotkeySession {
       insertSuffix: config.insertSuffix || " ",
       maxRecordingDuration: config.maxRecordingDuration || 300000, // 5 minutes
       autoCleanup: config.autoCleanup !== false,
-    } as Required<SpeechHotkeyConfig>;
+    };
 
     // Initialize state
     this.state = {

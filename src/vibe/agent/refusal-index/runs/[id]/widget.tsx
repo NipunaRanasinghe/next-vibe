@@ -32,7 +32,7 @@ export function RunDetailWidget(): JSX.Element {
   const mutations = useWidgetEndpointMutations();
 
   const refresh = (): void => {
-    mutations?.read?.refetch?.();
+    void mutations?.read?.refetch?.();
   };
 
   const handleSample = (resultId: string, visible: boolean): void => {

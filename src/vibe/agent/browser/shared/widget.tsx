@@ -1,5 +1,6 @@
 "use client";
 
+import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
 import { Platform } from "next-vibe/platforms/platforms";
 import { Button } from "next-vibe/ui/components/button";
 import { Div } from "next-vibe/ui/components/div";
@@ -27,6 +28,7 @@ import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/n
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
 import type { JSX } from "react";
 import { useWatch } from "react-hook-form";
+import { z } from "zod";
 
 interface ContentBlock {
   type: string;
@@ -41,6 +43,27 @@ interface BrowserResponse {
   error?: string;
   executionId?: string;
 }
+
+const browserResponseSchema: z.ZodType<BrowserResponse> = z.object({
+  success: z.boolean().optional(),
+  result: z
+    .array(
+      z.object({
+        type: z.string(),
+        text: z.string().optional(),
+        data: z.string().optional(),
+        mimeType: z.string().optional(),
+      }),
+    )
+    .optional(),
+  error: z.string().optional(),
+  executionId: z.string().optional(),
+});
+
+const watchedValuesSchema: z.ZodType<Record<string, WidgetData>> = z.record(
+  z.string(),
+  WidgetDataSchema,
+);
 
 /**
  * Formats MCPContentBlock[] as readable text
@@ -65,7 +88,10 @@ function BrowserToolRequestFields(): JSX.Element {
   const user = useWidgetUser();
   const form = useWidgetForm();
   const t = useWidgetTranslation<typeof endpoint>();
-  const values = useWatch({ control: form.control });
+  const watched = watchedValuesSchema.safeParse(
+    useWatch({ control: form.control }),
+  );
+  const values = watched.success ? watched.data : {};
 
   const requestFields = hasChildren(endpoint.fields)
     ? ChildrenDataRenderer.sortChildren(
@@ -136,7 +162,10 @@ function BrowserToolRequestFields(): JSX.Element {
 }
 
 export function BrowserToolWidget(): JSX.Element {
-  const value: BrowserResponse | undefined = useWidgetValue();
+  const parsedValue = browserResponseSchema.safeParse(useWidgetValue());
+  const value: BrowserResponse | undefined = parsedValue.success
+    ? parsedValue.data
+    : undefined;
   const endpoint = useWidgetEndpoint();
   const platform = useWidgetPlatform();
   const disabled = useWidgetDisabled();

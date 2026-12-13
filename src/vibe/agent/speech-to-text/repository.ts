@@ -457,7 +457,7 @@ export class SpeechToTextRepository {
     if (
       !selection ||
       keepsExplicitMediaModel(ctx.platform, requestedModel, (id) =>
-        Object.values(SttModelId).some((model) => model === id),
+        Object.values(SttModelId).some((model: string) => model === id),
       )
     ) {
       return {};
@@ -686,15 +686,17 @@ export class SpeechToTextRepository {
           toolExecutionContext.callerToolCallId === undefined &&
           httpCallerForLogger(logger)?.requestContext?.fetchSite ===
             "same-origin";
-        (browserRecorder ? logger.info : logger.warn).bind(logger)(
-          "[STT] Insufficient credits",
-          {
-            balance: balanceResult.data.total,
-            minimum: minimumCredits,
-            sttModelId: modelOption.id,
-            apiProvider: modelOption.apiProvider,
-          },
-        );
+        const refusalLogMeta = {
+          balance: balanceResult.data.total,
+          minimum: minimumCredits,
+          sttModelId: modelOption.id,
+          apiProvider: modelOption.apiProvider,
+        };
+        if (browserRecorder) {
+          logger.info("[STT] Insufficient credits", refusalLogMeta);
+        } else {
+          logger.warn("[STT] Insufficient credits", refusalLogMeta);
+        }
         const refusal = withHttpFailureSource(
           logger,
           fail({
@@ -1607,20 +1609,34 @@ export class SpeechToTextRepository {
       );
     }
 
-    const data = (await response.json()) as {
-      results?: {
-        channels?: Array<{
-          alternatives?: Array<{
-            transcript?: string;
-            confidence?: number;
-          }>;
-        }>;
-      };
-      metadata?: {
-        request_id?: string;
-        duration?: number;
-      };
-    };
+    const deepgramResponseSchema = z.object({
+      results: z
+        .object({
+          channels: z
+            .array(
+              z.object({
+                alternatives: z
+                  .array(
+                    z.object({
+                      transcript: z.string().optional(),
+                      confidence: z.number().optional(),
+                    }),
+                  )
+                  .optional(),
+              }),
+            )
+            .optional(),
+        })
+        .optional(),
+      metadata: z
+        .object({
+          request_id: z.string().optional(),
+          duration: z.number().optional(),
+        })
+        .optional(),
+    });
+    const parsedData = deepgramResponseSchema.safeParse(await response.json());
+    const data = parsedData.success ? parsedData.data : {};
 
     const alt = data.results?.channels?.[0]?.alternatives?.[0];
     const text = alt?.transcript ?? "";

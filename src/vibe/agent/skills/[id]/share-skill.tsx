@@ -106,7 +106,7 @@ function SharePanel({
 
   useEffect(() => {
     if (user.isPublic) {
-      return;
+      return undefined;
     }
     let cancelled = false;
     void (async (): Promise<void> => {

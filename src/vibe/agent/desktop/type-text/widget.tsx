@@ -37,8 +37,8 @@ export function TypeTextWidget({ field }: CustomWidgetProps): JSX.Element {
   const data = useWidgetValue<typeof definition.POST>();
   const { push: navigate } = useWidgetNavigation();
   const t = useWidgetTranslation<typeof definition.POST>();
-  const typedText = form?.getValues("text") as string | undefined;
-  const windowTitle = form?.getValues("windowTitle") as string | undefined;
+  const typedText = form?.getValues("text");
+  const windowTitle = form?.getValues("windowTitle");
 
   const handleListWindows = (): void => {
     void (async (): Promise<void> => {

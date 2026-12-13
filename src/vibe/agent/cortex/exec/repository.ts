@@ -323,7 +323,7 @@ export class CortexExecRepository {
           errorType: ErrorResponseTypes.NOT_FOUND,
         });
       }
-      const existing = getOwnedSession(terminalId, conn.connectionId, user.id!);
+      const existing = getOwnedSession(terminalId, conn.connectionId, user.id);
       if (!existing) {
         return fail({
           message: t("post.errors.conflict.description"),

@@ -437,25 +437,24 @@ function buildSttOption(
   };
 }
 
+function isSttProviderConfig(
+  provider: ModelDefinition["providers"][number],
+): provider is ModelProviderConfigSttBased {
+  return (
+    "creditCostPerSecond" in provider && !("defaultDurationSeconds" in provider)
+  );
+}
+
 function buildSttModelOptions(): SttModelOption[] {
   const result: SttModelOption[] = [];
-  for (const [modelId, def] of Object.entries(sttModelDefinitions)) {
+  for (const modelId of Object.values(SttModelId)) {
+    const def = sttModelDefinitions[modelId];
     const sortedProviders = [...def.providers].toSorted(
       (a, b) => getProviderPrice(a) - getProviderPrice(b),
     );
     for (const provider of sortedProviders) {
-      if (
-        "creditCostPerSecond" in provider &&
-        !("defaultDurationSeconds" in provider) &&
-        isProviderSellable(def, provider)
-      ) {
-        result.push(
-          buildSttOption(
-            modelId as SttModelId,
-            def,
-            provider as ModelProviderConfigSttBased,
-          ),
-        );
+      if (isSttProviderConfig(provider) && isProviderSellable(def, provider)) {
+        result.push(buildSttOption(modelId, def, provider));
       }
     }
   }
@@ -470,11 +469,13 @@ export function hasVariableSttPrice(
   apiProvider?: ApiProvider,
 ): boolean {
   return (
-    sttModelOptions.find(
-      (option) =>
-        option.id === modelId &&
-        (apiProvider === undefined || option.apiProvider === apiProvider),
-    )?.variablePrice === true
+    sttModelOptions.find((option) => {
+      const optionId: string = option.id;
+      return (
+        optionId === modelId &&
+        (apiProvider === undefined || option.apiProvider === apiProvider)
+      );
+    })?.variablePrice === true
   );
 }
 

@@ -35,7 +35,7 @@ export function FocusWindowWidget({ field }: CustomWidgetProps): JSX.Element {
   const { push: navigate } = useWidgetNavigation();
   const t = useWidgetTranslation<typeof definition.POST>();
 
-  const windowId = form?.getValues("windowId") as string | undefined;
+  const windowId = form?.getValues("windowId");
 
   const handleType = (): void => {
     void (async (): Promise<void> => {
@@ -62,7 +62,7 @@ export function FocusWindowWidget({ field }: CustomWidgetProps): JSX.Element {
   const handleA11y = (): void => {
     void (async (): Promise<void> => {
       const def = await import("../get-accessibility-tree/definition");
-      const title = form?.getValues("title") as string | undefined;
+      const title = form?.getValues("title");
       navigate(def.default.POST, {
         data: { appName: title },
         renderInModal: true,

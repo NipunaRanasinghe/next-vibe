@@ -112,21 +112,19 @@ export const soundEffectModels: Readonly<
   },
 };
 
-export const SoundEffectModelIdOptions = (
-  Object.entries(SoundEffectModelId) as [
-    keyof typeof SoundEffectModelId,
-    SoundEffectModelId,
-  ][]
-).map(([key, id]) => ({
-  value: id,
-  label:
-    `models.names.${key}` as `models.names.${keyof typeof SoundEffectModelId}`,
-}));
+export const SoundEffectModelIdOptions = Object.keys(SoundEffectModelId)
+  .filter((key): key is keyof typeof SoundEffectModelId =>
+    Object.hasOwn(SoundEffectModelId, key),
+  )
+  .map((key) => ({
+    value: SoundEffectModelId[key],
+    label: `models.names.${key}` as const,
+  }));
 
 export function isSoundEffectModelId(
   value: string,
 ): value is SoundEffectModelId {
-  return Object.values(SoundEffectModelId).some((id) => id === value);
+  return Object.values(SoundEffectModelId).some((id: string) => id === value);
 }
 
 export function getSoundEffectModel(

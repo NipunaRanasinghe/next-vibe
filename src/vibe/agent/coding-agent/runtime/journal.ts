@@ -20,13 +20,28 @@ type Parameter = string | number | null;
 
 const loadBuiltin = createRequire(join(process.cwd(), "package.json"));
 
+const bunSqliteModuleSchema = z.object({
+  Database: z.custom<typeof BunSqlite.Database>(
+    (value): value is typeof BunSqlite.Database => typeof value === "function",
+  ),
+});
+
+const nodeSqliteModuleSchema = z.object({
+  DatabaseSync: z.custom<typeof NodeSqlite.DatabaseSync>(
+    (value): value is typeof NodeSqlite.DatabaseSync =>
+      typeof value === "function",
+  ),
+});
+
 function database(file: string): JournalDatabase {
   // Bun runs the CLI and TanStack. The Next.js renderer runs on Node.
   if (process.versions.bun) {
-    const { Database }: typeof BunSqlite = loadBuiltin("bun:sqlite");
+    const { Database } = bunSqliteModuleSchema.parse(loadBuiltin("bun:sqlite"));
     return new Database(file, { strict: true });
   }
-  const { DatabaseSync }: typeof NodeSqlite = loadBuiltin("node:sqlite");
+  const { DatabaseSync } = nodeSqliteModuleSchema.parse(
+    loadBuiltin("node:sqlite"),
+  );
   return new DatabaseSync(file);
 }
 

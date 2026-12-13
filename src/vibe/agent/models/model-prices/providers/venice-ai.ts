@@ -12,6 +12,7 @@ import "server-only";
 
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { imageGenModelDefinitions } from "../../../image-generation/models";
 import { videoGenModelDefinitions } from "../../../video-generation/models";
@@ -66,6 +67,62 @@ interface VeniceModel {
     capabilities?: { supportsVision?: boolean };
   };
 }
+
+const veniceUsdPriceSchema: z.ZodType<VeniceUsdPrice> = z.object({
+  usd: z.number().optional(),
+});
+
+const veniceModelsResponseSchema: z.ZodType<{ data?: VeniceModel[] }> =
+  z.object({
+    data: z
+      .array(
+        z.object({
+          id: z.string(),
+          type: z.string().optional(),
+          model_spec: z
+            .object({
+              availableContextTokens: z.number().optional(),
+              maxCompletionTokens: z.number().optional(),
+              constraints: z
+                .object({ defaultResolution: z.string().optional() })
+                .optional(),
+              pricing: z
+                .object({
+                  input: veniceUsdPriceSchema.optional(),
+                  output: veniceUsdPriceSchema.optional(),
+                  cache_input: veniceUsdPriceSchema.optional(),
+                  cache_write: veniceUsdPriceSchema.optional(),
+                  cache_write_1h: veniceUsdPriceSchema.optional(),
+                  extended: z
+                    .object({
+                      context_token_threshold: z.number().optional(),
+                      input: veniceUsdPriceSchema.optional(),
+                      output: veniceUsdPriceSchema.optional(),
+                      cache_input: veniceUsdPriceSchema.optional(),
+                      cache_write: veniceUsdPriceSchema.optional(),
+                      cache_write_1h: veniceUsdPriceSchema.optional(),
+                    })
+                    .optional(),
+                  generation: veniceUsdPriceSchema.optional(),
+                  inpaint: veniceUsdPriceSchema.optional(),
+                  resolutions: z
+                    .record(z.string(), veniceUsdPriceSchema)
+                    .optional(),
+                })
+                .optional(),
+              capabilities: z
+                .object({ supportsVision: z.boolean().optional() })
+                .optional(),
+            })
+            .optional(),
+        }),
+      )
+      .optional(),
+  });
+
+const veniceQuoteResponseSchema = z.object({
+  quote: z.number().optional(),
+});
 
 function toEntry(model: VeniceModel): TokenPriceEntry | undefined {
   const pricing = model.model_spec?.pricing;
@@ -139,8 +196,10 @@ export class VenicePriceFetcher extends PriceFetcher {
           error: `API responded with ${response.status}`,
         };
       }
-      const data = (await response.json()) as { data?: VeniceModel[] };
-      models = data.data ?? [];
+      const parsed = veniceModelsResponseSchema.safeParse(
+        await response.json(),
+      );
+      models = parsed.success ? (parsed.data.data ?? []) : [];
       logger.debug("Venice.ai models API fetched", { count: models.length });
     } catch (err) {
       return {
@@ -315,9 +374,11 @@ export class VenicePriceFetcher extends PriceFetcher {
       if (!response.ok) {
         return undefined;
       }
-      const data = (await response.json()) as { quote?: number };
-      return typeof data.quote === "number" && data.quote > 0
-        ? data.quote
+      const parsed = veniceQuoteResponseSchema.safeParse(await response.json());
+      return parsed.success &&
+        typeof parsed.data.quote === "number" &&
+        parsed.data.quote > 0
+        ? parsed.data.quote
         : undefined;
     } catch {
       return undefined;
@@ -339,8 +400,10 @@ export class VenicePriceFetcher extends PriceFetcher {
         });
         return [];
       }
-      const data = (await response.json()) as { data?: VeniceModel[] };
-      return (data.data ?? []).filter(
+      const parsed = veniceModelsResponseSchema.safeParse(
+        await response.json(),
+      );
+      return (parsed.success ? (parsed.data.data ?? []) : []).filter(
         (model) => model.type === "image" || model.type === "inpaint",
       );
     } catch (err) {

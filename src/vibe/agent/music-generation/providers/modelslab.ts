@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -25,6 +26,18 @@ interface ModelsLabMusicResponse {
   generationTime?: number;
   message?: string;
 }
+
+const modelsLabMusicResponseSchema: z.ZodType<ModelsLabMusicResponse> =
+  z.object({
+    status: z.enum(["success", "processing", "error"]),
+    id: z.number().optional(),
+    output: z.array(z.string()).optional(),
+    fetch_result: z.string().optional(),
+    future_links: z.array(z.string()).optional(),
+    eta: z.number().optional(),
+    generationTime: z.number().optional(),
+    message: z.string().optional(),
+  });
 
 // Real interval ALWAYS — never a test-only shortcut. pollDelay() collapses to
 // 10ms on REPLAY (via the fixture-replay response header), so replays stay
@@ -102,7 +115,9 @@ export async function generateMusicWithModelsLab(params: {
       });
     }
 
-    const result = (await submitResponse.json()) as ModelsLabMusicResponse;
+    const result = modelsLabMusicResponseSchema.parse(
+      await submitResponse.json(),
+    );
     const providerJobId = extractModelsLabJobId(
       result.id,
       result.fetch_result,
@@ -155,8 +170,9 @@ export async function generateMusicWithModelsLab(params: {
           continue;
         }
 
-        const pollResult =
-          (await pollResponse.json()) as ModelsLabMusicResponse;
+        const pollResult = modelsLabMusicResponseSchema.parse(
+          await pollResponse.json(),
+        );
 
         const audioUrl = pollResult.output?.[0] ?? pollResult.future_links?.[0];
         if (pollResult.status === "success" && audioUrl) {

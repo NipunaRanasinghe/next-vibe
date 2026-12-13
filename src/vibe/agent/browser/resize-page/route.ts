@@ -5,9 +5,7 @@
 import { Methods } from "next-vibe/core/definition/enums";
 import { endpointsHandler } from "next-vibe/core/route/multi";
 
-import resizePageEndpoints, {
-  type ResizePageResponseOutput,
-} from "./definition";
+import resizePageEndpoints from "./definition";
 import { BrowserSharedRepository, BrowserTool } from "./repository";
 
 export const { POST, tools } = endpointsHandler({
@@ -15,7 +13,7 @@ export const { POST, tools } = endpointsHandler({
   [Methods.POST]: {
     email: undefined,
     handler: ({ data, t, logger, platform, toolExecutionContext }) =>
-      BrowserSharedRepository.executeResizePage<ResizePageResponseOutput>(
+      BrowserSharedRepository.executeResizePage(
         {
           toolName: BrowserTool.RESIZE_PAGE,
           args: BrowserSharedRepository.filterUndefinedArgs({

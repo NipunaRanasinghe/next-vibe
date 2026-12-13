@@ -41,7 +41,7 @@ function renderCli(data: WebSearchGetResponseOutput): string {
   // AI answer (Kagi)
   if (data.output) {
     lines.push("");
-    lines.push(`${chalk.cyan.bold("AI Answer:")}`);
+    lines.push(chalk.cyan.bold("AI Answer:"));
     lines.push(data.output);
   }
 

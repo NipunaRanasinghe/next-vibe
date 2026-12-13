@@ -11,6 +11,7 @@ import { createInterface } from "node:readline";
 
 import { externalProcessEnv } from "next-vibe/env/derived-env";
 import { CODING_AGENT_CHILD_ENV } from "next-vibe/tooling/check/repository/agent-guard";
+import { z } from "zod";
 
 import { AgentError } from "../../types";
 import type { RpcTransport } from "./rpc";
@@ -259,8 +260,11 @@ export function spawnCodexAppServer(
   };
 }
 
+const processEnvSchema = z.custom<NodeJS.ProcessEnv>(
+  (val) => typeof val === "object" && val !== null,
+);
+
 /** Hosts augment `NodeJS.ProcessEnv` with required keys (NODE_ENV); the child gets exactly the keys given. */
 function childEnvironment(env: Environment): NodeJS.ProcessEnv {
-  const child: NodeJS.ProcessEnv = Object.create(null);
-  return Object.assign(child, env);
+  return processEnvSchema.parse({ ...env });
 }

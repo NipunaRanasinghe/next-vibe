@@ -11,6 +11,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { Environment } from "next-vibe/env/env-util";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -31,6 +32,28 @@ interface FalAiQueueResponse {
 interface FalAiStatusResponse {
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "FAILED";
 }
+
+const falAiResponseSchema: z.ZodType<FalAiResponse> = z.object({
+  images: z
+    .array(
+      z.object({
+        url: z.string(),
+        width: z.number().optional(),
+        height: z.number().optional(),
+      }),
+    )
+    .optional(),
+  error: z.object({ message: z.string() }).optional(),
+});
+
+const falAiQueueResponseSchema: z.ZodType<FalAiQueueResponse> = z.object({
+  request_id: z.string(),
+  status: z.string().optional(),
+});
+
+const falAiStatusResponseSchema: z.ZodType<FalAiStatusResponse> = z.object({
+  status: z.enum(["PENDING", "IN_PROGRESS", "COMPLETED", "FAILED"]),
+});
 
 const POLL_INTERVAL_MS = coreEnv.NODE_ENV === Environment.TEST ? 50 : 2000;
 const MAX_POLL_ATTEMPTS = 30;
@@ -111,7 +134,9 @@ export async function generateWithFalAi(params: {
       });
     }
 
-    const queueResult = (await submitResponse.json()) as FalAiQueueResponse;
+    const queueResult = falAiQueueResponseSchema.parse(
+      await submitResponse.json(),
+    );
     const requestId = queueResult.request_id;
     const providerJobId =
       normalizeProviderJobId(requestId) ??
@@ -143,7 +168,13 @@ export async function generateWithFalAi(params: {
         continue;
       }
 
-      const statusData = (await statusResponse.json()) as FalAiStatusResponse;
+      const parsedStatus = falAiStatusResponseSchema.safeParse(
+        await statusResponse.json(),
+      );
+      if (!parsedStatus.success) {
+        continue;
+      }
+      const statusData = parsedStatus.data;
 
       if (statusData.status === "COMPLETED") {
         const resultResponse = await fetchImpl(
@@ -161,8 +192,12 @@ export async function generateWithFalAi(params: {
             errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
           });
         }
-        const result = (await resultResponse.json()) as FalAiResponse;
-        const imageUrl = result.images?.[0]?.url;
+        const parsedResult = falAiResponseSchema.safeParse(
+          await resultResponse.json(),
+        );
+        const imageUrl = parsedResult.success
+          ? parsedResult.data.images?.[0]?.url
+          : undefined;
         if (!imageUrl) {
           return fail({
             message: t("post.errors.noImageUrl"),

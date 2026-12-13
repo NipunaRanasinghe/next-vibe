@@ -42,8 +42,12 @@ export function resolveCortexIcon(
     return undefined;
   }
   const segment = path.replace(/^\//, "").split("/")[0];
-  if (segment && segment in CORTEX_FOLDER_ICONS) {
-    return CORTEX_FOLDER_ICONS[segment as keyof typeof CORTEX_FOLDER_ICONS];
+  if (!segment) {
+    return undefined;
   }
-  return undefined;
+  const icons: Record<
+    string,
+    (typeof CORTEX_FOLDER_ICONS)[keyof typeof CORTEX_FOLDER_ICONS] | undefined
+  > = CORTEX_FOLDER_ICONS;
+  return icons[segment];
 }

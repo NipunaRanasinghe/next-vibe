@@ -387,8 +387,7 @@ export const favoritesSyncProvider: SyncProvider = {
           id: remoteFav.id,
           slug: remoteFav.slug,
           skillId: remoteFav.skillId,
-          error: String(error),
-          ...parseError(error),
+          error: parseError(error).message,
         });
       }
     }

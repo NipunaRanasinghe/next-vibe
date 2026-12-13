@@ -129,16 +129,17 @@ export function chunkTextForTTS(
   let i = 0;
 
   while (i < chunks.length) {
-    const currentChunk = chunks[i]!;
+    const currentChunk = chunks[i];
+    const nextChunk = chunks[i + 1];
 
     // If current chunk is too small and there's a next chunk, try to combine
     if (
       currentChunk.length < MIN_CHUNK_SIZE &&
-      i + 1 < chunks.length &&
-      currentChunk.length + 1 + chunks[i + 1]!.length <= maxChunkSize
+      nextChunk !== undefined &&
+      currentChunk.length + 1 + nextChunk.length <= maxChunkSize
     ) {
       // Combine with next chunk
-      combinedChunks.push(`${currentChunk}\n${chunks[i + 1]!}`);
+      combinedChunks.push(`${currentChunk}\n${nextChunk}`);
       i += 2; // Skip next chunk since we combined it
     } else {
       combinedChunks.push(currentChunk);

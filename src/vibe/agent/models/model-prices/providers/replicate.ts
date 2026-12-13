@@ -8,6 +8,7 @@ import "server-only";
 
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../../env";
 import { imageGenModelDefinitions } from "../../../image-generation/models";
@@ -22,6 +23,18 @@ interface ReplicateModelResponse {
     p50_price?: string;
   };
 }
+
+const replicateModelResponseSchema: z.ZodType<ReplicateModelResponse> =
+  z.object({
+    billing: z
+      .object({
+        prices: z
+          .array(z.object({ metric: z.string(), price: z.string() }))
+          .optional(),
+        p50_price: z.string().optional(),
+      })
+      .optional(),
+  });
 
 export class ReplicatePriceFetcher extends PriceFetcher {
   readonly providerName = "replicate";
@@ -106,7 +119,10 @@ export class ReplicatePriceFetcher extends PriceFetcher {
           },
         );
         if (response.ok) {
-          const data = (await response.json()) as ReplicateModelResponse;
+          const parsed = replicateModelResponseSchema.safeParse(
+            await response.json(),
+          );
+          const data = parsed.success ? parsed.data : {};
 
           if (data.billing?.prices?.length) {
             for (const entry of data.billing.prices) {

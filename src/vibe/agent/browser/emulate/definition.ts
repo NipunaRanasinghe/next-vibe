@@ -37,13 +37,13 @@ const { POST } = createEndpoint({
   dynamicTitle: ({ request }) => {
     const parts: string[] = [];
     if (request?.networkConditions) {
-      parts.push(String(request.networkConditions));
+      parts.push(request.networkConditions);
     }
     if (request?.cpuThrottlingRate) {
       parts.push(`CPU:${String(request.cpuThrottlingRate)}x`);
     }
     if (request?.colorScheme) {
-      parts.push(String(request.colorScheme));
+      parts.push(request.colorScheme);
     }
     if (parts.length > 0) {
       return {

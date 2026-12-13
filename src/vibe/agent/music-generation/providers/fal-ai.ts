@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -29,6 +30,22 @@ interface FalAiQueueResponse {
 interface FalAiStatusResponse {
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "FAILED";
 }
+
+const falAiAudioResponseSchema: z.ZodType<FalAiAudioResponse> = z.object({
+  audio: z
+    .object({ url: z.string(), duration: z.number().optional() })
+    .optional(),
+  error: z.object({ message: z.string() }).optional(),
+});
+
+const falAiQueueResponseSchema: z.ZodType<FalAiQueueResponse> = z.object({
+  request_id: z.string(),
+  status: z.string().optional(),
+});
+
+const falAiStatusResponseSchema: z.ZodType<FalAiStatusResponse> = z.object({
+  status: z.enum(["PENDING", "IN_PROGRESS", "COMPLETED", "FAILED"]),
+});
 
 // Real interval ALWAYS (pollDelay collapses replays via the header) — a
 // test-only shortcut would time out a RECORDING before the gen finishes.
@@ -104,7 +121,9 @@ export async function generateMusicWithFalAi(params: {
       });
     }
 
-    const queueResult = (await submitResponse.json()) as FalAiQueueResponse;
+    const queueResult = falAiQueueResponseSchema.parse(
+      await submitResponse.json(),
+    );
     const requestId = queueResult.request_id;
     const providerJobId =
       normalizeProviderJobId(requestId) ??
@@ -136,7 +155,13 @@ export async function generateMusicWithFalAi(params: {
         continue;
       }
 
-      const statusData = (await statusResponse.json()) as FalAiStatusResponse;
+      const parsedStatus = falAiStatusResponseSchema.safeParse(
+        await statusResponse.json(),
+      );
+      if (!parsedStatus.success) {
+        continue;
+      }
+      const statusData = parsedStatus.data;
 
       if (statusData.status === "COMPLETED") {
         const resultResponse = await fetchImpl(
@@ -154,8 +179,12 @@ export async function generateMusicWithFalAi(params: {
             errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
           });
         }
-        const result = (await resultResponse.json()) as FalAiAudioResponse;
-        const audioUrl = result.audio?.url;
+        const parsedResult = falAiAudioResponseSchema.safeParse(
+          await resultResponse.json(),
+        );
+        const audioUrl = parsedResult.success
+          ? parsedResult.data.audio?.url
+          : undefined;
         if (!audioUrl) {
           return fail({
             message: t("post.errors.noAudioUrl"),

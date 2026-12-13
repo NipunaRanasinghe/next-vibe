@@ -580,11 +580,16 @@ const { PATCH } = createEndpoint({
       deleteButton: deleteButton(scopedTranslation, {
         label: "patch.deleteButton.label" as const,
         targetEndpoint: DELETE,
-        extractParams: (source) => ({
-          urlPathParams: {
-            id: (source.urlPathParams as { id: string }).id,
-          },
-        }),
+        extractParams: (source) => {
+          const parsed = z
+            .object({ id: z.string() })
+            .safeParse(source.urlPathParams);
+          return {
+            urlPathParams: {
+              id: parsed.success ? parsed.data.id : "",
+            },
+          };
+        },
         icon: "trash",
         variant: "ghost",
         className: "ml-auto text-muted-foreground hover:text-destructive",
@@ -1049,11 +1054,16 @@ const { GET } = createEndpoint({
       // Edit button configuration
       editButton: navigateButtonField(scopedTranslation, {
         targetEndpoint: PATCH,
-        extractParams: (source) => ({
-          urlPathParams: {
-            id: (source.urlPathParams as { id: string }).id,
-          },
-        }),
+        extractParams: (source) => {
+          const parsed = z
+            .object({ id: z.string() })
+            .safeParse(source.urlPathParams);
+          return {
+            urlPathParams: {
+              id: parsed.success ? parsed.data.id : "",
+            },
+          };
+        },
         prefillFromGet: true,
         label: "get.editButton.label" as const,
         icon: "pencil",
@@ -1065,11 +1075,16 @@ const { GET } = createEndpoint({
       // Delete button configuration
       deleteButton: deleteButton(scopedTranslation, {
         targetEndpoint: DELETE,
-        extractParams: (source) => ({
-          urlPathParams: {
-            id: (source.urlPathParams as { id: string }).id,
-          },
-        }),
+        extractParams: (source) => {
+          const parsed = z
+            .object({ id: z.string() })
+            .safeParse(source.urlPathParams);
+          return {
+            urlPathParams: {
+              id: parsed.success ? parsed.data.id : "",
+            },
+          };
+        },
         label: "get.deleteButton.label" as const,
         icon: "trash",
         variant: "destructive",
@@ -1410,15 +1425,23 @@ export type FavoriteGetSkillBasedModelSelection = Extract<
   { selectionType: typeof ModelSelectionType.CHARACTER_BASED }
 >;
 
+type _AssertAssignable<T, U extends T> = [T, U];
+
 // oxlint-disable-next-line no-unused-vars
-const _test_get_1: FiltersModelSelection =
-  {} as FavoriteGetFiltersModelSelection;
+type _TestGet1 = _AssertAssignable<
+  FiltersModelSelection,
+  FavoriteGetFiltersModelSelection
+>;
 // oxlint-disable-next-line no-unused-vars
-const _test_get_2: ManualModelSelection = {} as FavoriteGetManualModelSelection;
+type _TestGet2 = _AssertAssignable<
+  ManualModelSelection,
+  FavoriteGetManualModelSelection
+>;
 // oxlint-disable-next-line no-unused-vars
-const _test_get_3: {
-  selectionType: typeof ModelSelectionType.CHARACTER_BASED;
-} = {} as FavoriteGetSkillBasedModelSelection;
+type _TestGet3 = _AssertAssignable<
+  { selectionType: typeof ModelSelectionType.CHARACTER_BASED },
+  FavoriteGetSkillBasedModelSelection
+>;
 
 // PATCH request tests
 type FavoriteModelSelection = FavoriteUpdateRequestOutput["modelSelection"];
@@ -1439,13 +1462,20 @@ type FavoriteSkillBasedModelSelection = Extract<
 >;
 
 // oxlint-disable-next-line no-unused-vars
-const _test1: FiltersModelSelection = {} as FavoriteFiltersModelSelection;
+type _Test1 = _AssertAssignable<
+  FiltersModelSelection,
+  FavoriteFiltersModelSelection
+>;
 // oxlint-disable-next-line no-unused-vars
-const _test2: ManualModelSelection = {} as FavoriteManualModelSelection;
+type _Test2 = _AssertAssignable<
+  ManualModelSelection,
+  FavoriteManualModelSelection
+>;
 // oxlint-disable-next-line no-unused-vars
-const _test3: {
-  selectionType: typeof ModelSelectionType.CHARACTER_BASED;
-} = {} as FavoriteSkillBasedModelSelection;
+type _Test3 = _AssertAssignable<
+  { selectionType: typeof ModelSelectionType.CHARACTER_BASED },
+  FavoriteSkillBasedModelSelection
+>;
 
 // ============================================================
 // CHAT FAVORITE RESOLUTION

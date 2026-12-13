@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { extractHeaderRequestId } from "../../shared/provider-job-id";
@@ -18,6 +19,20 @@ interface OpenAIImageResponse {
   data?: Array<{ url?: string; b64_json?: string }>;
   error?: { message: string; code?: string };
 }
+
+const openAIImageResponseSchema: z.ZodType<OpenAIImageResponse> = z.object({
+  data: z
+    .array(
+      z.object({
+        url: z.string().optional(),
+        b64_json: z.string().optional(),
+      }),
+    )
+    .optional(),
+  error: z
+    .object({ message: z.string(), code: z.string().optional() })
+    .optional(),
+});
 
 function mapSizeToOpenAI(size: string): string {
   if (size === "post.size.landscape1792") {
@@ -94,7 +109,8 @@ export async function generateWithOpenAI(params: {
       },
     );
 
-    const data = (await response.json()) as OpenAIImageResponse;
+    const parsed = openAIImageResponseSchema.safeParse(await response.json());
+    const data: OpenAIImageResponse = parsed.success ? parsed.data : {};
     if (!response.ok || data.error) {
       const errorMsg = data.error?.message ?? `HTTP ${response.status}`;
       logger.error("[OpenAI Images] API error", { error: errorMsg });

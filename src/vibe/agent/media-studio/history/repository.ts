@@ -58,7 +58,7 @@ export class MediaHistoryRepository {
       });
     } catch (error) {
       logger.error("Could not load Media Studio history", {
-        ...parseError(error),
+        error: parseError(error).message,
         kind: data.kind,
         page,
       });

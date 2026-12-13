@@ -20,7 +20,7 @@ export class DesktopListMonitorsRepository {
   ): Promise<ResponseType<DesktopListMonitorsResponseOutput>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<DesktopListMonitorsResponseOutput>;
+      return platformErr;
     }
 
     const executionId = `exec_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;

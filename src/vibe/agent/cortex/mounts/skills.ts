@@ -119,6 +119,8 @@ async function renderSkillVariant(
   const fm = ["---", `skillId: "${skill.id}"`, `slug: "${slug}"`];
 
   const { scopedTranslation: skillsT } = await import("../../skills/i18n");
+  const { ModelSelectionTypeOptions, SkillOwnershipTypeOptions } =
+    await import("../../skills/enum");
   const { t } = skillsT.scopedT(locale ?? "en-US");
 
   if (variant) {
@@ -134,7 +136,13 @@ async function renderSkillVariant(
       if (m.manualModelId) {
         fm.push(`model: "${m.manualModelId}"`);
       } else if (m.selectionType) {
-        fm.push(`model: "${t(m.selectionType as Parameters<typeof t>[0])}"`);
+        const selectionOpt = ModelSelectionTypeOptions.find((opt) => {
+          const val: string = opt.value;
+          return val === m.selectionType;
+        });
+        fm.push(
+          `model: "${selectionOpt ? t(selectionOpt.label) : m.selectionType}"`,
+        );
       } else {
         fm.push(`model: "filters"`);
       }
@@ -145,8 +153,12 @@ async function renderSkillVariant(
     fm.push(`name: "${skill.name.replaceAll('"', '\\"')}"`);
   }
   if (skill.ownershipType) {
+    const ownershipOpt = SkillOwnershipTypeOptions.find((opt) => {
+      const val: string = opt.value;
+      return val === skill.ownershipType;
+    });
     fm.push(
-      `ownership: "${t(skill.ownershipType as Parameters<typeof t>[0])}"`,
+      `ownership: "${ownershipOpt ? t(ownershipOpt.label) : skill.ownershipType}"`,
     );
   }
 
@@ -184,7 +196,7 @@ export async function readSkillPath(
     return null;
   }
 
-  const raw = parseSegment(segments[1]!);
+  const raw = parseSegment(segments[1]);
   const { customSkills } = await import("../../skills/db");
 
   // Load all accessible skills (own + favorited)
@@ -415,7 +427,7 @@ export async function writeSkillPath(
     return null;
   }
 
-  const raw = parseSegment(segments[1]!);
+  const raw = parseSegment(segments[1]);
   const parsed = parseSkillMarkdown(content);
 
   const { customSkills } = await import("../../skills/db");
@@ -488,7 +500,7 @@ export async function deleteSkillPath(
     return null;
   }
 
-  const raw = parseSegment(segments[1]!);
+  const raw = parseSegment(segments[1]);
   const { customSkills } = await import("../../skills/db");
 
   const rows = await db
@@ -561,8 +573,8 @@ export async function moveSkillPath(
     return null;
   }
 
-  const sourceRaw = parseSegment(fromSegments[1]!);
-  const newSlug = parseSegment(toSegments[1]!);
+  const sourceRaw = parseSegment(fromSegments[1]);
+  const newSlug = parseSegment(toSegments[1]);
 
   if (!sourceRaw || !newSlug) {
     return null;

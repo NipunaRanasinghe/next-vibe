@@ -160,7 +160,7 @@ export function getModelCost(
   const model =
     chatModelOptionsIndex[modelId] ??
     allModelOptions.find((m) => m.id === modelId) ??
-    allModelOptions[0]!;
+    allModelOptions[0];
   return getCreditCostFromModel(
     model,
     actualInputTokens,

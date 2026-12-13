@@ -24,6 +24,7 @@ import {
   writeGeneratedFile,
 } from "next-vibe/core/generators/shared/utils";
 import { parseError } from "next-vibe/core/utils/parse-error";
+import { z } from "zod";
 
 import { GENERATED_DIR, getApiDir, VIBE_DIR } from "@/env/paths";
 
@@ -80,12 +81,24 @@ async function extractSkills(
       }
 
       const exportName = exportMatch[1];
-      const mod = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-          skillFile,
-        )
-      )) as Record<string, { id?: string; systemPrompt?: string }>;
-      const skillId = mod[exportName]?.id;
+      const modSchema = z.record(
+        z.string(),
+        z.object({
+          id: z.string().optional(),
+          systemPrompt: z.string().optional(),
+        }),
+      );
+      const parsedMod = modSchema.safeParse(
+        await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+            skillFile,
+          )
+        ),
+      );
+      const parsedEntry = parsedMod.success
+        ? parsedMod.data[exportName]
+        : undefined;
+      const skillId = parsedEntry?.id;
 
       if (!skillId) {
         logger.warn(
@@ -103,7 +116,7 @@ async function extractSkills(
         skillId,
         absPath: skillFile,
         isCompanion,
-        systemPrompt: mod[exportName]?.systemPrompt ?? "",
+        systemPrompt: parsedEntry?.systemPrompt ?? "",
       });
     } catch (error) {
       logger.warn(

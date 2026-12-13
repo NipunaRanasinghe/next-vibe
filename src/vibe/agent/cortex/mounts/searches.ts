@@ -7,6 +7,7 @@ import "server-only";
  */
 import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
+import { z } from "zod";
 
 import { chatMessages, chatThreads } from "../../chat/db";
 import { ChatMessageRole } from "../../chat/enum";
@@ -20,11 +21,31 @@ interface SearchResult {
   source?: string;
 }
 
-interface SearchToolCallResult {
-  usedProvider?: string;
-  output?: string;
-  results?: SearchResult[];
-}
+const searchToolCallMetaSchema = z.object({
+  toolCall: z
+    .object({
+      toolName: z.string(),
+      args: z.object({ query: z.string().optional() }).optional(),
+      result: z
+        .object({
+          usedProvider: z.string().optional(),
+          output: z.string().optional(),
+          results: z
+            .array(
+              z.object({
+                title: z.string(),
+                url: z.string(),
+                snippet: z.string(),
+                age: z.string().optional(),
+                source: z.string().optional(),
+              }),
+            )
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
 
 interface SearchRow {
   messageId: string;
@@ -104,13 +125,8 @@ async function loadUserSearches(userId: string): Promise<SearchRow[]> {
   const searches: SearchRow[] = [];
 
   for (const row of rows) {
-    const meta = row.metadata as {
-      toolCall?: {
-        toolName: string;
-        args?: { query?: string };
-        result?: SearchToolCallResult;
-      };
-    } | null;
+    const parsedMeta = searchToolCallMetaSchema.safeParse(row.metadata);
+    const meta = parsedMeta.success ? parsedMeta.data : null;
 
     if (!meta?.toolCall) {
       continue;
@@ -298,7 +314,7 @@ export async function getSearchCounts(
   // take `.length` for a per-turn "searches: N" system-prompt number. Callers
   // only read `.total`; byMonth is left empty rather than paying the row scan.
   const [row] = await db
-    .select({ total: sql<number>`COUNT(*)` })
+    .select({ total: sql<string | number>`COUNT(*)` })
     .from(chatMessages)
     .innerJoin(chatThreads, eq(chatMessages.threadId, chatThreads.id))
     .where(

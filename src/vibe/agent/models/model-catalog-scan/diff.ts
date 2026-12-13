@@ -283,6 +283,10 @@ function readPriceField(
       return "cacheWriteTokenCost" in config
         ? config.cacheWriteTokenCost
         : undefined;
+    case "cacheWrite1hTokenCost":
+      return "cacheWrite1hTokenCost" in config
+        ? config.cacheWrite1hTokenCost
+        : undefined;
     case "imageOutputTokenCost":
       return "imageOutputTokenCost" in config
         ? config.imageOutputTokenCost
@@ -298,6 +302,10 @@ function readPriceField(
     case "contextWindow":
     case "maxOutputTokens":
       return undefined;
+    default: {
+      const exhaustive: never = field;
+      return exhaustive;
+    }
   }
 }
 

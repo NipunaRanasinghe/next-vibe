@@ -46,6 +46,7 @@ import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/n
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
 import type { JSX } from "react";
 import { useCallback, useMemo, useState } from "react";
+import { z } from "zod";
 
 import {
   DEFAULT_AUDIO_VISION_MODEL_SELECTION,
@@ -446,7 +447,12 @@ export function FavoriteEditContainer({
     // navigation.push; an inline render (EndpointsPage, chat-side panel) has
     // no such entry, so fall back to the id the form itself was loaded with.
     // Prod 2026-11-25: "Use this" did nothing 4x on a mobile chat page.
-    const navigationFavoriteId = navigation.current?.params?.urlPathParams?.id;
+    const parsedNavFavId = z
+      .string()
+      .safeParse(navigation.current?.params?.urlPathParams?.id);
+    const navigationFavoriteId = parsedNavFavId.success
+      ? parsedNavFavId.data
+      : undefined;
     const activatingFavoriteId = navigationFavoriteId || favoriteId;
 
     if (!activatingFavoriteId) {
@@ -1350,7 +1356,7 @@ function DeniedToolsEdit({
   onChange: (denied: ToolEntry[] | null) => void;
   user: ReturnType<typeof useWidgetUser>;
   logger: ReturnType<typeof useWidgetLogger>;
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: ReturnType<typeof useWidgetTranslation<typeof definitionPatch.PATCH>>;
   label: string;
   description: string;
 }): JSX.Element {
@@ -1515,7 +1521,7 @@ function SaveAndUseButton({
   formFavoriteId,
   t,
 }: {
-  form: ReturnType<typeof useWidgetForm>;
+  form: ReturnType<typeof useWidgetForm<typeof definitionPatch.PATCH>>;
   navigation: ReturnType<typeof useWidgetNavigation>;
   logger: ReturnType<typeof useWidgetLogger>;
   locale: ReturnType<typeof useWidgetLocale>;
@@ -1546,8 +1552,12 @@ function SaveAndUseButton({
       try {
         // Same fallback as "Use this": an inline render (EndpointsPage,
         // chat-side panel) has no navigation entry carrying the id.
+        const parsedNavFavId = z
+          .string()
+          .safeParse(navigation?.current?.params?.urlPathParams?.id);
         const favoriteId =
-          navigation?.current?.params?.urlPathParams?.id || formFavoriteId;
+          (parsedNavFavId.success ? parsedNavFavId.data : undefined) ||
+          formFavoriteId;
         if (!favoriteId) {
           logger.error(
             "Cannot save and activate favorite - missing favorite ID",

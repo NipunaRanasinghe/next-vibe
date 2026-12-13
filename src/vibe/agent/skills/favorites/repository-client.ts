@@ -19,6 +19,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { getLocalItem, storage } from "next-vibe/ui/lib/storage";
 import { executeQuery } from "next-vibe/unified-ui/hooks/query-executor";
 import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icons";
+import { z } from "zod";
 
 import type { ChatModelSelection } from "../../ai-stream/models";
 import { STORAGE_KEYS } from "../../chat/constants";
@@ -87,6 +88,45 @@ interface StoredLocalFavorite extends Partial<
   modelSelection: ChatModelSelection | null;
   position: number;
 }
+
+const storedLocalFavoriteSchema: z.ZodType<StoredLocalFavorite> = z.object({
+  id: z.string(),
+  skillId: z.string(),
+  customVariantName: z.string().nullable().optional(),
+  customIcon: z
+    .custom<IconKey>((v): v is IconKey => typeof v === "string")
+    .nullable(),
+  voiceModelSelection: z
+    .custom<VoiceModelSelection>(
+      (v): v is VoiceModelSelection => v !== null && typeof v === "object",
+    )
+    .nullable(),
+  modelSelection: z
+    .custom<ChatModelSelection>(
+      (v): v is ChatModelSelection => v !== null && typeof v === "object",
+    )
+    .nullable(),
+  position: z.number(),
+  sttModelSelection: z
+    .custom<FavoriteConfig["sttModelSelection"]>(() => true)
+    .optional(),
+  imageGenModelSelection: z
+    .custom<FavoriteConfig["imageGenModelSelection"]>(() => true)
+    .optional(),
+  musicGenModelSelection: z
+    .custom<FavoriteConfig["musicGenModelSelection"]>(() => true)
+    .optional(),
+  videoGenModelSelection: z
+    .custom<FavoriteConfig["videoGenModelSelection"]>(() => true)
+    .optional(),
+});
+
+const storedLocalFavoritesSchema = z.array(storedLocalFavoriteSchema);
+
+const lastAttributedSkillSchema = z.object({
+  skillId: z.string().optional(),
+  name: z.string().nullable().optional(),
+});
 
 function resolveFavoriteVoiceId(
   selection: VoiceModelSelection | null | undefined,
@@ -406,7 +446,10 @@ export class ChatFavoritesRepositoryClient {
       const enriched = this.enrichLocalFavorite(config, locale);
       return success(enriched);
     } catch (error) {
-      logger.error("Failed to get favorite", { ...parseError(error), id });
+      logger.error("Failed to get favorite", {
+        error: parseError(error).message,
+        id,
+      });
       return fail({
         message: t("id.get.errors.server.title"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
@@ -479,7 +522,10 @@ export class ChatFavoritesRepositoryClient {
         success: t("id.patch.success.title"),
       });
     } catch (error) {
-      logger.error("Failed to update favorite", { ...parseError(error), id });
+      logger.error("Failed to update favorite", {
+        error: parseError(error).message,
+        id,
+      });
       return fail({
         message: t("id.patch.errors.server.title"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
@@ -501,7 +547,10 @@ export class ChatFavoritesRepositoryClient {
       logger.debug("Deleted favorite", { id });
       return success();
     } catch (error) {
-      logger.error("Failed to delete favorite", { ...parseError(error), id });
+      logger.error("Failed to delete favorite", {
+        error: parseError(error).message,
+        id,
+      });
       return fail({
         message: t("id.delete.errors.server.title"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,
@@ -718,7 +767,8 @@ export class ChatFavoritesRepositoryClient {
       return [];
     }
     try {
-      return JSON.parse(stored) as StoredLocalFavorite[];
+      const parsed = storedLocalFavoritesSchema.safeParse(JSON.parse(stored));
+      return parsed.success ? parsed.data : [];
     } catch (error) {
       reportStorageFailure(logger, {
         platform: "web",
@@ -752,7 +802,8 @@ export class ChatFavoritesRepositoryClient {
       return [];
     }
     try {
-      return JSON.parse(stored) as StoredLocalFavorite[];
+      const parsed = storedLocalFavoritesSchema.safeParse(JSON.parse(stored));
+      return parsed.success ? parsed.data : [];
     } catch (error) {
       reportStorageFailure(logger, {
         platform: "web",
@@ -800,8 +851,8 @@ export class ChatFavoritesRepositoryClient {
       return null;
     }
     try {
-      const parsed = JSON.parse(raw) as { skillId?: string };
-      return parsed.skillId ?? null;
+      const parsed = lastAttributedSkillSchema.safeParse(JSON.parse(raw));
+      return parsed.success ? (parsed.data.skillId ?? null) : null;
     } catch {
       return raw; // legacy: plain string
     }
@@ -819,12 +870,9 @@ export class ChatFavoritesRepositoryClient {
     );
     if (raw) {
       try {
-        const parsed = JSON.parse(raw) as {
-          skillId?: string;
-          name?: string | null;
-        };
-        if (parsed.skillId) {
-          nameMap.set(parsed.skillId, parsed.name ?? null);
+        const parsed = lastAttributedSkillSchema.safeParse(JSON.parse(raw));
+        if (parsed.success && parsed.data.skillId) {
+          nameMap.set(parsed.data.skillId, parsed.data.name ?? null);
         }
       } catch (error) {
         reportStorageFailure(logger, {

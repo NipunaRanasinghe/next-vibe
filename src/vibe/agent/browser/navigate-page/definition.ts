@@ -43,7 +43,7 @@ const { POST } = createEndpoint({
           : target;
       return {
         message: "navigate-page.dynamicTitle" as const,
-        messageParams: { target: String(short) },
+        messageParams: { target: short },
       };
     }
     return undefined;

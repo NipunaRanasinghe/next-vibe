@@ -15,7 +15,6 @@ import {
 import type { EndpointLogger } from "next-vibe/logger/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 
-import type { BrowserTool } from "../enum";
 import type { BrowserT } from "../i18n";
 import { BrowserRepository } from "../repository";
 
@@ -57,13 +56,13 @@ export class BrowserSharedRepository {
   /**
    * Filter undefined values from args object
    */
-  static filterUndefinedArgs<T extends Record<string, MCPArgValue | undefined>>(
-    args: T,
+  static filterUndefinedArgs(
+    args: Record<string, MCPArgValue | undefined>,
   ): Record<string, MCPArgValue> {
     const filtered: Record<string, MCPArgValue> = {};
     for (const [key, value] of Object.entries(args)) {
       if (value !== undefined) {
-        filtered[key] = value as MCPArgValue;
+        filtered[key] = value;
       }
     }
     return filtered;
@@ -72,20 +71,20 @@ export class BrowserSharedRepository {
   /**
    * Generic MCP tool executor that calls the main browser repository
    */
-  static async executeMCPTool<T>(
+  static async executeMCPTool(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
     try {
       const requestData: {
         tool: string;
         arguments?: string;
         instanceId?: string;
       } = {
-        tool: params.toolName as (typeof BrowserTool)[keyof typeof BrowserTool],
+        tool: params.toolName,
         arguments: JSON.stringify(params.args),
         instanceId: params.instanceId,
       };
@@ -102,7 +101,7 @@ export class BrowserSharedRepository {
         return result;
       }
 
-      return result as ResponseType<T>;
+      return result;
     } catch (error) {
       logger.error(`MCP tool execution failed: ${params.toolName}`, {
         error: error instanceof Error ? error.message : String(error),
@@ -123,14 +122,14 @@ export class BrowserSharedRepository {
   // a ContentResponse that must be propagated directly to the platform handler.
   // ============================================================================
 
-  static executeClick<T = BrowserToolResponse>(
+  static executeClick(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -139,14 +138,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeClosePage<T = BrowserToolResponse>(
+  static executeClosePage(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -155,14 +154,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeDrag<T = BrowserToolResponse>(
+  static executeDrag(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -171,14 +170,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeFill<T = BrowserToolResponse>(
+  static executeFill(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -251,14 +250,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeGetNetworkRequest<T = BrowserToolResponse>(
+  static executeGetNetworkRequest(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -267,14 +266,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executePressKey<T = BrowserToolResponse>(
+  static executePressKey(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -283,14 +282,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeResizePage<T = BrowserToolResponse>(
+  static executeResizePage(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,
@@ -299,14 +298,14 @@ export class BrowserSharedRepository {
     );
   }
 
-  static executeSelectPage<T = BrowserToolResponse>(
+  static executeSelectPage(
     params: MCPToolParams,
     t: BrowserT,
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-  ): Promise<ResponseType<T> | ContentResponse> {
-    return BrowserSharedRepository.executeMCPTool<T>(
+  ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
+    return BrowserSharedRepository.executeMCPTool(
       params,
       t,
       logger,

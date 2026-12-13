@@ -18,8 +18,7 @@ import {
 } from "next-vibe/remote-connection/sync/provider";
 import { z } from "zod";
 
-import type { ToolConfigItem } from "../chat/settings/definition";
-import type { VideoGenModelId } from "../video-generation/models";
+import { VideoGenModelId } from "../video-generation/models";
 import { customSkills, type NewCustomSkill } from "./db";
 import { SkillOwnershipType, SkillTrustLevel } from "./enum";
 import { type SyncedSkill, syncedSkillSchema } from "./full-event.schema";
@@ -200,20 +199,16 @@ export const skillsSyncProvider: SyncProvider = {
             remoteSkill.audioVisionModelSelection ?? null,
           imageGenModelSelection: remoteSkill.imageGenModelSelection ?? null,
           musicGenModelSelection: remoteSkill.musicGenModelSelection ?? null,
-          videoGenModelId: (remoteSkill.videoGenModelId ??
-            null) as VideoGenModelId | null,
+          videoGenModelId:
+            Object.values(VideoGenModelId).find(
+              (id: string) => id === remoteSkill.videoGenModelId,
+            ) ?? null,
           variants: remoteSkill.variants ?? null,
           compactTrigger: remoteSkill.compactTrigger ?? null,
           memoryLimit: remoteSkill.memoryLimit ?? null,
-          availableTools: (remoteSkill.availableTools ?? null) as
-            | ToolConfigItem[]
-            | null,
-          pinnedTools: (remoteSkill.pinnedTools ?? null) as
-            | ToolConfigItem[]
-            | null,
-          deniedTools: (remoteSkill.deniedTools ?? null) as
-            | ToolConfigItem[]
-            | null,
+          availableTools: remoteSkill.availableTools ?? null,
+          pinnedTools: remoteSkill.pinnedTools ?? null,
+          deniedTools: remoteSkill.deniedTools ?? null,
           skillType: remoteSkill.skillType ?? null,
           status: remoteSkill.status ?? null,
           companionPrompt: remoteSkill.companionPrompt ?? null,
@@ -253,7 +248,7 @@ export const skillsSyncProvider: SyncProvider = {
       } catch (error) {
         logger.error("Failed to upsert shared skill", {
           id: remoteSkill.id,
-          ...parseError(error),
+          error: parseError(error).message,
         });
       }
     }

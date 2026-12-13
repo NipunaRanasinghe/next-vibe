@@ -14,6 +14,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { createFixtureFetch } from "../../ai-stream/testing/fetch-cache";
 import { agentEnv } from "../../env";
@@ -33,6 +34,29 @@ interface KagiFastGPTResponse {
   data?: { output: string; references: KagiFastGPTReference[] };
   error?: { code: number; msg: string }[];
 }
+
+const kagiFastGPTResponseSchema: z.ZodType<KagiFastGPTResponse> = z.object({
+  data: z
+    .object({
+      output: z.string(),
+      references: z.array(
+        z.object({
+          title: z.string(),
+          url: z.string(),
+          snippet: z.string().optional(),
+        }),
+      ),
+    })
+    .optional(),
+  error: z
+    .array(
+      z.object({
+        code: z.number(),
+        msg: z.string(),
+      }),
+    )
+    .optional(),
+});
 
 /**
  * Kagi Search Repository Implementation
@@ -164,8 +188,13 @@ export class KagiSearchRepository {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const errorData = (await response.json()) as KagiFastGPTResponse;
-        const errorMsg = errorData.error?.[0]?.msg ?? `HTTP ${response.status}`;
+        const errorParsed = kagiFastGPTResponseSchema.safeParse(
+          await response.json().catch(() => null),
+        );
+        const errorMsg =
+          (errorParsed.success
+            ? errorParsed.data.error?.[0]?.msg
+            : undefined) ?? `HTTP ${response.status}`;
         logger.error("Kagi Search API error", { error: errorMsg, query });
         return fail({
           message: t("get.errors.searchFailed.title"),
@@ -173,7 +202,17 @@ export class KagiSearchRepository {
         });
       }
 
-      const data = (await response.json()) as KagiFastGPTResponse;
+      const parsedData = kagiFastGPTResponseSchema.safeParse(
+        await response.json(),
+      );
+      if (!parsedData.success) {
+        logger.error("Kagi API returned invalid response", { query });
+        return fail({
+          message: t("get.errors.searchFailed.title"),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+      const data = parsedData.data;
 
       if (data.error && data.error.length > 0) {
         const errorMsg = data.error[0]?.msg;

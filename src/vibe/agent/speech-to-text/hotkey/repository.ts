@@ -69,7 +69,7 @@ export class SttHotkeyRepository {
 
       if (!deps.available) {
         logger.error("Platform dependencies not available", {
-          platform: String(platform),
+          platform,
           missing: deps.missing.join(", "),
         });
         return fail({

@@ -511,8 +511,10 @@ export class ChatFavoritesRepository {
       const externalId =
         rawSlug && !UUID_RE_ITEM.test(rawSlug) ? rawSlug : canonicalSkillId;
       // Extract model from model_selection jsonb
-      const sel = row.modelSelection as { manualModelId?: string } | null;
-      const resolvedModelId = sel?.manualModelId ?? null;
+      const resolvedModelId =
+        row.modelSelection && "manualModelId" in row.modelSelection
+          ? (row.modelSelection.manualModelId ?? null)
+          : null;
       return {
         id: externalId,
         name: row.customVariantName ?? characterName,

@@ -22,6 +22,7 @@ import {
 } from "next-vibe/unified-ui/_shared/use-widget-context";
 import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/navigate-button/widget";
 import { type JSX, useContext } from "react";
+import { z } from "zod";
 
 import { SkillSourceFilter, SkillTrustLevel } from "../../enum";
 import type definition from "./definition";
@@ -36,7 +37,10 @@ export function SkillVoteContainer({ field }: CustomWidgetProps): JSX.Element {
   const data = useWidgetValue<typeof definition.POST>();
   const t = useWidgetTranslation<typeof definition.POST>();
   const navigation = useWidgetNavigation();
-  const skillId = navigation.current?.params?.urlPathParams?.id ?? null;
+  const parsedSkillId = z
+    .string()
+    .safeParse(navigation.current?.params?.urlPathParams?.id);
+  const skillId = parsedSkillId.success ? parsedSkillId.data : null;
   const admin = useContext(AdminRecordContext);
   const user = useWidgetUser();
 

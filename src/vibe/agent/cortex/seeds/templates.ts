@@ -101,40 +101,86 @@ export function getMemoryTemplates(locale: CountryLanguage): CortexSeedItem[] {
 
   const groups = [
     {
-      group: "identity" as const,
-      keys: ["name", "role", "goals", "communication"] as const,
+      group: "identity",
+      entries: [
+        { key: "name", contentKey: "templates.memories.identity.name.content" },
+        { key: "role", contentKey: "templates.memories.identity.role.content" },
+        {
+          key: "goals",
+          contentKey: "templates.memories.identity.goals.content",
+        },
+        {
+          key: "communication",
+          contentKey: "templates.memories.identity.communication.content",
+        },
+      ],
     },
     {
-      group: "expertise" as const,
-      keys: ["skills", "tools", "background"] as const,
+      group: "expertise",
+      entries: [
+        {
+          key: "skills",
+          contentKey: "templates.memories.expertise.skills.content",
+        },
+        {
+          key: "tools",
+          contentKey: "templates.memories.expertise.tools.content",
+        },
+        {
+          key: "background",
+          contentKey: "templates.memories.expertise.background.content",
+        },
+      ],
     },
     {
-      group: "context" as const,
-      keys: ["projects", "preferences", "constraints"] as const,
+      group: "context",
+      entries: [
+        {
+          key: "projects",
+          contentKey: "templates.memories.context.projects.content",
+        },
+        {
+          key: "preferences",
+          contentKey: "templates.memories.context.preferences.content",
+        },
+        {
+          key: "constraints",
+          contentKey: "templates.memories.context.constraints.content",
+        },
+      ],
     },
     {
-      group: "life" as const,
-      keys: [
-        "career",
-        "health",
-        "relationships",
-        "finances",
-        "growth",
-        "purpose",
-      ] as const,
+      group: "life",
+      entries: [
+        { key: "career", contentKey: "templates.memories.life.career.content" },
+        { key: "health", contentKey: "templates.memories.life.health.content" },
+        {
+          key: "relationships",
+          contentKey: "templates.memories.life.relationships.content",
+        },
+        {
+          key: "finances",
+          contentKey: "templates.memories.life.finances.content",
+        },
+        { key: "growth", contentKey: "templates.memories.life.growth.content" },
+        {
+          key: "purpose",
+          contentKey: "templates.memories.life.purpose.content",
+        },
+      ],
     },
   ] as const;
 
   const items: CortexSeedItem[] = [];
-  for (const { group, keys } of groups) {
-    const canonicalGroupPath = MEMORY_GROUP_PATHS[group]!;
-    for (const key of keys) {
+  for (const { group, entries } of groups) {
+    const canonicalGroupPath = MEMORY_GROUP_PATHS[group];
+    for (const { key, contentKey } of entries) {
       const canonicalFilePath = MEMORY_FILE_PATHS[group]?.[key] ?? `${key}.md`;
-      const content = t(`templates.memories.${group}.${key}.content` as never);
+      const content = t(contentKey);
       items.push({
         id: `memory-${group}-${key}`,
         path: `/memories/${canonicalGroupPath}/${canonicalFilePath}`,
-        content: content as string,
+        content,
         seedOnlyNew: true,
       });
     }
@@ -164,7 +210,7 @@ export function getDocumentTemplates(
   return keys.map((key) => {
     const canonicalFilePath =
       DOCUMENT_TEMPLATE_FILES[key] ?? `${key.toLowerCase()}.md`;
-    const content = t(`templates.documents.${key}.content` as never) as string;
+    const content = t(`templates.documents.${key}.content`);
     return {
       id: `doc-template-${key}`,
       path: `/documents/templates/${canonicalFilePath}`,
@@ -210,8 +256,8 @@ export function getDefaultDocumentDirs(
 
   return keys.map((key) => {
     const canonicalDirPath = DOCUMENT_DIR_PATHS[key] ?? key;
-    const purpose = t(`scaffold.documents.${key}.purpose` as never) as string;
-    const icon = t(`scaffold.documents.${key}.icon` as never) as string;
+    const purpose = t(`scaffold.documents.${key}.purpose`);
+    const icon = t(`scaffold.documents.${key}.icon`);
     return {
       path: `/documents/${canonicalDirPath}`,
       purpose,
@@ -234,7 +280,7 @@ export function getDefaultMemoryDirs(
 
   return keys.map((key) => {
     const canonicalDirPath = MEMORY_GROUP_PATHS[key] ?? key;
-    const purpose = t(`scaffold.memories.${key}.purpose` as never) as string;
+    const purpose = t(`scaffold.memories.${key}.purpose`);
     return {
       dirPath: `/memories/${canonicalDirPath}`,
       purpose,

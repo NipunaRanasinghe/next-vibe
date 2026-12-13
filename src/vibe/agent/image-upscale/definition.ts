@@ -56,9 +56,18 @@ const { POST } = createEndpoint({
     const scale = request?.scale;
     // One params shape for both titles (the type takes a single one).
     const messageParams: Record<string, string> = {
-      scale: String(scale ?? ""),
-      width: String(width ?? ""),
-      height: String(height ?? ""),
+      scale:
+        typeof scale === "number" || typeof scale === "string"
+          ? String(scale)
+          : "",
+      width:
+        typeof width === "number" || typeof width === "string"
+          ? String(width)
+          : "",
+      height:
+        typeof height === "number" || typeof height === "string"
+          ? String(height)
+          : "",
     };
     if (width !== undefined && height !== undefined) {
       return { message: "post.dynamicTitleSize" as const, messageParams };

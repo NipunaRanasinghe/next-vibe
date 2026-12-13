@@ -41,7 +41,7 @@ const { POST } = createEndpoint({
     if (target) {
       return {
         message: "take-screenshot.dynamicTitle" as const,
-        messageParams: { target: String(target) },
+        messageParams: { target },
       };
     }
     return undefined;

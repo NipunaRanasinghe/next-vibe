@@ -16328,12 +16328,14 @@ function buildTtsModelOptions(): TtsModelOption[] {
 
 export const ttsModelOptions: TtsModelOption[] = buildTtsModelOptions();
 
-export const TtsModelIdOptions = (
-  Object.entries(TtsModelId) as [keyof typeof TtsModelId, TtsModelId][]
-).map(([key, id]) => ({
-  value: id,
-  label: `models.names.${key}` as `models.names.${keyof typeof TtsModelId}`,
-}));
+export const TtsModelIdOptions = Object.keys(TtsModelId)
+  .filter((key): key is keyof typeof TtsModelId =>
+    Object.hasOwn(TtsModelId, key),
+  )
+  .map((key) => ({
+    value: TtsModelId[key],
+    label: `models.names.${key}` as const,
+  }));
 
 export function getTtsModelById(
   modelId: TtsModelId,

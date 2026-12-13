@@ -49,7 +49,7 @@ export function useFavoriteCreate(
     async (data: FavoriteCreateRequestOutput): Promise<string | null> => {
       endpoint.create.form.reset(data);
       return new Promise<string | null>((resolve, reject) => {
-        endpoint.create.submitForm({
+        void endpoint.create.submitForm({
           onSuccess: ({ responseData }) => {
             resolve(responseData.id);
           },

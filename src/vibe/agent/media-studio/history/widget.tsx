@@ -734,7 +734,7 @@ export function MediaHistoryWidget(): JSX.Element {
   // than POLL_MS, so a finished card stayed "Generating" until reload.
   useEffect(() => {
     if (!running || !refetch) {
-      return;
+      return undefined;
     }
     const loop: {
       stopped: boolean;

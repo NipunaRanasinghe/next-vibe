@@ -25,6 +25,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { v4 as uuid } from "uuid";
+import { z } from "zod";
 
 import type { DesktopT } from "../i18n";
 
@@ -319,8 +320,54 @@ function missingDepFail<T>(t: DesktopT, dep: string): ResponseType<T> {
   return fail({
     message: t("repository.missingDep", { dep }),
     errorType: ErrorResponseTypes.INTERNAL_ERROR,
-  }) as ResponseType<T>;
+  });
 }
+
+const winMonitorSchema = z.object({
+  index: z.number().optional(),
+  name: z.string().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  primary: z.number().optional(),
+});
+
+const winFocusedWindowSchema = z.object({
+  windowId: z.string().optional(),
+  title: z.string().optional(),
+  pid: z.number().optional(),
+});
+
+const winWindowSchema = z.object({
+  windowId: z.string().optional(),
+  pid: z.number().optional(),
+  title: z.string().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+});
+
+const kwinFocusedWindowSchema = z.object({
+  uuid: z.string().optional(),
+  caption: z.string().optional(),
+  pid: z.number().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+});
+
+const kwinWindowSchema = z.object({
+  uuid: z.string().optional(),
+  title: z.string().optional(),
+  pid: z.number().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+});
 
 function makeExecutionId(): string {
   return `exec_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -611,15 +658,11 @@ async function listMonitorsWindows(
         continue;
       }
       try {
-        const obj = JSON.parse(trimmed) as {
-          index?: number;
-          name?: string;
-          x?: number;
-          y?: number;
-          width?: number;
-          height?: number;
-          primary?: number;
-        };
+        const parsedObj = winMonitorSchema.safeParse(JSON.parse(trimmed));
+        if (!parsedObj.success) {
+          continue;
+        }
+        const obj = parsedObj.data;
         if (obj.name && obj.width) {
           monitors.push({
             name: obj.name,
@@ -1061,7 +1104,7 @@ Write-Output "OK"
 
     const captureResult = await runPowerShell(captureScript, t, logger);
     if (isCommandError(captureResult)) {
-      return captureResult as ResponseType<ScreenshotResult>;
+      return captureResult;
     }
 
     try {
@@ -1159,7 +1202,7 @@ Write-Output "OK"
   ): Promise<ResponseType<ScreenshotResult> | ContentResponse> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<ScreenshotResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -1197,8 +1240,9 @@ Write-Output "OK"
       }
 
       if (targetName) {
+        const targetLower = targetName.toLowerCase();
         const match = monitors.find(
-          (m) => m.name.toLowerCase() === targetName!.toLowerCase(),
+          (m) => m.name.toLowerCase() === targetLower,
         );
         if (match) {
           resolvedMonitorName = match.name;
@@ -1336,7 +1380,7 @@ Write-Output "OK"
     }
 
     if (isCommandError(captureResult)) {
-      return captureResult as ResponseType<ScreenshotResult>;
+      return captureResult;
     }
 
     try {
@@ -1605,7 +1649,7 @@ export class DesktopAccessibilityRepository {
       ) {
         timedOut = true;
       } else {
-        return result as ResponseType<AccessibilityTreeResult>;
+        return result;
       }
     } else {
       stdout = result.stdout;
@@ -1643,7 +1687,7 @@ export class DesktopAccessibilityRepository {
   ): Promise<ResponseType<AccessibilityTreeResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<AccessibilityTreeResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -1951,7 +1995,7 @@ export class DesktopInputRepository {
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
     return success({ success: true, executionId });
   }
@@ -1994,7 +2038,7 @@ Write-Output "OK"
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
     return success({ success: true, executionId });
   }
@@ -2035,7 +2079,7 @@ Write-Output "OK"
     for (let i = 0; i < repeat; i++) {
       const result = await runPowerShell(keyScript, t, logger);
       if (isCommandError(result)) {
-        return result as ResponseType<SimpleResult>;
+        return result;
       }
       if (repeat > 1 && data.delay) {
         await new Promise<void>((resolve) => {
@@ -2060,7 +2104,7 @@ Write-Output "OK"
     ].join("\n");
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
     return success({ success: true, executionId });
   }
@@ -2098,7 +2142,7 @@ Write-Output "OK"
 
     const result = await runPowerShell(lines.join("\n"), t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
     return success({ success: true, executionId });
   }
@@ -2115,7 +2159,7 @@ Write-Output "OK"
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2136,7 +2180,7 @@ Write-Output "OK"
       logger,
     );
     if (isCommandError(moveResult)) {
-      return moveResult as ResponseType<SimpleResult>;
+      return moveResult;
     }
 
     // ydotool click codes are down(0x40)|up(0x80) flags combined with the
@@ -2157,7 +2201,7 @@ Write-Output "OK"
         logger,
       );
       if (isCommandError(clickResult)) {
-        return clickResult as ResponseType<SimpleResult>;
+        return clickResult;
       }
     }
 
@@ -2176,7 +2220,7 @@ Write-Output "OK"
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2222,7 +2266,7 @@ Write-Output "OK"
       logger,
     );
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
 
     return success({ success: true, executionId });
@@ -2241,7 +2285,7 @@ Write-Output "OK"
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2284,7 +2328,7 @@ Write-Output "OK"
     for (let i = 0; i < repeat; i++) {
       const result = await runCommand("ydotool", args, t, logger);
       if (isCommandError(result)) {
-        return result as ResponseType<SimpleResult>;
+        return result;
       }
     }
 
@@ -2298,7 +2342,7 @@ Write-Output "OK"
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2318,7 +2362,7 @@ Write-Output "OK"
       logger,
     );
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
 
     return success({ success: true, executionId });
@@ -2336,7 +2380,7 @@ Write-Output "OK"
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2359,7 +2403,7 @@ Write-Output "OK"
         logger,
       );
       if (isCommandError(moveResult)) {
-        return moveResult as ResponseType<SimpleResult>;
+        return moveResult;
       }
     }
 
@@ -2371,7 +2415,7 @@ Write-Output "OK"
 
     const scrollResult = await runCommand("ydotool", scrollArgs, t, logger);
     if (isCommandError(scrollResult)) {
-      return scrollResult as ResponseType<SimpleResult>;
+      return scrollResult;
     }
 
     return success({ success: true, executionId });
@@ -2440,15 +2484,13 @@ $pid = 0u
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<FocusedWindowResult>;
+      return result;
     }
 
     try {
-      const parsed = JSON.parse(result.stdout.trim()) as {
-        windowId?: string;
-        title?: string;
-        pid?: number;
-      };
+      const parsed = winFocusedWindowSchema.parse(
+        JSON.parse(result.stdout.trim()),
+      );
       return success({
         success: true,
         windowId: parsed.windowId ?? "",
@@ -2488,7 +2530,7 @@ Get-Process | Where-Object { $_.MainWindowTitle -ne "" -and $_.MainWindowHandle 
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<ListWindowsResult>;
+      return result;
     }
 
     const windows: WindowInfo[] = [];
@@ -2498,15 +2540,11 @@ Get-Process | Where-Object { $_.MainWindowTitle -ne "" -and $_.MainWindowHandle 
         continue;
       }
       try {
-        const w = JSON.parse(trimmed) as {
-          windowId?: string;
-          pid?: number;
-          title?: string;
-          x?: number;
-          y?: number;
-          width?: number;
-          height?: number;
-        };
+        const parsedW = winWindowSchema.safeParse(JSON.parse(trimmed));
+        if (!parsedW.success) {
+          continue;
+        }
+        const w = parsedW.data;
         if (w.windowId) {
           windows.push({
             windowId: w.windowId,
@@ -2593,7 +2631,7 @@ Write-Output "OK"
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<SimpleResult>;
+      return result;
     }
     return success({ success: true, executionId });
   }
@@ -2697,7 +2735,7 @@ Write-Output "OK"
 
     const result = await runPowerShell(script, t, logger);
     if (isCommandError(result)) {
-      return result as ResponseType<MoveWindowToMonitorResult>;
+      return result;
     }
 
     return success({
@@ -2714,7 +2752,7 @@ Write-Output "OK"
   ): Promise<ResponseType<FocusedWindowResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<FocusedWindowResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2766,7 +2804,7 @@ if (w) {
       } catch {
         /* non-fatal */
       }
-      return loadResult as ResponseType<FocusedWindowResult>;
+      return loadResult;
     }
 
     const scriptId = loadResult.stdout.trim();
@@ -2807,7 +2845,7 @@ if (w) {
     );
 
     if (isCommandError(journalResult)) {
-      return journalResult as ResponseType<FocusedWindowResult>;
+      return journalResult;
     }
 
     const lines = journalResult.stdout.split("\n");
@@ -2839,25 +2877,9 @@ if (w) {
       });
     }
 
-    let parsed: {
-      uuid?: string;
-      caption?: string;
-      pid?: number;
-      x?: number;
-      y?: number;
-      width?: number;
-      height?: number;
-    };
+    let parsed: z.infer<typeof kwinFocusedWindowSchema>;
     try {
-      parsed = JSON.parse(jsonLine) as {
-        uuid?: string;
-        caption?: string;
-        pid?: number;
-        x?: number;
-        y?: number;
-        width?: number;
-        height?: number;
-      };
+      parsed = kwinFocusedWindowSchema.parse(JSON.parse(jsonLine));
     } catch {
       return fail({
         message: t("repository.commandFailed", { error: jsonLine }),
@@ -2910,7 +2932,7 @@ if (w) {
   ): Promise<ResponseType<ListWindowsResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<ListWindowsResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -2961,7 +2983,7 @@ print("KWIN_LIST_END_${executionId}");
       } catch {
         /* non-fatal */
       }
-      return loadResult as ResponseType<ListWindowsResult>;
+      return loadResult;
     }
 
     const scriptId = loadResult.stdout.trim();
@@ -3015,15 +3037,11 @@ print("KWIN_LIST_END_${executionId}");
             break;
           }
           try {
-            const w = JSON.parse(trimmed) as {
-              uuid?: string;
-              title?: string;
-              pid?: number;
-              x?: number;
-              y?: number;
-              width?: number;
-              height?: number;
-            };
+            const parsedW = kwinWindowSchema.safeParse(JSON.parse(trimmed));
+            if (!parsedW.success) {
+              continue;
+            }
+            const w = parsedW.data;
             if (w.uuid) {
               windows.push({
                 windowId: w.uuid,
@@ -3070,7 +3088,7 @@ print("KWIN_LIST_END_${executionId}");
   ): Promise<ResponseType<SimpleResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<SimpleResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -3147,7 +3165,7 @@ for (var i = 0; i < wins.length; i++) {
       } catch {
         /* non-fatal */
       }
-      return loadResult as ResponseType<SimpleResult>;
+      return loadResult;
     }
 
     const scriptId = loadResult.stdout.trim();
@@ -3193,7 +3211,7 @@ for (var i = 0; i < wins.length; i++) {
   ): Promise<ResponseType<MoveWindowToMonitorResult>> {
     const platformErr = checkPlatformSupported(t);
     if (platformErr) {
-      return platformErr as ResponseType<MoveWindowToMonitorResult>;
+      return platformErr;
     }
 
     if (process.platform === "win32") {
@@ -3319,7 +3337,7 @@ for (var i = 0; i < wins.length; i++) {
       } catch {
         /* non-fatal */
       }
-      return loadResult as ResponseType<MoveWindowToMonitorResult>;
+      return loadResult;
     }
 
     const scriptId = loadResult.stdout.trim();

@@ -37,7 +37,7 @@ const { POST } = createEndpoint({
     if (request?.key) {
       return {
         message: "press-key.dynamicTitle" as const,
-        messageParams: { key: String(request.key) },
+        messageParams: { key: request.key },
       };
     }
     return undefined;

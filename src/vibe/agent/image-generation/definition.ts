@@ -61,7 +61,7 @@ const { POST } = createEndpoint({
   ui: { scope: "self", webPage: { path: "create/image" }, canvas: "workspace" },
   tags: ["tags.image", "tags.generation", "tags.ai"],
   dynamicTitle: ({ request }) => {
-    const prompt = request?.prompt as string | undefined;
+    const prompt = request?.prompt;
     if (!prompt?.trim()) {
       return undefined;
     }

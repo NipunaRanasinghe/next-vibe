@@ -228,7 +228,9 @@ const kagiProvider: SearchProviderConfig = {
     user,
     toolExecutionContext,
   ) => {
-    void options; // Kagi doesn't support maxResults/freshness/includeNews
+    if (options.observeSupplier) {
+      logger.debug("Kagi FastGPT does not report supplier evidence");
+    }
     const { KagiSearchRepository } = await import("./kagi/repository");
     const { scopedTranslation } = await import("./kagi/i18n");
     const { t } = scopedTranslation.scopedT(locale);

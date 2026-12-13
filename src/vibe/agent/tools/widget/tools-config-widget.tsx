@@ -261,15 +261,19 @@ export function ToolsConfigEdit({
       // category is omitted on compact (AI/MCP) payloads; web always sets it,
       // but fall back so the grouping is total.
       const category: string = tool.category ?? "";
-      if (!grouped[category]) {
-        grouped[category] = { tools: [], subcategories: {} };
+      let group = grouped[category];
+      if (!group) {
+        group = { tools: [], subcategories: {} };
+        grouped[category] = group;
       }
-      grouped[category]!.tools.push(tool);
+      group.tools.push(tool);
       const subKey: string = getSubcategory(tool.id ?? tool.name);
-      if (!grouped[category]!.subcategories[subKey]) {
-        grouped[category]!.subcategories[subKey] = [];
+      let sub = group.subcategories[subKey];
+      if (!sub) {
+        sub = [];
+        group.subcategories[subKey] = sub;
       }
-      grouped[category]!.subcategories[subKey]!.push(tool);
+      sub.push(tool);
     }
     return grouped;
   }, [filteredTools]);

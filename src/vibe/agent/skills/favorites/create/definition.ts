@@ -570,7 +570,15 @@ export type FavoriteManualModelSelection = Extract<
 const definitions = { POST } as const;
 export default definitions;
 
+type _AssertAssignable<T, U extends T> = [T, U];
+
 // oxlint-disable-next-line no-unused-vars
-const _test1: FiltersModelSelection = {} as FavoriteFiltersModelSelection;
+type _Test1 = _AssertAssignable<
+  FiltersModelSelection,
+  FavoriteFiltersModelSelection
+>;
 // oxlint-disable-next-line no-unused-vars
-const _test2: ManualModelSelection = {} as FavoriteManualModelSelection;
+type _Test2 = _AssertAssignable<
+  ManualModelSelection,
+  FavoriteManualModelSelection
+>;

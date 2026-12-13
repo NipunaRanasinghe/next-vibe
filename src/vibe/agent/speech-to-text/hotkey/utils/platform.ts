@@ -162,9 +162,8 @@ export async function getPlatformCapabilities(): Promise<PlatformCapabilities> {
 
       return {
         platform,
-        availableRecorders:
-          availableRecorders as readonly RecorderBackendType[],
-        availableTypers: availableTypers as readonly TyperBackendType[],
+        availableRecorders,
+        availableTypers,
         recommendedRecorder:
           availableRecorders[0] || RecorderBackend.WF_RECORDER,
         recommendedTyper: availableTypers[0] || TyperBackend.WTYPE,
@@ -197,9 +196,8 @@ export async function getPlatformCapabilities(): Promise<PlatformCapabilities> {
 
       return {
         platform,
-        availableRecorders:
-          availableRecorders as readonly RecorderBackendType[],
-        availableTypers: availableTypers as readonly TyperBackendType[],
+        availableRecorders,
+        availableTypers,
         recommendedRecorder:
           availableRecorders[0] || RecorderBackend.FFMPEG_PULSE,
         recommendedTyper: availableTypers[0] || TyperBackend.XDOTOOL,
@@ -311,8 +309,8 @@ export async function checkPlatformDependencies(
 
   return {
     available: missing.length === 0,
-    missing: missing as readonly string[],
-    recommendations: recommendations as readonly string[],
+    missing,
+    recommendations,
   };
 }
 

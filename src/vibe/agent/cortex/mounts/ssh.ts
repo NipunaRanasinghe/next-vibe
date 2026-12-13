@@ -19,6 +19,7 @@ import "server-only";
  * Read-only. Manage connections via ssh_connections_* tools.
  */
 import { and, asc, count as drizzleCount, desc, eq } from "drizzle-orm";
+import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import {
   REMOTE_CONNECTION_METADATA_COLUMNS,
@@ -30,6 +31,7 @@ import { RemoteConnectionRepository } from "next-vibe/remote-connection/reposito
 import type { ClientT } from "@/ssh/client";
 import { sshConnectionMounts, sshConnections } from "@/ssh/db";
 import { ClusterRole, SshAuthType } from "@/ssh/enum";
+import { scopedTranslation as sshScopedTranslation } from "@/ssh/i18n";
 
 import { getSessionsForConnection } from "../exec/pool";
 import type {
@@ -40,8 +42,8 @@ import type {
   VirtualWriteResult,
 } from "./resolver";
 
-/** Minimal t() stub for client helpers — errors yield null returns */
-const stubT: ClientT = (key) => key as ReturnType<ClientT>;
+/** Minimal t() helper for client helpers — errors yield null returns */
+const stubT: ClientT = sshScopedTranslation.scopedT(defaultLocale).t;
 
 type SshRow = typeof sshConnections.$inferSelect;
 
@@ -87,7 +89,7 @@ function resolveMountPath(
   if (segments.length === 0) {
     return null;
   }
-  const mountName = segments[0]!;
+  const mountName = segments[0];
   // Match by m.name first (what the listing displays), then by path's last segment
   const mount = mounts.find((m) => {
     const displayName =
@@ -121,7 +123,7 @@ export async function readSshPath(
   }
 
   await ensureLocalConnection(userId, isAdmin);
-  const connectionId = segments[1]!;
+  const connectionId = segments[1];
   const resolved = await getConnection(userId, connectionId);
   if (!resolved) {
     return null;
@@ -168,7 +170,7 @@ export async function listSshPath(
     return listConnections(userId);
   }
 
-  const connectionId = segments[1]!;
+  const connectionId = segments[1];
   const resolved = await getConnection(userId, connectionId);
   if (!resolved) {
     return [];
@@ -733,7 +735,7 @@ async function resolveRealPath(
   if (segments.length < 3) {
     return { failure: "invalid-file-path" };
   }
-  const connectionId = segments[1]!;
+  const connectionId = segments[1];
   const resolved = await getConnection(userId, connectionId);
   if (!resolved) {
     return { failure: "connection-not-found" };
@@ -901,7 +903,7 @@ async function listRemoteDir(
     return entries.map((e) => ({
       name: e.name,
       path: `/ssh/${labelToSlug(conn.label)}${base}/${e.name}`,
-      nodeType: (e.type === "dir" ? "dir" : "file") as "dir" | "file",
+      nodeType: e.type === "dir" ? "dir" : "file",
       size: e.size ?? null,
       updatedAt: e.modifiedAt ?? new Date().toISOString(),
     }));

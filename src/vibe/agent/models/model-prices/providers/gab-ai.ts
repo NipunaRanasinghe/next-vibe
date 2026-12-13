@@ -21,6 +21,7 @@ import "server-only";
 
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { chatModelDefinitions, ChatModelId } from "../../../ai-stream/models";
 import { agentEnv } from "../../../env";
@@ -67,6 +68,27 @@ interface GabApiModel {
 interface GabModelsResponse {
   data: GabApiModel[];
 }
+
+const gabModelsResponseSchema: z.ZodType<GabModelsResponse> = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      capabilities: z
+        .object({
+          text: z.boolean().optional(),
+          images: z.boolean().optional(),
+          video: z.boolean().optional(),
+          audio: z.boolean().optional(),
+          image_input: z.boolean().optional(),
+          file_input: z.boolean().optional(),
+          audio_input: z.boolean().optional(),
+        })
+        .optional(),
+      context_window: z.number().nullable().optional(),
+      credit_cost: z.number().nullable().optional(),
+    }),
+  ),
+});
 
 /** Derive input modalities from Gab capability flags. Always includes text. */
 function inputModalities(cap: GabCapabilities | undefined): Modality[] {
@@ -140,7 +162,7 @@ export class GabAiPriceFetcher extends PriceFetcher {
           failedApiProviders: [ApiProvider.GAB_AI],
         };
       }
-      const data = (await response.json()) as GabModelsResponse;
+      const data = gabModelsResponseSchema.parse(await response.json());
       apiModels = data.data;
     } catch (err) {
       return {

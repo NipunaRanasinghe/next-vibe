@@ -86,8 +86,8 @@ export function getLocaleRootsSync(locale: CountryLanguage): {
 } {
   const { t } = scopedTranslation.scopedT(locale);
   return {
-    memories: `/${t("scaffold.roots.memories" as never)}`,
-    documents: `/${t("scaffold.roots.documents" as never)}`,
+    memories: `/${t("scaffold.roots.memories")}`,
+    documents: `/${t("scaffold.roots.documents")}`,
   };
 }
 
@@ -99,7 +99,7 @@ export function getLocaleRootsSync(locale: CountryLanguage): {
 export function getCanonicalWritablePrefix(
   path: string,
   locale?: CountryLanguage,
-): string | null {
+): (typeof NATIVE_WRITABLE_PREFIXES)[number] | null {
   // Check English canonical first
   for (const prefix of NATIVE_WRITABLE_PREFIXES) {
     if (path === prefix || path.startsWith(`${prefix}/`)) {
@@ -297,7 +297,7 @@ export function getMountPrefix(
   if (locale) {
     const canonicalPrefix = getCanonicalWritablePrefix(path, locale);
     if (canonicalPrefix) {
-      return canonicalPrefix as (typeof NATIVE_WRITABLE_PREFIXES)[number];
+      return canonicalPrefix;
     }
   }
   for (const mount of VIRTUAL_MOUNTS) {

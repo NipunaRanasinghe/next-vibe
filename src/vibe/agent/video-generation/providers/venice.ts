@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -74,23 +75,53 @@ interface VeniceErrorBody {
   message?: string;
 }
 
+const veniceVideoQueueResponseSchema: z.ZodType<VeniceVideoQueueResponse> =
+  z.object({
+    model: z.string().optional(),
+    queue_id: z.string().optional(),
+    download_url: z.string().optional(),
+  });
+
+const veniceVideoRetrieveResponseSchema: z.ZodType<VeniceVideoRetrieveResponse> =
+  z.object({
+    status: z.string().optional(),
+    average_execution_time: z.number().optional(),
+    execution_duration: z.number().optional(),
+  });
+
+const veniceErrorBodySchema: z.ZodType<VeniceErrorBody> = z.object({
+  error: z
+    .union([z.string(), z.object({ message: z.string().optional() })])
+    .optional(),
+  details: z
+    .union([
+      z.string(),
+      z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+    ])
+    .optional(),
+  message: z.string().optional(),
+});
+
 /** Venice's own error text plus the status, in the provider's words. */
 function veniceErrorText(rawText: string, status: number): string {
   let detail = rawText.slice(0, 300);
   try {
-    const body = JSON.parse(rawText) as VeniceErrorBody;
-    const base =
-      typeof body.error === "string"
-        ? body.error
-        : (body.error?.message ?? body.message);
-    const details =
-      typeof body.details === "string"
-        ? body.details
-        : body.details
-          ? JSON.stringify(body.details).slice(0, 200)
-          : undefined;
-    if (base) {
-      detail = details ? `${base}: ${details}` : base;
+    const parsed = veniceErrorBodySchema.safeParse(JSON.parse(rawText));
+    if (parsed.success) {
+      const body = parsed.data;
+      const base =
+        typeof body.error === "string"
+          ? body.error
+          : (body.error?.message ?? body.message);
+      const details =
+        typeof body.details === "string"
+          ? body.details
+          : body.details
+            ? JSON.stringify(body.details).slice(0, 200)
+            : undefined;
+      if (base) {
+        detail = details ? `${base}: ${details}` : base;
+      }
     }
   } catch {
     // Gateway HTML page (502/503): keep the raw snippet.
@@ -244,7 +275,7 @@ export async function generateVideoWithVenice(params: {
     }
     let queueData: VeniceVideoQueueResponse;
     try {
-      queueData = JSON.parse(queueText) as VeniceVideoQueueResponse;
+      queueData = veniceVideoQueueResponseSchema.parse(JSON.parse(queueText));
     } catch {
       return fail({
         message: t("post.errors.nonJsonResponse", {
@@ -329,7 +360,9 @@ export async function generateVideoWithVenice(params: {
 
       let statusData: VeniceVideoRetrieveResponse;
       try {
-        statusData = JSON.parse(retrieveText) as VeniceVideoRetrieveResponse;
+        statusData = veniceVideoRetrieveResponseSchema.parse(
+          JSON.parse(retrieveText),
+        );
       } catch {
         logger.warn("[Venice Video] Non-JSON poll response, retrying", {
           attempt,

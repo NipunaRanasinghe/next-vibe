@@ -146,7 +146,7 @@ export function ListMonitorsWidget(_props: CustomWidgetProps): JSX.Element {
   return (
     <Div className="flex flex-col h-full">
       <DesktopNavHeader
-        title={String(title)}
+        title={title}
         right={
           onSubmit && (
             <Button

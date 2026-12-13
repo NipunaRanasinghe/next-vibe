@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { pollDelay } from "../../shared/poll-delay";
@@ -172,10 +173,46 @@ function aimlapiErrorText(
   return rawText.slice(0, 300);
 }
 
+const aimlapiVideoFileSchema: z.ZodType<AimlapiVideoFile> = z.object({
+  url: z.string().nullable().optional(),
+});
+
+const aimlapiVideoResponseSchema: z.ZodType<AimlapiVideoResponse> = z.object({
+  id: z.string().optional(),
+  status: z.string().optional(),
+  video: z
+    .union([aimlapiVideoFileSchema, z.array(aimlapiVideoFileSchema)])
+    .nullable()
+    .optional(),
+  error: z
+    .union([
+      z.object({
+        name: z.string().optional(),
+        message: z.string().optional(),
+      }),
+      z.string(),
+    ])
+    .nullable()
+    .optional(),
+  message: z.union([z.string(), z.array(z.string())]).optional(),
+  meta: z
+    .object({
+      usage: z
+        .object({
+          usd_spent: z.number().nullable().optional(),
+          credits_used: z.number().nullable().optional(),
+        })
+        .nullable()
+        .optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
 function parseBody(text: string): AimlapiVideoResponse | null {
   try {
-    const parsed: AimlapiVideoResponse = JSON.parse(text);
-    return parsed;
+    const parsed = aimlapiVideoResponseSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

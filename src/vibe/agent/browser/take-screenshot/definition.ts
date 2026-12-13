@@ -37,7 +37,7 @@ const { POST } = createEndpoint({
   description: "take-screenshot.description",
   dynamicTitle: ({ request }) => {
     const target = request?.uid
-      ? String(request.uid)
+      ? request.uid
       : request?.fullPage
         ? "full page"
         : "viewport";

@@ -37,7 +37,7 @@ const { POST } = createEndpoint({
   description: "new-page.description",
   dynamicTitle: ({ request }) => {
     if (request?.url) {
-      const url = String(request.url);
+      const url = request.url;
       const short = url.length > 60 ? `${url.slice(0, 60)}…` : url;
       return {
         message: "new-page.dynamicTitle" as const,

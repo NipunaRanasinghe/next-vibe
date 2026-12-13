@@ -502,7 +502,7 @@ export class OpenUncensoredPriceFetcher extends PriceFetcher {
         modelsUpdated: 0,
         updates: [],
         failures: [],
-        error: failed[0]?.ok === false ? failed[0].reason : "no models",
+        error: failed[0] && !failed[0].ok ? failed[0].reason : "no models",
       };
     }
     logger.debug("OpenUncensored model prices fetched", {

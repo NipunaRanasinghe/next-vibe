@@ -57,29 +57,24 @@ export class WindowsRecorder extends BaseRecorder {
 
     return {
       command: "ffmpeg",
-      args: args as readonly string[],
+      args,
     };
   }
 
   protected async stopProcess(process: Subprocess): Promise<void> {
     // On Windows, send 'q' to stdin to gracefully quit ffmpeg
     try {
-      if (
-        process.stdin &&
-        typeof process.stdin !== "number" &&
-        "getWriter" in process.stdin &&
-        typeof (
-          process.stdin as {
-            getWriter?: () => WritableStreamDefaultWriter<Uint8Array>;
-          }
-        ).getWriter === "function"
-      ) {
-        const stdinStream = process.stdin as {
-          getWriter: () => WritableStreamDefaultWriter<Uint8Array>;
-        };
-        const writer = stdinStream.getWriter();
+      if (process.stdin instanceof WritableStream) {
+        const writer = process.stdin.getWriter();
         await writer.write(new TextEncoder().encode("q"));
         writer.releaseLock();
+      } else if (
+        process.stdin &&
+        typeof process.stdin !== "number" &&
+        "write" in process.stdin &&
+        typeof process.stdin.write === "function"
+      ) {
+        await process.stdin.write(new TextEncoder().encode("q"));
       }
     } catch {
       // If stdin write fails, kill the process

@@ -77,8 +77,10 @@ const favoriteCardSchema = z.object({
   name: z.string(),
   tagline: z.string().nullable(),
   activeBadge: z
-    .string()
-    .nullable() as z.ZodType<FavoritesTranslationKey | null>,
+    .custom<FavoritesTranslationKey>(
+      (value): value is FavoritesTranslationKey => typeof value === "string",
+    )
+    .nullable(),
   description: z.string().nullable(),
   modelIcon: iconSchema,
   modelInfo: z.string(),

@@ -37,7 +37,7 @@ const { POST } = createEndpoint({
     if (request?.direction) {
       return {
         message: "scroll.dynamicTitle" as const,
-        messageParams: { direction: String(request.direction) },
+        messageParams: { direction: request.direction },
       };
     }
     return undefined;

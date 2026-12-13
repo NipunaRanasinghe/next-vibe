@@ -13,8 +13,8 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { formatCreditAmount } from "@/products/credit-money";
 
 import { chatModelOptions } from "../../ai-stream/models";
-import { scopedTranslation as chatScopedTranslation } from "../../chat/i18n";
 import { getEnvAvailability } from "../../env-availability";
+import { scopedTranslation as agentScopedTranslation } from "../../i18n";
 import { imageGenModelOptions } from "../../image-generation/models";
 import { musicGenModelOptions } from "../../music-generation/models";
 import { IntelligenceLevelDB } from "../../skills/enum";
@@ -58,17 +58,19 @@ const videoCapabilitiesByName = new Map<string, VideoCapabilities>();
 for (const def of Object.values(videoGenModelDefinitions)) {
   const caps: VideoCapabilities = {};
   for (const p of def.providers) {
-    if (!("creditCostPerSecond" in p)) {
+    if (
+      typeof p.creditCostPerSecond !== "number" ||
+      typeof p.defaultDurationSeconds !== "number"
+    ) {
       continue;
     }
-    const vp = p as VideoCapabilities;
-    caps.supportedDurations ??= vp.supportedDurations;
-    caps.supportedAspectRatios ??= vp.supportedAspectRatios;
-    caps.supportedResolutions ??= vp.supportedResolutions;
-    caps.supportedFrameImages ??= vp.supportedFrameImages;
-    caps.generateAudio ??= vp.generateAudio;
-    caps.supportedSizes ??= vp.supportedSizes;
-    caps.allowedPassthroughParameters ??= vp.allowedPassthroughParameters;
+    caps.supportedDurations ??= p.supportedDurations;
+    caps.supportedAspectRatios ??= p.supportedAspectRatios;
+    caps.supportedResolutions ??= p.supportedResolutions;
+    caps.supportedFrameImages ??= p.supportedFrameImages;
+    caps.generateAudio ??= p.generateAudio;
+    caps.supportedSizes ??= p.supportedSizes;
+    caps.allowedPassthroughParameters ??= p.allowedPassthroughParameters;
   }
   videoCapabilitiesByName.set(def.name, caps);
 }
@@ -133,6 +135,10 @@ function describePriceUnit(
         input: formatCreditAmount(basis.inputTokens, locale),
         output: formatCreditAmount(basis.outputTokens, locale),
       });
+    default: {
+      const exhaustive: never = basis;
+      return exhaustive;
+    }
   }
 }
 
@@ -145,7 +151,7 @@ function keyToLabel(key: string): string {
 function mapDefinitionToItem(
   def: ModelDefinition,
   isAdmin: boolean,
-  t: ReturnType<typeof chatScopedTranslation.scopedT>["t"],
+  t: ReturnType<typeof agentScopedTranslation.scopedT>["t"],
   listT: ModelListT,
   locale: CountryLanguage,
 ): ModelListItem {
@@ -169,7 +175,7 @@ function mapDefinitionToItem(
     name: def.name,
     provider: getProviderDisplayName(def),
     type: getModelType(def),
-    description: t(def.description as Parameters<typeof t>[0]),
+    description: t(def.description),
     contextWindow: def.contextWindow ?? null,
     parameterCount: def.parameterCount ?? null,
     intelligence: keyToLabel(def.intelligence),
@@ -242,11 +248,9 @@ function applyFilters(
     }
 
     if (params.intelligence) {
-      const order = IntelligenceLevelDB;
-      const minIdx = order.indexOf(
-        params.intelligence as (typeof order)[number],
-      );
-      const defIdx = order.indexOf(def.intelligence as (typeof order)[number]);
+      const order: readonly string[] = IntelligenceLevelDB;
+      const minIdx = order.indexOf(params.intelligence);
+      const defIdx = order.indexOf(def.intelligence);
       if (minIdx !== -1 && defIdx !== -1 && defIdx < minIdx) {
         return false;
       }
@@ -330,7 +334,7 @@ export const ModelsListRepository = {
       return true;
     }).length;
 
-    const { t } = chatScopedTranslation.scopedT(locale);
+    const { t } = agentScopedTranslation.scopedT(locale);
     const { t: listT } = scopedTranslation.scopedT(locale);
     const models = filtered.map((def) =>
       mapDefinitionToItem(def, isAdmin, t, listT, locale),

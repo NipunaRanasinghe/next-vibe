@@ -367,9 +367,14 @@ export function describeTransportError(error: Error): {
   name: string;
   code: string | null;
 } {
-  const own = Reflect.get(error, "code");
+  const own =
+    "code" in error && typeof error.code === "string" ? error.code : undefined;
   const causeCode =
-    error.cause instanceof Error ? Reflect.get(error.cause, "code") : undefined;
-  const code = typeof own === "string" ? own : causeCode;
-  return { name: error.name, code: typeof code === "string" ? code : null };
+    error.cause instanceof Error &&
+    "code" in error.cause &&
+    typeof error.cause.code === "string"
+      ? error.cause.code
+      : undefined;
+  const code = own ?? causeCode ?? null;
+  return { name: error.name, code };
 }

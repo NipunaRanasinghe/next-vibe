@@ -38,7 +38,7 @@ const { POST } = createEndpoint({
     if (request?.appName) {
       return {
         message: "get-accessibility-tree.dynamicTitle" as const,
-        messageParams: { app: String(request.appName) },
+        messageParams: { app: request.appName },
       };
     }
     return undefined;

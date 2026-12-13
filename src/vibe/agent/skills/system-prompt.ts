@@ -29,14 +29,17 @@ export const skillFragment: SystemPromptFragment = {
         // Unknown ids come from callers (a model-chosen skillId on a sub-agent
         // run, a favorite pointing at a deleted custom skill) and degrade
         // gracefully to the default persona - warn (could be a stale favorite).
-        const logFn =
-          result.errorType.errorCode >= 500 ? logger.error : logger.warn;
-        logFn.bind(logger)("Skill not found, using default behavior", {
+        const logMeta = {
           skillId,
           error: result.message,
           errorCode: result.errorType.errorCode,
           isPublic: user.isPublic,
-        });
+        };
+        if (result.errorType.errorCode >= 500) {
+          logger.error("Skill not found, using default behavior", logMeta);
+        } else {
+          logger.warn("Skill not found, using default behavior", logMeta);
+        }
         return null;
       }
 

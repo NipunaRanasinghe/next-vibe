@@ -32,11 +32,12 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
-import type { WidgetData } from "next-vibe/core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
 import { loggerEnv } from "next-vibe/logger/env";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 import { isCliPlatform } from "next-vibe/platforms/platforms";
+import { z } from "zod";
 
 import { CHROME_REMOTE_DEBUG_PORT, getChromeMCPConfig } from "./config";
 import { BrowserTool, BrowserToolStatus } from "./enum";
@@ -72,6 +73,73 @@ interface MCPResponse {
   result?: WidgetData;
   error?: { code: number; message: string; data?: WidgetData };
 }
+
+const mcpResponseSchema: z.ZodType<MCPResponse> = z.object({
+  jsonrpc: z.literal("2.0"),
+  id: z.number(),
+  result: WidgetDataSchema.optional(),
+  error: z
+    .object({
+      code: z.number(),
+      message: z.string(),
+      data: WidgetDataSchema.optional(),
+    })
+    .optional(),
+});
+
+const mcpToolResultSchema = z.object({
+  content: z
+    .array(
+      z.object({
+        type: z.string(),
+        text: z.string().optional(),
+        data: z.string().optional(),
+        mimeType: z.string().optional(),
+      }),
+    )
+    .optional(),
+  isError: z.boolean().optional(),
+});
+
+const cdpTargetsSchema = z.array(
+  z.object({
+    id: z.string(),
+    url: z.string(),
+    type: z.string(),
+    webSocketDebuggerUrl: z.string(),
+  }),
+);
+
+const snapshotEntrySchema = z.tuple([z.string(), z.string()]);
+
+const persistedSessionEntrySchema = z.union([
+  z.object({
+    pages: z.array(
+      z.object({
+        cdpTargetId: z.string(),
+        mcpPageId: z.number(),
+        url: z.string(),
+        snapshot: z.array(snapshotEntrySchema).optional(),
+      }),
+    ),
+    activeIndex: z.number(),
+  }),
+  z.object({
+    cdpTargetId: z.string(),
+    mcpPageId: z.number(),
+  }),
+]);
+
+const persistedSessionsSchema = z.record(
+  z.string(),
+  persistedSessionEntrySchema,
+);
+
+const cdpMessageIdSchema = z.object({
+  id: z.number().optional(),
+});
+
+const parsedArgsSchema = z.record(z.string(), WidgetDataSchema);
 
 interface PendingRequest {
   resolve: (r: MCPResponse) => void;
@@ -187,7 +255,11 @@ function createMCPProcess(logger: EndpointLogger): MCPProcess {
         continue;
       }
       try {
-        const msg = JSON.parse(line) as MCPResponse;
+        const parsedMsg = mcpResponseSchema.safeParse(JSON.parse(line));
+        if (!parsedMsg.success) {
+          continue;
+        }
+        const msg = parsedMsg.data;
         const cb = mcp.pending.get(msg.id);
         if (cb) {
           mcp.pending.delete(msg.id);
@@ -215,10 +287,11 @@ function createMCPProcess(logger: EndpointLogger): MCPProcess {
       !/error|fail|exception|cannot|could not|unable|denied|refused|crash/i.test(
         data,
       );
-    (isKnownBanner ? logger.info : logger.warn).bind(logger)(
-      "[Browser] chrome-devtools-mcp stderr",
-      { data },
-    );
+    if (isKnownBanner) {
+      logger.info("[Browser] chrome-devtools-mcp stderr", { data });
+    } else {
+      logger.warn("[Browser] chrome-devtools-mcp stderr", { data });
+    }
   });
 
   proc.on("exit", (code) => {
@@ -487,13 +560,11 @@ async function listCDPTargets(): Promise<CDPTarget[]> {
       `http://127.0.0.1:${CHROME_REMOTE_DEBUG_PORT}/json`,
       { signal: AbortSignal.timeout(3000) },
     );
-    const targets = (await resp.json()) as Array<{
-      id: string;
-      url: string;
-      type: string;
-      webSocketDebuggerUrl: string;
-    }>;
-    return targets.filter((t) => t.type === "page");
+    const parsedTargets = cdpTargetsSchema.safeParse(await resp.json());
+    if (!parsedTargets.success) {
+      return [];
+    }
+    return parsedTargets.data.filter((t) => t.type === "page");
   } catch {
     return [];
   }
@@ -547,9 +618,8 @@ async function listMCPPages(mcp: MCPProcess): Promise<PageListEntry[]> {
     method: "tools/call",
     params: { name: "list_pages", arguments: {} },
   });
-  const result = resp.result as
-    | { content?: Array<{ type: string; text?: string }> }
-    | undefined;
+  const parsedResult = mcpToolResultSchema.safeParse(resp.result);
+  const result = parsedResult.success ? parsedResult.data : undefined;
   const text = result?.content?.find((c) => c.type === "text")?.text ?? "";
   return parsePageList(text);
 }
@@ -603,12 +673,12 @@ function normalizeSessionEntry(
 function loadSessions(): Map<string, SessionState> {
   try {
     const raw = readFileSync(SESSIONS_FILE, "utf-8");
-    const obj = JSON.parse(raw) as Record<
-      string,
-      SessionState | LegacySessionState
-    >;
+    const parsed = persistedSessionsSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      return new Map();
+    }
     const map = new Map<string, SessionState>();
-    for (const [k, v] of Object.entries(obj)) {
+    for (const [k, v] of Object.entries(parsed.data)) {
       map.set(k, normalizeSessionEntry(v));
     }
     return map;
@@ -737,9 +807,8 @@ async function resolveCallerUids(
       method: "tools/call",
       params: { name: "take_snapshot", arguments: {} },
     });
-    const result = resp.result as
-      | { content?: Array<{ type: string; text?: string }> }
-      | undefined;
+    const parsedResult = mcpToolResultSchema.safeParse(resp.result);
+    const result = parsedResult.success ? parsedResult.data : undefined;
     const text = result?.content?.find((c) => c.type === "text")?.text ?? "";
     const fresh = parseSnapshot(text);
     if (fresh) {
@@ -865,9 +934,14 @@ export async function getSessionCDPTargetId(
   return active?.cdpTargetId ?? null;
 }
 
-export async function getCDPPageWebSocketUrl(targetId: string): Promise<string | null> {
+export async function getCDPPageWebSocketUrl(
+  targetId: string,
+): Promise<string | null> {
   const targets = await listCDPTargets();
-  return targets.find((target) => target.id === targetId)?.webSocketDebuggerUrl ?? null;
+  return (
+    targets.find((target) => target.id === targetId)?.webSocketDebuggerUrl ??
+    null
+  );
 }
 
 /**
@@ -896,10 +970,14 @@ export async function cdpNavigatePage(
       );
     });
     ws.addEventListener("message", (ev: MessageEvent) => {
-      const msg = JSON.parse(String(ev.data)) as { id?: number };
-      if (msg.id === 1) {
-        ws.close();
-        resolve();
+      try {
+        const msg = cdpMessageIdSchema.safeParse(JSON.parse(String(ev.data)));
+        if (msg.success && msg.data.id === 1) {
+          ws.close();
+          resolve();
+        }
+      } catch {
+        // ignore non-JSON messages
       }
     });
     ws.addEventListener("error", () => {
@@ -1001,10 +1079,6 @@ async function openPage(
   if (timeout) {
     newPageArgs["timeout"] = timeout;
   }
-  interface NewPageResult {
-    content?: Array<{ type: string; text?: string }>;
-    isError?: boolean;
-  }
   const callNewPage = async (): Promise<{
     failed: boolean;
     text: string;
@@ -1016,7 +1090,8 @@ async function openPage(
       method: "tools/call",
       params: { name: "new_page", arguments: newPageArgs },
     });
-    const result = resp.result as NewPageResult | undefined;
+    const parsedResult = mcpToolResultSchema.safeParse(resp.result);
+    const result = parsedResult.success ? parsedResult.data : undefined;
     const text = result?.content?.find((c) => c.type === "text")?.text ?? "";
     return {
       failed: Boolean(resp.error || result?.isError),
@@ -1220,7 +1295,14 @@ export class BrowserRepository {
       let parsedArgs: Record<string, WidgetData> = {};
       if (data.arguments) {
         try {
-          parsedArgs = JSON.parse(data.arguments) as Record<string, WidgetData>;
+          const parsed = parsedArgsSchema.safeParse(JSON.parse(data.arguments));
+          if (!parsed.success) {
+            return fail({
+              message: t("repository.mcp.tool.call.invalidJsonArguments"),
+              errorType: ErrorResponseTypes.VALIDATION_ERROR,
+            });
+          }
+          parsedArgs = parsed.data;
         } catch {
           return fail({
             message: t("repository.mcp.tool.call.invalidJsonArguments"),
@@ -1281,7 +1363,7 @@ export class BrowserRepository {
 
           const navTimeout =
             typeof parsedArgs["timeout"] === "number"
-              ? (parsedArgs["timeout"] as number)
+              ? parsedArgs["timeout"]
               : undefined;
           const page = await openPage(sessionId, url, mcp, logger, navTimeout);
           if (!page) {
@@ -1348,12 +1430,12 @@ export class BrowserRepository {
             method: "tools/call",
             params: { name: "close_page", arguments: { pageId: closeMcpId } },
           });
-          const closeResult = closeResp.result as
-            | {
-                content?: Array<{ type: string; text?: string }>;
-                isError?: boolean;
-              }
-            | undefined;
+          const parsedCloseResult = mcpToolResultSchema.safeParse(
+            closeResp.result,
+          );
+          const closeResult = parsedCloseResult.success
+            ? parsedCloseResult.data
+            : undefined;
           const closeOk = !closeResp.error && !closeResult?.isError;
 
           if (!closeOk) {
@@ -1504,17 +1586,10 @@ export class BrowserRepository {
         });
 
         const executionId = `exec_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-        const mcpResult = resp.result as
-          | {
-              content?: Array<{
-                type: string;
-                text?: string;
-                data?: string;
-                mimeType?: string;
-              }>;
-              isError?: boolean;
-            }
-          | undefined;
+        const parsedMcpResult = mcpToolResultSchema.safeParse(resp.result);
+        const mcpResult = parsedMcpResult.success
+          ? parsedMcpResult.data
+          : undefined;
 
         const toolSuccess = !resp.error && !mcpResult?.isError;
 

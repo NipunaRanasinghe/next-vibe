@@ -309,13 +309,12 @@ export function parseJudgeReply(raw: string): JudgeReply | null {
     return null;
   }
   const slice = raw.slice(start, end + 1);
-  let json: ReturnType<typeof JSON.parse>;
+  let parsed: ReturnType<typeof judgeReplySchema.safeParse>;
   try {
-    json = JSON.parse(slice);
+    parsed = judgeReplySchema.safeParse(JSON.parse(slice));
   } catch {
     return null;
   }
-  const parsed = judgeReplySchema.safeParse(json);
   if (!parsed.success) {
     return null;
   }
@@ -367,13 +366,13 @@ export function parseGeneratorReply(
   if (start === -1 || end <= start) {
     return [];
   }
-  let json: ReturnType<typeof JSON.parse>;
+  const jsonArraySchema = z.array(z.json());
+  let list: ReturnType<typeof jsonArraySchema.safeParse>;
   try {
-    json = JSON.parse(raw.slice(start, end + 1));
+    list = jsonArraySchema.safeParse(JSON.parse(raw.slice(start, end + 1)));
   } catch {
     return [];
   }
-  const list = z.array(z.unknown()).safeParse(json);
   if (!list.success) {
     return [];
   }

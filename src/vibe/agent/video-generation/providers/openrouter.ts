@@ -9,6 +9,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { classifyImageProviderError } from "../../image-generation/provider-error";
@@ -34,6 +35,67 @@ type VideoProviderError =
       };
     }
   | null;
+
+const videoProviderErrorSchema: z.ZodType<VideoProviderError> = z.union([
+  z.string(),
+  z.object({
+    message: z.string().optional(),
+    code: z.number().optional(),
+    metadata: z
+      .object({
+        routing_funnel: z
+          .array(
+            z.object({
+              step: z.string().optional(),
+              endpoint_count: z.number().optional(),
+              reason: z.string().optional(),
+            }),
+          )
+          .optional(),
+      })
+      .optional(),
+  }),
+  z.null(),
+]);
+
+const openRouterVideoSubmitResponseSchema: z.ZodType<OpenRouterVideoSubmitResponse> =
+  z.object({
+    id: z.string().optional().default(""),
+    polling_url: z.string().optional().default(""),
+    status: z.string().optional().default(""),
+    generation_id: z.string().optional(),
+    error: videoProviderErrorSchema.optional(),
+    unsigned_urls: z.array(z.string()).optional(),
+    usage: z
+      .object({
+        cost: z.number().optional(),
+        is_byok: z.boolean().optional(),
+      })
+      .optional(),
+  });
+
+const openRouterVideoStatusResponseSchema: z.ZodType<OpenRouterVideoStatusResponse> =
+  z.object({
+    id: z.string().optional().default(""),
+    polling_url: z.string().optional().default(""),
+    status: z.enum([
+      "pending",
+      "in_progress",
+      "completed",
+      "failed",
+      "cancelled",
+      "expired",
+    ]),
+    generation_id: z.string().optional(),
+    error: videoProviderErrorSchema.optional(),
+    unsigned_urls: z.array(z.string()).optional(),
+    usage: z
+      .object({
+        cost: z.number().optional(),
+        is_byok: z.boolean().optional(),
+      })
+      .optional(),
+  });
 
 // A linked provider key can change outside this process. Recheck after five minutes.
 const missingLinkedKey = new Map<string, number>();
@@ -350,7 +412,9 @@ export async function generateVideoWithOpenRouter(params: {
     };
     let submitData: OpenRouterVideoSubmitResponse;
     try {
-      submitData = JSON.parse(submitText) as OpenRouterVideoSubmitResponse;
+      submitData = openRouterVideoSubmitResponseSchema.parse(
+        JSON.parse(submitText),
+      );
     } catch {
       logger.error("[OpenRouter Video] Submit failed", {
         ...submitEvidence,
@@ -476,7 +540,9 @@ export async function generateVideoWithOpenRouter(params: {
       const statusText = await statusRes.text();
       let statusData: OpenRouterVideoStatusResponse;
       try {
-        statusData = JSON.parse(statusText) as OpenRouterVideoStatusResponse;
+        statusData = openRouterVideoStatusResponseSchema.parse(
+          JSON.parse(statusText),
+        );
       } catch {
         logger.warn("[OpenRouter Video] Non-JSON poll response, retrying", {
           attempt,

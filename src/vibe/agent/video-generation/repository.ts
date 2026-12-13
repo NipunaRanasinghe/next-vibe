@@ -415,7 +415,7 @@ export class VideoGenerationRepository {
     // "auto" = no ratio: the route's own default.
     const requestedRatio =
       data.aspectRatio === ASPECT_RATIO_AUTO ? undefined : data.aspectRatio;
-    let aspectRatio = requestedRatio;
+    let aspectRatio: string | undefined = requestedRatio;
     if (
       aspectRatio &&
       videoModel.supportedAspectRatios &&
@@ -423,13 +423,12 @@ export class VideoGenerationRepository {
       !videoModel.supportedAspectRatios.includes(aspectRatio)
     ) {
       const target = parseAspectRatio(aspectRatio);
-      const nearest = videoModel.supportedAspectRatios.reduce((prev, curr) =>
+      aspectRatio = videoModel.supportedAspectRatios.reduce((prev, curr) =>
         Math.abs(parseAspectRatio(curr) - target) <
         Math.abs(parseAspectRatio(prev) - target)
           ? curr
           : prev,
       );
-      aspectRatio = nearest as typeof aspectRatio;
     }
 
     // Validate resolution

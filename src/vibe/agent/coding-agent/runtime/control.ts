@@ -27,7 +27,6 @@ import { z } from "zod";
 
 import { codingAgentProviderSchema } from "../enum";
 import {
-  type Json,
   type JsonObject,
   jsonObjectSchema,
   jsonSchema,
@@ -185,13 +184,12 @@ async function answer(
   handlers: ControlHandlers,
   current: LiveInfo,
 ): Promise<Reply> {
-  let json: Json;
+  let parsed: ReturnType<typeof requestSchema.safeParse>;
   try {
-    json = JSON.parse(raw);
+    parsed = requestSchema.safeParse(JSON.parse(raw));
   } catch {
     return { ok: false, code: "invalid", message: "Malformed request." };
   }
-  const parsed = requestSchema.safeParse(json);
   if (!parsed.success) {
     return { ok: false, code: "invalid", message: "Malformed request." };
   }
@@ -319,9 +317,9 @@ function send<T>(
     reader.once("line", (raw) => {
       clearTimeout(timer);
       socket.destroy();
-      let json: Json;
+      let reply: ReturnType<typeof replySchema.safeParse>;
       try {
-        json = JSON.parse(raw);
+        reply = replySchema.safeParse(JSON.parse(raw));
       } catch {
         reject(
           new AgentError(
@@ -331,7 +329,6 @@ function send<T>(
         );
         return;
       }
-      const reply = replySchema.safeParse(json);
       if (!reply.success) {
         reject(
           new AgentError(

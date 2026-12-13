@@ -430,7 +430,9 @@ export async function getUploadCounts(
   // is left empty rather than paying the full-row scan to bucket by MIME.
   const [row] = await db
     .select({
-      total: sql<number>`/* cortex-upload-count */ COALESCE(SUM(CASE WHEN jsonb_typeof(attachments) = 'array'
+      total: sql<
+        string | number
+      >`/* cortex-upload-count */ COALESCE(SUM(CASE WHEN jsonb_typeof(attachments) = 'array'
         THEN jsonb_array_length(attachments) END), 0)`,
     })
     .from(chatMessages)

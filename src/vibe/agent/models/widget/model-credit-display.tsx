@@ -67,7 +67,7 @@ import {
  */
 export interface ModelCreditDisplayProps {
   /** Any model ID - chat, image, video, music, TTS, STT */
-  modelId: AnyModelId;
+  modelId: AnyModelId | string;
 
   /** Resolved provider option when the caller has already picked a route. */
   modelOption?: AnyModelOptionWithVision;
@@ -100,14 +100,18 @@ export interface ModelCreditDisplayProps {
 /**
  * Find a model option by ID, checking all role-specific registries in order.
  */
-function findModel(id: AnyModelId): AnyModelOption | undefined {
+function findModel(id: AnyModelId | string): AnyModelOption | undefined {
+  const idStr: string = id;
+  const chatIndex: Record<string, AnyModelOption | undefined> =
+    chatModelOptionsIndex;
+  const matchesId = (m: { id: string }): boolean => m.id === idStr;
   return (
-    chatModelOptionsIndex[id] ??
-    imageGenModelOptions.find((m) => m.id === id) ??
-    musicGenModelOptions.find((m) => m.id === id) ??
-    videoGenModelOptions.find((m) => m.id === id) ??
-    ttsModelOptions.find((m) => m.id === id) ??
-    sttModelOptions.find((m) => m.id === id)
+    chatIndex[idStr] ??
+    imageGenModelOptions.find(matchesId) ??
+    musicGenModelOptions.find(matchesId) ??
+    videoGenModelOptions.find(matchesId) ??
+    ttsModelOptions.find(matchesId) ??
+    sttModelOptions.find(matchesId)
   );
 }
 
@@ -203,7 +207,8 @@ export function ModelCreditDisplay({
   moneyClassName,
 }: ModelCreditDisplayProps): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
-  const formatNumber = creditNumberFormat(locale).format;
+  const numberFormatter = creditNumberFormat(locale);
+  const formatNumber = (value: number): string => numberFormatter.format(value);
   const model = modelOption ?? findModel(modelId);
   const [isOpen, setIsOpen] = useState(false);
   const openTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -302,7 +302,7 @@ export function CortexListWidget(): React.JSX.Element {
                     className={`text-sm font-medium truncate ${isMount && isDir ? textColor : "text-foreground"}`}
                   >
                     {FOLDER_NAME_KEYS[entry.name]
-                      ? t(FOLDER_NAME_KEYS[entry.name]!)
+                      ? t(FOLDER_NAME_KEYS[entry.name])
                       : entry.name}
                   </Div>
                   {!isMount && (

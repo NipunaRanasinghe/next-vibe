@@ -32,9 +32,9 @@ export function PressKeyWidget({ field }: CustomWidgetProps): JSX.Element {
   const data = useWidgetValue<typeof definition.POST>();
   const { push: navigate } = useWidgetNavigation();
   const t = useWidgetTranslation<typeof definition.POST>();
-  const pressedKey = form?.getValues("key") as string | undefined;
-  const windowTitle = form?.getValues("windowTitle") as string | undefined;
-  const repeat = form?.getValues("repeat") as number | undefined;
+  const pressedKey = form?.getValues("key");
+  const windowTitle = form?.getValues("windowTitle");
+  const repeat = form?.getValues("repeat");
 
   const handleListWindows = (): void => {
     void (async (): Promise<void> => {

@@ -14,6 +14,7 @@ import "server-only";
 
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { chatModelDefinitions, ChatModelId } from "../../../ai-stream/models";
 import { ApiProvider } from "../../models";
@@ -35,6 +36,19 @@ interface FreedomGptApiModel {
     modality?: string;
   };
 }
+
+const freedomGptApiModelSchema: z.ZodType<FreedomGptApiModel> = z.object({
+  id: z.string(),
+  model: z.string(),
+  name: z.string(),
+  firstMessageCost: z.number(),
+  enabled: z.boolean(),
+  architecture: z
+    .object({
+      modality: z.string().optional(),
+    })
+    .optional(),
+});
 
 export class FreedomGptPriceFetcher extends PriceFetcher {
   readonly providerName = "freedomgpt";
@@ -68,7 +82,9 @@ export class FreedomGptPriceFetcher extends PriceFetcher {
         };
       }
 
-      apiModels = (await response.json()) as FreedomGptApiModel[];
+      apiModels = z
+        .array(freedomGptApiModelSchema)
+        .parse(await response.json());
     } catch (err) {
       return {
         provider: this.providerName,

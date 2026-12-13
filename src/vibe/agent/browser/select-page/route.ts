@@ -5,9 +5,7 @@
 import { Methods } from "next-vibe/core/definition/enums";
 import { endpointsHandler } from "next-vibe/core/route/multi";
 
-import selectPageEndpoints, {
-  type SelectPageResponseOutput,
-} from "./definition";
+import selectPageEndpoints from "./definition";
 import { BrowserSharedRepository, BrowserTool } from "./repository";
 
 export const { POST, tools } = endpointsHandler({
@@ -15,7 +13,7 @@ export const { POST, tools } = endpointsHandler({
   [Methods.POST]: {
     email: undefined,
     handler: ({ data, t, logger, platform, toolExecutionContext }) =>
-      BrowserSharedRepository.executeSelectPage<SelectPageResponseOutput>(
+      BrowserSharedRepository.executeSelectPage(
         {
           toolName: BrowserTool.SELECT_PAGE,
           args: BrowserSharedRepository.filterUndefinedArgs({

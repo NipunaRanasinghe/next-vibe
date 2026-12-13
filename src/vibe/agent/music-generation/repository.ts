@@ -500,7 +500,9 @@ export class MusicGenerationRepository {
   ): Promise<Partial<MusicGenerationPostRequestInput>> {
     if (
       keepsExplicitMediaModel(ctx.platform, requestedModel, (model) =>
-        musicGenModelOptions.some((option) => option.id === model),
+        musicGenModelOptions.some(
+          (option: { id: string }) => option.id === model,
+        ),
       )
     ) {
       return {};

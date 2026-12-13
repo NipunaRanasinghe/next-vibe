@@ -555,7 +555,7 @@ export function VoiceUploadWidget({
               id={consentId}
               checked={consent}
               onCheckedChange={(checked) =>
-                form?.setValue("consent", checked === true, {
+                form?.setValue("consent", checked, {
                   shouldDirty: true,
                 })
               }

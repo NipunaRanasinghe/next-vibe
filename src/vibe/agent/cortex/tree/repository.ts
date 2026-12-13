@@ -244,7 +244,7 @@ export class CortexTreeRepository {
       } else if (path === "/ssh" || path.startsWith("/ssh/")) {
         if (path.startsWith("/ssh/")) {
           const sshSegments = path.split("/").filter(Boolean); // ["ssh","slug",...]
-          const slug = sshSegments[1]!;
+          const slug = sshSegments[1];
           const {
             sshConnectionMounts: mountsTable,
             sshConnections: connsTable,

@@ -42,7 +42,7 @@ const { POST } = createEndpoint({
     if (target) {
       return {
         message: "move-window-to-monitor.dynamicTitle" as const,
-        messageParams: { target: String(target) },
+        messageParams: { target },
       };
     }
     return undefined;

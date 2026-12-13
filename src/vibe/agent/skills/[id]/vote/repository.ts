@@ -142,8 +142,12 @@ export class SkillVoteRepository {
       // Recompute net score from the source of truth: up - down.
       const [tally] = await db
         .select({
-          up: sql<number>`count(*) filter (where ${skillVotes.direction} = ${SkillVoteDirection.UP})`,
-          down: sql<number>`count(*) filter (where ${skillVotes.direction} = ${SkillVoteDirection.DOWN})`,
+          up: sql<
+            string | number
+          >`count(*) filter (where ${skillVotes.direction} = ${SkillVoteDirection.UP})`,
+          down: sql<
+            string | number
+          >`count(*) filter (where ${skillVotes.direction} = ${SkillVoteDirection.DOWN})`,
         })
         .from(skillVotes)
         .where(eq(skillVotes.skillId, resolvedId));

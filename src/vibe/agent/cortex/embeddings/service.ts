@@ -11,6 +11,7 @@ import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { z } from "zod";
 
 import type { UsageAttribution, UsageUpstreamCost } from "@/credits/db";
 
@@ -137,6 +138,31 @@ interface EmbeddingResponse {
   error?: { message: string; code?: string };
   usage?: { prompt_tokens?: number; total_tokens?: number; cost?: number };
 }
+
+const embeddingResponseSchema: z.ZodType<EmbeddingResponse> = z.object({
+  id: z.string().optional(),
+  data: z
+    .array(
+      z.object({
+        embedding: z.array(z.number()),
+        index: z.number(),
+      }),
+    )
+    .optional(),
+  error: z
+    .object({
+      message: z.string(),
+      code: z.string().optional(),
+    })
+    .optional(),
+  usage: z
+    .object({
+      prompt_tokens: z.number().optional(),
+      total_tokens: z.number().optional(),
+      cost: z.number().optional(),
+    })
+    .optional(),
+});
 
 /**
  * Upstream USD cost of one embedding response: OpenRouter's reported
@@ -438,7 +464,11 @@ async function callEmbeddingApi(
     return tooLong ? { kind: "too-long" } : { kind: "failed" };
   }
 
-  const data = (await response.json()) as EmbeddingResponse;
+  const parsedData = embeddingResponseSchema.safeParse(await response.json());
+  if (!parsedData.success) {
+    return { kind: "failed" };
+  }
+  const data = parsedData.data;
 
   if (data.error) {
     const tooLong = isInputTooLongError(400, data.error.message);

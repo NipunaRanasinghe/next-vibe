@@ -30,7 +30,7 @@ export function DesktopNavHeader({
   // Build crumbs from all previous stack entries (not the current one — that's `title`)
   const crumbs = stack.map((entry) => {
     const scopedT = entry.endpoint.scopedTranslation.scopedT(locale);
-    return scopedT.t(entry.endpoint.title as never);
+    return scopedT.t(entry.endpoint.title);
   });
 
   return (
@@ -49,7 +49,7 @@ export function DesktopNavHeader({
                 navigation.pop(stepsBack);
               }}
             >
-              {String(crumb)}
+              {crumb}
             </Button>
             <ChevronRight className="h-3 w-3 text-muted-foreground/50 shrink-0" />
           </Div>

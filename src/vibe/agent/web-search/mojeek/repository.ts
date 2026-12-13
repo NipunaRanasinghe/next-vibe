@@ -14,6 +14,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { createFixtureFetch } from "../../ai-stream/testing/fetch-cache";
 import { agentEnv } from "../../env";
@@ -50,6 +51,24 @@ interface MojeekSearchConfig {
   safe?: boolean;
   observeSupplier?: WebSearchOptions["observeSupplier"];
 }
+
+const mojeekApiResponseSchema: z.ZodType<MojeekApiResponse> = z.object({
+  response: z
+    .object({
+      status: z.string().optional(),
+      results: z
+        .array(
+          z.object({
+            title: z.string().optional(),
+            url: z.string().optional(),
+            desc: z.string().optional(),
+            date: z.json().optional(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+});
 
 /**
  * Mojeek Search Repository Implementation
@@ -239,7 +258,17 @@ export class MojeekSearchRepository {
         });
       }
 
-      const data = (await response.json()) as MojeekApiResponse;
+      const parsedData = mojeekApiResponseSchema.safeParse(
+        await response.json(),
+      );
+      if (!parsedData.success) {
+        logger.error("Mojeek Search API invalid response", { query });
+        return fail({
+          message: t("get.errors.searchFailed.title"),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+      const data = parsedData.data;
       const status = data.response?.status;
       if (status && status !== "OK") {
         logger.error("Mojeek Search API status error", { status, query });

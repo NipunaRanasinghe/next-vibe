@@ -99,7 +99,7 @@ export class TextToSpeechRepository {
     if (
       !selection ||
       keepsExplicitMediaModel(ctx.platform, requestedVoice, (id) =>
-        Object.values(TtsModelId).some((voice) => voice === id),
+        Object.values(TtsModelId).some((voice: string) => voice === id),
       )
     ) {
       return clonedDefault;
@@ -346,31 +346,33 @@ export class TextToSpeechRepository {
           toolExecutionContext.callerToolCallId === undefined &&
           httpCallerForLogger(logger)?.requestContext?.fetchSite ===
             "same-origin";
-        (browserUi ? logger.info : logger.warn).bind(logger)(
-          "[TTS] Insufficient credits",
-          {
-            apiProvider: modelOption.apiProvider,
-            userKind: user.isPublic ? "public" : "user",
-            // Per occurrence, outside the fingerprint (balance < minimum proves
-            // the refusal; characterCount drives the minimum).
-            refusalDetail: {
-              balance: balanceResult.data.total,
-              minimum: estimatedCredits,
-              eligibleBalance: eligible.data,
-              checkedVoice:
-                modelOption.id === primary.id ? "primary" : "fallback",
-              hadHttpRequest: toolExecutionContext.requestId !== undefined,
-              calledByTool: toolExecutionContext.callerToolCallId !== undefined,
-              shortfallCredits: estimatedCredits - balanceResult.data.total,
-              voiceId: modelOption.id,
-              creditsPerCharacter,
-              characterCount,
-              wallet,
-              userId: user.isPublic ? null : user.id,
-              leadId: user.leadId,
-            },
+        const refusalLogMeta = {
+          apiProvider: modelOption.apiProvider,
+          userKind: user.isPublic ? "public" : "user",
+          // Per occurrence, outside the fingerprint (balance < minimum proves
+          // the refusal; characterCount drives the minimum).
+          refusalDetail: {
+            balance: balanceResult.data.total,
+            minimum: estimatedCredits,
+            eligibleBalance: eligible.data,
+            checkedVoice:
+              modelOption.id === primary.id ? "primary" : "fallback",
+            hadHttpRequest: toolExecutionContext.requestId !== undefined,
+            calledByTool: toolExecutionContext.callerToolCallId !== undefined,
+            shortfallCredits: estimatedCredits - balanceResult.data.total,
+            voiceId: modelOption.id,
+            creditsPerCharacter,
+            characterCount,
+            wallet,
+            userId: user.isPublic ? null : user.id,
+            leadId: user.leadId,
           },
-        );
+        };
+        if (browserUi) {
+          logger.info("[TTS] Insufficient credits", refusalLogMeta);
+        } else {
+          logger.warn("[TTS] Insufficient credits", refusalLogMeta);
+        }
         return withHttpFailureSource(
           logger,
           fail({

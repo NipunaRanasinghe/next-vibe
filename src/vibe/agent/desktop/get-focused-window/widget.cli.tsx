@@ -73,7 +73,7 @@ export function GetFocusedWindowCliWidget({
       v.height !== null &&
       v.height !== undefined
     ) {
-      meta.push(`${chalk.green(`${v.width}×${v.height}`)}`);
+      meta.push(chalk.green(`${v.width}×${v.height}`));
     }
     if (v.monitor) {
       meta.push(`monitor: ${chalk.cyan(v.monitor)}`);

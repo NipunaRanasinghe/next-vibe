@@ -10,6 +10,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { extractHeaderRequestId } from "../../shared/provider-job-id";
@@ -117,6 +118,41 @@ interface AimlapiImageResponse {
   error?: { name?: string; message?: string } | string | null;
   message?: string | string[];
 }
+
+const aimlapiImageResponseSchema: z.ZodType<AimlapiImageResponse> = z.object({
+  data: z
+    .array(
+      z.object({
+        url: z.string().nullable().optional(),
+        b64_json: z.string().nullable().optional(),
+      }),
+    )
+    .nullable()
+    .optional(),
+  meta: z
+    .object({
+      usage: z
+        .object({
+          usd_spent: z.number().nullable().optional(),
+          credits_used: z.number().nullable().optional(),
+        })
+        .nullable()
+        .optional(),
+    })
+    .nullable()
+    .optional(),
+  error: z
+    .union([
+      z.object({
+        name: z.string().optional(),
+        message: z.string().optional(),
+      }),
+      z.string(),
+    ])
+    .nullable()
+    .optional(),
+  message: z.union([z.string(), z.array(z.string())]).optional(),
+});
 
 function errorTextOf(body: AimlapiImageResponse | null, raw: string): string {
   if (body) {
@@ -329,7 +365,8 @@ export async function generateWithAimlapi(params: {
     const text = await response.text();
     let data: AimlapiImageResponse | null = null;
     try {
-      data = JSON.parse(text);
+      const parsed = aimlapiImageResponseSchema.safeParse(JSON.parse(text));
+      data = parsed.success ? parsed.data : null;
     } catch {
       data = null;
     }

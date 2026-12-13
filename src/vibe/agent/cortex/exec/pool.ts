@@ -48,22 +48,20 @@ export type SessionEntry = LocalSessionEntry | SshSessionEntry;
 
 type GlobalPool = Map<string, SessionEntry>;
 
-interface SshGlobal {
-  __ssh_session_pool__: GlobalPool;
-  __ssh_session_pool_drain_registered__: boolean;
+declare global {
+  var __ssh_session_pool__: GlobalPool | undefined;
+  var __ssh_session_pool_drain_registered__: boolean | undefined;
 }
 
 // Global session pool (survives module re-evaluation in dev via globalThis)
-const g = globalThis as typeof globalThis & SshGlobal;
-if (!g.__ssh_session_pool__) {
-  g.__ssh_session_pool__ = new Map<string, SessionEntry>();
-}
+globalThis.__ssh_session_pool__ ??= new Map<string, SessionEntry>();
+const pool: GlobalPool = globalThis.__ssh_session_pool__;
 // Register drain-on-exit once per process (not per HMR cycle)
-if (!g.__ssh_session_pool_drain_registered__) {
-  g.__ssh_session_pool_drain_registered__ = true;
+if (!globalThis.__ssh_session_pool_drain_registered__) {
+  globalThis.__ssh_session_pool_drain_registered__ = true;
   process.on("exit", () => {
     // Synchronous cleanup - clear all timers so the event loop can drain
-    for (const session of g.__ssh_session_pool__.values()) {
+    for (const session of pool.values()) {
       try {
         clearTimeout(session.idleTimer);
       } catch {
@@ -73,7 +71,7 @@ if (!g.__ssh_session_pool_drain_registered__) {
   });
 }
 
-export const sessionPool: GlobalPool = g.__ssh_session_pool__;
+export const sessionPool: GlobalPool = pool;
 
 /**
  * Drain and close all sessions in the pool. Called on server shutdown or

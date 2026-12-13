@@ -426,7 +426,7 @@ export function useTTSAudio({
           if (nextFetchIndex < currentRefs.chunks.length) {
             void fetchChunkAudio(
               nextFetchIndex,
-              currentRefs.chunks[nextFetchIndex]!,
+              currentRefs.chunks[nextFetchIndex],
             ).then(
               ({ audio: nextAudio, error: prefetchError, creditRefusal }) => {
                 if (nextAudio) {
@@ -708,7 +708,7 @@ export function useTTSAudio({
         error: firstError,
         creditRefusal: firstCreditRefusal,
         failure: firstFailure,
-      } = await fetchChunkAudio(0, chunks[0]!);
+      } = await fetchChunkAudio(0, chunks[0]);
 
       if (!firstAudio) {
         if (firstError !== null && firstCreditRefusal !== true) {
