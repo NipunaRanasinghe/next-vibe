@@ -62,7 +62,7 @@ export interface PaymentRiskAssessment {
 }
 
 export const LOW_USAGE_CREDITS = 25;
-export const PAYMENT_RISK_RULES_VERSION = 2;
+export const PAYMENT_RISK_RULES_VERSION = 3;
 
 /** A lead's locale region is a preference. Prefer its recorded IP geography. */
 export function knownCountry(value: string | null | undefined): string | null {
@@ -234,7 +234,7 @@ export function scorePaymentRisk(
       },
     });
   }
-  if (processorBlockedAttempts > 0) {
+  if (processorBlockedAttempts >= 2) {
     signals.push({
       code: PaymentRiskSignalCode.PROCESSOR_BLOCKS,
       points: 15,

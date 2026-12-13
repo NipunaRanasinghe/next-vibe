@@ -498208,6 +498208,148 @@
     "credits": 0
   },
   {
+    "toolName": "require-api-id-check",
+    "title": "Exiger un contrôle d’identité",
+    "titleShort": "Exiger un contrôle d’identité",
+    "description": "Exigez une nouvelle validation d’identité pour accéder à l’API.",
+    "fields": {
+      "usage": {
+        "request": "data",
+        "response": true
+      },
+      "children": {
+        "userId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "ID du compte",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "required": {
+          "type": "form_field",
+          "fieldType": "boolean",
+          "label": "Exiger le contrôle",
+          "description": "Désactivez cette option pour lever le blocage manuel. Les règles liées au risque de paiement restent en vigueur.",
+          "schema": {
+            "def": {
+              "type": "default",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "default"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "reason": {
+          "type": "form_field",
+          "fieldType": "textarea",
+          "label": "Motif interne",
+          "schema": {
+            "def": {
+              "type": "string",
+              "checks": [{}, {}, {}]
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "submit": {
+          "schemaType": "widget",
+          "usage": {
+            "request": "data"
+          },
+          "type": "submit_button",
+          "text": "save",
+          "loadingText": "save",
+          "variant": "default",
+          "size": "default"
+        },
+        "auditId": {
+          "type": "text",
+          "label": "ID du journal",
+          "schema": {
+            "def": {
+              "type": "nullable",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "format": "uuid",
+                  "check": "string_format",
+                  "abort": false,
+                  "pattern": {}
+                },
+                "type": "string"
+              }
+            },
+            "type": "nullable"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "manualRequired": {
+          "type": "text",
+          "label": "Exiger le contrôle",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "changed": {
+          "type": "text",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        }
+      },
+      "type": "custom-widget",
+      "schemaType": "object"
+    },
+    "executionMode": "via-execute-route",
+    "isAsync": true,
+    "instanceId": "local",
+    "category": "payments",
+    "tags": ["Exiger un contrôle d’identité"],
+    "aliases": ["require-api-id-check"],
+    "credits": 0
+  },
+  {
     "toolName": "payment-risk-oversight",
     "title": "Risque de paiement",
     "titleShort": "Risque de paiement",

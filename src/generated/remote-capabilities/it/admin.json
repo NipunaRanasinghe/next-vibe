@@ -498208,6 +498208,148 @@
     "credits": 0
   },
   {
+    "toolName": "require-api-id-check",
+    "title": "Richiedi verifica dell’identità",
+    "titleShort": "Richiedi verifica dell’identità",
+    "description": "Richiedi una nuova approvazione dell’identità per accedere all’API.",
+    "fields": {
+      "usage": {
+        "request": "data",
+        "response": true
+      },
+      "children": {
+        "userId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "ID account",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "required": {
+          "type": "form_field",
+          "fieldType": "boolean",
+          "label": "Richiedi verifica",
+          "description": "Disattiva per rimuovere il blocco manuale. Le regole sul rischio di pagamento restano in vigore.",
+          "schema": {
+            "def": {
+              "type": "default",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "default"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "reason": {
+          "type": "form_field",
+          "fieldType": "textarea",
+          "label": "Motivo interno",
+          "schema": {
+            "def": {
+              "type": "string",
+              "checks": [{}, {}, {}]
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "submit": {
+          "schemaType": "widget",
+          "usage": {
+            "request": "data"
+          },
+          "type": "submit_button",
+          "text": "save",
+          "loadingText": "save",
+          "variant": "default",
+          "size": "default"
+        },
+        "auditId": {
+          "type": "text",
+          "label": "ID di registro",
+          "schema": {
+            "def": {
+              "type": "nullable",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "format": "uuid",
+                  "check": "string_format",
+                  "abort": false,
+                  "pattern": {}
+                },
+                "type": "string"
+              }
+            },
+            "type": "nullable"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "manualRequired": {
+          "type": "text",
+          "label": "Richiedi verifica",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "changed": {
+          "type": "text",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        }
+      },
+      "type": "custom-widget",
+      "schemaType": "object"
+    },
+    "executionMode": "via-execute-route",
+    "isAsync": true,
+    "instanceId": "local",
+    "category": "payments",
+    "tags": ["Richiedi verifica dell’identità"],
+    "aliases": ["require-api-id-check"],
+    "credits": 0
+  },
+  {
     "toolName": "payment-risk-oversight",
     "title": "Rischio dei pagamenti",
     "titleShort": "Rischio dei pagamenti",

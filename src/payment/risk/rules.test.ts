@@ -65,6 +65,20 @@ describe("Card payment risk", () => {
     ).toBe(PaymentRiskLevel.LOW);
   });
 
+  it("assigns zero points to a single blocked attempt", () => {
+    expect(
+      scorePaymentRisk({ ...missingEvidence, processorBlockedAttempts: 1 }),
+    ).toEqual(scorePaymentRisk(missingEvidence));
+    expect(
+      scorePaymentRisk({ ...missingEvidence, processorBlockedAttempts: 2 })
+        .signals,
+    ).toContainEqual({
+      code: PaymentRiskSignalCode.PROCESSOR_BLOCKS,
+      points: 15,
+      evidence: { count: 2 },
+    });
+  });
+
   it("requires ID review for the fast two-plan ladder with multiple independent mismatches", () => {
     const result = scorePaymentRisk(risingPlans);
     expect(result.level).toBe(PaymentRiskLevel.HIGH_UNCLEAR);

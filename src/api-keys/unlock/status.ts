@@ -9,7 +9,7 @@ import "server-only";
 
 import { randomInt } from "node:crypto";
 
-import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
@@ -27,7 +27,10 @@ import {
   paymentTransactions,
 } from "@/payment/db";
 import { PaymentProvider, PaymentStatus, RefundStatus } from "@/payment/enum";
-import { hasElevatedPaymentRisk } from "@/payment/risk/status";
+import {
+  loadPaymentRiskRequirement,
+  type PaymentRiskRequirement,
+} from "@/payment/risk/status";
 
 import { userApiKeys } from "../db";
 import { apiKeysEnv } from "../env";
@@ -100,15 +103,19 @@ export function isAdminUser(user: JwtPrivatePayloadType): boolean {
 async function loadApiUnlockFacts(
   userId: string,
   isAdmin: boolean,
-  elevated: boolean,
+  requirement: PaymentRiskRequirement,
   now: Date,
 ): Promise<ApiUnlockFacts> {
+  const { elevated, manualRequiredAt } = requirement;
   const [verification] = await db
     .select({ status: apiUnlockVerifications.status })
     .from(apiUnlockVerifications)
     .where(
       and(
         eq(apiUnlockVerifications.userId, userId),
+        manualRequiredAt
+          ? gt(verificationDecidedAt, manualRequiredAt.toISOString())
+          : undefined,
         inArray(apiUnlockVerifications.status, [
           ApiVerificationStatus.APPROVED,
           ApiVerificationStatus.REJECTED,
@@ -269,7 +276,8 @@ export async function getApiUnlockDecision(
   isAdmin: boolean,
   now: Date = new Date(),
 ): Promise<{ decision: ApiUnlockDecision; facts: ApiUnlockFacts | null }> {
-  const elevated = await hasElevatedPaymentRisk(userId);
+  const requirement = await loadPaymentRiskRequirement(userId);
+  const { elevated } = requirement;
   const cached = unlockedCache.get(userId);
   if (
     !elevated &&
@@ -282,7 +290,7 @@ export async function getApiUnlockDecision(
   if (elevated) {
     unlockedCache.delete(userId);
   }
-  const facts = await loadApiUnlockFacts(userId, isAdmin, elevated, now);
+  const facts = await loadApiUnlockFacts(userId, isAdmin, requirement, now);
   const decision = decideApiUnlock(facts, apiUnlockConfig(), now);
   if (!elevated && decision.unlocked) {
     unlockedCache.set(userId, { at: now.getTime(), decision });
@@ -398,10 +406,11 @@ export async function getApiUnlockStatus(
   user: JwtPrivatePayloadType,
   now: Date = new Date(),
 ): Promise<ApiUnlockStatus> {
+  const requirement = await loadPaymentRiskRequirement(user.id);
   const facts = await loadApiUnlockFacts(
     user.id,
     isAdminUser(user),
-    await hasElevatedPaymentRisk(user.id),
+    requirement,
     now,
   );
   const config = apiUnlockConfig();
@@ -437,6 +446,15 @@ export async function getApiUnlockStatus(
     .where(
       and(
         eq(apiUnlockVerifications.userId, user.id),
+        requirement.manualRequiredAt
+          ? or(
+              eq(apiUnlockVerifications.status, ApiVerificationStatus.PENDING),
+              gt(
+                verificationDecidedAt,
+                requirement.manualRequiredAt.toISOString(),
+              ),
+            )
+          : undefined,
         verified
           ? eq(apiUnlockVerifications.status, ApiVerificationStatus.APPROVED)
           : undefined,

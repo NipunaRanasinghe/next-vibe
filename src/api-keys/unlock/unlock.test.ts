@@ -38,6 +38,8 @@ import {
 } from "@/payment/enum";
 import { paymentRiskAssessments } from "@/payment/risk/db";
 import { PaymentRiskAction, PaymentRiskLevel } from "@/payment/risk/enum";
+import { paymentRiskIdCheckEvents } from "@/payment/risk/id-check/db";
+import idCheckEndpoints from "@/payment/risk/id-check/definition";
 import { subscriptions } from "@/subscription/db";
 import { SubscriptionPlan, SubscriptionStatus } from "@/subscription/enum";
 
@@ -680,6 +682,119 @@ describe("unlock chain on the real DB", () => {
     expect(list.success).toBe(true);
     if (list.success) {
       expect(list.data.apiUnlock.unlocked).toBe(false);
+    }
+  });
+
+  it("audits a reversible manual hold and blocks an existing API key pending fresh approval", async () => {
+    const buyer = await createE2ECreditUser("api-unlock-manual-risk", 500);
+    try {
+      const actor = await resolveTestAdminUser();
+      await addPayment(
+        buyer.user,
+        PaymentProvider.WHOP,
+        new Date(Date.now() - 30 * DAY),
+      );
+      const { key } = await createKey(buyer.user);
+      await db.insert(apiUnlockVerifications).values({
+        userId: buyer.user.id,
+        status: ApiVerificationStatus.APPROVED,
+        decidedAt: new Date(Date.now() - DAY),
+      });
+      expect((await keyGate(key, buyer.user, { chargeable: false })).ok).toBe(
+        true,
+      );
+      const require = {
+        endpoint: idCheckEndpoints.POST,
+        data: {
+          userId: buyer.user.id,
+          required: true,
+          reason: "Synthetic payment review",
+        },
+        toolExecutionContext: undefined,
+      };
+      expect(
+        (await sendTestRequest({ ...require, user: buyer.user })).success,
+      ).toBe(false);
+      const applied = await sendTestRequest({ ...require, user: actor });
+      expect(applied).toMatchObject({
+        success: true,
+        data: { manualRequired: true, changed: true },
+      });
+      const repeated = await sendTestRequest({ ...require, user: actor });
+      expect(repeated).toMatchObject({
+        success: true,
+        data: { manualRequired: true, changed: false },
+      });
+      expect((await getApiUnlockStatus(buyer.user)).hold).toBe(
+        ApiUnlockHold.PAYMENT_RISK,
+      );
+      expect(
+        await keyGate(key, buyer.user, { chargeable: false }),
+      ).toMatchObject({
+        ok: false,
+        error: { status: 402, code: "api_unlock_required" },
+      });
+      const released = await sendTestRequest({
+        ...require,
+        user: actor,
+        data: {
+          ...require.data,
+          required: false,
+          reason: "Synthetic release after review",
+        },
+      });
+      expect(released).toMatchObject({
+        success: true,
+        data: { manualRequired: false, changed: true },
+      });
+      expect((await keyGate(key, buyer.user, { chargeable: false })).ok).toBe(
+        true,
+      );
+      const appliedAgain = await sendTestRequest({ ...require, user: actor });
+      expect(appliedAgain).toMatchObject({
+        success: true,
+        data: { changed: true },
+      });
+      expect((await getApiUnlockStatus(buyer.user)).unlocked).toBe(false);
+      await db.insert(apiUnlockVerifications).values({
+        userId: buyer.user.id,
+        status: ApiVerificationStatus.APPROVED,
+        decidedAt: new Date(),
+      });
+      expect((await keyGate(key, buyer.user, { chargeable: false })).ok).toBe(
+        true,
+      );
+      const events = await db
+        .select({
+          actorId: paymentRiskIdCheckEvents.actorId,
+          reason: paymentRiskIdCheckEvents.reason,
+          required: paymentRiskIdCheckEvents.required,
+        })
+        .from(paymentRiskIdCheckEvents)
+        .where(eq(paymentRiskIdCheckEvents.userId, buyer.user.id))
+        .orderBy(paymentRiskIdCheckEvents.createdAt);
+      expect(events).toEqual([
+        {
+          actorId: actor.id,
+          reason: "Synthetic payment review",
+          required: true,
+        },
+        {
+          actorId: actor.id,
+          reason: "Synthetic release after review",
+          required: false,
+        },
+        {
+          actorId: actor.id,
+          reason: "Synthetic payment review",
+          required: true,
+        },
+      ]);
+    } finally {
+      await db
+        .delete(paymentRiskIdCheckEvents)
+        .where(eq(paymentRiskIdCheckEvents.userId, buyer.user.id));
+      await buyer.remove();
     }
   });
 

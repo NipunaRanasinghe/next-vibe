@@ -42,6 +42,7 @@ import { RefundAppealStatus } from "../appeal/enum";
 import { scopedTranslation as appealTranslation } from "../appeal/i18n";
 import { PaymentRiskLevel } from "../enum";
 import { scopedTranslation as riskTranslation } from "../i18n";
+import { scopedTranslation as idCheckTranslation } from "../id-check/i18n";
 import type definition from "./definition";
 import {
   OversightView,
@@ -71,6 +72,7 @@ export function PaymentRiskOversightWidget(): JSX.Element {
   const { t: riskT } = riskTranslation.scopedT(locale);
   const { t: idAppealT } = apiUnlockTranslation.scopedT(locale);
   const { t: refundAppealT } = appealTranslation.scopedT(locale);
+  const { t: idCheckT } = idCheckTranslation.scopedT(locale);
   const intlLocale = toIntlLocale(locale);
   const number = new Intl.NumberFormat(intlLocale);
   const points = new Intl.NumberFormat(intlLocale, {
@@ -91,6 +93,10 @@ export function PaymentRiskOversightWidget(): JSX.Element {
     const { default: review } =
       await import("@/api-keys/unlock/review/definition");
     navigation.push(review.GET);
+  };
+  const openManualIdCheck = async (): Promise<void> => {
+    const { default: hold } = await import("../id-check/definition");
+    navigation.push(hold.POST);
   };
   const openIdDecision = async (id: string): Promise<void> => {
     const { default: review } =
@@ -123,16 +129,27 @@ export function PaymentRiskOversightWidget(): JSX.Element {
         size="page"
         title={t("title")}
         actions={
-          interactive &&
-          view === OversightView.ID_APPEALS && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void openIdQueue()}
-            >
-              {t("idQueue")}
-            </Button>
+          interactive && (
+            <Div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void openManualIdCheck()}
+              >
+                {idCheckT("title")}
+              </Button>
+              {view === OversightView.ID_APPEALS && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void openIdQueue()}
+                >
+                  {t("idQueue")}
+                </Button>
+              )}
+            </Div>
           )
         }
       />

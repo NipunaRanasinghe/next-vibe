@@ -1,15 +1,38 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
+import { users } from "next-vibe/identity/user/db";
 
 import { paymentTransactions } from "../db";
 import { paymentRiskAssessments } from "./db";
 import { PaymentRiskLevel } from "./enum";
+import { paymentRiskIdCheckEvents } from "./id-check/db";
 
-/** Payment review is account-scoped, even when the processor later refunds the payment. */
-export async function hasElevatedPaymentRisk(userId: string): Promise<boolean> {
-  const [risk] = await db
+export interface PaymentRiskRequirement {
+  elevated: boolean;
+  manualRequiredAt: Date | null;
+}
+
+/** Read both sources in one snapshot before reusing a cached unlock. */
+export async function loadPaymentRiskRequirement(
+  userId: string,
+): Promise<PaymentRiskRequirement> {
+  const latestManual = db
+    .select({
+      threshold: sql<
+        number | null
+      >`case when ${paymentRiskIdCheckEvents.required}
+      then (extract(epoch from ${paymentRiskIdCheckEvents.createdAt}) * 1000)::float8 end`,
+    })
+    .from(paymentRiskIdCheckEvents)
+    .where(eq(paymentRiskIdCheckEvents.userId, users.id))
+    .orderBy(
+      desc(paymentRiskIdCheckEvents.createdAt),
+      desc(paymentRiskIdCheckEvents.id),
+    )
+    .limit(1);
+  const elevatedPayment = db
     .select({ id: paymentRiskAssessments.paymentTransactionId })
     .from(paymentTransactions)
     .innerJoin(
@@ -18,13 +41,24 @@ export async function hasElevatedPaymentRisk(userId: string): Promise<boolean> {
     )
     .where(
       and(
-        eq(paymentTransactions.userId, userId),
+        eq(paymentTransactions.userId, users.id),
         inArray(paymentRiskAssessments.level, [
           PaymentRiskLevel.HIGH_UNCLEAR,
           PaymentRiskLevel.CLEAR,
         ]),
       ),
-    )
-    .limit(1);
-  return risk !== undefined;
+    );
+  const [row] = await db
+    .select({
+      manualMs: sql<number | null>`(${latestManual})`,
+      scored: exists(elevatedPayment),
+    })
+    .from(users)
+    .where(eq(users.id, userId));
+  const manualRequiredAt =
+    typeof row?.manualMs === "number" ? new Date(row.manualMs) : null;
+  return {
+    elevated: manualRequiredAt !== null || row?.scored === true,
+    manualRequiredAt,
+  };
 }

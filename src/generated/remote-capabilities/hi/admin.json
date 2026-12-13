@@ -498173,6 +498173,148 @@
     "credits": 0
   },
   {
+    "toolName": "require-api-id-check",
+    "title": "पहचान की पुष्टि ज़रूरी करें",
+    "titleShort": "पहचान की पुष्टि ज़रूरी करें",
+    "description": "API इस्तेमाल करने के लिए पहचान की नई पुष्टि माँगें।",
+    "fields": {
+      "usage": {
+        "request": "data",
+        "response": true
+      },
+      "children": {
+        "userId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "खाता आईडी",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "required": {
+          "type": "form_field",
+          "fieldType": "boolean",
+          "label": "पहचान की पुष्टि माँगें",
+          "description": "मैन्युअल रोक हटाने के लिए इसे बंद करें। भुगतान जोखिम के नियम लागू रहेंगे।",
+          "schema": {
+            "def": {
+              "type": "default",
+              "innerType": {
+                "def": {
+                  "type": "boolean"
+                },
+                "type": "boolean"
+              }
+            },
+            "type": "default"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "reason": {
+          "type": "form_field",
+          "fieldType": "textarea",
+          "label": "आंतरिक वजह",
+          "schema": {
+            "def": {
+              "type": "string",
+              "checks": [{}, {}, {}]
+            },
+            "type": "string"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "submit": {
+          "schemaType": "widget",
+          "usage": {
+            "request": "data"
+          },
+          "type": "submit_button",
+          "text": "save",
+          "loadingText": "save",
+          "variant": "default",
+          "size": "default"
+        },
+        "auditId": {
+          "type": "text",
+          "label": "ऑडिट आईडी",
+          "schema": {
+            "def": {
+              "type": "nullable",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "format": "uuid",
+                  "check": "string_format",
+                  "abort": false,
+                  "pattern": {}
+                },
+                "type": "string"
+              }
+            },
+            "type": "nullable"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "manualRequired": {
+          "type": "text",
+          "label": "पहचान की पुष्टि माँगें",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "changed": {
+          "type": "text",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        }
+      },
+      "type": "custom-widget",
+      "schemaType": "object"
+    },
+    "executionMode": "via-execute-route",
+    "isAsync": true,
+    "instanceId": "local",
+    "category": "payments",
+    "tags": ["पहचान की पुष्टि ज़रूरी करें"],
+    "aliases": ["require-api-id-check"],
+    "credits": 0
+  },
+  {
     "toolName": "payment-risk-oversight",
     "title": "भुगतान का जोखिम",
     "titleShort": "भुगतान का जोखिम",
