@@ -29,6 +29,10 @@ import { z } from "zod";
 
 import { agentEnv } from "../../env";
 import { ApiProvider } from "../../models/models";
+import {
+  readNanoGptRequestId,
+  recordNanoGptRequest,
+} from "../provider-costs/nano-gpt-receipts";
 import { parseModelFamilyRestriction } from "./content-refusal-failover";
 import { GARBLED_REPLACE_HEADER } from "./openrouter/garbled-guard";
 import { applyClientCache, isJsonRecord } from "./openrouter/routing";
@@ -411,6 +415,7 @@ export function createNanoGPT(
   // chain (createFixtureFetch); plain live fetch otherwise. Never global.
   fetchImpl: typeof globalThis.fetch,
   clientCache?: ClientPromptCache,
+  catalogModelId?: string,
 ): {
   chat: (modelId: string) => OpenAICompatibleChatLanguageModel;
   /**
@@ -427,6 +432,36 @@ export function createNanoGPT(
   const createFetch = (
     requestModel: string,
   ): ((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) => {
+    const fetchAttempt = async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      const startedAt = new Date();
+      const response = await fetchImpl(input, init);
+      const receiptId = readNanoGptRequestId(
+        response.headers.get("x-request-id"),
+      );
+      if (!response.ok || receiptId === undefined) {
+        return response;
+      }
+      recordNanoGptRequest(
+        receiptId,
+        catalogModelId,
+        requestModel,
+        response.status,
+        startedAt,
+        logger,
+      );
+      // The response body id is a completion id. Use the billing header for
+      // the SDK's non-streaming response and for callers that stop mid-stream.
+      const headers = new Headers(response.headers);
+      headers.set("x-generation-id", receiptId);
+      return new Response(response.body, {
+        headers,
+        status: response.status,
+        statusText: response.statusText,
+      });
+    };
     // Failed attempts the SDK is still retrying. The SDK retries a request by
     // calling this fetch again, so they live out here. A retry that succeeds
     // makes them an outcome; prod 12-07 (ORo-ma 429 at 12:40:41, MWoRZJ 503
@@ -561,7 +596,7 @@ export function createNanoGPT(
       }
       // The SDK's retry of a held failure has started.
       clearTimeout(retryArrivalTimer);
-      const pending = fetchImpl(input, init);
+      const pending = fetchAttempt(input, init);
       // A transport failure still rejects to the SDK and the loop; the
       // earlier HTTP failure of this request is logged here.
       pending.catch(() => {
@@ -911,6 +946,7 @@ export function createNanoGPT(
       return withBufferedToolCalls(response, {
         provider: "NanoGPT",
         providerModel: requestModel,
+        exposeReceiptId: true,
         fileToolRepetitionPrompt: replaceVisibleRequested
           ? fileToolRepetitionPrompt(requestModel, init?.body)
           : undefined,
@@ -918,7 +954,7 @@ export function createNanoGPT(
         retry: {
           replaceVisible: replaceVisibleRequested,
           signal: init?.signal,
-          resend: () => fetchImpl(input, init),
+          resend: () => fetchAttempt(input, init),
         },
         // A stalled NanoGPT route passes new turns to the model's next route.
         onUpstreamStall: (evidence) => {

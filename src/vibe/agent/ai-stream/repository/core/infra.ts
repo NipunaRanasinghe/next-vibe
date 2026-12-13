@@ -117,7 +117,7 @@ export class ProviderFactory {
         return createVeniceAI(logger, fetchImpl, clientCache);
 
       case ApiProvider.NANO_GPT:
-        return createNanoGPT(logger, fetchImpl, clientCache);
+        return createNanoGPT(logger, fetchImpl, clientCache, modelOption.id);
 
       case ApiProvider.OPENUNCENSORED:
         return createOpenUncensored(

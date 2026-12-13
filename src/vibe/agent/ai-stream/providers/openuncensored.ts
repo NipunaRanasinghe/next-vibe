@@ -1968,7 +1968,8 @@ export function createOpenUncensored(
         listedRoute?.providerModel === modelId
           ? new RouteFailoverAttempts(
               failoverRoute,
-              createNanoGPT(logger, fetchImpl).chatCompletionRequest,
+              createNanoGPT(logger, fetchImpl, undefined, failoverRoute.id)
+                .chatCompletionRequest,
               logger,
             )
           : undefined;

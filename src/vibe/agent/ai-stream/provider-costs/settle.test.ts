@@ -36,6 +36,7 @@ const ids = {
   absorbedStreamed: `gen-${stamp}-SettleAbsorbedStream`,
   absorbedLookup: `gen-${stamp}-SettleAbsorbedLookup`,
   pending404: `gen-${stamp}-SettlePending404`,
+  nanoLedgered: `nano-${stamp}-SettleLedger`,
 };
 const rowIds: string[] = [];
 const originalDeps = ProviderCostsRepository.deps;
@@ -54,6 +55,7 @@ async function insertAttempt(
   generationId: string,
   reportedCostUsd: number | null,
   offsetMs: number,
+  apiProvider: ApiProvider = ApiProvider.OPENROUTER,
 ): Promise<string> {
   const id = crypto.randomUUID();
   rowIds.push(id);
@@ -75,6 +77,7 @@ async function insertAttempt(
       startedAt,
       endedAt: startedAt,
     }),
+    apiProvider,
     nextLookupAt: new Date(Date.UTC(2000, 0, 1) + offsetMs),
   });
   return id;
@@ -112,6 +115,19 @@ describe("ProviderCostsRepository.settle", () => {
         },
       );
       expect(charge.success).toBe(true);
+      const nanoCharge = await CreditRepository.deductCreditsForModelUsage(
+        user,
+        1,
+        ChatModelId.CLAUDE_SONNET_5_5,
+        logger,
+        creditsT,
+        defaultLocale,
+        undefined,
+        ApiProvider.NANO_GPT,
+        undefined,
+        { providerJobId: ids.nanoLedgered },
+      );
+      expect(nanoCharge.success).toBe(true);
       const [ledgerBefore] = await db
         .select()
         .from(creditTransactions)
@@ -125,14 +141,23 @@ describe("ProviderCostsRepository.settle", () => {
       // Cancelled before any chunk: no cost, no ledger row.
       const lookupRow = await insertAttempt(ids.absorbedLookup, null, 3);
       const pendingRow = await insertAttempt(ids.pending404, null, 4);
+      const nanoPaid = await insertAttempt(ids.nanoLedgered, null, 5, ApiProvider.NANO_GPT);
+      // The OpenRouter ledger ID cannot cover another provider's charge.
+      const nanoAbsorbed = await insertAttempt(ids.ledgeredStep, null, 6, ApiProvider.NANO_GPT);
 
       const lookups: string[] = [];
+      const nanoLookups: string[] = [];
       const sleeps: number[] = [];
+      const accountedAt = new Date(Date.now() - 3 * 60 * 60_000);
       ProviderCostsRepository.deps = {
         ...originalDeps,
         sleep: (ms) => {
           sleeps.push(ms);
           return Promise.resolve();
+        },
+        lookupNanoGpt: (generationId) => {
+          nanoLookups.push(generationId);
+          return Promise.resolve({ kind: "receipt", usd: 0.04, accountedAt });
         },
         lookup: (generationId): Promise<CutOffCostResult> => {
           lookups.push(generationId);
@@ -162,7 +187,7 @@ describe("ProviderCostsRepository.settle", () => {
       };
 
       const result = await ProviderCostsRepository.settle(
-        { batchSize: 5, dryRun: false },
+        { batchSize: 7, dryRun: false },
         logger,
         defaultLocale,
       );
@@ -171,16 +196,17 @@ describe("ProviderCostsRepository.settle", () => {
         return;
       }
       expect(result.data).toMatchObject({
-        claimed: 5,
-        settled: 4,
-        lookedUp: 3,
+        claimed: 7,
+        settled: 6,
+        lookedUp: 4,
         retrying: 1,
         notFound: 0,
         failed: 0,
-        ledgered: 2,
+        ledgered: 3,
       });
       // content_filter 0.086 + cancelled 0.029: OpenRouter billed, we absorb.
-      expect(result.data.absorbedCostUsd).toBeCloseTo(0.115, 6);
+      expect(result.data.absorbedCostUsd).toBeCloseTo(0.155, 6);
+      expect(nanoLookups).toEqual([ids.ledgeredStep]);
       expect(lookups).toEqual([
         ids.ledgeredStep,
         ids.absorbedLookup,
@@ -224,6 +250,17 @@ describe("ProviderCostsRepository.settle", () => {
       expect(pending?.lookupAttempts).toBe(1);
       expect(pending?.providerCostUsd).toBeNull();
       expect(pending?.nextLookupAt.getTime()).toBeGreaterThan(Date.now());
+      expect(rows.get(nanoPaid)).toMatchObject({
+        lookupState: "settled",
+        ledgered: true,
+        providerCostUsd: null,
+      });
+      expect(rows.get(nanoAbsorbed)).toMatchObject({
+        lookupState: "settled",
+        ledgered: false,
+        providerCostUsd: 0.04,
+        endedAt: accountedAt,
+      });
 
       // The user's charge is exactly what it was.
       const [ledgerAfter] = await db

@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { ThreadStreamingState } from "../../../chat/enum";
 import { ApiProvider, calculateCreditCost } from "../../../models/models";
+import { withNanoGptReceiptId } from "../../../shared/provider-job-id";
 import { truncateToContextWindow } from "../context/token-budget";
 import { AbortReason, StreamAbortError } from "../core/constants";
 import { buildSseMessageRow } from "../core/db-writer/sse-row";
@@ -857,7 +858,7 @@ export function onStepFinish(
   });
   const stepProviderJobId = recordBilledProviderRequestIds(
     state.p.provider,
-    stepResult.response,
+    withNanoGptReceiptId(stepResult.response, stepResult.providerMetadata),
     billStep ? ctx.providerJobIds : undefined,
   );
   if (!billStep) {

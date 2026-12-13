@@ -4,6 +4,7 @@ import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { createEndpointLogger } from "next-vibe/logger/server";
 
 import { ApiProvider } from "../../models/models";
+import { extractLanguageModelRequestId } from "../../shared/provider-job-id";
 import { createNanoGPT } from "./nano-gpt";
 import {
   activeProviderAccountHold,
@@ -45,6 +46,45 @@ function completion(): Response {
     },
   });
 }
+
+it("uses the request header for JSON and the replacement receipt for a streamed retry", async () => {
+  const reporter = createEndpointLogger(false, "en-US");
+  spyOn(reporter, "error").mockImplementation(() => undefined);
+  const json = Response.json({
+    id: "chatcmpl-json",
+    choices: [{ message: { content: "JSON" }, finish_reason: "stop" }],
+  }, { headers: { "x-request-id": "nano-json-receipt" } });
+  const stream = (receiptId: string, chunks: string[]): Response =>
+    new Response(chunks.join("\n\n") + "\n\n", {
+      headers: { "content-type": "text/event-stream", "x-request-id": receiptId },
+    });
+  const original = stream("nano-original-receipt", [
+    'data: {"id":"chatcmpl-first","choices":[]}',
+    'data: {"error":{"message":"Malformed tool call","code":"malformed_tool_call"}}',
+    "data: [DONE]",
+  ]);
+  const replacement = stream("nano-replacement-receipt", [
+    'data: {"id":"chatcmpl-second","choices":[{"index":0,"delta":{"content":"streamed"},"finish_reason":"stop"}]}',
+    'data: {"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":1,"cost":0.001}}',
+    "data: [DONE]",
+  ]);
+  const request = mock(async () => replacement)
+    .mockImplementationOnce(async () => json)
+    .mockImplementationOnce(async () => original);
+  const model = createNanoGPT(
+    reporter,
+    Object.assign(request, { preconnect: fetch.preconnect }),
+  ).chat("receipt-fixture");
+
+  const generated = await generateText({ model, prompt: "JSON fixture" });
+  expect(extractLanguageModelRequestId(generated.response)).toBe("nano-json-receipt");
+  const result = streamText({ model, prompt: "Stream fixture" });
+  expect(await result.text).toBe("streamed");
+  expect(extractLanguageModelRequestId(await result.response, await result.providerMetadata))
+    .toBe("nano-replacement-receipt");
+  expect((await result.providerMetadata)?.["nano-gpt"]).toMatchObject({ usage: { cost: 0.001 } });
+  expect(request).toHaveBeenCalledTimes(3);
+});
 
 describe("NanoGPT upstream errors", () => {
   it.each([

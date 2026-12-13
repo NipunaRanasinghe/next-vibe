@@ -39,7 +39,10 @@ import {
   isJsonRecord,
   parseJsonValue,
 } from "./openrouter/routing";
-import { readNanoGptCostUsd } from "./shared/upstream-cost";
+import {
+  readNanoGptCostUsd,
+  readNanoGptStreamReceiptId,
+} from "./shared/upstream-cost";
 
 /** One charge row for a request the next route served. */
 export interface RouteFailoverCharge {
@@ -118,6 +121,11 @@ function deltaChars(chunk: JSONValue): number {
 }
 
 function observeChunk(attempt: FailoverAttempt, chunk: JSONValue): void {
+  const receiptId = readNanoGptStreamReceiptId(chunk);
+  if (receiptId !== undefined && attempt.requestId !== receiptId) {
+    attempt.requestId = receiptId;
+    attempt.costUsd = null;
+  }
   attempt.outputChars += deltaChars(chunk);
   attempt.costUsd = readNanoGptCostUsd(chunk) ?? attempt.costUsd;
   if (!isJsonRecord(chunk) || !isJsonRecord(chunk.usage)) {

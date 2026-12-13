@@ -496,7 +496,8 @@ export const aiSdkRunner: InferenceRunner = {
       } else if (part.type === "finish-step") {
         stepMetadata = part.providerMetadata ?? stepMetadata;
         stepProviderJobId =
-          extractLanguageModelRequestId(part.response) ?? stepProviderJobId;
+          extractLanguageModelRequestId(part.response, stepMetadata) ??
+          stepProviderJobId;
         stepUsage = mapUsage(
           part.usage,
           stepMetadata,

@@ -7,6 +7,8 @@
  * our requests.
  */
 
+import type { ProviderMetadata } from "ai";
+
 const DEFAULT_REQUEST_ID_HEADERS = [
   "x-generation-id",
   "x-venice-request-id",
@@ -85,20 +87,33 @@ export function extractModelsLabJobId(
   return extractHeaderRequestId(headers);
 }
 
+interface LanguageModelResponseId {
+  id?: string;
+  headers?: Readonly<Record<string, string>>;
+}
+
+/** Rebind the SDK's original response metadata to the active NanoGPT receipt. */
+export function withNanoGptReceiptId(
+  response: LanguageModelResponseId | undefined,
+  providerMetadata?: ProviderMetadata,
+): LanguageModelResponseId | undefined {
+  const nanoGptRequestId = providerMetadata?.["nano-gpt"]?.requestId;
+  if (typeof nanoGptRequestId === "string") {
+    return { headers: { "x-generation-id": nanoGptRequestId } };
+  }
+  return nanoGptRequestId === null ? undefined : response;
+}
+
 /**
  * Extract a real provider generation/request ID from an AI SDK language model
- * response metadata object. Prefers OpenRouter's `x-generation-id` header,
- * then the provider's response `id` (skipping AI SDK's local `aitxt-*`
- * fallback), then standard `x-request-id` headers.
+ * response metadata object. The active NanoGPT stream receipt takes
+ * precedence over the original HTTP headers after a provider resend.
  */
 export function extractLanguageModelRequestId(
-  response:
-    | {
-        id?: string;
-        headers?: Readonly<Record<string, string>>;
-      }
-    | undefined,
+  original: LanguageModelResponseId | undefined,
+  providerMetadata?: ProviderMetadata,
 ): string | undefined {
+  const response = withNanoGptReceiptId(original, providerMetadata);
   if (!response) {
     return undefined;
   }

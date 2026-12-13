@@ -40,6 +40,27 @@ const nanoGptCostSchema = z.object({
     .nullish(),
 });
 
+const nanoGptReceiptIdSchema = z.object({
+  nano_gpt_receipt_id: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
+    .nullable(),
+});
+
+export function readNanoGptStreamReceiptId(
+  body: Parameters<MetadataExtractor["extractMetadata"]>[0]["parsedBody"],
+): string | null | undefined {
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !Object.hasOwn(body, "nano_gpt_receipt_id")
+  ) {
+    return undefined;
+  }
+  const parsed = nanoGptReceiptIdSchema.safeParse(body);
+  return parsed.success ? parsed.data.nano_gpt_receipt_id : undefined;
+}
+
 /**
  * What a NanoGPT response reported when no positive USD cost arrived: whether
  * a usage / pricing object was seen, the raw cost values (0, negative, other
@@ -235,6 +256,7 @@ export const nanoGptCostExtractor: MetadataExtractor = {
   },
   createStreamExtractor: () => {
     let costUsd: number | null = null;
+    let requestId: string | null | undefined;
     let sawUsage = false;
     let sawPricing = false;
     let rawPricingCost: number | null = null;
@@ -245,6 +267,19 @@ export const nanoGptCostExtractor: MetadataExtractor = {
     let chunkCount = 0;
     return {
       processChunk: (parsedChunk): void => {
+        const receiptId = readNanoGptStreamReceiptId(parsedChunk);
+        if (receiptId !== undefined && requestId !== receiptId) {
+          requestId = receiptId;
+          costUsd = null;
+          sawUsage = false;
+          sawPricing = false;
+          rawPricingCost = null;
+          rawUsageCost = null;
+          currency = null;
+          promptTokens = null;
+          completionTokens = null;
+          chunkCount = 0;
+        }
         chunkCount += 1;
         const evidence = readNanoGptCostChunk(parsedChunk);
         costUsd = evidence.costUsd ?? costUsd;
@@ -257,22 +292,25 @@ export const nanoGptCostExtractor: MetadataExtractor = {
         completionTokens = evidence.completionTokens ?? completionTokens;
       },
       buildMetadata: () => {
-        return (
-          upstreamCostMetadata(ApiProvider.NANO_GPT, costUsd) ?? {
-            [ApiProvider.NANO_GPT]: {
-              missingCostEvidence: {
-                sawUsage,
-                sawPricing,
-                rawPricingCost,
-                rawUsageCost,
-                currency,
-                promptTokens,
-                completionTokens,
-                chunkCount,
-              },
-            },
-          }
-        );
+        return {
+          [ApiProvider.NANO_GPT]: {
+            ...(requestId !== undefined ? { requestId } : {}),
+            ...(costUsd !== null
+              ? { usage: { cost: costUsd } }
+              : {
+                  missingCostEvidence: {
+                    sawUsage,
+                    sawPricing,
+                    rawPricingCost,
+                    rawUsageCost,
+                    currency,
+                    promptTokens,
+                    completionTokens,
+                    chunkCount,
+                  },
+                }),
+          },
+        };
       },
     };
   },

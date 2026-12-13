@@ -85,6 +85,7 @@ import {
 import { openCancellableStreamReader } from "../../providers/shared/cancellable-reader";
 import { TOOL_ARGUMENT_REPETITION } from "../../providers/shared/file-tool-repetition";
 import { withSdkImageFileParts } from "../../providers/shared/sdk-image-parts";
+import { readNanoGptStreamReceiptId } from "../../providers/shared/upstream-cost";
 import { hasActiveFixtureReplay } from "../../testing/fetch-cache";
 import { liveExecuteToolOutput } from "../context/tool-output";
 import {
@@ -1621,8 +1622,8 @@ export class StreamLoop implements StreamLoopState {
       await this.creditHolds.toolPhaseStarted();
     }
 
-    // Raw provider chunks (OpenRouter only): nothing but the garbled-retry
-    // marker is acted on; they must not reach the inline-think flush below.
+    // Raw chunks carry retry markers and the active provider receipt id.
+    // They must not reach the inline-think flush below.
     if (part.type === "raw") {
       // The request in flight's generation id: a step cut off by a stop is
       // priced from OpenRouter's generation stats (AbortErrorHandler).
@@ -1635,6 +1636,12 @@ export class StreamLoop implements StreamLoopState {
       const retry = garbledRetryMarkerSchema.safeParse(part.rawValue);
       if (retry.success) {
         this.onProviderRetry(retry.data[GARBLED_RETRY_MARKER_KEY].rule);
+      }
+      if (this.p.modelConfig.apiProvider === ApiProvider.NANO_GPT) {
+        const receiptId = readNanoGptStreamReceiptId(part.rawValue);
+        if (receiptId !== undefined) {
+          ctx.activeProviderRequestId = receiptId;
+        }
       }
       return { shouldAbort: false };
     }
