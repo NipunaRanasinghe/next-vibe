@@ -2859,23 +2859,34 @@ describe("finance ingest (mocked externals)", () => {
         balanceAfter: 0,
         createdAt: posted,
       };
+      const retryStartedAt = close.getTime() - 10_000;
       const attempt: UsageProviderRequest = {
         id: "ou-late-receipt",
         host: "host",
         usd: 6,
         billingBasis: "estimate",
         settlementMultiplier: 1.2,
-        startedAt: close.getTime() - 10_000,
+        startedAt: retryStartedAt,
         endedAt: close.getTime() - 1,
         attempt: 1,
         status: 200,
         endedBy: "body",
         toolOutput: false,
       };
+      const zeroReceipt: UsageProviderRequest = {
+        ...attempt,
+        id: "ou-exact-zero-receipt",
+        usd: 0,
+        billingBasis: "reported-cost",
+        settlementMultiplier: 1,
+        startedAt: close.getTime() - 20_000,
+        endedAt: retryStartedAt,
+        status: 500,
+      };
       const metadata = {
         cost: 1_000,
         apiProvider: ApiProvider.OPENUNCENSORED,
-        providerRequests: [attempt],
+        providerRequests: [zeroReceipt, attempt],
       };
       await db.insert(creditTransactions).values([
         { ...debit, metadata },
@@ -2958,7 +2969,8 @@ describe("finance ingest (mocked externals)", () => {
         netFundingUsd: 10,
         attemptUsd: 6,
         estimateUsd: 6,
-        attemptCount: 1,
+        reportedUsd: 0,
+        attemptCount: 2,
       });
     } finally {
       await db.delete(creditWallets).where(eq(creditWallets.id, walletId));

@@ -1,4 +1,11 @@
-import { describe, expect, it } from "bun:test";
+import { generateText } from "ai";
+import { describe, expect, it, mock } from "bun:test";
+import {
+  createOpenUncensored,
+  takeOpenUncensoredCharge,
+} from "next-vibe/agent/ai-stream/providers/openuncensored";
+import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { createEndpointLogger } from "next-vibe/logger/server";
 
 import {
   openUncensoredBalanceWindow,
@@ -91,7 +98,7 @@ describe("OpenUncensored attempt costs", () => {
           { createdAt: lateDebit, receipts: [{ ...tariff, id: "next", endedAt: to.getTime() }] },
           {
             createdAt: inside,
-            receipts: [{ ...tariff, id: "prior", endedAt: from.getTime() - 1 }],
+            receipts: [{ ...estimate, id: "prior", usd: 0, endedAt: from.getTime() - 1 }],
           },
         ],
         from,
@@ -113,6 +120,12 @@ describe("OpenUncensored attempt costs", () => {
       [estimate, { ...estimate, settlementMultiplier: 1.065 }],
       [{ ...estimate, id: null }],
       [{ ...estimate, billingBasis: "no-charge-evidence", usd: 0 }],
+      [{ ...estimate, usd: 0 }],
+      [{ ...tariff, usd: 0 }],
+      [{ ...reported, id: null, usd: 0 }],
+      [{ ...reported, endedAt: null, usd: 0 }],
+      [{ ...reported, startedAt: reported.endedAt + 1, usd: 0 }],
+      [{ ...reported, usd: 0 }, reported],
       [{ ...estimate, endedAt: null }],
       [{ ...estimate, settlementMultiplier: 1 }],
     ]) {
@@ -124,6 +137,92 @@ describe("OpenUncensored attempt costs", () => {
 });
 
 describe("OpenUncensored spend reconciliation", () => {
+  it("counts an exact zero receipt and its paid retry once each across split debits", async () => {
+    const logger = createEndpointLogger(false, defaultLocale);
+    let requests = 0;
+    const fetchImpl = Object.assign(
+      (input: RequestInfo | URL): Promise<Response> => {
+        expect(String(input).endsWith("/chat/completions")).toBe(true);
+        requests += 1;
+        const headers = {
+          "x-request-id": requests === 1 ? "req_zero" : "req_paid",
+        };
+        return Promise.resolve(
+          requests === 1
+            ? Response.json(
+                { error: { message: "provider failed" }, usage: { cost: 0 } },
+                { status: 500, headers },
+              )
+            : Response.json(
+                {
+                  id: "completion_paid",
+                  choices: [
+                    {
+                      index: 0,
+                      message: { role: "assistant", content: "Hi" },
+                      finish_reason: "stop",
+                    },
+                  ],
+                  usage: {
+                    prompt_tokens: 12,
+                    completion_tokens: 2,
+                    total_tokens: 14,
+                    cost: 1,
+                  },
+                },
+                { headers },
+              ),
+        );
+      },
+      { preconnect: fetch.preconnect },
+    );
+    const model = createOpenUncensored(
+      { ...logger, error: mock<typeof logger.error>(() => undefined) },
+      fetchImpl,
+    ).chat("glm-fixture");
+
+    const retryFrom = new Date();
+    const result = await generateText({
+      model,
+      prompt: "Receipt fixture",
+      maxRetries: 1,
+    });
+    const charge = await takeOpenUncensoredCharge(model, "v1");
+    const retryTo = new Date(Date.now() + 1);
+    expect(result.text).toBe("Hi");
+    expect(requests).toBe(2);
+    expect(charge?.credits).toBeGreaterThan(0);
+    const receipts = charge?.upstreamCost.providerRequests?.map((receipt) => ({
+      ...receipt,
+    }));
+    expect(receipts).toMatchObject([
+      { id: "req_zero", status: 500, billingBasis: "reported-cost", usd: 0 },
+      { id: "req_paid", status: 200, billingBasis: "reported-cost", usd: 1 },
+    ]);
+
+    const debit = { createdAt: retryTo, receipts: receipts ?? null };
+    const ledger = sumOpenUncensoredAttempts([debit, debit], retryFrom, retryTo);
+    const evidence = parseOpenUncensoredFundingEvidence(
+      JSON.stringify({
+        from: retryFrom.toISOString(),
+        to: retryTo.toISOString(),
+        adjustments: [],
+      }),
+    );
+    const retryWindow = { ...window, from: retryFrom, to: retryTo };
+    const matched = reconcileOpenUncensoredSpend(
+      { ...retryWindow, closingUsd: 11 },
+      ledger,
+      evidence,
+    );
+    const drifted = reconcileOpenUncensoredSpend(retryWindow, ledger, evidence);
+    expect({ ledger, matched, drifted }).toEqual({
+      ledger: { attempts: 2, estimateUsd: 0, tariffUsd: 0, reportedUsd: 1, missingEvidence: false },
+      matched: { status: "withinLimit", actualUsd: 1, fundingUsd: 0, ledgerUsd: 1, driftPercent: 0 },
+      drifted: { status: "drift", actualUsd: 2, fundingUsd: 0, ledgerUsd: 1, driftPercent: -50 },
+    });
+  });
+
   it("adds only actual signed adjustments posted in the capture window", () => {
     const evidence = funding([
       { id: "before-opening", at: day.toISOString(), usd: 25 },

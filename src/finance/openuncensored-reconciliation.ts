@@ -144,7 +144,12 @@ export function sumOpenUncensoredAttempts(
   };
   const seen = new Map<
     string,
-    { usd: number; endedAt: number; basis: string; multiplier: number | undefined }
+    {
+      usd: number;
+      endedAt: number;
+      basis: string;
+      multiplier: number | undefined;
+    }
   >();
   const start = from.getTime();
   const end = to.getTime();
@@ -167,13 +172,13 @@ export function sumOpenUncensoredAttempts(
       const id = receipt.id?.trim();
       const multiplier =
         billingBasis === "reported-cost" ? undefined : settlementMultiplier;
+      // An exact provider receipt can confirm a zero charge.
       if (
         !id ||
         (startedAt !== undefined && endedAt < startedAt) ||
         billingBasis === "no-charge-evidence" ||
-        usd <= 0 ||
         (billingBasis !== "reported-cost" &&
-          (multiplier === undefined || multiplier <= 1))
+          (usd <= 0 || multiplier === undefined || multiplier <= 1))
       ) {
         totals.missingEvidence ||= inWindow;
         continue;
