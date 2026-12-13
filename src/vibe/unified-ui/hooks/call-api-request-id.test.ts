@@ -983,7 +983,13 @@ describe("request id propagation", () => {
     },
   );
 
-  it.each(["recovered", "wrong-request", "aborted", "still-unavailable"])(
+  it.each([
+    "recovered",
+    "wrong-request",
+    "aborted",
+    "still-unavailable",
+    "read-still-unavailable",
+  ])(
     "honors Retry-After for a correlated anonymous lookup refusal (%s)",
     async (outcome) => {
       const { callApi } = await import("./call-api");
@@ -1047,8 +1053,9 @@ describe("request id propagation", () => {
       const rows: LogRow[] = [];
       jest.useFakeTimers();
       try {
+        const isRead = outcome === "read-still-unavailable";
         const request = callApi<CreateApiEndpointAny>(
-          trackingDefinition.POST,
+          isRead ? creditsDefinition.GET : trackingDefinition.POST,
           recordingLogger(rows),
           {
             isPublic: true,
@@ -1056,7 +1063,7 @@ describe("request id propagation", () => {
             roles: [],
           },
           "en-US",
-          { engagementType: EngagementTypes.WEBSITE_VISIT },
+          isRead ? undefined : { engagementType: EngagementTypes.WEBSITE_VISIT },
           undefined,
           undefined,
           { onTransportFailureReported: reported.resolve, signal: abort.signal },
@@ -1072,10 +1079,15 @@ describe("request id propagation", () => {
           jest.advanceTimersByTime(1);
         }
         expect((await request).success).toBe(outcome === "recovered");
-        const retrySent = outcome === "recovered" || outcome === "still-unavailable";
+        const retrySent =
+          isRead || outcome === "recovered" || outcome === "still-unavailable";
         expect(requests).toHaveLength(retrySent ? 2 : 1);
         const firstError = rows.find(
-          (row) => row.message === "Endpoint call failed: leads/tracking/POST",
+          (row) =>
+            row.message ===
+            (isRead
+              ? "Endpoint call failed: credits/GET"
+              : "Endpoint call failed: leads/tracking/POST"),
         );
         expect(firstError?.level).toBe("error");
         if (retrySent) {

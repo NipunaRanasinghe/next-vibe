@@ -1584,7 +1584,6 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
       return result;
     }
     if (
-      leadLookupRejectionId === undefined &&
       diag.leadLookupRetryAfterMs !== undefined &&
       result.errorType?.errorKey === ErrorResponseTypes.DATABASE_ERROR.errorKey
     ) {
@@ -1593,6 +1592,9 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
       // even when the subsequent request completes successfully.
       reportPrevious(false);
       reportFailure(result, diag, durationMs);
+      if (leadLookupRejectionId !== undefined) {
+        return result;
+      }
       const backoff = await waitForReadRetryBackoff(
         diag.leadLookupRetryAfterMs,
         diag.startedAt,
