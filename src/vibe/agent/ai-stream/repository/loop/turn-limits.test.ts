@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { asSchema, NoOutputGeneratedError, streamText, tool } from "ai";
+import { APICallError, asSchema, NoOutputGeneratedError, streamText, tool } from "ai";
 import { afterEach, expect, it, type Mock, mock, spyOn } from "bun:test";
 import {
   DefaultFolderId,
@@ -363,9 +363,10 @@ function makeToolLoop(params: {
 
 afterEach(() => mock.restore());
 
-it("keeps a provider disconnect when the SDK appends an empty-output error", async () => {
+it.each([false, true])("keeps a provider failure when the SDK appends an empty-output error (rate limit: %s)", async (rateLimited) => {
   const { loop, notice } = makeToolLoop({ creditBalance: 100_000 });
   const { ctx, logger, model, modelConfig, threadId, user } = loop.p;
+  const loggedError = spyOn(logger, "error").mockImplementation(() => undefined);
   const provider = createNanoGPT(
     logger,
     Object.assign(async () => new Response(null, { status: 500 }), {
@@ -374,11 +375,22 @@ it("keeps a provider disconnect when the SDK appends an empty-output error", asy
   );
   const modelFixture = provider.chat("fixture");
   spyOn(provider, "chat").mockReturnValue(modelFixture);
-  const upstreamMessage = "Upstream closed the connection";
+  const upstreamMessage = rateLimited
+    ? "Rate limit exceeded. Please try again later."
+    : "Upstream closed the connection";
+  const upstream = rateLimited
+    ? new APICallError({
+        message: upstreamMessage,
+        url: "https://provider.example/v1/chat/completions",
+        requestBodyValues: {},
+        statusCode: 429,
+        isRetryable: false,
+      })
+    : new Error(upstreamMessage);
   spyOn(modelFixture, "doStream").mockResolvedValue({
     stream: new ReadableStream<LanguageModelV4StreamPart>({
       start(controller): void {
-        controller.enqueue({ type: "error", error: new Error(upstreamMessage) });
+        controller.enqueue({ type: "error", error: upstream });
         controller.enqueue({
           type: "error",
           error: new NoOutputGeneratedError({
@@ -403,11 +415,23 @@ it("keeps a provider disconnect when the SDK appends an empty-output error", asy
       t,
     }),
   );
-  expect(ctx.lastProviderErrorText).toBe(upstreamMessage);
+  expect(ctx.lastProviderErrorText).toContain(upstreamMessage);
   expect(notice).toHaveBeenCalledTimes(1);
   expect(notice.mock.calls[0]?.[0].causeKey).toBe(
-    "errors.upstreamConnectionClosed",
+    rateLimited ? "errors.providerBusy" : "errors.upstreamConnectionClosed",
   );
+  if (rateLimited) {
+    expect(loggedError).toHaveBeenCalledWith(
+      "Stream error",
+      upstream,
+      expect.objectContaining({
+        streamFailureEvidence: expect.objectContaining({
+          upstreamStatus: 429,
+          upstreamRetryable: false,
+        }),
+      }),
+    );
+  }
 });
 
 const rename = {

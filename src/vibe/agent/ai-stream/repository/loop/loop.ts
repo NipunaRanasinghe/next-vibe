@@ -307,6 +307,7 @@ export class StreamLoop implements StreamLoopState {
    *  prepareStep result) - sized in the log on a context-length overflow. */
   private lastPromptMessages: readonly ModelMessage[] = [];
   private lastPromptStep = 0;
+  private lastProviderRateLimit: APICallError | RetryError | null = null;
 
   /** Credits left for the next step: turn-start balance minus what this turn
    *  already spent (tools + compacting are deducted as they run; model steps
@@ -701,6 +702,14 @@ export class StreamLoop implements StreamLoopState {
             );
           }
           return refusal;
+        } catch (error) {
+          // An SDK no-output wrapper can follow an HTTP 429 error part.
+          // Keep the original status, headers and retry evidence for the card.
+          return await Promise.reject(
+            NoOutputGeneratedError.isInstance(error) && this.lastProviderRateLimit
+              ? this.lastProviderRateLimit
+              : error,
+          );
         } finally {
           stopWatching();
           setPhase("settling");
@@ -2256,6 +2265,9 @@ export class StreamLoop implements StreamLoopState {
         partialOutputChars: this.p.ctx.currentAssistantContent.length,
       };
       this.p.ctx.lastProviderErrorText = errorText;
+      this.lastProviderRateLimit = upstreamError?.statusCode === 429
+        ? retryError ?? upstreamError
+        : null;
       if (transient) {
         logger.error(
           "[AI Stream] Provider emitted transient error part",

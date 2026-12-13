@@ -85,6 +85,7 @@ const nanoGptErrorStructure = {
       response.status,
       response.headers,
       error?.error.type === "upstream_html_error",
+      error?.error.code === "upstream_rate_limited",
     ),
 } satisfies ProviderErrorStructure<OpenAICompatibleErrorData>;
 
@@ -97,6 +98,7 @@ function nanoGptRetriesStatus(
   status: number,
   headers: Headers,
   htmlEdgeError: boolean,
+  upstreamRateLimited = false,
 ): boolean {
   if (status !== 429 && status !== 502 && status !== 503) {
     return status === 408 || status === 409 || status >= 500;
@@ -108,6 +110,15 @@ function nanoGptRetriesStatus(
     return true;
   }
   const delayMs = nanoGptRetryDelayMs(headers);
+  if (
+    status === 429 &&
+    upstreamRateLimited &&
+    (!Number.isFinite(delayMs) || delayMs < 0)
+  ) {
+    // The upstream explicitly throttled this model without a retry time.
+    // The SDK's short default backoff repeated the same refusal three times.
+    return false;
+  }
   return !Number.isFinite(delayMs) || delayMs < 60_000;
 }
 
@@ -166,6 +177,7 @@ const nanoGptRequestErrorCodeSchema = z.object({
     code: z.enum([
       "api_key_usd_limit",
       "rate_limit_exceeded",
+      "upstream_rate_limited",
       "model_overloaded",
       "empty_response",
     ]),
@@ -931,6 +943,7 @@ export function createNanoGPT(
             response.status,
             response.headers,
             upstreamError.isHtmlPage,
+            upstreamErrorCode === "upstream_rate_limited",
           ),
           init?.signal,
         );

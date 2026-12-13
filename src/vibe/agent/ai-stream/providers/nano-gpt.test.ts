@@ -239,6 +239,47 @@ it("resets NanoGPT cost evidence without counting the standalone receipt announc
 });
 
 describe("NanoGPT upstream errors", () => {
+  it.each([null, "0"])("repeats an explicit upstream 429 only with a retry time (%s)", async (retryAfter) => {
+    const reporter = createEndpointLogger(false, "en-US");
+    const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+    const request = mock(async () => completion()).mockImplementationOnce(async () =>
+      Response.json({
+        error: {
+          code: "upstream_rate_limited",
+          type: "rate_limit_error",
+          message: "Rate limit exceeded. Please try again later.",
+        },
+      }, {
+        status: 429,
+        headers: {
+          "x-request-id": "nano-upstream-limit-fixture",
+          ...(retryAfter === null ? {} : { "retry-after": retryAfter }),
+        },
+      }),
+    );
+    const model = createNanoGPT(
+      reporter,
+      Object.assign(request, { preconnect: fetch.preconnect }),
+    ).chat("upstream-rate-limit-fixture");
+    const result = generateText({ model, prompt: "Offline fixture" });
+    if (retryAfter === null) {
+      await expect(result).rejects.toMatchObject({ statusCode: 429, isRetryable: false });
+    } else {
+      await expect(result).resolves.toMatchObject({ text: "Complete" });
+    }
+    expect(request).toHaveBeenCalledTimes(retryAfter === null ? 1 : 2);
+    expect(error).toHaveBeenCalledWith(
+      "[NanoGPT] API Error",
+      expect.objectContaining({
+        status: 429,
+        upstreamErrorCode: "upstream_rate_limited",
+        retryAfter,
+        providerRequestId: "nano-upstream-limit-fixture",
+        recovered: retryAfter !== null,
+      }),
+    );
+  });
+
   it("records the model overload code and preserves the vendor's retry window", async () => {
     const reporter = createEndpointLogger(false, "en-US");
     const error = spyOn(reporter, "error").mockImplementation(() => undefined);
