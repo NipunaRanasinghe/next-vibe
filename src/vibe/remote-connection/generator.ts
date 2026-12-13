@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { GENERATED_DIR, getApiDir } from "@/env/paths";
+import { GENERATED_DIR, getApiDir, getVibeDir } from "@/env/paths";
 
 import { getPreferredToolName } from "../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
@@ -631,12 +631,24 @@ export const generator: GeneratorDefinition = {
       ...findFilesRecursively(apiDir, "env.ts"),
       ...findFilesRecursively(apiDir, "env-client.ts"),
     ];
+    // AI-run, chat settings and media endpoints publish these model options.
+    const agentDir = join(getVibeDir(), "agent");
+    const modelFiles = [
+      join(agentDir, "ai-stream", "models.ts"),
+      join(agentDir, "ai-stream", "models-definitions.ts"),
+      join(agentDir, "ai-stream", "vision-models.ts"),
+      join(agentDir, "ai-stream", "vision-models.generated.ts"),
+      join(agentDir, "image-generation", "models.ts"),
+      join(agentDir, "music-generation", "models.ts"),
+      join(agentDir, "video-generation", "models.ts"),
+    ];
     if (live) {
       return [
         ...live.definitionFiles,
         ...live.routeFiles,
         ...translationFiles,
         ...envFiles,
+        ...modelFiles,
       ].toSorted();
     }
     return [
@@ -644,6 +656,7 @@ export const generator: GeneratorDefinition = {
       ...findFilesRecursively(apiDir, "route.ts"),
       ...translationFiles,
       ...envFiles,
+      ...modelFiles,
     ].toSorted();
   },
   /**
