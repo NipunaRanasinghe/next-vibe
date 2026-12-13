@@ -30,6 +30,33 @@ test("a deadline falls back to the next model, a request error retries once (pro
   expect(retriesSameModel(0, "parent-stream")).toBe(false);
 });
 
+test("the bridge falls back on a provider rate limit or non-retryable response", () => {
+  expect(
+    retriesSameModel(0, "provider-or-sdk", {
+      statusCode: 429,
+      isRetryable: true,
+    }),
+  ).toBe(false);
+  expect(
+    retriesSameModel(0, "provider-or-sdk", {
+      statusCode: 429,
+      isRetryable: false,
+    }),
+  ).toBe(false);
+  expect(
+    retriesSameModel(0, "provider-or-sdk", {
+      statusCode: 400,
+      isRetryable: false,
+    }),
+  ).toBe(false);
+  expect(
+    retriesSameModel(0, "provider-or-sdk", {
+      statusCode: 502,
+      isRetryable: true,
+    }),
+  ).toBe(true);
+});
+
 test("records a markup response rejected by the JSON decoder without its content", () => {
   const body = "<html>Fixture gateway response</html>";
   const error = new APICallError({
@@ -173,7 +200,7 @@ describe("runBridgeChain", () => {
     );
   });
 
-  test("recovery after a provider error is ONE warn row carrying both attempts", async () => {
+  test("recovery after a provider error records the failed provider at error level", async () => {
     const { logger, info, warn, error } = loggerSpies();
     let calls = 0;
     const chain = await runBridgeChain({
@@ -211,15 +238,17 @@ describe("runBridgeChain", () => {
       },
     });
     expect(chain.kind === "ok" && chain.model.id).toBe(mimo.id);
-    expect(error).not.toHaveBeenCalled();
     expect(info).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
-    const [message, meta] = warn.mock.calls[0] ?? [];
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledTimes(1);
+    const [message, meta] = error.mock.calls[0] ?? [];
     expect(message).toBe(
-      "[GapFill] Video vision bridge recovered after failed attempts",
+      `[GapFill] Video vision bridge recovered after failed attempts at ${gemini.apiProvider}`,
     );
     expect(meta).toMatchObject({
       outcome: "recovered",
+      apiProvider: mimo.apiProvider,
+      failedProviders: [gemini.apiProvider],
       attemptStages: [`${gemini.id}:request-error`, `${mimo.id}:ok`],
     });
   });

@@ -22,6 +22,7 @@ import type { AgentEnvAvailability } from "../../../env-availability";
 import type { Modality } from "../../../models/enum";
 import type { ModelOptionTokenBased } from "../../../models/models";
 import {
+  extractHeaderRequestId,
   extractLanguageModelRequestId,
   mergeProviderJobIds,
 } from "../../../shared/provider-job-id";
@@ -238,6 +239,7 @@ export interface BridgeAttemptRecord {
   abortReason?: string;
   upstreamStatus?: number;
   upstreamRetryable?: boolean;
+  upstreamRequestId?: string;
   upstreamResponse?: ReturnType<typeof describeBridgeResponse>;
   sdkRetryCount?: number;
   errorName?: string;
@@ -336,8 +338,16 @@ function abortReasonOf(signal: AbortSignal): string {
 export function retriesSameModel(
   attemptIndex: number,
   endedBy: "parent-stream" | "attempt-deadline" | "provider-or-sdk",
+  apiError?: Pick<APICallError, "isRetryable" | "statusCode">,
 ): boolean {
-  return attemptIndex === 0 && endedBy === "provider-or-sdk";
+  return (
+    attemptIndex === 0 &&
+    endedBy === "provider-or-sdk" &&
+    apiError?.isRetryable !== false &&
+    // The provider transport owns rate-limit backoff. Once a 429 reaches
+    // the bridge, move to the fallback instead of starting that wait again.
+    apiError?.statusCode !== 429
+  );
 }
 
 /**
@@ -484,6 +494,9 @@ async function attemptBridgeModel(params: {
         endedBy,
         upstreamStatus: apiError?.statusCode,
         upstreamRetryable: apiError?.isRetryable,
+        upstreamRequestId: extractHeaderRequestId(
+          apiError?.responseHeaders,
+        )?.match(/^[a-z0-9_.:-]{1,128}$/i)?.[0],
         upstreamResponse: apiError
           ? describeBridgeResponse(apiError)
           : undefined,
@@ -523,7 +536,7 @@ async function attemptBridgeModel(params: {
         attempt: attempt + 1,
         error: parsedAttemptErr.message,
       });
-      if (!retriesSameModel(attempt, endedBy)) {
+      if (!retriesSameModel(attempt, endedBy, apiError ?? undefined)) {
         return {
           kind: "fail",
           reason: parsedAttemptErr.message,
@@ -785,10 +798,25 @@ export async function runBridgeChain(params: {
             recoveredMeta,
           );
         } else {
-          logger.warn(
-            `[GapFill] ${errorLabel} bridge recovered after failed attempts`,
-            recoveredMeta,
-          );
+          const failedProviders = [
+            ...new Set(
+              priorAttempts
+                .filter(
+                  ({ stage }) =>
+                    stage === "request-error" || stage === "attempt-deadline",
+                )
+                .map(({ apiProvider }) => apiProvider),
+            ),
+          ];
+          const message = `[GapFill] ${errorLabel} bridge recovered after failed attempts`;
+          if (failedProviders.length > 0) {
+            logger.error(`${message} at ${failedProviders.join(", ")}`, {
+              ...recoveredMeta,
+              failedProviders,
+            });
+          } else {
+            logger.warn(message, recoveredMeta);
+          }
         }
       }
       return { kind: "ok", model: current, outcome };
