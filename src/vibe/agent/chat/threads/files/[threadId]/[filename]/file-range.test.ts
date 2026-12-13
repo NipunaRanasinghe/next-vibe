@@ -6,6 +6,7 @@ import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import * as database from "next-vibe/database";
 import type { JWTPublicPayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
+import { attachmentTargetTag } from "next-vibe/logger/attachment-target";
 import {
   httpFailureSource,
   setHttpSecurityContext,
@@ -320,7 +321,8 @@ test("a missing file records request context without storing credentials or the 
   const { scopedTranslation } = await import("./i18n");
   const logger = createEndpointLogger(false, defaultLocale);
   const error = spyOn(logger, "error").mockImplementation(() => undefined);
-  const request = new NextRequest(`http://localhost${storedFileUrl}`, {
+  const missingUrl = `http://localhost${storedFileUrl.slice(0, storedFileUrl.lastIndexOf("/") + 1)}missing.png`;
+  const request = new NextRequest(missingUrl, {
     headers: {
       authorization: "Bearer fixture-credential",
       cookie: "fixture=fixture-cookie",
@@ -330,6 +332,8 @@ test("a missing file records request context without storing credentials or the 
       "sec-fetch-user": "?1",
     },
   });
+  const targetTag = await attachmentTargetTag(missingUrl, missingUrl);
+  expect(targetTag).toHaveLength(12);
   setHttpSecurityContext(logger, request.headers, undefined, request);
   try {
     const response = await ChatFileRepository.getFileResponse(
@@ -350,6 +354,7 @@ test("a missing file records request context without storing credentials or the 
           storage: "filesystem",
           refererPage: "external",
           requestIntent: "user-activated-navigation",
+          attachmentTargetTag: targetTag,
           hasAuthorizationHeader: true,
           hasCookieHeader: true,
         },
@@ -367,6 +372,7 @@ test("a missing file records request context without storing credentials or the 
           destination: "document",
           fetchSite: "cross-site",
           requestIntent: "user-activated-navigation",
+          attachmentTargetTag: targetTag,
           fileExtension: ".png",
           hasCookieHeader: true,
           hasAuthorizationHeader: true,

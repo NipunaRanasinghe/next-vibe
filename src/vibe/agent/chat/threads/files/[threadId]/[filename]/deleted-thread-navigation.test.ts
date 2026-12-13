@@ -143,6 +143,18 @@ describe("missing and deleted attachment classes", () => {
     ).toBe(false);
   });
 
+  it("uses the same 404 page when both the thread and the file are missing", () => {
+    expect(
+      isMissingAttachmentNavigation("attachment-no-thread-or-metadata", navRequest()),
+    ).toBe(true);
+    expect(
+      isMissingAttachmentNavigation(
+        "attachment-no-thread-or-metadata",
+        navRequest({ headers: { "sec-fetch-dest": "image" } }),
+      ),
+    ).toBe(false);
+  });
+
   it("counts an app image load of a deleted thread's file", () => {
     const imageLoad = navRequest({
       headers: {

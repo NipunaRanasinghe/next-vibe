@@ -153,17 +153,17 @@ export function isStaleDeletedAttachmentNavigation(
 }
 
 /**
- * Same user-opened tab or bookmark (no app referer) for a file its thread
- * does not hold (prod 2026-12-04..09 DijfGa0I: a user opened image links in a
- * new tab 19 times and read a raw JSON 404). They get the same localized
- * page with a way back to Chat.
+ * A user-opened tab or bookmark with no app referrer for a missing file gets
+ * the same localized page with a way back to Chat, including when both the
+ * chat row and object metadata are missing.
  */
 export function isMissingAttachmentNavigation(
   denialCode: string,
   request: Request,
 ): boolean {
   return (
-    denialCode === "attachment-thread-has-no-matching-file" &&
+    (denialCode === "attachment-thread-has-no-matching-file" ||
+      denialCode === "attachment-no-thread-or-metadata") &&
     isUserOpenedAttachmentDocument(request)
   );
 }
@@ -454,6 +454,9 @@ export class ChatFileRepository {
                 data.threadId === SKILL_AVATAR_STORAGE_NAMESPACE,
               refusalDetail: {
                 ...describeAttachmentRequest(request),
+                attachmentTargetTag: request
+                  ? await attachmentTargetTag(request.url, request.url)
+                  : null,
                 fileExtension:
                   /^\.(?:png|jpe?g|webp|gif|svg|mp4|webm|mp3|wav|pcm)$/i
                     .exec(path.extname(data.filename))?.[0]
