@@ -27,7 +27,7 @@ export interface EndpointAccessOptions {
 
 interface IPermissionsRegistry {
   validateEndpointAccess(
-    endpoint: CreateApiEndpointAny,
+    endpoint: Pick<CreateApiEndpointAny, "allowedRoles" | "allowedClientRoles">,
     user: JwtPayloadType,
     platform: Platform,
     options?: EndpointAccessOptions,
@@ -225,7 +225,7 @@ class PermissionsRegistry implements IPermissionsRegistry {
   }
 
   validateEndpointAccess(
-    endpoint: CreateApiEndpointAny,
+    endpoint: Pick<CreateApiEndpointAny, "allowedRoles" | "allowedClientRoles">,
     user: JwtPayloadType,
     platform: Platform,
     options?: EndpointAccessOptions,

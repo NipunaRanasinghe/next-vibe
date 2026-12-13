@@ -1,8 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import type { CreateApiEndpointAny } from "next-vibe/core/definition/endpoint-base";
 import { coreEnv } from "next-vibe/core/env";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { getLanguageFromLocale } from "next-vibe/core/i18n/core/language-utils";
 import { NOINDEX_FOLLOW_ROBOTS } from "next-vibe/core/i18n/core/metadata";
 import { permissionsRegistry } from "next-vibe/core/permissions/registry";
 import { parseError } from "next-vibe/core/utils/parse-error";
@@ -29,6 +29,7 @@ import {
   workspaceCompanyCookieName,
 } from "@/companies/_shared/workspace-company";
 import { DEMO_COMPANY_NAME } from "@/companies/demo-company";
+import { featuredPublicTools } from "@/generated/endpoints/meta/featured-public-tools";
 
 import { parseToolsPageState } from "./initial-state";
 import { ToolsLoadError } from "./load-error";
@@ -38,57 +39,17 @@ import {
   ToolsSignedOut,
 } from "./page-client";
 
-// The signed-out landing needs these three definitions. Loading the full
-// alias registry here stalled the production renderer during /tools warmup.
-const PUBLIC_ENTRIES: readonly {
-  alias: string;
-  path: ToolsPublicEntry["path"];
-  load: () => Promise<CreateApiEndpointAny>;
-}[] = [
-  {
-    alias: "models",
-    path: "models",
-    load: async () =>
-      (await import("next-vibe/agent/models/list/definition")).default.GET,
-  },
-  {
-    alias: "forum-threads",
-    path: "threads/public",
-    load: async () =>
-      (await import("next-vibe/agent/chat/public-feed/definition")).default.GET,
-  },
-  {
-    alias: "refusal-index-leaderboard",
-    path: "story/refusal-index",
-    load: async () =>
-      (await import("next-vibe/agent/refusal-index/leaderboard/definition"))
-        .default.GET,
-  },
-];
-
-async function loadPublicEntries(
+function loadPublicEntries(
   locale: CountryLanguage,
   user: JWTPublicPayloadType,
-): Promise<ToolsPublicEntry[]> {
-  const entries: ToolsPublicEntry[] = [];
-  // Avoid running cold imports of cyclic definition graphs concurrently in Vite.
-  for (const { load, path } of PUBLIC_ENTRIES) {
-    const endpoint = await load();
-    if (
-      permissionsRegistry.validateEndpointAccess(
-        endpoint,
-        user,
-        Platform.NEXT_PAGE,
-      ).allowed
-    ) {
-      const scopedT = endpoint.scopedTranslation.scopedT(locale);
-      entries.push({
-        path,
-        title: scopedT.t(endpoint.titleShort ?? endpoint.title),
-      });
-    }
-  }
-  return entries;
+): ToolsPublicEntry[] {
+  const language = getLanguageFromLocale(locale);
+  return featuredPublicTools.flatMap((entry) =>
+    permissionsRegistry.validateEndpointAccess(entry, user, Platform.NEXT_PAGE)
+      .allowed
+      ? [{ path: entry.path, title: entry.titles[language] }]
+      : [],
+  );
 }
 
 /**
@@ -97,20 +58,21 @@ async function loadPublicEntries(
  * state ("does not lead to a tool") would be wrong. Every other path keeps
  * the same generic state, so links never reveal which tools exist.
  */
-async function publicPageFor(
+function publicPageFor(
   toolPath: string,
   user: JWTPublicPayloadType,
-): Promise<ToolsPublicEntry["path"] | undefined> {
+): ToolsPublicEntry["path"] | undefined {
   const name = resolveToolsRouteName(toolPath);
   const entry = name
-    ? PUBLIC_ENTRIES.find(({ alias }) => resolveToolsRouteName(alias) === name)
+    ? featuredPublicTools.find(
+        ({ alias }) => resolveToolsRouteName(alias) === name,
+      )
     : undefined;
   if (!name || !entry) {
     return undefined;
   }
-  const endpoint = await entry.load();
   return permissionsRegistry.validateEndpointAccess(
-    endpoint,
+    entry,
     user,
     Platform.NEXT_PAGE,
   ).allowed
@@ -183,7 +145,7 @@ export async function tanstackLoader({
   if (user.isPublic) {
     const publicPage =
       !auth.failed && resolvedToolPath
-        ? await publicPageFor(resolvedToolPath, user)
+        ? publicPageFor(resolvedToolPath, user)
         : undefined;
     if (publicPage) {
       redirect(`/${locale}/${publicPage}`);
@@ -191,12 +153,7 @@ export async function tanstackLoader({
     const publicEntries =
       auth.failed || resolvedToolPath
         ? undefined
-        : await loadPublicEntries(locale, user).catch((error: Error) => {
-            logger.warn("Unable to load public tools", {
-              error: parseError(error).message,
-            });
-            return undefined;
-          });
+        : loadPublicEntries(locale, user);
     return {
       locale,
       user,

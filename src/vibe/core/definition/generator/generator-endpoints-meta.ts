@@ -45,12 +45,13 @@ import {
   writeGeneratedFile,
 } from "../../generators/shared/utils";
 import type { CountryLanguage } from "../../i18n/core/config";
+import { getLanguageFromLocale } from "../../i18n/core/language-utils";
 import { permissionsRegistry } from "../../permissions/registry";
 import type { WidgetData } from "../../utils/json";
 import { parseError } from "../../utils/parse-error";
 import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
 import type { EndpointMeta } from "../endpoints-meta";
-import { ALL_METHODS, type Methods } from "../enums";
+import { ALL_METHODS, Methods } from "../enums";
 import { resolveResourceView } from "../resource-view-resolver";
 import {
   endpointUiMetaSchema,
@@ -216,6 +217,12 @@ class EndpointsMetaGenerator {
       await writeGeneratedFile(
         join(outputDir, "admin-tool-count.ts"),
         EndpointsMetaGenerator.renderAdminToolCount(loadedEndpoints),
+      );
+      filesWritten++;
+
+      await writeGeneratedFile(
+        join(outputDir, "featured-public-tools.ts"),
+        EndpointsMetaGenerator.renderFeaturedPublicTools(loadedEndpoints),
       );
       filesWritten++;
 
@@ -625,6 +632,41 @@ class EndpointsMetaGenerator {
       "generators/endpoints-meta",
     );
     return `${header}\n\nexport const ADMIN_TOOL_COUNT = ${adminTools.size};\nexport const CLOUD_ADMIN_TOOL_COUNT = ${cloudAdminTools.size};\n`;
+  }
+
+  /** Signed-out /tools needs labels and permissions without loading definitions. */
+  private static renderFeaturedPublicTools(loaded: LoadedEndpoint[]): string {
+    const destinations = [
+      { alias: "models", path: "models" },
+      { alias: "forum-threads", path: "threads/public" },
+      { alias: "refusal-index-leaderboard", path: "story/refusal-index" },
+    ];
+    const entries = destinations.flatMap(({ alias, path }) => {
+      const endpoint = loaded.find(
+        ({ definition }) =>
+          definition.method === Methods.GET &&
+          definition.aliases?.includes(alias),
+      )?.definition;
+      if (!endpoint) {
+        return [];
+      }
+      const titles = Object.fromEntries(
+        EndpointsMetaGenerator.GENERATE_LOCALES.map((locale) => [
+          getLanguageFromLocale(locale),
+          endpoint.scopedTranslation
+            .scopedT(locale)
+            .t(endpoint.titleShort ?? endpoint.title),
+        ]),
+      );
+      return [
+        { alias, path, allowedRoles: [...endpoint.allowedRoles], titles },
+      ];
+    });
+    const header = generateFileHeader(
+      "AUTO-GENERATED FILE - DO NOT EDIT",
+      "generators/endpoints-meta",
+    );
+    return `${header}\n\nexport const featuredPublicTools = ${jsonToTs(entries)} as const;\n`;
   }
 
   /**
