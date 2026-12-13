@@ -146,6 +146,8 @@ export interface ErrorSourceResult {
   extensionOrigin: string | null;
   /** Extension URL scheme (e.g. "chrome-extension", "moz-extension"). */
   extensionScheme: string | null;
+  /** Which event field supplied the extension URL. */
+  extensionUrlEvidence: "stack-url" | "event-filename" | null;
   /** Human-readable extension name when the ID is known (browser-extension only). */
   extensionName: string | null;
   /** Top stack frame URL (or the event file) the classification used. */
@@ -210,12 +212,13 @@ export function classifyErrorSource(
     injectedBy: null,
     extensionOrigin: null,
     extensionScheme: null,
+    extensionUrlEvidence: null,
     extensionName: null,
     topFrameUrl,
   };
 
-  const extensionMatch =
-    EXTENSION_URL.exec(stack) ?? EXTENSION_URL.exec(filename);
+  const extensionStackMatch = EXTENSION_URL.exec(stack);
+  const extensionMatch = extensionStackMatch ?? EXTENSION_URL.exec(filename);
   if (extensionMatch?.[1]) {
     const scheme = extensionMatch[2] ?? null;
     const extensionId = extensionMatch[3]?.toLowerCase() ?? "";
@@ -225,6 +228,9 @@ export function classifyErrorSource(
       errorSource: "browser-extension",
       extensionOrigin: extensionMatch[1],
       extensionScheme: scheme,
+      extensionUrlEvidence: extensionStackMatch
+        ? "stack-url"
+        : "event-filename",
       extensionName,
     };
   }

@@ -815,7 +815,10 @@ function sourceReport(
         : {}),
       ...(scriptProxy ? { scriptProxy } : {}),
       ...(source.errorSource === "browser-extension"
-        ? { extensionFailureKind: browserExtensionFailureKind(message) }
+        ? {
+            extensionFailureKind: browserExtensionFailureKind(message),
+            extensionUrlEvidence: source.extensionUrlEvidence,
+          }
         : {}),
       topFrameUrl: describeUrl(source.topFrameUrl) ?? source.extensionOrigin,
     },

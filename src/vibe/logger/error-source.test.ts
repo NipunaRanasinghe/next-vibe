@@ -176,6 +176,7 @@ describe("classifyErrorSource", () => {
     expect(unknown.errorSource).toBe("browser-extension");
     expect(unknown.extensionOrigin).toBe("chrome-extension://abcdefgh");
     expect(unknown.extensionScheme).toBe("chrome-extension");
+    expect(unknown.extensionUrlEvidence).toBe("stack-url");
     expect(unknown.extensionName).toBeNull();
     expect(errorSourceTag(unknown)).toBe(
       "[browser-extension: chrome-extension://abcdefgh]",
@@ -197,6 +198,15 @@ describe("classifyErrorSource", () => {
         "TypeError: Cannot read properties of undefined\n    at h (chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js:1:761)",
     });
     expect(urbanVpn.extensionName).toBe("Urban VPN Proxy");
+  });
+
+  it("retains when a stackless extension error names its file", () => {
+    const result = classify("Script error.", {
+      filename: "moz-extension://12345678-2222-4333-8444-555555555555/content.js",
+    });
+    expect(result.errorSource).toBe("browser-extension");
+    expect(result.extensionScheme).toBe("moz-extension");
+    expect(result.extensionUrlEvidence).toBe("event-filename");
   });
 
   it("attributes our chunks to our-bundle and keeps their tag empty", () => {
