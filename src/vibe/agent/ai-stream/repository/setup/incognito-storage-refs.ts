@@ -4,8 +4,8 @@
  * results) straight from the storage adapter, so a forged history could name
  * another user's file and have its bytes handed to the model. Before the
  * history is used, every storage reference the caller may not read is
- * removed: the attachment or generated media is dropped, a tool result that
- * carries one is cleared.
+ * removed. Foreign or unavailable files clear the tool result. Confirmed
+ * missing files can be removed while keeping the rest of the result.
  */
 
 import type { ChatMessage } from "next-vibe/agent/chat/db";
@@ -51,6 +51,28 @@ function collectStorageRefs(value: WidgetData, out: StorageRef[]): void {
   }
 }
 
+function removeMissingResultRefs(
+  value: WidgetData,
+  missing: ReadonlySet<string>,
+): WidgetData {
+  if (typeof value === "string") {
+    const ref = parseStorageUrl(value);
+    return ref && missing.has(`${ref.threadId}/${ref.fileId}`) ? null : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => removeMissingResultRefs(item, missing));
+  }
+  if (value !== null && typeof value === "object" && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        removeMissingResultRefs(item, missing),
+      ]),
+    );
+  }
+  return value;
+}
+
 export async function restrictIncognitoHistoryStorage(
   history: ChatMessage[],
   user: JwtPayloadType,
@@ -80,13 +102,13 @@ export async function restrictIncognitoHistoryStorage(
     verdicts.set(key, verdict);
     return verdict;
   };
-  const allowed = async (
+  const recordAccess = async (
     ref: StorageRef,
     source: RefSource,
-  ): Promise<boolean> => {
+  ): Promise<AccessVerdict> => {
     const verdict = await check(ref);
     if (verdict === "allowed") {
-      return true;
+      return verdict;
     }
     const key = `${ref.threadId}/${ref.fileId}`;
     const refusal = refusals.get(key);
@@ -95,14 +117,14 @@ export async function restrictIncognitoHistoryStorage(
     } else {
       refusals.set(key, { verdict, sources: new Set([source]) });
     }
-    return false;
+    return verdict;
   };
   const urlAllowed = async (
     url: string | undefined,
     source: RefSource,
   ): Promise<boolean> => {
     const ref = url ? parseStorageUrl(url) : null;
-    return ref ? allowed(ref, source) : true;
+    return !ref || (await recordAccess(ref, source)) === "allowed";
   };
 
   let removed = 0;
@@ -134,11 +156,26 @@ export async function restrictIncognitoHistoryStorage(
     if (toolCall?.result !== undefined) {
       const refs: StorageRef[] = [];
       collectStorageRefs(toolCall.result, refs);
-      const verdictList = await Promise.all(
-        refs.map((ref) => allowed(ref, "toolResult")),
+      const access = await Promise.all(
+        refs.map(async (ref) => ({
+          ref,
+          verdict: await recordAccess(ref, "toolResult"),
+        })),
       );
-      if (verdictList.includes(false)) {
-        toolCall = { ...toolCall, result: undefined };
+      const refused = access.filter(({ verdict }) => verdict !== "allowed");
+      if (refused.length > 0) {
+        const allMissing = refused.every(
+          ({ verdict }) => verdict === "storage-metadata-missing",
+        );
+        const missing = new Set(
+          refused.map(({ ref }) => `${ref.threadId}/${ref.fileId}`),
+        );
+        toolCall = {
+          ...toolCall,
+          result: allMissing
+            ? (removeMissingResultRefs(toolCall.result, missing) ?? undefined)
+            : undefined,
+        };
         removed += 1;
       }
     }

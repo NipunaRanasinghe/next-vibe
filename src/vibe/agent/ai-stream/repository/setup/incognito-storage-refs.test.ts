@@ -167,6 +167,40 @@ describe("restrictIncognitoHistoryStorage", () => {
     }
   });
 
+  it("keeps owned files and other result data when one output is missing", async () => {
+    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    try {
+      const [filtered] = await restrictIncognitoHistoryStorage(
+        [
+          message({
+            toolCall: {
+              toolCallId: "result-with-missing-output",
+              toolName: "generate_image",
+              args: {},
+              result: { status: "completed", files: [foreignUrl, ownUrl] },
+            },
+          }, ChatMessageRole.TOOL),
+        ],
+        user,
+        logger,
+        async (ref) =>
+          ref.fileId === ownFile ? "allowed" : "storage-metadata-missing",
+      );
+      expect(filtered?.metadata?.toolCall?.result).toEqual({
+        status: "completed",
+        files: [null, ownUrl],
+      });
+      expect(warn).toHaveBeenCalledWith(
+        "[Setup] Removed references to storage files that no longer exist from incognito history",
+        expect.objectContaining({
+          refusalDetail: expect.objectContaining({ missingFiles: 1 }),
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("distinguishes a metadata read failure from a missing file", async () => {
     const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
