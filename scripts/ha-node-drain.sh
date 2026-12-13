@@ -135,7 +135,7 @@ warm_up() {
     log "warm-up skipped (no probe cookie)"
     return 0
   fi
-  for p in ${HA_WARM_PATHS:-/robots.txt /en-US /en-US/threads/private/new /en-US/story /api/en-US/vibe/agent/ai-stream/stream}; do
+  for p in ${HA_WARM_PATHS:-/robots.txt /en-US /en-US/threads/private/new /en-US/story /api/en-US/vibe/agent/models/uncensored-consent /api/en-US/vibe/agent/skills/favorites /api/en-US/leads/tracking /api/en-US/vibe/agent/ai-stream/stream}; do
     curl -s -o /dev/null --max-time 60 -A unbottled-ha-warmup/1 \
       -H "Cookie: $cookie" "${APP_URL}${p}" || true
   done
@@ -237,6 +237,7 @@ cmd_edge_off() {
     if [ -f "$CADDY_DRAIN_DIR/$NODE" ]; then
       warm_up
       stage_running_assets || die "running release assets could not be staged; keeping $NODE drained"
+      local_probe || die "this box's app fails the DB-backed probe after warm-up; keeping $NODE drained"
     fi
     bash scripts/ha-edge-canary.sh || die "edge canary failed; keeping $NODE drained"
     rm -f "$CADDY_DRAIN_DIR/$NODE"
@@ -267,6 +268,7 @@ cmd_swap() {
     bash scripts/ha-edge-canary.sh || die "edge canary failed; refusing the swap"
     warm_up
     stage_running_assets || die "running release assets could not be staged; refusing the swap"
+    local_probe || die "this box's app fails the DB-backed probe after warm-up; refusing the swap"
     rm -f "$CADDY_DRAIN_DIR/$NODE"
     log "caddy: $NODE serves its own traffic again"
   fi

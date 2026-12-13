@@ -61,6 +61,7 @@ export function databaseUnavailable(requestId: string): Response {
     headers: {
       "cache-control": "no-store",
       "retry-after": "1",
+      "x-ha-readiness": "v1-db-unavailable",
       [REQUEST_ID_HEADER_NAME]: requestId,
       "server-timing": proxyTimingHeader("database-unavailable"),
     },

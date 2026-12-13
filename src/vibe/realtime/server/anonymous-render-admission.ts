@@ -42,7 +42,10 @@
 import { AUTH_TOKEN_COOKIE_NAME, LEAD_ID_COOKIE_NAME } from "@/env/constants";
 
 import { OperationalOutcome } from "../../logger/operational-outcomes";
-import { sanitizeRoutePath } from "../../logger/request-diagnostics";
+import {
+  sanitizeRoutePath,
+  userAgentFamily,
+} from "../../logger/request-diagnostics";
 import type { EndpointLogger } from "../../logger/types";
 import {
   GUEST_LEAD_DB_BUDGET_MS,
@@ -82,8 +85,19 @@ export type AnonymousRenderAdmission =
       totalInFlight: number;
     };
 
+type RefusedRender = Extract<AnonymousRenderAdmission, { admitted: false }>;
+type AdmittedRender = Extract<AnonymousRenderAdmission, { admitted: true }>;
+
+interface WaitingRender {
+  headers: Headers;
+  finish: (admission: AnonymousRenderAdmission) => void;
+}
+
 const networkInFlight = new Map<string, number>();
+const waitingNavigations = new Set<WaitingRender>();
+const waitingBackground = new Set<WaitingRender>();
 let totalInFlight = 0;
+let backgroundInFlight = 0;
 /** Adaptive node limit (fractional so additive increase can be 1/limit). */
 let totalLimit = ANONYMOUS_RENDERS_TOTAL;
 let lastDecreaseAt = Number.NEGATIVE_INFINITY;
@@ -123,6 +137,7 @@ export function reportAnonymousRenderLeadDelay(
     return;
   }
   totalLimit = Math.min(ANONYMOUS_RENDERS_TOTAL, totalLimit + 1 / totalLimit);
+  admitWaitingRenders();
 }
 
 /** Current admission limits (for shed reports and tests). */
@@ -198,6 +213,18 @@ function isInAppRequest(headers: Headers): boolean {
   );
 }
 
+function isBackgroundRender(headers: Headers): boolean {
+  const family = userAgentFamily(headers.get("user-agent"));
+  return (
+    family.startsWith("bot") ||
+    family.startsWith("script") ||
+    headers.get("next-router-prefetch") === "1" ||
+    headers.has("next-router-segment-prefetch") ||
+    headers.get("purpose") === "prefetch" ||
+    headers.get("sec-purpose")?.includes("prefetch") === true
+  );
+}
+
 /**
  * Admit an anonymous page render, refuse it, or return undefined when the
  * request is not subject to admission (signed in, or no edge-forwarded
@@ -215,9 +242,15 @@ export function admitAnonymousRender(
     return undefined;
   }
   const countsForNetwork = !isInAppRequest(headers);
+  const background = isBackgroundRender(headers);
   const inNetwork = networkInFlight.get(network) ?? 0;
   const networkFull = countsForNetwork && inNetwork >= currentNetworkLimit();
-  if (networkFull || totalInFlight >= currentTotalLimit()) {
+  // Leave one network's worth of the adaptive budget available to navigations.
+  const backgroundFull =
+    background &&
+    backgroundInFlight >=
+      Math.max(1, currentTotalLimit() - currentNetworkLimit());
+  if (networkFull || backgroundFull || totalInFlight >= currentTotalLimit()) {
     return {
       admitted: false,
       scope: networkFull ? "network" : "total",
@@ -230,6 +263,9 @@ export function admitAnonymousRender(
     networkInFlight.set(network, inNetwork + 1);
   }
   totalInFlight++;
+  if (background) {
+    backgroundInFlight++;
+  }
   let released = false;
   const slot: AnonymousRenderSlot = {
     bodyBound: false,
@@ -239,18 +275,65 @@ export function admitAnonymousRender(
       }
       released = true;
       totalInFlight--;
-      if (!countsForNetwork) {
-        return;
+      if (background) {
+        backgroundInFlight--;
       }
-      const remaining = (networkInFlight.get(network) ?? 1) - 1;
-      if (remaining > 0) {
-        networkInFlight.set(network, remaining);
-      } else {
-        networkInFlight.delete(network);
+      if (countsForNetwork) {
+        const remaining = (networkInFlight.get(network) ?? 1) - 1;
+        if (remaining > 0) {
+          networkInFlight.set(network, remaining);
+        } else {
+          networkInFlight.delete(network);
+        }
       }
+      admitWaitingRenders();
     },
   };
   return { admitted: true, slot };
+}
+
+function admitWaitingRenders(): void {
+  for (const queue of [waitingNavigations, waitingBackground]) {
+    for (const waiter of queue) {
+      const admission = admitAnonymousRender(waiter.headers);
+      if (admission?.admitted) {
+        waiter.finish(admission);
+      }
+    }
+  }
+}
+
+/** Hold a bounded burst without taking a renderer slot or opening a DB query. */
+export function waitForAnonymousRender(
+  headers: Headers,
+  refusal: RefusedRender,
+  signal: AbortSignal,
+): Promise<AdmittedRender | RefusedRender> {
+  const background = isBackgroundRender(headers);
+  const queue = background ? waitingBackground : waitingNavigations;
+  if (
+    signal.aborted ||
+    waitingNavigations.size + waitingBackground.size >=
+      ANONYMOUS_RENDERS_TOTAL ||
+    (background &&
+      waitingBackground.size >=
+        ANONYMOUS_RENDERS_TOTAL - ANONYMOUS_RENDERS_PER_NETWORK)
+  ) {
+    return Promise.resolve(refusal);
+  }
+  return new Promise((resolve) => {
+    const waiter: WaitingRender = {
+      headers,
+      finish: (admission): void => {
+        queue.delete(waiter);
+        signal.removeEventListener("abort", cancel);
+        resolve(admission);
+      },
+    };
+    const cancel = (): void => waiter.finish(refusal);
+    queue.add(waiter);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
 }
 
 export function anonymousRendersInFlight(): number {

@@ -821,6 +821,7 @@ it("rejects a write before dispatch when the HA database path is down", async ()
   );
   expect(response.status).toBe(503);
   expect(response.headers.get("retry-after")).toBe("1");
+  expect(response.headers.get("x-ha-readiness")).toBe("v1-db-unavailable");
   expect(response.headers.get("x-request-id")).toBe("fixture-db-admission");
   expect(readProxyTimingHeader(response.headers.get("server-timing"))).toBe(
     "database-unavailable",

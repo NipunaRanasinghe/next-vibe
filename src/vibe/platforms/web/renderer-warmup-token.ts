@@ -14,6 +14,10 @@ export const RENDERER_WARMUP_PATHS = [
   "/en-US/story",
   "/en-US/threads/private/new",
   "/en-US/tools",
+  "/api/en-US/vibe/agent/models/uncensored-consent",
+  "/api/en-US/vibe/agent/skills/favorites",
+  // GET without a tracking ID loads the route and cannot record a click.
+  "/api/en-US/leads/tracking",
   "/api/en-US/vibe/agent/ai-stream/stream",
 ] as const;
 const MIN_TOKEN_LENGTH = 32;

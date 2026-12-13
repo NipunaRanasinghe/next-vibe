@@ -56,6 +56,13 @@ route {
 	}
 	vars @peer_admission_selection edge_admission_probe 1
 	request_header -X-HA-Admission-Selection
+	# Versioned scanner guesses have no API schema at these paths. The actual
+	# localized /docs/api page and versioned API routes continue to the app.
+	@unknown_api_spec {
+		method GET HEAD
+		path_regexp (?i)^/(?:[a-z]{2}(?:-[a-z]{2,6})?/)?v[0-9]+/(?:api\.(?:json|ya?ml)|(?:oas|openapi|spec|swagger)(?:\.(?:json|ya?ml))?|api-docs)/?$
+	}
+	respond @unknown_api_spec 404
 	# Public story badges are static files from the app image. A request for
 	# a staged image does not need a healthy renderer or writable database.
 	@cached_badge {

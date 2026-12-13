@@ -436,9 +436,24 @@ https://:{h2_ingress} {{
             response, body = request(badge_route, "HEAD")
             assert response.status == 200 and not body
             assert not own.calls and not peer.calls
+            spec_probes = (
+                "/v2/api.yaml", "/v1/oas.yaml", "/en-GLOBAL/v2/oas.yaml",
+                "/v2/openapi", "/v2/spec.yaml", "/v2/swagger", "/v2/api-docs",
+            )
+            for port in (s1_ingress, ingress):
+                for path in spec_probes:
+                    response, _ = request(path, port=port)
+                    assert response.status == 404, (path, response.status)
+                response, body = request("/v2/spec.yaml", "HEAD", port=port)
+                assert response.status == 404 and not body
+            assert not own.calls and not peer.calls
             refused, _ = request("/api/en-US/cooldown", "POST", "database-closed")
             assert refused.status == 503 and not own.calls and not peer.calls
             peer.ready = True
+            for path in ("/en-GLOBAL/docs/api", "/v1/models"):
+                response, body = request(path)
+                assert response.status == 200 and json.loads(body)[1] == path
+            peer.calls.clear()
             response, _ = request("/en-US/cooldown")
             assert response.status == 200 and response.getheader("X-HA-Upstream") == "peer", (
                 response.status, response.getheaders(), own.calls, peer.calls,

@@ -65,6 +65,7 @@ import {
   type AnonymousRenderSlot,
   recordAnonymousRenderShed,
   reportAnonymousRenderLeadDelay,
+  waitForAnonymousRender,
 } from "./anonymous-render-admission";
 import { databaseAdmission, databaseUnavailable } from "./database-admission";
 import { PROXY_LOADING_HTML } from "./proxy-loading-page";
@@ -278,9 +279,12 @@ const PROXY_REQUEST_TIMEOUT_MS = 600_000;
 const V1_INFERENCE_PATH =
   /^\/(?:api\/[^/]+\/)?v1\/(?:chat\/completions|responses|messages)\/?$/;
 const NON_PAGE_PATH =
-  /^\/(?:api|_next|_ha|(?:(?:[a-z]{2}-[a-z]+)\/)?(?:media|uploads?|streams?|streaming|ws|static|images))(?:\/|$)/i;
+  /^\/(?:api|v1|_next|_ha|(?:(?:[a-z]{2}-[a-z]+)\/)?(?:media|uploads?|streams?|streaming|ws|static|images))(?:\/|$)/i;
 const ASSET_EXTENSION =
   /\.(?:avif|webp|png|jpe?g|gif|svg|ico|bmp|tiff?|mp[34]|m4[av]|webm|mov|avi|mkv|wav|aac|flac|og[agv]|opus|m3u8|mpd|m4s|ts|vtt|pdf|woff2?|ttf|otf|eot|css|js|map|xml|txt|json|gz|zip|md)$/i;
+// Match the unimplemented versioned schema paths in the edge ingress.
+const UNKNOWN_API_SPEC_PATH =
+  /^\/(?:[a-z]{2}(?:-[a-z]{2,6})?\/)?v[0-9]+\/(?:api\.(?:json|ya?ml)|(?:oas|openapi|spec|swagger)(?:\.(?:json|ya?ml))?|api-docs)\/?$/i;
 
 function hopByHopHeaders(connection: string | null | undefined): Set<string> {
   return new Set([
@@ -328,6 +332,12 @@ interface HttpProxyContext {
   suspendIdleTimeout?: () => () => void;
 }
 
+interface PageRenderBudget {
+  timeoutMs: number;
+  deadline: number;
+  coldDevRender: boolean;
+}
+
 const EDGE_PEER_REFRESH_MS = 15_000;
 let edgePeerRefreshAt = 0;
 let edgePeers: ReadonlySet<string> = new Set();
@@ -364,25 +374,59 @@ export async function handleHttpProxy(
   ctx: HttpProxyContext,
 ): Promise<Response> {
   const url = new URL(req.url);
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    UNKNOWN_API_SPEC_PATH.test(url.pathname)
+  ) {
+    return new Response(null, { status: 404 });
+  }
   const isSourceScript =
     url.pathname.startsWith("/src/") &&
     req.headers.get("sec-fetch-dest") === "script";
+  const pageRender = !isSourceScript && isPageRender(req, url.pathname);
+  const coldDevRender = pageRender && ctx.isDevSsrPriming?.() === true;
+  const timeoutMs =
+    ctx.pageRenderTimeoutMs ??
+    (coldDevRender ? COLD_DEV_PAGE_RENDER_TIMEOUT_MS : PAGE_RENDER_TIMEOUT_MS);
+  const budget = pageRender
+    ? { timeoutMs, deadline: performance.now() + timeoutMs, coldDevRender }
+    : undefined;
+  const proxyStartMs = Date.now();
+  const initialAdmission = budget
+    ? admitAnonymousRender(req.headers)
+    : undefined;
   const admission =
-    !isSourceScript && isPageRender(req, url.pathname)
-      ? admitAnonymousRender(req.headers)
-      : undefined;
-  if (admission?.admitted === false) {
+    initialAdmission?.admitted === false
+      ? await waitForAnonymousRender(
+          req.headers,
+          initialAdmission,
+          Number.isFinite(timeoutMs)
+            ? AbortSignal.any([
+                req.signal,
+                AbortSignal.timeout(Math.max(0, Math.ceil(timeoutMs))),
+              ])
+            : req.signal,
+        )
+      : initialAdmission;
+  if (admission?.admitted === false && !req.signal.aborted) {
     recordAnonymousRenderShed(admission, url.pathname, ctx.logger);
     return anonymousRenderShedResponse(req, admission.scope);
   }
-  const renderSlot = admission?.slot;
+  const renderSlot = admission?.admitted ? admission.slot : undefined;
   // A client that leaves mid-body frees its slot even if no read is pending.
   if (renderSlot) {
     req.signal.addEventListener("abort", renderSlot.release, { once: true });
   }
   let response: Response;
   try {
-    response = await forwardHttpRequest(req, url, ctx, renderSlot);
+    response = await forwardHttpRequest(
+      req,
+      url,
+      ctx,
+      renderSlot,
+      budget,
+      proxyStartMs,
+    );
   } finally {
     // A streaming page body releases its slot when the body ends.
     if (renderSlot && !renderSlot.bodyBound) {
@@ -607,8 +651,12 @@ function finishUpstreamHeaders(r: UpstreamHeadersReport): void {
               : "other",
       contentType: responseContentType,
       leadFailurePhase,
-      leadDatabasePhase: leadFailurePhase ? leadDatabaseFailure?.phase : undefined,
-      leadRendererStallMs: leadFailurePhase ? leadDatabaseFailure?.rendererStallMs : undefined,
+      leadDatabasePhase: leadFailurePhase
+        ? leadDatabaseFailure?.phase
+        : undefined,
+      leadRendererStallMs: leadFailurePhase
+        ? leadDatabaseFailure?.rendererStallMs
+        : undefined,
       upstreamFailureBoundary: leadFailurePhase
         ? "lead-middleware"
         : upstreamRequestIdMatched
@@ -971,6 +1019,8 @@ async function forwardHttpRequest(
   url: URL,
   ctx: HttpProxyContext,
   renderSlot: AnonymousRenderSlot | undefined,
+  budget: PageRenderBudget | undefined,
+  proxyStartMs: number,
 ): Promise<Response> {
   const { nextPort, logger, isShuttingDown } = ctx;
   const isApi = url.pathname.startsWith("/api/");
@@ -1074,24 +1124,11 @@ async function forwardHttpRequest(
 
   let lastProxyError: string | undefined;
   let retryRequestId: string | undefined;
-  const proxyStartMs = Date.now();
   trackRequest(req.method, url.pathname);
-  const pageRender = !isSourceScript && isPageRender(req, url.pathname);
-  const coldDevRender = pageRender && ctx.isDevSsrPriming?.() === true;
-  const pageRenderBudgetMs = pageRender
-    ? (ctx.pageRenderTimeoutMs ??
-      (coldDevRender
-        ? COLD_DEV_PAGE_RENDER_TIMEOUT_MS
-        : PAGE_RENDER_TIMEOUT_MS))
-    : undefined;
-  const pageDeadline =
-    pageRenderBudgetMs === undefined
-      ? undefined
-      : performance.now() + pageRenderBudgetMs;
   const remainingPageTime = (): number =>
-    pageDeadline === undefined
+    budget === undefined
       ? Infinity
-      : Math.max(0, pageDeadline - performance.now());
+      : Math.max(0, budget.deadline - performance.now());
   const upstreamTimeout = (
     phase: "retry-budget" | "connect" | "response-headers" = "retry-budget",
   ): Response => {
@@ -1105,8 +1142,8 @@ async function forwardHttpRequest(
         transport: isRead ? "native-fetch" : "node-http",
         rendererReady: ctx.isRendererReady?.(),
         attemptError: lastProxyError,
-        pageRenderBudgetMs,
-        coldDevRender,
+        pageRenderBudgetMs: budget?.timeoutMs,
+        coldDevRender: budget?.coldDevRender ?? false,
         clientAborted: req.signal.aborted,
         targetPort: nextPort,
         elapsedMs: now - proxyStartMs,
