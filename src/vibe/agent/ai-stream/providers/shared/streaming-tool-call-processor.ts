@@ -521,6 +521,8 @@ export async function processStreamingResponseWithToolCalls(
               unparsedDecision?.reason === "tool-not-offered"
                 ? calledToolName(body)
                 : null,
+            executeToolOffered: toolIndex?.has(EXECUTE_TOOL_ALIAS) ?? false,
+            offeredToolCount: toolIndex?.size ?? 0,
             hasJsonArgumentsField: /"arguments"\s*:/.test(markup),
             // Why the block could not go back to the model as invalid input.
             notReturnedBecause: unparsedDecision?.reason ?? null,

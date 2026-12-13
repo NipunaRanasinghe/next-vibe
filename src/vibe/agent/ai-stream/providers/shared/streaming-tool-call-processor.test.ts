@@ -31,6 +31,7 @@ import {
 import {
   convertToolMessagesToUserMessages,
   generateToolSystemPrompt,
+  type OpenAITool,
   parseToolCalls,
 } from "./tool-calling-prompt-engineering";
 
@@ -85,6 +86,7 @@ async function run(
   response: Response,
   allowToolCalls = true,
   streamLogger = logger,
+  tools?: readonly OpenAITool[],
 ): Promise<{
   text: string;
   toolCalls: string[];
@@ -97,6 +99,7 @@ async function run(
     true,
     undefined,
     allowToolCalls,
+    tools,
   );
   const raw = await out.text();
   let text = "";
@@ -139,10 +142,11 @@ describe("generateToolSystemPrompt", () => {
     expect(limited).toContain(
       '{"name":"execute-tool","arguments":{"toolName":"generate_image","input":{"prompt":',
     );
-    expect(limited).toContain("never a text description of the result");
-    expect(promptFor("cortex-write")).not.toContain(
-      '"toolName":"generate_image"',
+    expect(limited).toContain(
+      "keep `execute-tool` in the outer `name` field",
     );
+    expect(limited).not.toContain('"name":"generate_image"');
+    expect(promptFor("cortex-write")).not.toContain("generate_image");
   });
 
   it("shows one reference in the right place for each image tool form", () => {
@@ -507,6 +511,36 @@ describe("processStreamingResponseWithToolCalls", () => {
       "[test] Tool-call markup did not parse",
       expect.objectContaining({
         notReturnedBecause: "no-name",
+        parserEvidence: expect.objectContaining({
+          parserStage: "structural-repair",
+        }),
+      }),
+    );
+  });
+
+  it("reports dispatcher availability when malformed markup names an unoffered tool", async () => {
+    const warn = mock(() => undefined);
+    const result = await run(
+      upstream(
+        [
+          "I'll describe the next step. ",
+          '<tool_calls>[{"name":"generate_image","arguments":{"prompt":"fixture"}]]</tool_calls>',
+        ],
+        "stop",
+      ),
+      true,
+      { ...logger, warn },
+      [{ type: "function", function: { name: "execute-tool" } }],
+    );
+    expect(result.toolCalls).toEqual([]);
+    expect(result.text).toBe("I'll describe the next step. ");
+    expect(warn).toHaveBeenCalledWith(
+      "[test] Tool-call markup did not parse",
+      expect.objectContaining({
+        notReturnedBecause: "tool-not-offered",
+        unofferedToolName: "generate_image",
+        executeToolOffered: true,
+        offeredToolCount: 1,
         parserEvidence: expect.objectContaining({
           parserStage: "structural-repair",
         }),

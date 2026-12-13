@@ -138,10 +138,14 @@ export function generateToolSystemPrompt(tools: OpenAITool[]): string {
     inputMediaUrl: "https://example.com/photo.jpg",
   };
   const hasImageTool = offered.has(IMAGE_GEN_ALIAS);
+  const hasDispatcher = offered.has(EXECUTE_TOOL_ALIAS);
   const imageEditGuidance =
-    hasImageTool || offered.has(EXECUTE_TOOL_ALIAS)
+    hasImageTool || hasDispatcher
       ? "\nFor image edits, send at most one reference URL per call in inputMediaUrl. If the requested edit needs multiple references in one image, explain the limit and ask which reference to use."
       : "";
+  const dispatcherGuidance = hasDispatcher
+    ? `\nWhen calling a tool from the catalog through \`${EXECUTE_TOOL_ALIAS}\`, keep \`${EXECUTE_TOOL_ALIAS}\` in the outer \`name\` field. Put the catalog tool name in \`arguments.toolName\` and its parameters in \`arguments.input\`.`
+    : "";
   const examples = [
     {
       name: WEB_SEARCH_ALIAS,
@@ -188,10 +192,10 @@ RULES:
 2. Never use another format: no "Tool calls:" or "[Tool Calls]" header, no \`\`\`json block, no <tool_call> or <function=...> tags. Those are shown to the user as text and do nothing.
 3. Several calls go into the ONE array. Text for the user goes BEFORE the block; write nothing after </tool_calls>.
 4. Results arrive later as "[Tool Result for ...]" messages. Only you see them: never describe or invent results before they arrive, and never copy a "[Tool Result for ...]" block or its JSON into your reply. Tell the user what it means in plain words.
-5. A request for an image, picture, video, music or speech is a tool call (e.g. generate_image), never a text description of the result.
+5. For a request that needs a media tool, use an available tool or explain that the requested operation is unavailable.
 6. No tool needed: answer normally, without the block.
 
-After a result: answer if you have enough, otherwise call again with different arguments (never repeat the exact same call). Use only the listed tool names and their declared parameters. When the selected tool accepts callbackMode, use "endLoop" for a call that needs no follow-up response.${imageEditGuidance}${examples}`;
+After a result: answer if you have enough, otherwise call again with different arguments (never repeat the exact same call). Use only the listed tool names and their declared parameters. When the selected tool accepts callbackMode, use "endLoop" for a call that needs no follow-up response.${dispatcherGuidance}${imageEditGuidance}${examples}`;
 }
 
 /**
