@@ -38,6 +38,19 @@ describe("Markdown media", () => {
     expect(valid).toContain(`<img src="${root}/${thread}/preview.webp"`);
   });
 
+  it("renders an incomplete Cortex upload as an unavailable attachment", () => {
+    const invalid = renderToStaticMarkup(
+      <Markdown content="![Attachment](/uploads/placeholder.png?preview=1)" />,
+    );
+    const valid = renderToStaticMarkup(
+      <Markdown content="![Thumbnail](https://cdn.example.com/uploads/photo.png)" />,
+    );
+
+    expect(invalid).toContain("unavailable");
+    expect(invalid).not.toContain("<img");
+    expect(valid).toContain('<img src="https://cdn.example.com/uploads/photo.png"');
+  });
+
   it("renders relative and ellipsis placeholder image paths as text instead of broken img requests", () => {
     expect(isRenderableMarkdownMediaSrc("BASE/abc123.webp")).toBe(false);
     expect(isRenderableMarkdownMediaSrc("url")).toBe(false);

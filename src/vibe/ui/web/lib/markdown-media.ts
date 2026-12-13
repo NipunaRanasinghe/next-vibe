@@ -6,6 +6,16 @@ function hasPlaceholderEllipsisSegment(pathname: string): boolean {
   return pathname.split("/").some((segment) => segment === "...");
 }
 
+/** A Cortex upload reference needs a collection and thread before its file. */
+export function isIncompleteMarkdownUploadPath(src: string): boolean {
+  const [pathname] = src.split(/[?#]/, 1);
+  if (!pathname?.startsWith("/uploads/")) {
+    return false;
+  }
+  const filename = pathname.slice("/uploads/".length);
+  return filename.length > 0 && filename !== "..." && !filename.includes("/");
+}
+
 /**
  * Only render markdown media elements when `src` is a concrete URL or root path.
  * Bare relative placeholders (e.g. `BASE/foo.webp` or `url` written by a model)
@@ -22,6 +32,7 @@ export function isRenderableMarkdownMediaSrc(src: string): boolean {
     return (
       trimmed.length > 1 &&
       Boolean(pathname) &&
+      !isIncompleteMarkdownUploadPath(trimmed) &&
       !hasPlaceholderEllipsisSegment(pathname)
     );
   }

@@ -37,7 +37,10 @@ import { cn } from "../../../unified-ui/_shared/cn";
 import { useLogger } from "../hooks/use-logger";
 import { scopedTranslation } from "../i18n";
 import { copyToClipboard } from "../lib/clipboard";
-import { isRenderableMarkdownMediaSrc } from "../lib/markdown-media";
+import {
+  isIncompleteMarkdownUploadPath,
+  isRenderableMarkdownMediaSrc,
+} from "../lib/markdown-media";
 import type { StyleType } from "../utils/style-type";
 
 // Constants for non-translatable values
@@ -798,8 +801,11 @@ const MarkdownImage = memo(function MarkdownImage({
     !attachmentThreadIdSchema.safeParse(storageRef.threadId).success
       ? storageRef.threadId.length
       : null;
+  const incompleteUploadPath = isIncompleteMarkdownUploadPath(trimmedSrc);
+  const invalidAttachment =
+    invalidStorageThreadLength !== null || incompleteUploadPath;
   useEffect(() => {
-    if (invalidStorageThreadLength === null) {
+    if (!invalidAttachment) {
       reportedInvalidSrc.current = null;
       return;
     }
@@ -808,19 +814,32 @@ const MarkdownImage = memo(function MarkdownImage({
     }
     reportedInvalidSrc.current = trimmedSrc;
     void attachmentTargetTag(trimmedSrc, getCurrentUrl()).then((tag) =>
-      logger.warn("Markdown attachment link has an invalid thread identifier", {
-        attachmentTargetTag: tag,
-        threadIdLength: invalidStorageThreadLength,
-      }),
+      logger.warn(
+        incompleteUploadPath
+          ? "Markdown attachment link has an incomplete upload path"
+          : "Markdown attachment link has an invalid thread identifier",
+        {
+          attachmentTargetTag: tag,
+          ...(invalidStorageThreadLength !== null && {
+            threadIdLength: invalidStorageThreadLength,
+          }),
+        },
+      ),
     );
-  }, [invalidStorageThreadLength, logger, trimmedSrc]);
+  }, [
+    incompleteUploadPath,
+    invalidAttachment,
+    invalidStorageThreadLength,
+    logger,
+    trimmedSrc,
+  ]);
 
   if (!trimmedSrc) {
     return <></>;
   }
 
   if (
-    invalidStorageThreadLength !== null ||
+    invalidAttachment ||
     !isRenderableMarkdownMediaSrc(trimmedSrc) ||
     failedSrc === trimmedSrc
   ) {
@@ -838,7 +857,7 @@ const MarkdownImage = memo(function MarkdownImage({
       pendingFallback.current = null;
     };
     const label =
-      invalidStorageThreadLength !== null ||
+      invalidAttachment ||
       (failedSrc === trimmedSrc && isStorageUrl(trimmedSrc))
         ? mediaHistoryTranslation.scopedT(locale).t("delete.unavailable")
         : alt?.trim() || trimmedSrc;
