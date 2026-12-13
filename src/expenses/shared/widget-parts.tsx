@@ -100,7 +100,7 @@ export function useExpenseReport(reportId: string): {
   const report = read?.data;
   return {
     report: report?.id === reportId ? report : undefined,
-    loading: Boolean(read?.isLoading),
+    loading: read.isLoading,
   };
 }
 

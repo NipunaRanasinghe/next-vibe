@@ -6,6 +6,8 @@
 
 import "server-only";
 
+import { runInNewContext } from "node:vm";
+
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import { success } from "next-vibe/core/route/response.schema";
 import { GraphResolution } from "next-vibe/dataflow/enum";
@@ -14,6 +16,16 @@ import type {
   Resolution,
   TimeSeries,
 } from "next-vibe/dataflow/shared/fields";
+import { z } from "zod";
+
+const scriptDataPointSchema = z.object({
+  timestamp: z.union([z.instanceof(Date), z.string(), z.number()]),
+  value: z.number(),
+});
+
+const scriptDataPointResultSchema = z.array(
+  scriptDataPointSchema.nullable().catch(null),
+);
 
 export class ScriptTransformerRepository {
   /**
@@ -26,26 +38,19 @@ export class ScriptTransformerRepository {
    */
   static computeScript(points: TimeSeries, fn: string): TimeSeries {
     try {
-      // eslint-disable-next-line no-new-func
-      const scriptFn = new Function(
-        "points",
-        `"use strict";
-      const fn = ${fn};
-      return fn(points);`,
+      const parsed = scriptDataPointResultSchema.safeParse(
+        runInNewContext(
+          `(() => { "use strict"; const fn = ${fn}; return fn(points); })()`,
+          { points, Date },
+        ),
       );
-      const result: Array<{ timestamp: Date | string; value: number }> =
-        scriptFn(points);
-      if (!Array.isArray(result)) {
+      if (!parsed.success) {
         return [];
       }
-      return result
+      return parsed.data
         .filter(
-          (item): item is { timestamp: Date | string; value: number } =>
-            item !== null &&
-            typeof item === "object" &&
-            "timestamp" in item &&
-            "value" in item &&
-            typeof item.value === "number",
+          (item): item is z.infer<typeof scriptDataPointSchema> =>
+            item !== null,
         )
         .map((item): DataPoint => ({
           timestamp:

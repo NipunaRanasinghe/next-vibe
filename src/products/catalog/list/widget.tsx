@@ -274,9 +274,7 @@ export function CatalogListWidget(_props: {
     <Span className="whitespace-nowrap tabular-nums">
       <Span
         className={
-          Number(product.basePrice) === 0
-            ? "text-muted-foreground"
-            : "font-medium"
+          product.basePrice === 0 ? "text-muted-foreground" : "font-medium"
         }
       >
         {formatMoney(product.basePrice, product.currency, locale)}

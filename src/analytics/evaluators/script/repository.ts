@@ -5,33 +5,38 @@
 
 import "server-only";
 
+import { runInNewContext } from "node:vm";
+
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import { success } from "next-vibe/core/route/response.schema";
 import type { SignalEvent, TimeSeries } from "next-vibe/dataflow/shared/fields";
+import { z } from "zod";
+
+const scriptSignalItemSchema = z.object({
+  timestamp: z.union([z.instanceof(Date), z.string(), z.number()]),
+  fired: z.boolean(),
+});
+
+const scriptSignalResultSchema = z.array(
+  scriptSignalItemSchema.nullable().catch(null),
+);
 
 export class ScriptEvaluatorRepository {
   static computeScript(source: TimeSeries, fn: string): SignalEvent[] {
     try {
-      // eslint-disable-next-line no-new-func
-      const scriptFn = new Function(
-        "inputs",
-        `"use strict";
-      const fn = ${fn};
-      return fn(inputs);`,
+      const parsed = scriptSignalResultSchema.safeParse(
+        runInNewContext(
+          `(() => { "use strict"; const fn = ${fn}; return fn(inputs); })()`,
+          { inputs: source, Date },
+        ),
       );
-      const result: Array<{ timestamp: Date | string; fired: boolean }> =
-        scriptFn(source);
-      if (!Array.isArray(result)) {
+      if (!parsed.success) {
         return [];
       }
-      return result
+      return parsed.data
         .filter(
-          (item): item is { timestamp: Date | string; fired: boolean } =>
-            item !== null &&
-            typeof item === "object" &&
-            "timestamp" in item &&
-            "fired" in item &&
-            typeof item.fired === "boolean",
+          (item): item is z.infer<typeof scriptSignalItemSchema> =>
+            item !== null,
         )
         .map((item): SignalEvent => ({
           timestamp:

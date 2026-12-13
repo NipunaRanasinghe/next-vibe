@@ -38,10 +38,7 @@ export class AssetCountRecordRepository {
     const { t } = scopedTranslation.scopedT(locale);
     const refuse = (
       key: AssetRegisterTranslationKey,
-      errorType:
-        | typeof ErrorResponseTypes.VALIDATION_ERROR
-        | typeof ErrorResponseTypes.CONFLICT
-        | typeof ErrorResponseTypes.NOT_FOUND,
+      errorType: (typeof ErrorResponseTypes)[keyof typeof ErrorResponseTypes],
     ): ResponseType<AssetCountRecordResponse> =>
       fail({ message: t(key), errorType });
     const unregistered = data.result === AssetCountResult.UNREGISTERED;

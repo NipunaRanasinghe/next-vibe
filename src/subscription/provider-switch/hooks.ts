@@ -40,5 +40,5 @@ export function useProviderSwitchOffer(
     enabled &&
     (data?.offer === SwitchOfferState.AVAILABLE ||
       data?.offer === SwitchOfferState.PLAN_NOT_SUPPORTED);
-  return { live, pastDue: live && data?.pastDue === true };
+  return { live, pastDue: live && (data?.pastDue ?? false) };
 }

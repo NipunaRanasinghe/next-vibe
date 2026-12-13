@@ -366,8 +366,12 @@ export class SubscriptionAdminPurchasesRepository {
       const [totals, expiring, paidRows] = await Promise.all([
         db
           .select({
-            credits: sql<number>`coalesce(sum(${creditPacks.originalAmount}), 0)`,
-            remaining: sql<number>`coalesce(sum(${creditPacks.remaining}) filter (where ${unexpired}), 0)`,
+            credits: sql<
+              string | number
+            >`coalesce(sum(${creditPacks.originalAmount}), 0)`,
+            remaining: sql<
+              string | number
+            >`coalesce(sum(${creditPacks.remaining}) filter (where ${unexpired}), 0)`,
           })
           .from(creditPacks)
           .innerJoin(creditWallets, eq(creditPacks.walletId, creditWallets.id))
@@ -376,7 +380,9 @@ export class SubscriptionAdminPurchasesRepository {
         db
           .select({
             packs: count(),
-            credits: sql<number>`coalesce(sum(${creditPacks.remaining}), 0)`,
+            credits: sql<
+              string | number
+            >`coalesce(sum(${creditPacks.remaining}), 0)`,
           })
           .from(creditPacks)
           .innerJoin(creditWallets, eq(creditPacks.walletId, creditWallets.id))

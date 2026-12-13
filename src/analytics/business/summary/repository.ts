@@ -431,15 +431,27 @@ export class PlatformSummaryRepository {
       : profile === "home"
         ? ["acquisition", "money", "usage", "operations", "activity"]
         : ["acquisition", "money"];
-    const results = await Promise.allSettled(
-      sections.map((name) =>
-        PlatformSummaryRepository.loadSection(
-          locale,
-          name,
-          win,
-          profile === "home",
-        ),
-      ),
+    const results = await Promise.all(
+      sections.map(async (name) => {
+        try {
+          const value = await PlatformSummaryRepository.loadSection(
+            locale,
+            name,
+            win,
+            profile === "home",
+          );
+          return { ok: true as const, value };
+        } catch (error) {
+          return {
+            ok: false as const,
+            // Drizzle's SQL text can fill the log limit before the driver error.
+            error:
+              error instanceof DrizzleQueryError && error.cause instanceof Error
+                ? error.cause
+                : parseError(error),
+          };
+        }
+      }),
     );
     const summary: Summary = {
       from,
@@ -450,16 +462,10 @@ export class PlatformSummaryRepository {
       recent: [],
     };
     for (const [index, result] of results.entries()) {
-      if (result.status === "rejected") {
-        const error = result.reason;
-        // Drizzle's SQL text can fill the log limit before the driver error.
-        logger.error(
-          "Platform summary source failed",
-          error instanceof DrizzleQueryError && error.cause instanceof Error
-            ? error.cause
-            : parseError(error),
-          { section: sections[index] },
-        );
+      if (!result.ok) {
+        logger.error("Platform summary source failed", result.error, {
+          section: sections[index],
+        });
         if (section) {
           return fail({
             message: t("get.errors.server.description"),

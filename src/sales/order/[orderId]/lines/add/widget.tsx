@@ -40,9 +40,9 @@ export function SalesOrderLineAddWidget({
   const form = useWidgetForm<typeof definition.POST>();
   const orderId = form?.watch("orderId") ?? "";
   const { order } = useSalesOrder(orderId);
-  const quantity = Number(form?.watch("quantity") ?? 0);
-  const unitPrice = Number(form?.watch("unitPrice") ?? 0);
-  const discount = Number(form?.watch("discountPercent") ?? 0);
+  const quantity = form?.watch("quantity") ?? 0;
+  const unitPrice = form?.watch("unitPrice") ?? 0;
+  const discount = form?.watch("discountPercent") ?? 0;
   const preview =
     Number.isFinite(quantity * unitPrice * discount) && order
       ? formatMoney(

@@ -112,7 +112,7 @@ export async function getConnectionCredentials(
     host: row.host,
     port: row.port ?? 22,
     username: row.username,
-    authType: row.authType as SshAuthTypeType,
+    authType: row.authType,
     secret,
     passphrase,
     fingerprint: row.fingerprint ?? null,
@@ -412,9 +412,7 @@ export async function sftpReadFile(
             return;
           }
           sftp.read(handle, buf, 0, readSize, offset, (err4) => {
-            sftp.close(handle, (_closeErr) => {
-              void _closeErr;
-            });
+            sftp.close(handle, () => undefined);
             if (err4) {
               reject(err4);
               return;
@@ -454,9 +452,7 @@ export async function sftpWriteFile(
             return;
           }
           sftp.write(handle, buf, 0, buf.length, 0, (err3) => {
-            sftp.close(handle, (_closeErr) => {
-              void _closeErr;
-            });
+            sftp.close(handle, () => undefined);
             if (err3) {
               reject(err3);
               return;

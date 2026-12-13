@@ -114,11 +114,11 @@ export async function nextReportNumber(
   const pattern = `^${prefix}([0-9]+)$`;
   const [next] = await tx
     .select({
-      value: sql<string>`coalesce(max(substring(${expenseReports.reportNumber} from ${pattern})::numeric),0)+1`,
+      value: sql<string>`(coalesce(max(substring(${expenseReports.reportNumber} from ${pattern})::numeric),0)+1)::text`,
     })
     .from(expenseReports)
     .where(eq(expenseReports.companyId, companyId));
-  return `${prefix}${String(next?.value ?? 1).padStart(4, "0")}`;
+  return `${prefix}${(next?.value ?? "1").padStart(4, "0")}`;
 }
 
 /** Live (not deleted) receipt files on a report. */

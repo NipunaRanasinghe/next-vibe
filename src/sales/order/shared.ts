@@ -207,18 +207,18 @@ export async function nextSalesNumber(
     kind === "order"
       ? await tx
           .select({
-            value: sql<string>`coalesce(max(substring(${salesOrders.orderNumber} from ${pattern})::numeric),0)+1`,
+            value: sql<string>`(coalesce(max(substring(${salesOrders.orderNumber} from ${pattern})::numeric),0)+1)::text`,
           })
           .from(salesOrders)
           .where(eq(salesOrders.companyId, companyId))
       : await tx
           .select({
-            value: sql<string>`coalesce(max(substring(${salesDeliveries.deliveryNumber} from ${pattern})::numeric),0)+1`,
+            value: sql<string>`(coalesce(max(substring(${salesDeliveries.deliveryNumber} from ${pattern})::numeric),0)+1)::text`,
           })
           .from(salesDeliveries)
           .innerJoin(salesOrders, eq(salesOrders.id, salesDeliveries.orderId))
           .where(eq(salesOrders.companyId, companyId));
-  return `${prefix}${String(next?.value ?? 1).padStart(4, "0")}`;
+  return `${prefix}${(next?.value ?? "1").padStart(4, "0")}`;
 }
 
 /** Every referenced partner, warehouse and product belongs to the company. */

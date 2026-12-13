@@ -47,7 +47,7 @@ function makeOAuthHeader(
     .update(baseString)
     .digest("base64");
 
-  const authParams = {
+  const authParams: Record<string, string> = {
     ...params,
     oauth_signature: signature,
   };
@@ -55,8 +55,7 @@ function makeOAuthHeader(
   const authHeader = `OAuth ${Object.keys(authParams)
     .toSorted()
     .map(
-      (k) =>
-        `${encodeURIComponent(k)}="${encodeURIComponent(authParams[k as keyof typeof authParams])}"`,
+      (k) => `${encodeURIComponent(k)}="${encodeURIComponent(authParams[k])}"`,
     )
     .join(", ")}`;
 

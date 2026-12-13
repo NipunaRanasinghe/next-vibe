@@ -110,7 +110,7 @@ export class CustomFieldListRepository {
         fields: rows.map(({ options, usage: used, ...row }) => ({
           ...row,
           optionsText: options.join("\n"),
-          usage: Number(used),
+          usage: used,
         })),
       });
     } catch (error) {

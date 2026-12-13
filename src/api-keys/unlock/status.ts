@@ -527,9 +527,6 @@ export async function reportLockedCapReached(
       }
     }
   } catch (error) {
-    logger.error("Locked API cap alert failed", {
-      ...details,
-      ...parseError(error),
-    });
+    logger.error("Locked API cap alert failed", parseError(error), details);
   }
 }

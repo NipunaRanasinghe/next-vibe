@@ -1,6 +1,11 @@
 // oxlint-disable boilerplate/route-pattern -- OAuth start uses raw Response.redirect(), cannot use endpointsHandler
 import "server-only";
 
+import {
+  type CountryLanguage,
+  CountryLanguageValues,
+  defaultLocale,
+} from "next-vibe/core/i18n/core/config";
 import { AuthRepository } from "next-vibe/identity/auth/repository";
 import { UserRole } from "next-vibe/identity/roles/enum";
 import { createEndpointLogger } from "next-vibe/logger/server";
@@ -12,7 +17,11 @@ import { buildGoogleAuthUrl } from "../../oauth-helpers";
 export async function GET(request: NextRequest): Promise<Response> {
   const url = new URL(request.url);
   const locale = url.pathname.split("/")[2] ?? "en";
-  const logger = createEndpointLogger(false, `${locale}-GLOBAL` as never);
+  const candidateLocale = `${locale}-GLOBAL`;
+  const resolvedLocale: CountryLanguage =
+    Object.values(CountryLanguageValues).find((v) => v === candidateLocale) ??
+    defaultLocale;
+  const logger = createEndpointLogger(false, resolvedLocale);
 
   const user = await AuthRepository.getAuthMinimalUser(
     [
@@ -23,7 +32,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     ] as const,
     {
       platform: Platform.NEXT_PAGE,
-      locale: `${locale}-GLOBAL` as never,
+      locale: resolvedLocale,
       request,
     },
     logger,

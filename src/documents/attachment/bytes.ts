@@ -107,6 +107,8 @@ function matchesFormat(bytes: Buffer, extension: AttachmentExtension): boolean {
         /^\uFEFF?\s*</.test(bytes.toString("utf8")) &&
         !ACTIVE_XML.test(bytes.toString("utf8"))
       );
+    default:
+      return false;
   }
 }
 

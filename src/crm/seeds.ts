@@ -5,7 +5,6 @@
  */
 
 import { eq } from "drizzle-orm";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -286,11 +285,7 @@ function day(offsetDays: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export async function dev(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
+export async function dev(logger: EndpointLogger): Promise<void> {
   const company = await findDemoCompany();
   if (!company) {
     logger.warn("CRM demo requires the demo company");

@@ -409,7 +409,19 @@ export function toolCallItem(
         : {};
     const rawCommand = fields["command"];
     const command = Array.isArray(rawCommand)
-      ? rawCommand.map((part) => String(part))
+      ? rawCommand.map((part) => {
+          if (typeof part === "string") {
+            return part;
+          }
+          if (
+            typeof part === "number" ||
+            typeof part === "boolean" ||
+            part === null
+          ) {
+            return String(part);
+          }
+          return JSON.stringify(part);
+        })
       : typeof rawCommand === "string"
         ? ["bash", "-lc", rawCommand]
         : [];

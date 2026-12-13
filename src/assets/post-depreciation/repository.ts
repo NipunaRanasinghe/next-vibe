@@ -374,7 +374,7 @@ export class AssetDepreciationRepository {
     actor: Actor,
   ): Promise<ResponseType<DepreciationReceipt>> {
     const { t } = scopedTranslation.scopedT(actor.locale);
-    if (input.confirm !== true) {
+    if (!input.confirm) {
       return fail({
         message: t("errors.validation"),
         errorType: ErrorResponseTypes.VALIDATION_ERROR,

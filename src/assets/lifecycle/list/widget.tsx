@@ -54,20 +54,21 @@ function isEventType(value: string): value is AssetLifecycleEventType {
   return ASSET_LIFECYCLE_EVENT_TYPES.some((item) => item === value);
 }
 
+const EVENT_PILL_VARIANT: Record<
+  AssetLifecycleEventType,
+  "info" | "success" | "warning" | "muted"
+> = {
+  ACQUISITION_POST: "info",
+  TECHNICAL_IMPROVEMENT: "success",
+  DISPOSAL_SALE: "warning",
+  DISPOSAL_SCRAP: "muted",
+  LOW_VALUE_EXPENSE: "muted",
+};
+
 function eventPillVariant(
   eventType: AssetLifecycleEventType,
 ): "info" | "success" | "warning" | "muted" {
-  switch (eventType) {
-    case "ACQUISITION_POST":
-      return "info";
-    case "TECHNICAL_IMPROVEMENT":
-      return "success";
-    case "DISPOSAL_SALE":
-      return "warning";
-    case "DISPOSAL_SCRAP":
-    case "LOW_VALUE_EXPENSE":
-      return "muted";
-  }
+  return EVENT_PILL_VARIANT[eventType];
 }
 
 export function AssetLifecycleListWidget({

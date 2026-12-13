@@ -99,7 +99,7 @@ export function PosOrderCreateWidget({
               {t("orderCreate.post.response.total")}
             </Span>
             <Span className="text-sm font-mono font-bold">
-              {formatMoney(Number(order.total), order.currency, locale)}
+              {formatMoney(order.total, order.currency, locale)}
             </Span>
           </Div>
         </Div>

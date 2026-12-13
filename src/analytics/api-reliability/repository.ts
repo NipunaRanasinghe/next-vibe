@@ -47,7 +47,7 @@ const ttftP50 = sql<
 const ttftP95 = sql<
   number | null
 >`percentile_cont(0.95) within group (order by ${t.firstTokenMs}) filter (where ${t.firstTokenMs} is not null)`;
-const creditsSum = sql<number>`coalesce(sum(${t.creditsBilled}), 0)`;
+const creditsSum = sql<string | number>`coalesce(sum(${t.creditsBilled}), 0)`;
 /** Most frequent failure class in the group (null when all succeeded). */
 const topErrorClass = sql<
   string | null

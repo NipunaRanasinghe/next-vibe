@@ -256,5 +256,5 @@ async function linkedCount(contractId: string): Promise<number> {
     .select({ total: count() })
     .from(contractDocuments)
     .where(eq(contractDocuments.contractId, contractId));
-  return Number(row?.total ?? 0);
+  return row?.total ?? 0;
 }

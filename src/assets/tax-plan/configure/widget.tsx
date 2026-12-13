@@ -80,9 +80,9 @@ export function AssetTaxPlanConfigureWidget({
   const taxGroup = form?.watch("taxGroup") ?? "GROUP_1";
   const usefulLifeYears = form?.watch("usefulLifeYears");
   const taxMethod = form?.watch("taxMethod") ?? "STRAIGHT_LINE";
-  const taxCostBasisCents = Number(form?.watch("taxCostBasisCents") ?? 0);
-  const taxStartYear = Number(form?.watch("taxStartYear") ?? defaultStartYear);
-  const taxStartMonth = Number(form?.watch("taxStartMonth") ?? 1);
+  const taxCostBasisCents = form?.watch("taxCostBasisCents") ?? 0;
+  const taxStartYear = form?.watch("taxStartYear") ?? defaultStartYear;
+  const taxStartMonth = form?.watch("taxStartMonth") ?? 1;
   const watchedInterruptedYears = form?.watch("interruptedYears");
   const interruptedYears = useMemo(
     () =>

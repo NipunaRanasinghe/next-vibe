@@ -241,7 +241,7 @@ export function CustomFieldValuesWidget(): JSX.Element | null {
             key={field.key}
             field={field}
             value={values[field.key]}
-            disabled={save?.isSubmitting === true}
+            disabled={save?.isSubmitting ?? false}
             noneLabel={t("values.none")}
             onChange={(value) => setDraft({ ...values, [field.key]: value })}
           />
@@ -257,7 +257,7 @@ export function CustomFieldValuesWidget(): JSX.Element | null {
         <Button
           type="button"
           size="sm"
-          disabled={draft === undefined || save?.isSubmitting === true}
+          disabled={draft === undefined || (save?.isSubmitting ?? false)}
           onClick={() => void submit()}
           data-custom-fields-save=""
         >

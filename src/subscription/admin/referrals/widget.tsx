@@ -291,7 +291,7 @@ export function ReferralsContainer({
   const totalPages = data?.paginationInfo?.pageCount ?? 1;
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handlePageChange = useCallback(

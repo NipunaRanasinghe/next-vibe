@@ -3,7 +3,6 @@
  * Creates demo customer contacts (with one invoice address) for the demo company
  */
 
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
@@ -219,11 +218,7 @@ const DEMO_CUSTOMERS: DemoCustomer[] = [
  * Development seed: demo customer contacts for the demo company.
  * Ids are deterministic, so reruns change nothing.
  */
-export async function dev(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
+export async function dev(logger: EndpointLogger): Promise<void> {
   const company = await findDemoCompany();
   if (!company) {
     logger.warn("Contacts demo requires the demo company");

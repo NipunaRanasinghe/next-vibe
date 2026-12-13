@@ -48,7 +48,7 @@ export function useSalesOrder(orderId: string): {
   const order = read?.data;
   return {
     order: order?.id === orderId ? order : undefined,
-    loading: Boolean(read?.isLoading),
+    loading: read.isLoading,
   };
 }
 

@@ -152,7 +152,7 @@ function SummarySection({
   const ready = read.isLoadingFresh ? undefined : read.data?.summary;
   useEffect(() => {
     if (ready || read.isError) {
-      return;
+      return undefined;
     }
     const timer = setTimeout(() => setExpired(attempt), SUMMARY_TIMEOUT_MS);
     return (): void => clearTimeout(timer);

@@ -5,7 +5,6 @@
  */
 
 import { and, eq, inArray } from "drizzle-orm";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
@@ -32,12 +31,7 @@ export const priority = 30; // After companies (80) and users (100)
 /**
  * Development seed for the company created by the companies seed.
  */
-export async function dev(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
-
+export async function dev(logger: EndpointLogger): Promise<void> {
   const demoCompany = await findDemoCompany();
 
   if (!demoCompany) {
@@ -252,10 +246,6 @@ export async function dev(
  * owner. Running dev() here used to warn on every prod boot because prod's
  * first user is not the demo company's owner.
  */
-export async function prod(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
+export async function prod(logger: EndpointLogger): Promise<void> {
   logger.debug("Products catalog: no production seed (demo data only)");
 }

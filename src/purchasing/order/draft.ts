@@ -80,11 +80,11 @@ export async function nextPurchaseOrderNumber(
   const yearPrefix = `PO-${new Date().getUTCFullYear()}-`;
   const [next] = await tx
     .select({
-      value: sql<string>`coalesce(max(substring(${purchaseOrders.poNumber} from ${`^${yearPrefix}([0-9]+)$`})::numeric),0)+1`,
+      value: sql<string>`(coalesce(max(substring(${purchaseOrders.poNumber} from ${`^${yearPrefix}([0-9]+)$`})::numeric),0)+1)::text`,
     })
     .from(purchaseOrders)
     .where(eq(purchaseOrders.companyId, companyId));
-  return `${yearPrefix}${String(next?.value ?? 1).padStart(4, "0")}`;
+  return `${yearPrefix}${(next?.value ?? "1").padStart(4, "0")}`;
 }
 
 export async function validOrderReferences(

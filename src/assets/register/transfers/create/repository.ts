@@ -45,10 +45,7 @@ export class AssetTransferCreateRepository {
     const { t } = scopedTranslation.scopedT(locale);
     const refuse = (
       key: AssetRegisterTranslationKey,
-      errorType:
-        | typeof ErrorResponseTypes.VALIDATION_ERROR
-        | typeof ErrorResponseTypes.CONFLICT
-        | typeof ErrorResponseTypes.NOT_FOUND,
+      errorType: (typeof ErrorResponseTypes)[keyof typeof ErrorResponseTypes],
     ): ResponseType<AssetTransferCreateResponse> =>
       fail({ message: t(key), errorType });
     if (data.transferDate > todayIso()) {

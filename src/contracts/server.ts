@@ -628,7 +628,7 @@ async function billCost(
       unconverted += 1;
       continue;
     }
-    cost += Number(row.net) * Number(row.rate);
+    cost += row.net * Number(row.rate);
   }
   return { cost: money(cost), unconverted };
 }
@@ -963,8 +963,8 @@ async function documentLines(
       .where(inArray(paymentInvoiceLines.invoiceId, [...documentIds]));
     return rows.map((row) => ({
       ...row,
-      quantity: Number(row.quantity),
-      unitPrice: Number(row.unitPrice),
+      quantity: row.quantity,
+      unitPrice: row.unitPrice,
     }));
   }
   const rows = await reader
@@ -980,7 +980,7 @@ async function documentLines(
     .where(inArray(paymentBillLines.billId, [...documentIds]));
   return rows.map((row) => ({
     ...row,
-    quantity: Number(row.quantity),
-    unitPrice: Number(row.unitPrice),
+    quantity: row.quantity,
+    unitPrice: row.unitPrice,
   }));
 }

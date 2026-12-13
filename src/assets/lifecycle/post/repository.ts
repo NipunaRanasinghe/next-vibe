@@ -52,29 +52,25 @@ import type {
   AssetLifecyclePostResponse,
 } from "./definition";
 
+const VALIDATION_ERROR_KEYS: Record<
+  LifecyclePlanValidationError,
+  AssetLifecycleTranslationKey
+> = {
+  INVALID_AMOUNT: "errors.invalidAmount",
+  INVALID_ACCUMULATED_DEP: "errors.invalidAccumulatedDep",
+  INVALID_PROCEEDS: "errors.invalidProceeds",
+  MISSING_CLEARING_ACCOUNT: "errors.missingClearingAccount",
+  MISSING_ACCUMULATED_DEP_ACCOUNT: "errors.missingAccumulatedDepAccount",
+  MISSING_RECEIVABLE_ACCOUNT: "errors.missingReceivableAccount",
+  MISSING_DISPOSAL_GAIN_ACCOUNT: "errors.missingDisposalGainAccount",
+  MISSING_DISPOSAL_LOSS_ACCOUNT: "errors.missingDisposalLossAccount",
+  UNBALANCED_LINES: "errors.unbalancedLines",
+};
+
 function mapValidationError(
   error: LifecyclePlanValidationError,
 ): AssetLifecycleTranslationKey {
-  switch (error) {
-    case "INVALID_AMOUNT":
-      return "errors.invalidAmount";
-    case "INVALID_ACCUMULATED_DEP":
-      return "errors.invalidAccumulatedDep";
-    case "INVALID_PROCEEDS":
-      return "errors.invalidProceeds";
-    case "MISSING_CLEARING_ACCOUNT":
-      return "errors.missingClearingAccount";
-    case "MISSING_ACCUMULATED_DEP_ACCOUNT":
-      return "errors.missingAccumulatedDepAccount";
-    case "MISSING_RECEIVABLE_ACCOUNT":
-      return "errors.missingReceivableAccount";
-    case "MISSING_DISPOSAL_GAIN_ACCOUNT":
-      return "errors.missingDisposalGainAccount";
-    case "MISSING_DISPOSAL_LOSS_ACCOUNT":
-      return "errors.missingDisposalLossAccount";
-    case "UNBALANCED_LINES":
-      return "errors.unbalancedLines";
-  }
+  return VALIDATION_ERROR_KEYS[error];
 }
 
 export async function hasOpenPeriodForDate(
@@ -182,7 +178,7 @@ async function hydratePostedEvent(
   let totalDebitCents = 0;
   let totalCreditCents = 0;
   const postedLines = lineRows.map((line) => {
-    const amountCents = Math.round(Number(line.amount) * 100);
+    const amountCents = Math.round(line.amount * 100);
     const side: "DEBIT" | "CREDIT" =
       line.type === LineType.DEBIT ? "DEBIT" : "CREDIT";
     if (side === "DEBIT") {

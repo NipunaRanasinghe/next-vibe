@@ -87,7 +87,9 @@ export function InventoryWarehouseGetWidget({
           negativeStockPolicy: result.negativeStockPolicy,
         },
         popNavigationOnSuccess: 1,
-        onSuccessCallback: () => read?.refetch(),
+        onSuccessCallback: (): void => {
+          void read?.refetch();
+        },
       }),
     );
   };

@@ -75,7 +75,9 @@ export function InventoryTransferGetWidget(): JSX.Element {
       navigation.push(action.POST, {
         urlPathParams: { transferId: result.id },
         popNavigationOnSuccess: 1,
-        onSuccessCallback: () => read?.refetch(),
+        onSuccessCallback: (): void => {
+          void read?.refetch();
+        },
       }),
     );
   };
@@ -87,7 +89,9 @@ export function InventoryTransferGetWidget(): JSX.Element {
       navigation.push(action.POST, {
         urlPathParams: { transferId: result.id },
         popNavigationOnSuccess: 1,
-        onSuccessCallback: () => read?.refetch(),
+        onSuccessCallback: (): void => {
+          void read?.refetch();
+        },
       }),
     );
   };

@@ -129,6 +129,8 @@ export async function recordInCompany(
         .limit(1);
       return Boolean(row);
     }
+    default:
+      return false;
   }
 }
 

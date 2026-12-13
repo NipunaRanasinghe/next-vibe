@@ -193,9 +193,7 @@ export class PosOrderAddItemRepository {
               )
               .limit(1);
             const mergedQuantity = line
-              ? Math.round(
-                  (Number(line.quantity) + resolvedQuantity) * 10_000,
-                ) / 10_000
+              ? Math.round((line.quantity + resolvedQuantity) * 10_000) / 10_000
               : undefined;
             if (line && mergedQuantity !== undefined) {
               const mergedNet = sql`round(${mergedQuantity}::numeric * ${resolvedUnitPrice}::numeric,4)`;

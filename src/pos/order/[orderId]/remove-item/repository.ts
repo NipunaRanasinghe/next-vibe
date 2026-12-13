@@ -91,9 +91,8 @@ export class PosOrderRemoveItemRepository {
           const remaining =
             details.quantity === undefined
               ? 0
-              : Math.round(
-                  (Number(item.quantity) - details.quantity) * 10_000,
-                ) / 10_000;
+              : Math.round((item.quantity - details.quantity) * 10_000) /
+                10_000;
           if (remaining > 0) {
             // Register minus button: lower the quantity, keep the line.
             const net = sql`round(${remaining}::numeric * ${item.unitPrice}::numeric,4)`;
@@ -101,8 +100,8 @@ export class PosOrderRemoveItemRepository {
               order.lineSettlement === LINE_SETTLEMENT_V1
                 ? calculateSettledTaxLine({
                     quantity: remaining,
-                    unitPrice: Number(item.unitPrice),
-                    taxRate: Number(item.taxRate),
+                    unitPrice: item.unitPrice,
+                    taxRate: item.taxRate,
                   })
                 : undefined;
             const legacyTax = sql`round(${net} * ${item.taxRate}::numeric,4)`;

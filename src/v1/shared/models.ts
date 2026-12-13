@@ -148,12 +148,16 @@ export function resolveRequestedModel(
   return newest;
 }
 
+const chatModelIdByValue = new Map<string, ChatModelId>(
+  Object.values(ChatModelId).map((id) => [id, id]),
+);
+
 function resolveExactModel(
   requested: string,
   user: JwtPayloadType,
   availability: AgentEnvAvailability,
 ): ChatModelOption | undefined {
-  const modelId = Object.values(ChatModelId).find((id) => id === requested);
+  const modelId = chatModelIdByValue.get(requested);
   if (!modelId) {
     return undefined;
   }

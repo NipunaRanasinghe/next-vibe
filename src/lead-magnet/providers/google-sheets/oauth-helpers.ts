@@ -5,7 +5,27 @@
  */
 import "server-only";
 
+import { z } from "zod";
+
 import { googleSheetsEnv } from "./env";
+
+const googleTokenResponseSchema = z.object({
+  access_token: z.string(),
+  refresh_token: z.string().optional(),
+  expires_in: z.number(),
+  token_type: z.string(),
+});
+
+const googleFilesResponseSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+      }),
+    )
+    .optional(),
+});
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -72,7 +92,8 @@ export async function exchangeCodeForTokens(
     return null;
   }
 
-  return (await response.json()) as GoogleTokenResponse;
+  const parsed = googleTokenResponseSchema.safeParse(await response.json());
+  return parsed.success ? parsed.data : null;
 }
 
 export async function refreshAccessToken(
@@ -94,10 +115,15 @@ export async function refreshAccessToken(
     return null;
   }
 
-  const data = (await response.json()) as GoogleTokenResponse;
-  const expiry = new Date(Date.now() + data.expires_in * 1000).toISOString();
+  const parsed = googleTokenResponseSchema.safeParse(await response.json());
+  if (!parsed.success) {
+    return null;
+  }
+  const expiry = new Date(
+    Date.now() + parsed.data.expires_in * 1000,
+  ).toISOString();
 
-  return { accessToken: data.access_token, expiry };
+  return { accessToken: parsed.data.access_token, expiry };
 }
 
 export interface GoogleSpreadsheet {
@@ -127,10 +153,8 @@ export async function listSpreadsheets(
     return [];
   }
 
-  const data = (await response.json()) as {
-    files: Array<{ id: string; name: string }>;
-  };
-  return data.files ?? [];
+  const parsed = googleFilesResponseSchema.safeParse(await response.json());
+  return parsed.success ? (parsed.data.files ?? []) : [];
 }
 
 export async function appendRowToSheet(

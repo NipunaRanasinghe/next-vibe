@@ -73,6 +73,7 @@ function statusVariant(
     case VerificationStatus.MISSING_IDENTIFIER:
       return "info";
     case VerificationStatus.NOT_CONFIGURED:
+    default:
       return "muted";
   }
 }

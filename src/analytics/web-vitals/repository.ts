@@ -98,7 +98,9 @@ export class WebVitalsRepository {
           pageType: webVitals.pageType,
           metric: webVitals.metric,
           samples: sql<number>`count(*)::int`,
-          p75: sql<number>`percentile_cont(0.75) within group (order by ${webVitals.value})`,
+          p75: sql<
+            string | number
+          >`percentile_cont(0.75) within group (order by ${webVitals.value})`,
           good: sql<number>`count(*) filter (where ${webVitals.rating} = ${WebVitalRating.GOOD})::int`,
           poor: sql<number>`count(*) filter (where ${webVitals.rating} = ${WebVitalRating.POOR})::int`,
         })

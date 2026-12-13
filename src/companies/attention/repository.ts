@@ -129,7 +129,7 @@ function toTotals(
 ): CurrencyTotal[] {
   return rows.map((row) => ({
     currency: row.currency,
-    count: Number(row.count),
+    count: row.count,
     amount: Number(row.amount),
   }));
 }
@@ -332,31 +332,31 @@ export async function companyCandidates({
     },
     {
       key: "bankLinesToBook",
-      count: Number(bank?.count ?? 0),
+      count: bank?.count ?? 0,
       alias: "bank-statement-lines",
       args: { ...company, status: "open" },
     },
     {
       key: "documentsToReview",
-      count: Number(documents?.count ?? 0),
+      count: documents?.count ?? 0,
       alias: "supplier-document-review-inbox",
       args: { ...company, status: ReviewStatus.PENDING_REVIEW },
     },
     {
       key: "mailBillsToReview",
-      count: Number(mailBills?.count ?? 0),
+      count: mailBills?.count ?? 0,
       alias: "mail-bill-reviews",
       args: company,
     },
     {
       key: "expenseReportsToApprove",
-      count: Number(expenses?.count ?? 0),
+      count: expenses?.count ?? 0,
       alias: "expense-reports",
       args: { ...company, scope: ExpenseReportScope.TO_APPROVE },
     },
     {
       key: "draftJournalEntries",
-      count: Number(drafts?.count ?? 0),
+      count: drafts?.count ?? 0,
       alias: "coa-journal-list",
       args: { ...company, status: JournalEntryStatus.DRAFT },
     },
@@ -389,19 +389,19 @@ async function platformCandidates(now: Date): Promise<Candidate[]> {
   return [
     {
       key: "unresolvedErrors",
-      count: Number(errors?.count ?? 0),
+      count: errors?.count ?? 0,
       alias: "error-logs",
       args: { status: ErrorLogStatusFilter.ACTIVE },
     },
     {
       key: "openSupportTickets",
-      count: Number(tickets?.count ?? 0),
+      count: tickets?.count ?? 0,
       alias: "support-tickets-admin",
       args: { status: ticketStatuses },
     },
     {
       key: "subscriptionsCanceledToday",
-      count: Number(canceled?.count ?? 0),
+      count: canceled?.count ?? 0,
       alias: "subscription-admin-list",
       args: {
         searchFilters: { focus: SubscriptionFocus.CANCELED_RECENTLY },

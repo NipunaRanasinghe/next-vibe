@@ -604,7 +604,7 @@ export function ApiKeysContainer(): JSX.Element {
                   apiKey={k}
                   resetsAt={data.spendResetsAt}
                   onSaved={(): void => {
-                    endpointMutations?.read?.refetch?.();
+                    void endpointMutations?.read?.refetch?.();
                   }}
                   onError={setError}
                 />

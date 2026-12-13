@@ -148,9 +148,8 @@ export class ClientOverviewRepository {
           const num = (key: AttentionItem["key"]): number =>
             get(key)?.count ?? 0;
           const last = closedNames.find((row) => row.companyId === company.id);
-          const periodsToClose = Number(
-            toClose.find((row) => row.companyId === company.id)?.open ?? 0,
-          );
+          const periodsToClose =
+            toClose.find((row) => row.companyId === company.id)?.open ?? 0;
           const documents = num("documentsToReview") + num("mailBillsToReview");
           const row: ClientOverviewRow = {
             companyId: company.id,

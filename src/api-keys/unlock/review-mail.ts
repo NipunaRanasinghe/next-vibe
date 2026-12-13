@@ -92,7 +92,7 @@ export async function loadCardPaymentDetails(
       const base: CardPaymentDetail = {
         provider: row.provider.split(".").pop() ?? row.provider,
         status: row.status.split(".").pop() ?? row.status,
-        amount: String(row.amount),
+        amount: row.amount,
         currency: row.currency,
         createdAt: row.createdAt,
         holderName: null,

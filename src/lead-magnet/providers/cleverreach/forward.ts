@@ -4,8 +4,13 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import type { ForwardLeadFn } from "../types";
+
+const cleverreachAuthSchema = z.object({
+  access_token: z.string(),
+});
 
 const apiContactsUrl =
   "https://rest.cleverreach.com/v3/groups.json/{group_id}/receivers";
@@ -33,16 +38,16 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     body: new URLSearchParams({ grant_type: "client_credentials" }),
   });
 
-  const authData = await authResponse.json();
+  const parsedAuth = cleverreachAuthSchema.safeParse(await authResponse.json());
 
-  if (!authResponse.ok) {
+  if (!authResponse.ok || !parsedAuth.success) {
     return fail({
       message: t("errors.providerError"),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     });
   }
 
-  const token = authData.access_token as string;
+  const token = parsedAuth.data.access_token;
 
   // oxlint-disable-next-line restricted/no-raw-fetch -- external API
   const contactResponse = await fetch(

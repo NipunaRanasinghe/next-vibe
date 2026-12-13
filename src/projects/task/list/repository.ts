@@ -225,7 +225,7 @@ export class TaskListRepository {
           tagLine: row.tags.length
             ? row.tags.map((tag) => `#${tag}`).join(" ")
             : null,
-          newFromPeople: row.newFromPeople === true,
+          newFromPeople: row.newFromPeople,
           lastActivityAt: row.lastActivityAt.toISOString(),
           priority: priorityFromNumber(row.priority),
           plannedHours: numberOrNull(row.plannedHours),

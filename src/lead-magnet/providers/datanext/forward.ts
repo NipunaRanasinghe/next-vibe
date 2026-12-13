@@ -4,8 +4,13 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import type { ForwardLeadFn } from "../types";
+
+const datanextAuthSchema = z.object({
+  access_token: z.string(),
+});
 
 const apiContactsUrl = "https://dpn-api-core.datanext.nl/api/subscription";
 const oAuthUrl = "https://dpn-api-core.datanext.nl/api/authorization/";
@@ -27,16 +32,16 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     },
   });
 
-  const authData = await authResponse.json();
+  const parsedAuth = datanextAuthSchema.safeParse(await authResponse.json());
 
-  if (!authResponse.ok) {
+  if (!authResponse.ok || !parsedAuth.success) {
     return fail({
       message: t("errors.providerError"),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     });
   }
 
-  const token = authData.access_token as string;
+  const token = parsedAuth.data.access_token;
 
   // oxlint-disable-next-line restricted/no-raw-fetch -- external API
   const response = await fetch(apiContactsUrl, {

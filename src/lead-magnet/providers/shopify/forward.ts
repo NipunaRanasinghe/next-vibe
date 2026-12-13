@@ -3,9 +3,23 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import { fetchProviderUrl } from "../provider-host";
 import type { ForwardLeadFn } from "../types";
+
+const shopifyResponseSchema = z.object({
+  errors: z.array(z.json()).optional(),
+  data: z
+    .object({
+      customerCreate: z
+        .object({
+          userErrors: z.array(z.json()).optional(),
+        })
+        .nullish(),
+    })
+    .nullish(),
+});
 
 const apiContactsUrl = "https://{domain}/admin/api/2024-04/graphql.json";
 
@@ -49,7 +63,8 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     });
   }
 
-  const data = await response.json();
+  const parsed = shopifyResponseSchema.safeParse(await response.json());
+  const data = parsed.success ? parsed.data : undefined;
 
   if (
     response.ok &&

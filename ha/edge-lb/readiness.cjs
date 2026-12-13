@@ -155,7 +155,9 @@ async function sample() {
     );
   }
   lastStatus = status;
-  setTimeout(sample, 700);
+  setTimeout(() => {
+    void sample();
+  }, 700);
 }
 createServer((req, res) => {
   if (req.url !== "/_ha/ready" || !["GET", "HEAD"].includes(req.method)) {

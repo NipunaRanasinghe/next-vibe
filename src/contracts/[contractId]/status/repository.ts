@@ -89,7 +89,8 @@ export function statusChange(
         },
       };
     }
-    case ContractAction.TERMINATE: {
+    case ContractAction.TERMINATE:
+    default: {
       if (
         contract.status !== ContractStatus.ACTIVE &&
         contract.status !== ContractStatus.DRAFT

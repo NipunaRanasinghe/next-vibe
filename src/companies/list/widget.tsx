@@ -68,12 +68,12 @@ export function CompanyListContainer(_props: {
 
   useEffect(() => {
     if (!interactive || !form) {
-      return;
+      return undefined;
     }
     const trimmed = searchInput.trim();
     const current = (form.getValues("search") ?? "").trim();
     if (trimmed === current) {
-      return;
+      return undefined;
     }
     const timer = setTimeout(() => {
       form.setValue("search", trimmed || undefined, { shouldDirty: false });
@@ -192,7 +192,7 @@ export function CompanyListContainer(_props: {
           <Input
             type="text"
             value={searchInput}
-            onChange={(e) => setSearchInput(String(e.target.value))}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("get.widget.searchPlaceholder")}
             aria-label={t("get.widget.searchPlaceholder")}
           />

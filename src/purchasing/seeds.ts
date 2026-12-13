@@ -110,7 +110,6 @@ export async function dev(
   logger: EndpointLogger,
   locale: CountryLanguage,
 ): Promise<void> {
-  void locale;
   const company = await findDemoCompany();
   if (!company) {
     logger.warn("Purchasing demo requires the demo company");

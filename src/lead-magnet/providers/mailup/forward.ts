@@ -3,8 +3,13 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import type { ForwardLeadFn } from "../types";
+
+const mailupAuthSchema = z.object({
+  access_token: z.string(),
+});
 
 const apiContactsUrl =
   "https://services.mailup.com/API/v1.1/Rest/ConsoleService.svc/Console/List/{list_id}/Recipient";
@@ -39,7 +44,22 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     });
   }
 
-  const authData = JSON.parse(authDataRaw) as { access_token: string };
+  let parsedJson: ReturnType<typeof mailupAuthSchema.safeParse>;
+  try {
+    parsedJson = mailupAuthSchema.safeParse(JSON.parse(authDataRaw));
+  } catch {
+    return fail({
+      message: t("errors.providerError"),
+      errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+    });
+  }
+  if (!parsedJson.success) {
+    return fail({
+      message: t("errors.providerError"),
+      errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+    });
+  }
+  const authData = parsedJson.data;
 
   // oxlint-disable-next-line restricted/no-raw-fetch
   const response = await fetch(

@@ -36,17 +36,19 @@ import configureDef from "../configure/definition";
 import type { TaxAdjustmentType } from "../enum";
 import type definition from "./definition";
 
+const ADJUSTMENT_VARIANT: Record<
+  TaxAdjustmentType,
+  "warning" | "success" | "muted"
+> = {
+  ADD_BACK: "warning",
+  DEDUCTION: "success",
+  NEUTRAL: "muted",
+};
+
 function adjustmentVariant(
   type: TaxAdjustmentType,
 ): "warning" | "success" | "muted" {
-  switch (type) {
-    case "ADD_BACK":
-      return "warning";
-    case "DEDUCTION":
-      return "success";
-    case "NEUTRAL":
-      return "muted";
-  }
+  return ADJUSTMENT_VARIANT[type];
 }
 
 export function AssetTaxPlanListWidget({

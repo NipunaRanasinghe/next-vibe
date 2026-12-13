@@ -108,7 +108,7 @@ export async function productListPrice(
     .orderBy(asc(productPrices.tierName))
     .limit(1);
   if (price) {
-    return Number(price.price);
+    return price.price;
   }
   const [product] = await client
     .select({
@@ -126,7 +126,7 @@ export async function productListPrice(
   ) {
     return null;
   }
-  return Number(product.basePrice);
+  return product.basePrice;
 }
 
 async function activePricelist(

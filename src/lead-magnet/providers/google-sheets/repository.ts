@@ -33,12 +33,17 @@ export const GoogleSheetsCredentialsRepository = {
     if (!row) {
       return null;
     }
-    const creds = row.credentials as Record<string, string | undefined> &
-      GoogleSheetsCredentials;
-    if (!creds.googleRefreshToken) {
+    const raw = row.credentials;
+    if (!raw.googleRefreshToken) {
       return null;
     }
-    return creds;
+    return {
+      googleAccessToken: raw.googleAccessToken ?? "",
+      googleRefreshToken: raw.googleRefreshToken,
+      googleTokenExpiry: raw.googleTokenExpiry ?? "",
+      googleSheetId: raw.googleSheetId,
+      googleSheetTab: raw.googleSheetTab,
+    };
   },
 
   async saveConfig(
@@ -97,7 +102,7 @@ export const GoogleSheetsCredentialsRepository = {
     const now = new Date();
 
     if (existing.length > 0) {
-      const prev = (existing[0].credentials ?? {}) as Record<string, string>;
+      const prev = existing[0].credentials ?? {};
       await db
         .update(leadMagnetConfigs)
         .set({

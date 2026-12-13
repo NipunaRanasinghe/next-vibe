@@ -5,9 +5,18 @@ import {
   fail,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import { fetchProviderUrl } from "../provider-host";
 import type { ForwardLeadFn } from "../types";
+
+const emarsysResponseSchema = z.object({
+  data: z
+    .object({
+      errors: z.json().optional(),
+    })
+    .nullish(),
+});
 
 const apiContactsUrl = "https://{subDomain}.emarsys.net/api/v2/contact";
 
@@ -54,9 +63,9 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     });
   }
 
-  const data = await response.json();
+  const parsed = emarsysResponseSchema.safeParse(await response.json());
 
-  if (response.ok && !data?.data?.errors) {
+  if (response.ok && !(parsed.success && parsed.data.data?.errors)) {
     return success(undefined);
   }
 

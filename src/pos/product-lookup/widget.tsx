@@ -89,7 +89,7 @@ export function PosProductLookupWidget(
             placeholder={t("productLookup.get.query.placeholder")}
             className="h-11 pl-9 text-base"
             onChange={(event) =>
-              form.setValue("query", String(event.target.value) || undefined, {
+              form.setValue("query", event.target.value || undefined, {
                 shouldDirty: true,
               })
             }

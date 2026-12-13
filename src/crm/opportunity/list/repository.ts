@@ -122,10 +122,10 @@ export class CrmPipelineRepository {
         .innerJoin(crmStages, eq(crmStages.id, crmOpportunities.stageId))
         .where(where)
         .groupBy(crmStages.id);
-      const stageCounts: Record<string, number> = Object.create(null);
+      const stageCounts = new Map<string, number>();
       for (const row of perStage) {
         const name = stageDisplayName(row.stage, t);
-        stageCounts[name] = (stageCounts[name] ?? 0) + row.value;
+        stageCounts.set(name, (stageCounts.get(name) ?? 0) + row.value);
       }
 
       const lastPage = Math.max(1, Math.ceil(total / pageSize));
@@ -150,7 +150,7 @@ export class CrmPipelineRepository {
           currency: row.currency,
           amount: row.weighted,
         })),
-        stageCounts: { ...stageCounts },
+        stageCounts: Object.fromEntries(stageCounts),
         stages: stages.map((stage) => ({
           id: stage.id,
           name: stageDisplayName(stage, t),

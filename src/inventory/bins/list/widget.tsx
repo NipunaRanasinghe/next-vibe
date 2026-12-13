@@ -270,7 +270,7 @@ export function InventoryBinsListWidget(): JSX.Element {
                 icon={<Archive className="h-5 w-5" />}
                 title={t("list.empty")}
                 action={
-                  showActions && data.canWrite !== false
+                  showActions && data.canWrite
                     ? {
                         label: t("list.createAction"),
                         onClick: openCreate,

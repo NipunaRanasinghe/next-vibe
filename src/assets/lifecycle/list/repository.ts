@@ -151,7 +151,7 @@ export class AssetLifecycleListRepository {
             accountCode: line.accountCode,
             accountName: line.accountName,
             side: line.type === LineType.DEBIT ? "DEBIT" : "CREDIT",
-            amountCents: Math.round(Number(line.amount) * 100),
+            amountCents: Math.round(line.amount * 100),
             currency: line.currency,
           });
           linesByEntryId.set(line.journalEntryId, existing);

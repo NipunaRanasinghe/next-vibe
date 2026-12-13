@@ -108,11 +108,10 @@ export function AssetLifecyclePostWidget({
 
   const companyId = form?.watch("companyId") ?? toolCompanyId;
   const eventType = form?.watch("eventType") ?? "ACQUISITION_POST";
-  const amountCents = Number(form?.watch("amountCents") ?? 0);
-  const accumulatedDepreciationCents = Number(
-    form?.watch("accumulatedDepreciationCents") ?? 0,
-  );
-  const proceedsCents = Number(form?.watch("proceedsCents") ?? 0);
+  const amountCents = form?.watch("amountCents") ?? 0;
+  const accumulatedDepreciationCents =
+    form?.watch("accumulatedDepreciationCents") ?? 0;
+  const proceedsCents = form?.watch("proceedsCents") ?? 0;
   const assetAccountId = form?.watch("assetAccountId");
   const clearingAccountId = form?.watch("clearingAccountId");
   const accumulatedDepAccountId = form?.watch("accumulatedDepAccountId");

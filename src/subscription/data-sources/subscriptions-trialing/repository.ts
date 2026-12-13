@@ -53,7 +53,7 @@ export class QuerySubscriptionsTrialingRepository {
           ),
         );
 
-      points.push({ timestamp: bucket, value: Number(row?.total ?? 0) });
+      points.push({ timestamp: bucket, value: row?.total ?? 0 });
       ts += stepMs;
     }
 

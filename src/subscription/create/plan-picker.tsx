@@ -610,6 +610,7 @@ function changeBlockedReason(
     case "inPlace":
     case "checkout":
     case null:
+    default:
       return null;
   }
 }

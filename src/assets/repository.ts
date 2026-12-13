@@ -264,7 +264,7 @@ function getAssetChanges(
         bookPolicy: BOOK_POLICY,
       });
     }
-    case "retire": {
+    default: {
       if (asset.status !== AssetStatus.COMMISSIONED || !asset.commissionedOn) {
         return stateError;
       }

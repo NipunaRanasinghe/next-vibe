@@ -102,7 +102,7 @@ function resolver({
       return new Map(
         rows.map((row) => [
           row.id,
-          { label: row.label ?? "", evidence: Boolean(row.evidence) },
+          { label: row.label ?? "", evidence: row.evidence },
         ]),
       );
     },

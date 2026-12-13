@@ -32,29 +32,25 @@ import type {
   AssetTaxPlanConfigureResponse,
 } from "./definition";
 
+const TAX_PROFILE_VALIDATION_ERROR_KEYS: Record<
+  TaxProfileValidationErrorCode,
+  AssetTaxPlanTranslationKey
+> = {
+  INVALID_COST_BASIS: "errors.invalidCostBasis",
+  INVALID_START_YEAR: "errors.invalidStartYear",
+  INVALID_START_MONTH: "errors.invalidStartMonth",
+  INVALID_USEFUL_LIFE: "errors.invalidUsefulLife",
+  STATUTORY_LIFE_MISMATCH: "errors.statutoryLifeMismatch",
+  ACCELERATED_NOT_ELIGIBLE: "errors.acceleratedNotEligible",
+  INTERRUPTION_YEAR_ONE_FORBIDDEN: "errors.interruptionYearOneForbidden",
+  INTERRUPTION_BEFORE_START: "errors.interruptionBeforeStart",
+  INVALID_INTERRUPTED_YEAR: "errors.invalidInterruptedYear",
+};
+
 function mapValidationError(
   code: TaxProfileValidationErrorCode,
 ): AssetTaxPlanTranslationKey {
-  switch (code) {
-    case "INVALID_COST_BASIS":
-      return "errors.invalidCostBasis";
-    case "INVALID_START_YEAR":
-      return "errors.invalidStartYear";
-    case "INVALID_START_MONTH":
-      return "errors.invalidStartMonth";
-    case "INVALID_USEFUL_LIFE":
-      return "errors.invalidUsefulLife";
-    case "STATUTORY_LIFE_MISMATCH":
-      return "errors.statutoryLifeMismatch";
-    case "ACCELERATED_NOT_ELIGIBLE":
-      return "errors.acceleratedNotEligible";
-    case "INTERRUPTION_YEAR_ONE_FORBIDDEN":
-      return "errors.interruptionYearOneForbidden";
-    case "INTERRUPTION_BEFORE_START":
-      return "errors.interruptionBeforeStart";
-    case "INVALID_INTERRUPTED_YEAR":
-      return "errors.invalidInterruptedYear";
-  }
+  return TAX_PROFILE_VALIDATION_ERROR_KEYS[code];
 }
 
 export class AssetTaxPlanConfigureRepository {

@@ -165,8 +165,8 @@ export class SubscriptionAdminStatsRepository {
       );
     const charges = ledger?.charges ?? 0;
     if (charges > 0) {
-      const gross = Number(ledger?.gross ?? 0);
-      const reversed = Number(ledger?.reversed ?? 0);
+      const gross = ledger?.gross ?? 0;
+      const reversed = ledger?.reversed ?? 0;
       return {
         netCents: Math.round((gross - reversed) * 100),
         grossCents: Math.round(gross * 100),
@@ -187,7 +187,7 @@ export class SubscriptionAdminStatsRepository {
           lte(paymentTransactions.createdAt, dateRange.to),
         ),
       );
-    const grossCents = Math.round(Number(local?.gross ?? 0) * 100);
+    const grossCents = Math.round((local?.gross ?? 0) * 100);
     return {
       netCents: grossCents,
       grossCents,
@@ -265,7 +265,7 @@ export class SubscriptionAdminStatsRepository {
           gte(subscriptions.currentPeriodEnd, now),
         ),
       );
-    const mrr = Math.round(Number(mrrResult?.mrrUsd ?? 0) * 100);
+    const mrr = Math.round((mrrResult?.mrrUsd ?? 0) * 100);
     const arr = mrr * 12;
 
     // Subscription counts by status, the same definition as the subscription

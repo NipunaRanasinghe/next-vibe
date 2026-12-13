@@ -212,7 +212,8 @@ export async function getWorkspaceMetrics(
         attentionAvailable: true,
       };
     }
-    case "companies": {
+    default: {
+      const _exhaustive: "companies" = section;
       const [row] = await db
         .select({
           active: sql<number>`count(*) filter (where ${companies.isActive})::int`,
@@ -225,12 +226,12 @@ export async function getWorkspaceMetrics(
           metric(
             "platformSummary.activeCompanies",
             row?.active,
-            "companies-list",
+            `${_exhaustive}-list`,
           ),
           metric(
             "platformSummary.inactiveCompanies",
             row?.inactive,
-            "companies-list",
+            `${_exhaustive}-list`,
           ),
         ],
       };

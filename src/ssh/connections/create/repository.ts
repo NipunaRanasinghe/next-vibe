@@ -63,12 +63,15 @@ export class ConnectionCreateRepository {
       return null;
     }
     const [ivHex, tagHex, encHex] = parts;
-    const iv = Buffer.from(ivHex!, "hex");
-    const authTag = Buffer.from(tagHex!, "hex");
-    const encrypted = Buffer.from(encHex!, "hex");
+    const iv = Buffer.from(ivHex, "hex");
+    const authTag = Buffer.from(tagHex, "hex");
+    const encrypted = Buffer.from(encHex, "hex");
     const decipher = createDecipheriv("aes-256-gcm", key, iv);
     decipher.setAuthTag(authTag);
-    return `${decipher.update(encrypted)}${decipher.final("utf8")}`;
+    return Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]).toString("utf8");
   }
 
   static async create(

@@ -113,11 +113,10 @@ export async function recordKeySpend(
   } catch (error) {
     // The call ran and the account was billed; only the per-key counter is
     // behind. Log with enough context to reconcile from the credit ledger.
-    logger.error("API key spend update failed", {
+    logger.error("API key spend update failed", parseError(error), {
       keyId,
       credits,
       period,
-      ...parseError(error),
     });
   }
 }

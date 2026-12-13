@@ -206,7 +206,7 @@ export function MountDetailWidget(_props: {
   const isDeleteMode = endpoint.method === Methods.DELETE;
   const data = useWidgetValue<typeof detailDefinition.GET>();
   const form = useWidgetForm<typeof detailDefinition.PATCH>();
-  const watchedPath = form.watch("path") as string | undefined;
+  const watchedPath = form.watch<"path">("path");
   const displayPath = data?.path ?? watchedPath;
   const displayName = displayPath
     ? displayPath.split("/").filter(Boolean).at(-1)

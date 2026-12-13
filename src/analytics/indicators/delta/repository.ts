@@ -21,7 +21,7 @@ export class DeltaIndicatorRepository {
     }
     return points.slice(1).map((p, i): TimeSeries[number] => ({
       timestamp: p.timestamp,
-      value: p.value - points[i]!.value,
+      value: p.value - points[i].value,
     }));
   }
 

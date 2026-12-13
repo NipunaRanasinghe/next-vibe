@@ -83,7 +83,7 @@ export class ConnectionsListRepository {
           const [inserted] = await db
             .insert(sshConnections)
             .values({
-              userId: user.id!,
+              userId: user.id,
               label: "Local Machine",
               host: "localhost",
               port: 0,

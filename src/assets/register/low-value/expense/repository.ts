@@ -36,11 +36,7 @@ import type {
   LowValueExpenseResponse,
 } from "./definition";
 
-type RefusalType =
-  | typeof ErrorResponseTypes.VALIDATION_ERROR
-  | typeof ErrorResponseTypes.CONFLICT
-  | typeof ErrorResponseTypes.NOT_FOUND
-  | typeof ErrorResponseTypes.FORBIDDEN;
+type RefusalType = (typeof ErrorResponseTypes)[keyof typeof ErrorResponseTypes];
 
 async function replay(
   tx: RegisterTransaction,

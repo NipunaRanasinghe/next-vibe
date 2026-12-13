@@ -155,7 +155,7 @@ export class ExpenseLineAddRepository {
           paidBy: data.paidBy,
           dimensionId: data.dimensionId ?? projectDimensionId,
           projectId: data.projectId ?? null,
-          sortOrder: Number(last?.value ?? -1) + 1,
+          sortOrder: (last?.value ?? -1) + 1,
         });
         await refreshReportTotals(tx, report.id);
         logger.info("Expense line added", { reportId: report.id });

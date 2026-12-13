@@ -61,7 +61,7 @@ export function PosOrderAddPaymentWidget({
   }, [bodyOrderId, form, orderId]);
   const preview = useOrderPreview(result ? undefined : orderId);
   const selectedMethod = form?.watch("details.method") ?? PosPaymentMethod.CASH;
-  const amount = Number(form?.watch("details.amount") ?? 0);
+  const amount = form?.watch("details.amount") ?? 0;
 
   const handleBackToOrder = (): void => {
     const submittedOrderId = form.getValues("details.orderId");
@@ -76,6 +76,9 @@ export function PosOrderAddPaymentWidget({
   // Success state
   if (result?.id) {
     const isPaid = Math.round(result.outstanding * 10_000) === 0;
+    const methodOption = PosPaymentMethodOptions.find(
+      (option) => option.value === result.method,
+    );
     return (
       <WidgetShell layout="page">
         {/* Payment recorded banner */}
@@ -105,7 +108,7 @@ export function PosOrderAddPaymentWidget({
         <Div className="rounded-lg border overflow-hidden divide-y">
           <Div className="flex items-center justify-between px-4 py-3 bg-muted/30">
             <Badge variant="outline" className="text-xs">
-              {t(result.method as Parameters<typeof t>[0])}
+              {methodOption ? t(methodOption.label) : result.method}
             </Badge>
             <Span className="text-sm font-mono font-bold tabular-nums">
               {formatPosSettlement(result.amount, result?.currency, locale)}

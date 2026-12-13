@@ -257,10 +257,14 @@ const TIER_PLAN_BY_PRODUCT: Record<
   [ProductIds.SUBSCRIPTION_ULTRA]: SubscriptionPlan.ULTRA,
 };
 
+const SUBSCRIPTION_TIER_PRODUCT_ID_SET = new Set<string>(
+  SUBSCRIPTION_TIER_PRODUCT_IDS,
+);
+
 export function isSubscriptionTierProductId(
   productId: string,
 ): productId is SubscriptionTierProductId {
-  return SUBSCRIPTION_TIER_PRODUCT_IDS.some((id) => id === productId);
+  return SUBSCRIPTION_TIER_PRODUCT_ID_SET.has(productId);
 }
 
 /** Plan value for a tier product. */

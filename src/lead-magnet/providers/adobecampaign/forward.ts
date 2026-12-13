@@ -5,9 +5,18 @@ import {
   type ResponseType,
   success,
 } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
 
 import type { LeadMagnetT } from "../../i18n";
 import type { ForwardLeadFn } from "../types";
+
+const adobeTokenSchema = z.object({
+  access_token: z.string().min(1),
+});
+
+const adobeContactSchema = z.object({
+  PKey: z.string(),
+});
 
 const authUrl = "https://ims-na1.adobelogin.com/ims/token/v3";
 const apiContactsUrl =
@@ -43,14 +52,14 @@ async function getAccessToken(
     });
   }
 
-  const data = await response.json();
-  if (!data.access_token) {
+  const parsedToken = adobeTokenSchema.safeParse(await response.json());
+  if (!parsedToken.success) {
     return fail({
       message: t("errors.providerError"),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     });
   }
-  return success(data.access_token as string);
+  return success(parsedToken.data.access_token);
 }
 
 export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
@@ -96,16 +105,18 @@ export const forwardLead: ForwardLeadFn = async (credentials, lead, t) => {
     },
   );
 
-  const contactData = await contactResponse.json();
+  const parsedContact = adobeContactSchema.safeParse(
+    await contactResponse.json(),
+  );
 
-  if (!contactResponse.ok) {
+  if (!contactResponse.ok || !parsedContact.success) {
     return fail({
       message: t("errors.providerError"),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     });
   }
 
-  const pKey = (contactData as { PKey: string }).PKey;
+  const pKey = parsedContact.data.PKey;
 
   // oxlint-disable-next-line restricted/no-raw-fetch -- external API
   const subscribeResponse = await fetch(

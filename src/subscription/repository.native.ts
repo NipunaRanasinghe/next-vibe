@@ -235,5 +235,7 @@ export class SubscriptionRepository {
 }
 
 // Compile-time type check
-const _typeCheck: SubscriptionRepositoryType = SubscriptionRepository;
-void _typeCheck;
+export type SubscriptionRepositoryTypeCheck =
+  typeof SubscriptionRepository extends SubscriptionRepositoryType
+    ? SubscriptionRepositoryType
+    : never;

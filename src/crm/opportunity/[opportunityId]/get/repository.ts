@@ -134,7 +134,7 @@ export class CrmOpportunityGetRepository {
               id: estimate.id,
               estimateNumber: estimate.estimateNumber,
               status: estimate.status,
-              total: Number(estimate.total),
+              total: estimate.total,
               currency: estimate.currency,
             }
           : null,

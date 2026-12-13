@@ -1,24 +1,17 @@
 import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 
-import type { ForwardLeadFn, LeadData } from "./types";
+import type { ForwardLeadFn } from "./types";
 
 export { LeadMagnetProvider } from "../enum";
 export type { ForwardLeadFn, LeadData } from "./types";
 
-const unknownProviderFn: ForwardLeadFn = (
-  credentials: Record<string, string>,
-  lead: LeadData,
-  t,
-) => {
-  void credentials;
-  void lead;
-  return Promise.resolve(
+const unknownProviderFn: ForwardLeadFn = (...args) =>
+  Promise.resolve(
     fail({
-      message: t("errors.providerError"),
+      message: args[2]("errors.providerError"),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     }),
   );
-};
 
 export async function getProvider(provider: string): Promise<ForwardLeadFn> {
   switch (provider) {

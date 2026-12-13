@@ -368,10 +368,10 @@ export class PartnerListRepository {
         total,
         ...pagination,
         roleCounts: {
-          customer: Number(countRow?.customer ?? 0),
-          user: Number(countRow?.user ?? 0),
-          vendor: Number(countRow?.vendor ?? 0),
-          all: Number(countRow?.all ?? 0),
+          customer: countRow?.customer ?? 0,
+          user: countRow?.user ?? 0,
+          vendor: countRow?.vendor ?? 0,
+          all: countRow?.all ?? 0,
         },
         selectedCompanyId,
         canCreate: selectedRole
@@ -409,10 +409,7 @@ export class PartnerListRepository {
           isCustomer: row.isCustomer,
           isVendor: row.isVendor,
           isActive: row.isActive,
-          customerPaymentTermsDays:
-            row.customerPaymentTermsDays === null
-              ? null
-              : Number(row.customerPaymentTermsDays),
+          customerPaymentTermsDays: row.customerPaymentTermsDays,
           tags: z.array(z.string()).catch([]).parse(row.tags),
           createdAt: new Date(row.createdAt),
           custom: custom.valuesFor(row.partnerId),

@@ -34,7 +34,7 @@ export function PartnerArchiveWidget(_props: {
   const logger = useWidgetLogger();
   const user = useWidgetUser();
   const partnerId = form?.watch("partnerId") ?? "";
-  const restore = form?.watch("restore") === true;
+  const restore = form?.watch("restore") ?? false;
   const getOptions = useMemo(
     () => ({
       read: {

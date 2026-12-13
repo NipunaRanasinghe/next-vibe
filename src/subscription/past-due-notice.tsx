@@ -57,7 +57,7 @@ export function SubscriptionPastDueNotice({
 
   useEffect(() => {
     if (graceEndMs === undefined || !Number.isFinite(graceEndMs)) {
-      return;
+      return undefined;
     }
     const timer = scheduleGraceExpiry(graceEndMs, setCheckedAt);
     return (): void => clearTimeout(timer);

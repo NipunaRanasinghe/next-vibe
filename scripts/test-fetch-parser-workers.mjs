@@ -5,7 +5,10 @@ import { Worker } from "node:worker_threads";
 
 async function runWorker(entry, workerData) {
   const worker = new Worker(
-    new URL(`../src/vibe/agent/fetch-url-content/${entry}.worker.ts`, import.meta.url),
+    new URL(
+      `../src/vibe/agent/fetch-url-content/${entry}.worker.ts`,
+      import.meta.url,
+    ),
     { env: {}, workerData },
   );
   try {
@@ -16,15 +19,19 @@ async function runWorker(entry, workerData) {
   }
 }
 
-test("the HTML worker resolves source files in Node", async () => {
-  const html = '<header>Menu</header><main><h1>Article</h1><img src="pic.png" alt="Photo"></main>';
-  assert.deepEqual(await runWorker("html-conversion", [html, "https://example.test/"]), {
-    ok: true,
-    data: "# Article\n\n![Photo](https://example.test/pic.png)",
-  });
+void test("the HTML worker resolves source files in Node", async () => {
+  const html =
+    '<header>Menu</header><main><h1>Article</h1><img src="pic.png" alt="Photo"></main>';
+  assert.deepEqual(
+    await runWorker("html-conversion", [html, "https://example.test/"]),
+    {
+      ok: true,
+      data: "# Article\n\n![Photo](https://example.test/pic.png)",
+    },
+  );
 });
 
-test("the Scrappey worker projects the response without the request-side imports", async () => {
+void test("the Scrappey worker projects the response without the request-side imports", async () => {
   const solution = { statusCode: 200, response: "<main>Saved fixture</main>" };
   const raw = JSON.stringify({ solution, unrelatedField: "ignored" });
   assert.deepEqual(await runWorker("scrappey-response", [raw, true]), {

@@ -13,10 +13,8 @@ import {
 import { db } from "next-vibe/database";
 
 import { leadMagnetConfigs } from "../db";
-import type { LeadMagnetProviderDB } from "../enum";
+import { LeadMagnetProviderDB } from "../enum";
 import type { LeadMagnetConfigGetResponseOutput } from "./definition";
-
-type LeadMagnetProviderKey = (typeof LeadMagnetProviderDB)[number];
 
 /**
  * Credential keys that are sensitive and must never be returned to the client.
@@ -77,12 +75,16 @@ export const LeadMagnetConfigRepository = {
     }
 
     const row = rows[0];
+    const provider = LeadMagnetProviderDB.find((p) => p === row.provider);
+    if (!provider) {
+      return success({ exists: false, config: null });
+    }
     return success({
       exists: true,
       config: {
         id: row.id,
         userId: row.userId,
-        provider: row.provider as LeadMagnetProviderKey,
+        provider,
         listId: row.listId,
         headline: row.headline,
         buttonText: row.buttonText,

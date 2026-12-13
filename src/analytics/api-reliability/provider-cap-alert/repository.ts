@@ -54,10 +54,12 @@ const usd = new Intl.NumberFormat("en-US", {
   currency: "USD",
 });
 
+const apiProviderByValue = new Map<string, ApiProvider>(
+  Object.values(ApiProvider).map((provider) => [provider, provider]),
+);
+
 function providerLabel(apiProvider: string): string {
-  const known = Object.values(ApiProvider).find(
-    (provider) => provider === apiProvider,
-  );
+  const known = apiProviderByValue.get(apiProvider);
   return known ? apiProviderDisplayNames[known] : apiProvider;
 }
 
@@ -72,7 +74,7 @@ export class ProviderCapAlertRepository {
     const fromCredits = sql`-${creditTransactions.amount} * ${listedCreditsToProviderCostUsd(1)}::numeric`;
     const [row] = await db
       .select({
-        usd: sql<number>`coalesce(sum(case
+        usd: sql<string | number>`coalesce(sum(case
           when ${upstream} is not null or ${fallback} is not null
             then coalesce(${upstream}, 0) + coalesce(${fallback}, 0)
           else ${fromCredits}
@@ -179,9 +181,12 @@ export class ProviderCapAlertRepository {
       ) {
         return;
       }
-      const cap = PROVIDER_DAILY_CAPS.find(
-        (entry) => entry.apiProvider === apiProvider,
-      )?.capUsd;
+      const knownProvider = apiProviderByValue.get(apiProvider);
+      const cap = knownProvider
+        ? PROVIDER_DAILY_CAPS.find(
+            (entry) => entry.apiProvider === knownProvider,
+          )?.capUsd
+        : undefined;
       const label = providerLabel(apiProvider);
       const spent = usd.format(await this.spentTodayUsd(apiProvider, now));
       await this.send(

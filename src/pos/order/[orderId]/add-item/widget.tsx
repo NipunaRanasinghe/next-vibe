@@ -98,9 +98,9 @@ export function PosOrderAddItemWidget({
   const isSearching = productSearch.isFetching;
 
   // Live preview
-  const qty = Number(form?.watch("item.quantity") ?? 1);
-  const unitPrice = Number(form?.watch("item.unitPrice") ?? 0);
-  const taxRate = Number(form?.watch("item.taxRate") ?? 0);
+  const qty = form?.watch("item.quantity") ?? 1;
+  const unitPrice = form?.watch("item.unitPrice") ?? 0;
+  const taxRate = form?.watch("item.taxRate") ?? 0;
   useEffect(() => {
     if (exemptionNotice && taxRate !== 0) {
       form.setValue("item.taxRate", 0);
@@ -445,7 +445,7 @@ export function PosOrderAddItemWidget({
         <Div className="rounded-lg border bg-muted/20 px-4 py-3 flex items-center justify-between">
           <Div className="flex flex-col gap-0.5">
             <Span className="text-xs text-muted-foreground">
-              {description ? `${String(description)} · ` : ""}
+              {description ? `${description} · ` : ""}
               {formatQuantity(qty, locale)}{" "}
               {t("orderAddItem.post.widget.multiplier")}{" "}
               {formatPosSettlement(unitPrice, currency, locale)}

@@ -175,11 +175,11 @@ export async function nextOrderNumber(
   const pattern = `^${prefix}([0-9]+)$`;
   const [next] = await reader
     .select({
-      value: sql<string>`coalesce(max(substring(${travelOrders.orderNumber} from ${pattern})::numeric),0)+1`,
+      value: sql<string>`(coalesce(max(substring(${travelOrders.orderNumber} from ${pattern})::numeric),0)+1)::text`,
     })
     .from(travelOrders)
     .where(eq(travelOrders.companyId, companyId));
-  return `${prefix}${String(next?.value ?? 1).padStart(4, "0")}`;
+  return `${prefix}${(next?.value ?? "1").padStart(4, "0")}`;
 }
 
 export interface TravelOrderView {
