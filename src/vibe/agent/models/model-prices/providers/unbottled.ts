@@ -24,8 +24,6 @@ import "server-only";
 
 import type { EndpointLogger } from "next-vibe/logger/types";
 
-import { STANDARD_MARKUP_PERCENTAGE } from "@/products/constants";
-
 import {
   chatModelDefinitions,
   ChatModelId,
@@ -55,6 +53,7 @@ import type { ModelDefinition, ModelProviderConfig } from "../../models";
 import {
   ApiProvider,
   getProviderFundingFactor,
+  getProviderMarkupFactor,
   getProviderSettlementFactor,
 } from "../../models";
 import { tokenTariffs } from "../../token-tariffs";
@@ -103,7 +102,7 @@ function markup(value: number, apiProvider: ApiProvider): number {
     value *
     getProviderSettlementFactor(apiProvider) *
     getProviderFundingFactor(apiProvider) *
-    (1 + STANDARD_MARKUP_PERCENTAGE);
+    getProviderMarkupFactor(apiProvider);
   return roundUpPrice(raw, 4);
 }
 

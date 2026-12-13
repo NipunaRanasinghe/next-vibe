@@ -1,6 +1,11 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  mediaRefusal: {
+    warning:
+      "{{provider}} जनरेशन से इनकार करने पर भी कोशिश का शुल्क ले सकता है। ऐसी कोशिश में करीब {{credits}} क्रेडिट लगते हैं।",
+    charged: "{{provider}} ने जनरेशन से इनकार कर दिया। {{credits}} क्रेडिट काटे गए।",
+  },
   selector: {
     bestForFilter: "इस फ़िल्टर के लिए सबसे बढ़िया",
     setupRequired: "सेटअप ज़रूरी है",

@@ -234,7 +234,7 @@ export const translations: typeof enTranslations = {
       faq: {
         uncensored: {
           q: "Gibt es einen unzensierten KI-Videogenerator auf {{appName}}?",
-          a: "Ja. Seedance 2.5 Uncensored und Seedance 2.5 Flash Uncensored zeigen nach einer einmaligen Bestätigung ab 18 Nacktheit und sinnliche Szenen. Explizite Sexszenen fallen entschärft aus. Alle anderen Videomodelle laufen hinter den Filtern ihrer Anbieter, und abgelehnte Aufträge kosten nichts.",
+          a: "Ja. Seedance 2.5 Uncensored und Seedance 2.5 Flash Uncensored zeigen nach einer einmaligen Bestätigung ab 18 Nacktheit und sinnliche Szenen. Explizite Sexszenen fallen entschärft aus. Alle anderen Videomodelle laufen hinter den Filtern ihrer Anbieter.",
         },
         free: {
           q: "Kann ich KI-Videogenerierung ohne Konto testen?",

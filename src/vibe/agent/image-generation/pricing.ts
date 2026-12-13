@@ -1,5 +1,5 @@
 import {
-  chargeForProviderCredits,
+  chargeForRouteCredits,
   type ModelOptionImageBased,
 } from "../models/models";
 
@@ -12,17 +12,18 @@ export function priceImageGeneration(
   model: ModelOptionImageBased,
   size: string,
   quality: string,
+  hasReference = false,
 ): { creditCost: number; catalogProviderCredits: number } {
-  const catalogProviderCredits =
+  const imageCredits =
     model.pricingByQuality?.[quality] ??
     model.pricingBySize?.[size] ??
     model.creditCostPerImage;
 
+  const catalogProviderCredits =
+    imageCredits +
+    (hasReference ? (model.creditCostPerReferenceImage ?? 0) : 0);
   return {
-    creditCost: chargeForProviderCredits(
-      catalogProviderCredits,
-      model.apiProvider,
-    ),
+    creditCost: chargeForRouteCredits(model, catalogProviderCredits),
     catalogProviderCredits,
   };
 }

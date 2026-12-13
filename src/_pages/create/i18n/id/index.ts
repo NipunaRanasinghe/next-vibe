@@ -229,7 +229,7 @@ export const translations: typeof enTranslations = {
       faq: {
         uncensored: {
           q: "Ada generator video AI tanpa sensor di {{appName}}?",
-          a: "Ya. Seedance 2.5 Uncensored dan Seedance 2.5 Flash Uncensored menampilkan ketelanjangan dan adegan sensual setelah konfirmasi 18+ satu kali. Adegan seks eksplisit keluar dalam versi yang diperhalus. Setiap model video lain berjalan di balik filter penyedianya, dan pekerjaan yang ditolak tidak ditagih.",
+          a: "Ya. Seedance 2.5 Uncensored dan Seedance 2.5 Flash Uncensored menampilkan ketelanjangan dan adegan sensual setelah konfirmasi 18+ satu kali. Adegan seks eksplisit keluar dalam versi yang diperhalus. Setiap model video lain berjalan di balik filter penyedianya.",
         },
         free: {
           q: "Bisakah saya mencoba generasi video AI tanpa akun?",

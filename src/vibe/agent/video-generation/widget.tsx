@@ -28,7 +28,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import { resolveMediaSrc } from "../chat/storage/media-src";
 import { useProviderAvailability } from "../env-availability-store";
+import { mediaRefusalQuote } from "../models/media-refusal";
 import type { AnyRoleModelSelection } from "../models/selection";
+import { MediaRefusalWarning } from "../models/widget/media-refusal-warning";
 import { ModelCreditDisplay } from "../models/widget/model-credit-display";
 import {
   ModelSelector,
@@ -65,6 +67,12 @@ const ASPECT_RATIO_VALUES: AspectRatioValue[] = [
 ];
 function toAspectRatio(v: string): AspectRatioValue | undefined {
   return ASPECT_RATIO_VALUES.find((r) => r === v);
+}
+
+function modelAspectRatios(
+  ratios: readonly string[] | undefined,
+): AspectRatioValue[] {
+  return (ratios ?? []).flatMap((ratio) => toAspectRatio(ratio) ?? []);
 }
 
 interface CustomWidgetProps {
@@ -222,53 +230,38 @@ export function VideoGenerationContainer({
     passthrough.includes("negative_prompt") ||
     passthrough.includes("negativePrompt");
 
-  // Build dynamic duration presets from model capabilities
-  const durationPresets = useMemo(
-    () => buildDurationPresets(resolvedVideoBased?.supportedDurations),
-    [resolvedVideoBased?.supportedDurations],
+  const durationPresets = buildDurationPresets(
+    resolvedVideoBased?.supportedDurations,
   );
-
-  // Aspect ratio options from model capabilities - memoized to avoid stale deps in useEffect
-  const aspectRatioOptions = useMemo(
-    () =>
-      (resolvedVideoBased?.supportedAspectRatios ?? []).flatMap(
-        (r) => toAspectRatio(r) ?? [],
-      ),
-    [resolvedVideoBased],
+  const aspectRatioOptions = modelAspectRatios(
+    resolvedVideoBased?.supportedAspectRatios,
   );
-  const resolutionOptions = useMemo(
-    () => resolvedVideoBased?.supportedResolutions ?? [],
-    [resolvedVideoBased],
-  );
+  const resolutionOptions = resolvedVideoBased?.supportedResolutions ?? [];
 
   // When model changes, reset duration/aspectRatio/resolution to valid defaults
   useEffect(() => {
     if (!resolvedModel || isDisabled) {
       return;
     }
+    const supportedRatios = modelAspectRatios(
+      resolvedModel.supportedAspectRatios,
+    );
+    const supportedResolutions = resolvedModel.supportedResolutions ?? [];
     if (
-      aspectRatioOptions.length > 0 &&
+      supportedRatios.length > 0 &&
       currentAspectRatio &&
-      !aspectRatioOptions.includes(currentAspectRatio)
+      !supportedRatios.includes(currentAspectRatio)
     ) {
-      form?.setValue("aspectRatio", aspectRatioOptions[0]);
+      form?.setValue("aspectRatio", supportedRatios[0]);
     }
     if (
-      resolutionOptions.length > 0 &&
+      supportedResolutions.length > 0 &&
       currentResolution &&
-      !resolutionOptions.includes(currentResolution)
+      !supportedResolutions.includes(currentResolution)
     ) {
-      form?.setValue("resolution", resolutionOptions[0]);
+      form?.setValue("resolution", supportedResolutions[0]);
     }
-  }, [
-    aspectRatioOptions,
-    resolutionOptions,
-    currentAspectRatio,
-    currentResolution,
-    form,
-    resolvedModel,
-    isDisabled,
-  ]);
+  }, [currentAspectRatio, currentResolution, form, resolvedModel, isDisabled]);
 
   const appendStyle = (style: string): void => {
     const current = form?.getValues("prompt") ?? "";
@@ -536,6 +529,17 @@ export function VideoGenerationContainer({
             </Div>
 
             {/* Generate button */}
+            <MediaRefusalWarning
+              quote={
+                requestRoute && videoRequest
+                  ? mediaRefusalQuote(
+                      requestRoute,
+                      videoRequest.catalogProviderCredits,
+                    )
+                  : undefined
+              }
+              locale={locale}
+            />
             <Div className="flex gap-2">
               <NavigateButtonWidget field={children.backButton} />
               <SubmitButtonWidget<typeof definition.POST>

@@ -40,9 +40,9 @@ import { buildFaqStructuredData } from "@/_pages/_components/faq-structured-data
 import { createHref } from "@/_pages/create/_shared/create-kinds";
 import { formatNumber, tierName } from "@/_pages/models/_shared/model-format";
 import { configScopedTranslation } from "@/env/i18n";
-import { STANDARD_MARKUP_PERCENTAGE } from "@/products/constants";
 import {
   formatCreditUnitPrice,
+  formatModelMarkupRange,
   getCreditUnitPrice,
 } from "@/products/credit-money";
 
@@ -329,7 +329,7 @@ export function TanstackPage({
   const stats = {
     appName,
     count: models.length,
-    markup: Math.round(STANDARD_MARKUP_PERCENTAGE * 100),
+    markup: formatModelMarkupRange(locale),
     creditValue: formatCreditUnitPrice(locale),
     cheapSketch: pickText("sketch"),
     hiResPick: pickText("hiRes"),

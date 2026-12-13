@@ -49,7 +49,13 @@ import {
   type StudioProgress,
 } from "../media-studio/repository";
 import { toStudioSettings } from "../media-studio/settings";
-import { ApiProvider, getRouteFailedJobFactor } from "../models/models";
+import { scopedTranslation as modelsScopedTranslation } from "../models/i18n";
+import {
+  formatMediaRefusalCredits,
+  mediaRefusalCredits,
+  mediaRefusalProvider,
+} from "../models/media-refusal";
+import { ApiProvider } from "../models/models";
 import { formatPromptChars } from "../models/prompt-limits";
 import { UncensoredConsentRepository } from "../models/uncensored-consent/repository";
 import { aimlapiSafetyIdentifier } from "../shared/aimlapi-safety-identifier";
@@ -715,15 +721,58 @@ export class VideoGenerationRepository {
             httpStatus: providerResult.httpStatus,
             policySubject: providerResult.policySubject ?? null,
           };
+          const upstreamCostUsd = providerResult.upstreamCostUsd ?? 0;
+          const refusalCredits = mediaRefusalCredits(
+            upstreamCostUsd,
+            videoModel.apiProvider,
+          );
+          let chargedMessage;
+          if (refusalCredits > 0) {
+            const deduction = await deductMediaCredits(
+              user,
+              refusalCredits,
+              VIDEO_GEN_ALIAS,
+              locale,
+              logger,
+              tCredits,
+              {
+                modelId: videoModel.id,
+                apiProvider: videoModel.apiProvider,
+                providerJobId: providerResult.providerJobId ?? undefined,
+              },
+              upstreamCostUsd,
+              holdId ? [holdId] : undefined,
+              undefined,
+              true,
+            );
+            if (!deduction.success) {
+              if (providerResult.providerJobId) {
+                await settleRefusedJobSoon(
+                  providerResult.providerJobId,
+                  logger,
+                );
+              }
+              return deduction;
+            }
+            holdSettled = true;
+            chargedMessage = modelsScopedTranslation
+              .scopedT(locale)
+              .t("mediaRefusal.charged", {
+                provider: mediaRefusalProvider(videoModel) ?? "OpenRouter",
+                credits: formatMediaRefusalCredits(refusalCredits, locale),
+              });
+          }
           const refusal = withHttpFailureSource(
             logger,
             fail({
-              message: t(
-                platform === Platform.AI ||
-                  toolExecutionContext.currentToolMessageId
-                  ? "post.errors.providerPolicyRefusedTool"
-                  : "post.errors.providerPolicyRefused",
-              ),
+              message:
+                chargedMessage ??
+                t(
+                  platform === Platform.AI ||
+                    toolExecutionContext.currentToolMessageId
+                    ? "post.errors.providerPolicyRefusedTool"
+                    : "post.errors.providerPolicyRefused",
+                ),
               errorType: ErrorResponseTypes.BAD_REQUEST,
             }),
             "handler-result",
@@ -735,7 +784,7 @@ export class VideoGenerationRepository {
             OperationalOutcome.OPENROUTER_VIDEO_POLICY_REFUSED,
             evidence,
           );
-          if (providerResult.providerJobId) {
+          if (!holdSettled && providerResult.providerJobId) {
             await settleRefusedJobSoon(providerResult.providerJobId, logger);
           }
           markHttpRefusalReported(refusal);
@@ -786,6 +835,10 @@ export class VideoGenerationRepository {
       }
 
       if (!generationResult.success) {
+        if (videoModel.apiProvider === ApiProvider.UNBOTTLED) {
+          // The remote wallet owns the charge and the refusal message.
+          return generationResult;
+        }
         if (
           videoModel.apiProvider === ApiProvider.OPENROUTER &&
           (generationResult.errorType?.errorKey ===
@@ -802,18 +855,15 @@ export class VideoGenerationRepository {
           ...(resolvedFrameReferences ?? []).map((frame) => frame.url),
           ...(resolvedSeedImageUrl ? [resolvedSeedImageUrl] : []),
         ];
-        const unusable =
-          videoModel.apiProvider === ApiProvider.UNBOTTLED
-            ? null
-            : await findUnusableReference({
-                urls: [...new Set(referenceUrls)],
-                fetchImpl,
-                logger,
-                logTag: "VideoGen",
-                model: videoModel.id,
-                provider: videoModel.apiProvider,
-                providerError: generationResult.message,
-              });
+        const unusable = await findUnusableReference({
+          urls: [...new Set(referenceUrls)],
+          fetchImpl,
+          logger,
+          logTag: "VideoGen",
+          model: videoModel.id,
+          provider: videoModel.apiProvider,
+          providerError: generationResult.message,
+        });
         if (unusable) {
           return withHttpFailureSource(
             logger,
@@ -845,18 +895,13 @@ export class VideoGenerationRepository {
       let finalDurationSeconds = generated.durationSeconds ?? durationSeconds;
       // Remote instance: what it charged (never marked up twice). Otherwise the
       // provider's real cost x markup when reported (OpenRouter usage.cost),
-      // else the priced estimate. A route whose rejected jobs the provider
-      // still bills carries that cost on its delivered clips (failed-job factor).
-      // The ledger keeps the reported cost as is.
+      // else the priced estimate. The ledger keeps the reported cost as is.
       let finalCreditCost =
         verifiedStudioQuote ??
         generated.creditCost ??
         chargeMediaGeneration({
           apiProvider: videoModel.apiProvider,
-          upstreamCostUsd:
-            generated.upstreamCostUsd === undefined
-              ? undefined
-              : generated.upstreamCostUsd * getRouteFailedJobFactor(videoModel),
+          upstreamCostUsd: generated.upstreamCostUsd,
           listedCredits: creditCost,
           reportsUpstreamCost:
             videoModel.apiProvider === ApiProvider.OPENROUTER ||

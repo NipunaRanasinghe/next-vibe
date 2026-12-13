@@ -237,7 +237,7 @@ export const translations: typeof enTranslations = {
       faq: {
         uncensored: {
           q: "¿Existe un generador de vídeo IA sin censura en {{appName}}?",
-          a: "Sí. Seedance 2.5 Uncensored y Seedance 2.5 Flash Uncensored muestran desnudos y escenas sensuales tras confirmar una sola vez que eres mayor de 18. El sexo explícito sale suavizado. Los demás modelos de vídeo pasan por los filtros de su proveedor, y los trabajos rechazados no cuestan nada.",
+          a: "Sí. Seedance 2.5 Uncensored y Seedance 2.5 Flash Uncensored muestran desnudos y escenas sensuales tras confirmar una sola vez que eres mayor de 18. El sexo explícito sale suavizado. Los demás modelos de vídeo pasan por los filtros de su proveedor.",
         },
         free: {
           q: "¿Puedo probar la generación de vídeo IA sin cuenta?",

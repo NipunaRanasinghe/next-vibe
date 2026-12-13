@@ -48,7 +48,9 @@ import creditsDefinitions from "@/credits/definition";
 
 import { resolveMediaSrc } from "../chat/storage/media-src";
 import { useProviderAvailability } from "../env-availability-store";
+import { mediaRefusalQuote } from "../models/media-refusal";
 import type { AnyRoleModelSelection } from "../models/selection";
+import { MediaRefusalWarning } from "../models/widget/media-refusal-warning";
 import { ModelCreditDisplay } from "../models/widget/model-credit-display";
 import {
   ModelSelector,
@@ -295,11 +297,16 @@ export function ImageGenerationContainer({
     }
   };
 
-  const creditCost =
+  const imageQuote =
     resolvedModel && !("inputTokenCost" in resolvedModel)
-      ? priceImageGeneration(resolvedModel, currentSize, currentQuality)
-          .creditCost
+      ? priceImageGeneration(
+          resolvedModel,
+          currentSize,
+          currentQuality,
+          Boolean(form?.watch("inputMediaUrl")),
+        )
       : undefined;
+  const creditCost = imageQuote?.creditCost;
   const intlLocale = toIntlLocale(locale);
   const creditNumber = new Intl.NumberFormat(intlLocale, {
     maximumFractionDigits: 1,
@@ -491,6 +498,17 @@ export function ImageGenerationContainer({
             )}
 
             {/* Primary CTA with repeated cost and crisp inline disabled reason */}
+            <MediaRefusalWarning
+              quote={
+                resolvedModel && imageQuote
+                  ? mediaRefusalQuote(
+                      resolvedModel,
+                      imageQuote.catalogProviderCredits,
+                    )
+                  : undefined
+              }
+              locale={locale}
+            />
             <Div className="flex flex-col gap-1.5">
               <Div className="flex flex-col gap-2 @md:flex-row @md:items-center">
                 {!fullPage && (

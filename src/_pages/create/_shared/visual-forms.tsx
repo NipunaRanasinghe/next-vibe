@@ -21,6 +21,7 @@ import {
   videoRouteSupport,
 } from "next-vibe/agent/media-studio/defaults/apply";
 import { StudioMedia } from "next-vibe/agent/media-studio/history/widget";
+import { mediaRefusalQuote } from "next-vibe/agent/models/media-refusal";
 import { VIDEO_ASPECT_RATIOS } from "next-vibe/agent/video-generation/aspect-ratio";
 import videoDefinitions from "next-vibe/agent/video-generation/definition";
 import { scopedTranslation as videoTranslation } from "next-vibe/agent/video-generation/i18n";
@@ -134,6 +135,16 @@ export function StudioImage({
   const ratio = aspect === "auto" ? undefined : aspect;
   const prompt = useWatch({ control: form?.control, name: "prompt" }) ?? "";
   const ref = useWatch({ control: form?.control, name: "inputMediaUrl" });
+  const quote = fixed
+    ? priceImageGeneration(
+        fixed,
+        ratio && size === ImageSize.SQUARE_1024
+          ? aspectRatioToImageSize(ratio, fixed.supportedSizes)
+          : size,
+        quality,
+        Boolean(ref),
+      )
+    : undefined;
   const ratios = IMAGE_ASPECT_RATIOS.filter(
     (item) =>
       !fixed?.supportedAspectRatios ||
@@ -150,16 +161,11 @@ export function StudioImage({
       kind="image"
       models={models}
       model={model}
-      cost={
-        fixed
-          ? priceImageGeneration(
-              fixed,
-              ratio && size === ImageSize.SQUARE_1024
-                ? aspectRatioToImageSize(ratio, fixed.supportedSizes)
-                : size,
-              quality,
-            ).creditCost
-          : model?.rate
+      cost={quote?.creditCost ?? model?.rate}
+      refusalQuote={
+        fixed && quote
+          ? mediaRefusalQuote(fixed, quote.catalogProviderCredits)
+          : undefined
       }
       ready={
         !!prompt.trim() &&
@@ -381,6 +387,11 @@ export function StudioVideo({
       models={models}
       model={model}
       cost={quote?.creditCost}
+      refusalQuote={
+        route && quote
+          ? mediaRefusalQuote(route, quote.catalogProviderCredits)
+          : undefined
+      }
       videoQuote={
         quote && {
           seconds,

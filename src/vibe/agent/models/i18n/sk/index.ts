@@ -1,6 +1,12 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  mediaRefusal: {
+    warning:
+      "{{provider}} môže generovanie odmietnuť a pokus aj tak spoplatniť. Odmietnutý pokus stojí približne {{credits}} kreditov.",
+    charged:
+      "{{provider}} odmietol generovanie. Účtovali sme {{credits}} kreditov.",
+  },
   selector: {
     bestForFilter: "Najlepšie zodpovedá filtru",
     setupRequired: "Vyžaduje nastavenie",

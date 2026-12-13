@@ -47,6 +47,7 @@ export interface ModelSnapshotEntry {
 export interface PriceFactors {
   /** STANDARD_MARKUP_PERCENTAGE (0.6 = +60%) */
   markup: number;
+  markupByProvider: Readonly<Record<string, number>>;
   /** Funding factor per provider: every price path. */
   funding: Readonly<Record<string, number>>;
   /** Settlement factor per provider: token tariffs only. */
@@ -58,6 +59,7 @@ export interface PriceFactors {
 /** No factors: snapshots then hold plain listed prices. */
 export const IDENTITY_PRICE_FACTORS: PriceFactors = {
   markup: 0,
+  markupByProvider: {},
   funding: {},
   settlement: {},
   failedJob: {},
@@ -185,7 +187,7 @@ function prefixFactors(body: string): Record<string, number> {
 /**
  * Read the price factors in force at one commit from the factor files' text.
  * Understands every shape the factors have had since tracking started:
- * - markup: `export const STANDARD_MARKUP_PERCENTAGE = 0.6;`
+ * - markup: `STANDARD_MARKUP_PERCENTAGE` and `OPENROUTER_MARKUP_PERCENTAGE`
  * - funding: `FUNDING_FACTOR_ENTRIES` tuples (12-06 on) or the single
  *   `apiProvider === ApiProvider.X ? 1.134 : 1` (12-04 to 12-06)
  * - settlement: `PROVIDER_SETTLEMENT_FACTORS` entries, values literal or a
@@ -254,8 +256,11 @@ export function parsePriceFactors(texts: PriceFactorTexts): PriceFactors {
     }
   }
 
+  const openRouterMarkup = constants.get("OPENROUTER_MARKUP_PERCENTAGE");
   return {
     markup: constants.get("STANDARD_MARKUP_PERCENTAGE") ?? 0,
+    markupByProvider:
+      openRouterMarkup === undefined ? {} : { OPENROUTER: openRouterMarkup },
     funding,
     settlement,
     failedJob,
@@ -275,7 +280,10 @@ function userPrice(
   providerModel: string | undefined,
   factors: PriceFactors,
 ): number {
-  let price = listed * (1 + factors.markup);
+  const markup =
+    (apiProvider ? factors.markupByProvider[apiProvider] : undefined) ??
+    factors.markup;
+  let price = listed * (1 + markup);
   if (apiProvider !== undefined) {
     price *= factors.funding[apiProvider] ?? 1;
     if (TOKEN_METRICS.has(metric)) {

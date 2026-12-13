@@ -79,10 +79,10 @@ import {
   FREE_CREDIT_ALLOWANCE,
   FREE_CREDIT_MAX_TOTAL,
   FREE_CREDIT_SIGNED_IN_TOTAL,
-  STANDARD_MARKUP_PERCENTAGE,
 } from "@/products/constants";
 import {
   formatCreditUnitPrice,
+  formatModelMarkupRange,
   getCreditUnitPrice,
 } from "@/products/credit-money";
 import { ProductIds, productsRepository } from "@/products/platform-products";
@@ -661,7 +661,7 @@ export function TanstackPage({
     modelCount: music.length + voices.length + stt.length,
     labCount,
     uncensoredVoiceCount,
-    markup: Math.round(STANDARD_MARKUP_PERCENTAGE * 100),
+    markup: formatModelMarkupRange(locale),
     creditValue: formatCreditUnitPrice(locale),
     defaultMusic: defaultMusicName,
     defaultVoice: defaultVoiceName,

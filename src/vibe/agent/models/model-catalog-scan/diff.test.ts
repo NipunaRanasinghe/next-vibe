@@ -2,11 +2,14 @@
  * Model catalog scan diff - pure tests (no network, no DB).
  */
 
-import { STANDARD_MARKUP_PERCENTAGE } from "@/products/constants";
 import { describe, expect, it } from "vitest";
 
 import { ChatModelId } from "../../ai-stream/models";
-import { ApiProvider, calculateCreditCost } from "../models";
+import {
+  ApiProvider,
+  calculateCreditCost,
+  providerUsdToCredits,
+} from "../models";
 import type { CatalogProviderRef } from "./diff";
 import {
   collectCatalogRefs,
@@ -75,7 +78,9 @@ describe("findNewModels", () => {
         models: [
           upstream("known-model"),
           upstream("new/model"),
-          upstream("old/model", { createdAt: new Date("2026-10-01T00:00:00Z") }),
+          upstream("old/model", {
+            createdAt: new Date("2026-10-01T00:00:00Z"),
+          }),
           upstream("undated/model", { createdAt: null }),
         ],
       },
@@ -294,7 +299,9 @@ describe("catalog + report text", () => {
         priceChanges: [],
         missingUpstream: [],
         deprecations: [],
-        sources: [{ source: "openrouter", ok: true, modelCount: 1, error: null }],
+        sources: [
+          { source: "openrouter", ok: true, modelCount: 1, error: null },
+        ],
       },
       new Date("2026-11-13T06:40:00Z"),
     );
@@ -321,7 +328,8 @@ describe("findObservedCostGaps", () => {
       completionTokens: 50_000,
       cachedInputTokens: 0,
       cacheWriteTokens: 0,
-      creditCost: (listedUsd * ratio * 1.134 * (1 + STANDARD_MARKUP_PERCENTAGE)) / 0.01 + 0.1,
+      creditCost:
+        providerUsdToCredits(listedUsd * ratio, ApiProvider.OPENROUTER) + 0.1,
       ...overrides,
     };
   }

@@ -1863,8 +1863,7 @@ export const imageGenModelDefinitions: Record<
     parameterCount: undefined,
     contextWindow: 0,
     icon: "image",
-    // Reference images cost extra upstream ($0.0096 each): text only for now.
-    inputs: ["text"],
+    inputs: ["text", "image"],
     outputs: ["image"],
     providers: [
       {
@@ -1877,6 +1876,7 @@ export const imageGenModelDefinitions: Record<
         // image up to 2,601,123 px (docs.aimlapi.com; 2K and above $0.042).
         // The provider always sends an explicit size below that limit.
         creditCostPerImage: 2.4,
+        creditCostPerReferenceImage: 0.96, // AI/ML API's published reference surcharge ($0.0096).
         supportedSizes: [],
         supportedQualities: [],
         supportedAspectRatios: [
@@ -2159,6 +2159,7 @@ function buildImageGenOption(
     return {
       ...base,
       creditCostPerImage: p.creditCostPerImage,
+      creditCostPerReferenceImage: p.creditCostPerReferenceImage,
       supportedSizes: p.supportedSizes,
       supportedQualities: p.supportedQualities,
       pricingBySize: p.pricingBySize,

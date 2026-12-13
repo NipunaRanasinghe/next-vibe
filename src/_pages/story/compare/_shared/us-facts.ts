@@ -26,9 +26,11 @@ import {
   FREE_CREDIT_ALLOWANCE,
   FREE_CREDIT_MAX_TOTAL,
   FREE_CREDIT_SIGNED_IN_TOTAL,
-  STANDARD_MARKUP_PERCENTAGE,
 } from "@/products/constants";
-import { formatCreditUnitPrice } from "@/products/credit-money";
+import {
+  formatCreditUnitPrice,
+  formatModelMarkupRange,
+} from "@/products/credit-money";
 import { scopedTranslation as productsScopedTranslation } from "@/products/i18n";
 import {
   getSubscriptionTiers,
@@ -93,7 +95,7 @@ export interface UsFacts {
   packPrice: string;
   packCredits: number;
   apiSubPrice: string;
-  markup: number;
+  markup: string;
   /** Price of one credit in the visitor's checkout currency ("$0.01", "0,01 €"). */
   creditValue: string;
   /** "card via Whop or crypto via NOWPayments": providers taking checkouts now. */
@@ -176,7 +178,7 @@ export async function loadUsFacts(locale: CountryLanguage): Promise<UsFacts> {
     packPrice: formatCurrency(pack.price, pack.currency, locale),
     packCredits: pack.credits,
     apiSubPrice: getApiAccessPrices(locale).subPrice,
-    markup: Math.round(STANDARD_MARKUP_PERCENTAGE * 100),
+    markup: formatModelMarkupRange(locale),
     creditValue: formatCreditUnitPrice(locale),
     payment: paymentMethodsLabel(locale),
     upstream,

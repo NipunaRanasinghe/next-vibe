@@ -135,8 +135,8 @@ export function createDbGenerationAttemptRecorder(
 }
 
 /**
- * A media job the provider refused after submit (content moderation) gets no
- * ledger row: the user is not charged. Mark it unledgered and look its cost
+ * A refused media job with no wallet charge has no ledger row. Mark it
+ * unledgered and look its cost
  * up on the next settle run instead of after the 2 h turn-billing delay, so
  * the hourly provider drain check sees what OpenRouter billed for it (prod
  * 2026-12-09 `he2xT44SoB-uVypN`: five refused xAI videos, $1.65, were still
@@ -174,10 +174,9 @@ export async function settleRefusedJobSoon(
 /**
  * A request the provider billed that charged no user and reports no cost of
  * its own: stored settled and unledgered at its catalog price, so the hourly
- * drain check counts it as absorbed cost. Venice bills an image edit it
- * refuses for its prompt (HTTP 422) at the full edit price, while the user
- * pays nothing (prod 2026-12-10 19:00 UTC: 11 refused qwen-edit calls, $0.44,
- * were the whole gap of a CRITICAL "ledger under-recorded" Venice alert).
+ * drain check counts it as absorbed cost. For example, Venice bills a
+ * prompt-refused edit (HTTP 422) at the full edit price even when wallet
+ * settlement fails.
  */
 export async function recordAbsorbedProviderCharge(
   charge: {

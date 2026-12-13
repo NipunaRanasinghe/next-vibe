@@ -1,4 +1,10 @@
 export const translations = {
+  mediaRefusal: {
+    warning:
+      "{{provider}} may refuse a generation and still bill the attempt. A refusal costs about {{credits}} credits.",
+    charged:
+      "{{provider}} refused the generation. {{credits}} credits charged.",
+  },
   selector: {
     bestForFilter: "Best for this filter",
     setupRequired: "Setup required",

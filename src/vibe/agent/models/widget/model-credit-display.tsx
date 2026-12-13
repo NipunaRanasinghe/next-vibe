@@ -49,6 +49,7 @@ import { ttsModelOptions } from "../../text-to-speech/models";
 import { videoGenModelOptions } from "../../video-generation/models";
 import type { AnyModelOptionWithVision } from "../all-models";
 import { scopedTranslation } from "../i18n";
+import { mediaRefusalQuote } from "../media-refusal";
 import {
   type AnyModelId,
   type AnyModelOption,
@@ -61,6 +62,7 @@ import {
   PRICE_REFERENCE_TTS_CHARS,
   providerUsdToCredits,
 } from "../models";
+import { MediaRefusalWarning } from "./media-refusal-warning";
 
 /**
  * Props for ModelCreditDisplay component
@@ -785,6 +787,11 @@ export function ModelCreditDisplay({
           }}
         >
           {popoverContent}
+          <MediaRefusalWarning
+            quote={model ? mediaRefusalQuote(model) : undefined}
+            locale={locale}
+            className="mt-2"
+          />
           {freeMessages !== null && (
             <Span className="mt-1 block text-xs text-muted-foreground">
               {t("creditDisplay.freePlanMessages", {

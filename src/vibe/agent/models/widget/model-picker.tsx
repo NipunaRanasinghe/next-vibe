@@ -64,7 +64,9 @@ import {
   type ModelPickerSortValue,
 } from "../enum";
 import { scopedTranslation } from "../i18n";
+import type { MediaRefusalQuote } from "../media-refusal";
 import { modelProviders } from "../models";
+import { MediaRefusalWarning } from "./media-refusal-warning";
 import { ContentTierHelp, ModelRowContent } from "./model-row";
 import { CONTENT_GROUP_ORDER } from "./model-sort";
 
@@ -90,6 +92,7 @@ export interface ModelPickerItem {
   commercialUse?: CommercialUseInfo;
   /** Short extra fact, e.g. "Needs an input image" */
   note?: string;
+  refusalQuote?: MediaRefusalQuote;
   /** Voices only: enables the language and gender filters and family groups */
   voice?: ModelPickerVoice;
 }
@@ -863,7 +866,15 @@ export function ModelPicker({
                               name={item.name}
                               selected={isSelected}
                               badges={badges(item, true)}
-                              subtitle={subtitle(item, detail(item))}
+                              subtitle={
+                                <>
+                                  {subtitle(item, detail(item))}
+                                  <MediaRefusalWarning
+                                    quote={item.refusalQuote}
+                                    locale={locale}
+                                  />
+                                </>
+                              }
                               trailing={
                                 <>
                                   <Span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">

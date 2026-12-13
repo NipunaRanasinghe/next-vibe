@@ -34,18 +34,17 @@ import {
   CREDIT_HOLD_KEEPALIVE_MS,
   CreditRepository,
 } from "@/credits/repository";
-import {
-  CREDIT_VALUE_USD,
-  STANDARD_MARKUP_PERCENTAGE,
-} from "@/products/constants";
+import { CREDIT_VALUE_USD } from "@/products/constants";
 
 import { parseStorageFileRef } from "../chat/storage/storage-url";
 import { mimeFromUrl } from "../chat/storage/url-utils";
 import { ChatFileRepository } from "../chat/threads/files/[threadId]/[filename]/repository";
 import { scopedTranslation as agentScopedTranslation } from "../i18n";
+import { MEDIA_PROVIDER_REFUSAL_REASON } from "../models/media-refusal";
 import {
   ApiProvider,
   getProviderFundingFactor,
+  getProviderMarkupFactor,
   resolveMediaCharge,
 } from "../models/models";
 
@@ -454,7 +453,7 @@ export function resolveMediaUpstreamCost(
     fallbackCostUsd:
       (catalogProviderCredits ??
         creditCost /
-          ((1 + STANDARD_MARKUP_PERCENTAGE) *
+          (getProviderMarkupFactor(apiProvider) *
             getProviderFundingFactor(apiProvider))) * CREDIT_VALUE_USD,
     upstreamProvider: null,
     billingBasis: "token_price",
@@ -462,7 +461,7 @@ export function resolveMediaUpstreamCost(
 }
 
 /**
- * Deduct credits for a generation feature after successful generation.
+ * Settle credits for a delivered generation or a billed provider refusal.
  * Uses the credits scoped translation internally.
  * Returns a fail() if deduction fails.
  */
@@ -477,6 +476,7 @@ export async function deductMediaCredits(
   upstreamCostUsd?: number,
   holdIds?: readonly string[],
   catalogProviderCredits?: number,
+  billedRefusal = false,
 ): Promise<ResponseType<void>> {
   const upstreamCost = resolveMediaUpstreamCost(
     creditCost,
@@ -492,7 +492,12 @@ export async function deductMediaCredits(
     tCredits,
     locale,
     attribution,
-    upstreamCost,
+    upstreamCost
+      ? {
+          ...upstreamCost,
+          ...(billedRefusal && { reason: MEDIA_PROVIDER_REFUSAL_REASON }),
+        }
+      : undefined,
     holdIds,
   );
 

@@ -12,8 +12,10 @@ import {
   commercialUseText,
 } from "next-vibe/agent/models/commercial-use/widget/commercial-use-label";
 import { scopedTranslation as modelsScopedTranslation } from "next-vibe/agent/models/i18n";
+import type { MediaRefusalQuote } from "next-vibe/agent/models/media-refusal";
 import { useUncensoredConsent } from "next-vibe/agent/models/uncensored-consent/hooks";
 import { UncensoredConsentDialog } from "next-vibe/agent/models/uncensored-consent/widget/consent-dialog";
+import { MediaRefusalWarning } from "next-vibe/agent/models/widget/media-refusal-warning";
 import { ModelPicker } from "next-vibe/agent/models/widget/model-picker";
 import { hasVariableSttPrice } from "next-vibe/agent/speech-to-text/models";
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
@@ -275,6 +277,7 @@ export function StudioForm({
   onModel,
   cost,
   videoQuote,
+  refusalQuote,
   rate,
   ready,
   children,
@@ -289,6 +292,7 @@ export function StudioForm({
   onModel: (id: string) => void;
   cost: number | undefined;
   videoQuote?: { seconds: number; resolution?: string; onSubmit: () => void };
+  refusalQuote?: MediaRefusalQuote;
   /** Per-unit price shown next to the estimate when it differs from the model's (a cloned voice). */
   rate?: number;
   ready: boolean;
@@ -402,6 +406,7 @@ export function StudioForm({
             commercialUse: item.commercialUse,
             note: item.requiresImage ? t("needsImage") : undefined,
             voice: item.voice,
+            refusalQuote: item.refusalQuote,
           }))}
           footer={
             <ExternalLink
@@ -415,6 +420,7 @@ export function StudioForm({
       )}
       {showModelPicker && <CommercialUseLine info={model?.commercialUse} />}
       {children}
+      <MediaRefusalWarning quote={refusalQuote} locale={locale} />
       {outOfCredits &&
       user.isPublic &&
       !response.allowance &&

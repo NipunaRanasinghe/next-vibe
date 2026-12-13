@@ -147,28 +147,30 @@ it("sends an explicitly requested edit ratio and leaves the source ratio automat
 it.each(["lustify-v8", "chroma"])(
   "retains %s's wire size and Venice content decision on a successful response",
   async (providerModel) => {
-    const handler = mock(async (
-      input: RequestInfo | URL,
-      init?: RequestInit,
-    ): Promise<Response> => {
-      expect(new URL(String(input)).pathname).toBe(
-        "/api/v1/images/generations",
-      );
-      const body: { size: string; moderation: string } = JSON.parse(
-        String(init?.body),
-      );
-      expect(body.size).toBe("1024x1536");
-      expect(body.moderation).toBe("low");
-      return Response.json(
-        { data: [{ b64_json: "AAAA" }] },
-        {
-          headers: {
-            "x-venice-is-content-violation": "true",
-            "x-venice-is-blurred": "false",
+    const handler = mock(
+      async (
+        input: RequestInfo | URL,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        expect(new URL(String(input)).pathname).toBe(
+          "/api/v1/images/generations",
+        );
+        const body: { size: string; moderation: string } = JSON.parse(
+          String(init?.body),
+        );
+        expect(body.size).toBe("1024x1536");
+        expect(body.moderation).toBe("low");
+        return Response.json(
+          { data: [{ b64_json: "AAAA" }] },
+          {
+            headers: {
+              "x-venice-is-content-violation": "true",
+              "x-venice-is-blurred": "false",
+            },
           },
-        },
-      );
-    });
+        );
+      },
+    );
     const result = await generateWithVenice({
       providerModel,
       prompt: "fixture",
@@ -253,10 +255,12 @@ it.each([1500, 1501, 1540])(
   async (promptLength) => {
     const logger = createEndpointLogger(false, "en-US");
     const logged = spyOn(logger, "error").mockImplementation(() => undefined);
-    const dispatch = mock(async (input: RequestInfo | URL): Promise<Response> => {
-      expect(String(input)).toBe("https://api.venice.ai/api/v1/image/edit");
-      return new Response(new Uint8Array([1]));
-    });
+    const dispatch = mock(
+      async (input: RequestInfo | URL): Promise<Response> => {
+        expect(String(input)).toBe("https://api.venice.ai/api/v1/image/edit");
+        return new Response(new Uint8Array([1]));
+      },
+    );
     const result = await generateWithVenice({
       providerModel: "qwen-edit-uncensored",
       prompt: "x".repeat(promptLength),
@@ -411,7 +415,12 @@ it.each([
   },
 );
 
-it.each(["edit 422", "edit web page link", "black policy frame", "unclassified black frame"])(
+it.each([
+  "edit 422",
+  "edit web page link",
+  "black policy frame",
+  "unclassified black frame",
+])(
   "classifies a Venice %s response without settling credits",
   async (scenario) => {
     const pageLink = scenario === "edit web page link";
@@ -453,9 +462,15 @@ it.each(["edit 422", "edit web page link", "black policy frame", "unclassified b
     });
     const releaseHold = mock(async (): Promise<void> => undefined);
     spyOn(mediaGeneration, "checkMediaBalance").mockResolvedValue(
-      success({ tCredits: creditsScopedTranslation.scopedT(locale).t, releaseHold }),
+      success({
+        tCredits: creditsScopedTranslation.scopedT(locale).t,
+        releaseHold,
+      }),
     );
-    const settle = spyOn(mediaGeneration, "deductMediaCredits");
+    const settle = spyOn(
+      mediaGeneration,
+      "deductMediaCredits",
+    ).mockResolvedValue(success());
     const absorbed = spyOn(
       providerCostRecorder,
       "recordAbsorbedProviderCharge",
@@ -467,38 +482,40 @@ it.each(["edit 422", "edit web page link", "black policy frame", "unclassified b
       .webp()
       .toBuffer();
     const pageUrl = "https://93.184.215.14/reference";
-    const dispatch = mock(async (input: RequestInfo | URL): Promise<Response> => {
-      const url = new URL(String(input));
-      if (pageLink) {
-        expect(url.href).toBe(pageUrl);
-        return new Response("<html>This page is not the image</html>", {
-          headers: { "content-type": "Text/HTML; charset=utf-8" },
-        });
-      }
-      if (edit) {
-        expect(url.pathname).toBe("/api/v1/image/edit");
+    const dispatch = mock(
+      async (input: RequestInfo | URL): Promise<Response> => {
+        const url = new URL(String(input));
+        if (pageLink) {
+          expect(url.href).toBe(pageUrl);
+          return new Response("<html>This page is not the image</html>", {
+            headers: { "content-type": "Text/HTML; charset=utf-8" },
+          });
+        }
+        if (edit) {
+          expect(url.pathname).toBe("/api/v1/image/edit");
+          return Response.json(
+            {
+              error:
+                "Your prompt violates the content policy of Venice.ai or the model provider",
+            },
+            { status: 422 },
+          );
+        }
+        if (url.protocol === "data:") {
+          return new Response(Uint8Array.from(black));
+        }
+        expect(url.pathname).toBe("/api/v1/images/generations");
         return Response.json(
+          { data: [{ b64_json: black.toString("base64") }] },
           {
-            error:
-              "Your prompt violates the content policy of Venice.ai or the model provider",
+            headers: {
+              "x-venice-is-content-violation": String(policyFrame),
+              "x-venice-is-blurred": "true",
+            },
           },
-          { status: 422 },
         );
-      }
-      if (url.protocol === "data:") {
-        return new Response(Uint8Array.from(black));
-      }
-      expect(url.pathname).toBe("/api/v1/images/generations");
-      return Response.json(
-        { data: [{ b64_json: black.toString("base64") }] },
-        {
-          headers: {
-            "x-venice-is-content-violation": String(policyFrame),
-            "x-venice-is-blurred": "true",
-          },
-        },
-      );
-    });
+      },
+    );
     spyOn(fetchCache, "createFixtureFetch").mockReturnValue(
       Object.assign(dispatch, { preconnect: (): void => undefined }),
     );
@@ -509,7 +526,9 @@ it.each(["edit 422", "edit web page link", "black policy frame", "unclassified b
         model: edit ? ImageGenModelId.QWEN_EDIT : ImageGenModelId.CHROMA,
         size: ImageSize.SQUARE_1024,
         quality: ImageQuality.STANDARD,
-        ...(edit ? { inputMediaUrl: pageLink ? pageUrl : "data:image/png;base64,AAAA" } : {}),
+        ...(edit
+          ? { inputMediaUrl: pageLink ? pageUrl : "data:image/png;base64,AAAA" }
+          : {}),
       },
       {
         isPublic: true,
@@ -524,31 +543,24 @@ it.each(["edit 422", "edit web page link", "black policy frame", "unclassified b
     );
 
     expect(dispatch).toHaveBeenCalledTimes(edit ? 1 : 2);
-    expect(settle).not.toHaveBeenCalled();
-    // The user pays nothing, but the refused edit Venice billed lands as
-    // absorbed cost at the catalog price ($0.04 for qwen-edit).
+    expect(absorbed).not.toHaveBeenCalled();
     if (scenario === "edit 422") {
-      expect(absorbed).toHaveBeenCalledTimes(1);
-      expect(absorbed).toHaveBeenCalledWith(
-        expect.objectContaining({
-          apiProvider: "venice-ai",
-          modelId: ImageGenModelId.QWEN_EDIT,
-          providerModel: "qwen-edit-uncensored",
-          httpStatus: 422,
-          costUsd: expect.closeTo(0.04, 9),
-        }),
-        logger,
-      );
+      expect(settle).toHaveBeenCalledTimes(1);
+      expect(settle.mock.calls[0]?.[1]).toBe(4.52);
+      expect(settle.mock.calls[0]?.[7]).toBe(0.04);
+      expect(settle.mock.calls[0]?.[10]).toBe(true);
     } else {
-      expect(absorbed).not.toHaveBeenCalled();
+      expect(settle).not.toHaveBeenCalled();
     }
-    expect(releaseHold).toHaveBeenCalledWith(false);
+    expect(releaseHold).toHaveBeenCalledWith(scenario === "edit 422");
     if (pageLink) {
       expect(response).toMatchObject({
         success: false,
         expected: true,
         errorType: ErrorResponseTypes.VALIDATION_ERROR,
-        message: t("post.errors.referenceNotImage", { host: new URL(pageUrl).host }),
+        message: t("post.errors.referenceNotImage", {
+          host: new URL(pageUrl).host,
+        }),
       });
       expect(errors).not.toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith(
@@ -561,10 +573,12 @@ it.each(["edit 422", "edit web page link", "black policy frame", "unclassified b
         isErrorResponse: true,
         data: {
           imageUrl: "",
-          creditCost: 0,
+          creditCost: edit ? 4.52 : 0,
           refusal: {
             kind: "contentPolicy",
-            message: expect.stringContaining("keine Credits abgebucht"),
+            message: expect.stringContaining(
+              edit ? "4,52 Credits abgebucht" : "keine Credits abgebucht",
+            ),
           },
         },
       });
@@ -794,27 +808,35 @@ it.each([404, 502])(
   },
 );
 
-it.each([true, false])("refuses a video reference before the Venice edit request (inline=%s)", async (inline) => {
-  const logger = createEndpointLogger(false, "en-US");
-  const request = mock(async () => new Response("video", {
-    headers: { "content-type": "video/mp4" },
-  }));
-  const result = await generateWithVenice({
-    providerModel: "qwen-edit-uncensored",
-    prompt: "fixture",
-    inputMediaUrl: inline ? "data:video/mp4;base64,dmlkZW8=" : "https://example.com/fixture.mp4",
-    size: ImageSize.SQUARE_1024,
-    fetchImpl: Object.assign(request, { preconnect: fetch.preconnect }),
-    locale: "en-US",
-    logger,
-  });
-  expect(result).toMatchObject({
-    success: false,
-    errorType: ErrorResponseTypes.VALIDATION_ERROR,
-    expected: true,
-  });
-  expect(request).toHaveBeenCalledTimes(inline ? 0 : 1);
-});
+it.each([true, false])(
+  "refuses a video reference before the Venice edit request (inline=%s)",
+  async (inline) => {
+    const logger = createEndpointLogger(false, "en-US");
+    const request = mock(
+      async () =>
+        new Response("video", {
+          headers: { "content-type": "video/mp4" },
+        }),
+    );
+    const result = await generateWithVenice({
+      providerModel: "qwen-edit-uncensored",
+      prompt: "fixture",
+      inputMediaUrl: inline
+        ? "data:video/mp4;base64,dmlkZW8="
+        : "https://example.com/fixture.mp4",
+      size: ImageSize.SQUARE_1024,
+      fetchImpl: Object.assign(request, { preconnect: fetch.preconnect }),
+      locale: "en-US",
+      logger,
+    });
+    expect(result).toMatchObject({
+      success: false,
+      errorType: ErrorResponseTypes.VALIDATION_ERROR,
+      expected: true,
+    });
+    expect(request).toHaveBeenCalledTimes(inline ? 0 : 1);
+  },
+);
 
 it.each([
   { body: "<html>private fixture</html>", bodyKind: "non-json" },
@@ -865,20 +887,19 @@ it.each([
 it("keeps the submitted fields Venice rejected without logging its validation values", async () => {
   const logger = createEndpointLogger(false, "en-US");
   const logged = spyOn(logger, "error").mockImplementation(() => undefined);
-  const handler = mock(
-    async (): Promise<Response> =>
-      Response.json(
-        {
-          error: "Invalid request parameters",
-          details: {
-            _errors: [],
-            aspect_ratio: { _errors: ["private validation detail"] },
-            prompt: { _errors: [] },
-            arbitrary_key: { _errors: ["unrecognized field"] },
-          },
+  const handler = mock(async (): Promise<Response> =>
+    Response.json(
+      {
+        error: "Invalid request parameters",
+        details: {
+          _errors: [],
+          aspect_ratio: { _errors: ["private validation detail"] },
+          prompt: { _errors: [] },
+          arbitrary_key: { _errors: ["unrecognized field"] },
         },
-        { status: 400 },
-      ),
+      },
+      { status: 400 },
+    ),
   );
 
   const result = await generateWithVenice({
@@ -1067,8 +1088,10 @@ it("forwards abortSignal to both the reference image fetch and the Venice edit r
   const logger = createEndpointLogger(false, "en-US");
   const abortController = new AbortController();
   const reference = "https://93.184.215.14/ref.png";
-  const receivedSignals: Array<{ url: string; signal: AbortSignal | null | undefined }> =
-    [];
+  const receivedSignals: Array<{
+    url: string;
+    signal: AbortSignal | null | undefined;
+  }> = [];
   const handler = async (
     input: RequestInfo | URL,
     init?: RequestInit,
@@ -1151,8 +1174,8 @@ it("ends a user Stop during a Venice edit as a cancellation, not a provider erro
 it("names the abort behind an edit failure whose message is empty", async () => {
   const logger = createEndpointLogger(false, "en-US");
   const errors = spyOn(logger, "error").mockImplementation(() => undefined);
-  const dispatch = mock(
-    (): Promise<Response> => Promise.reject(new DOMException("", "AbortError")),
+  const dispatch = mock((): Promise<Response> =>
+    Promise.reject(new DOMException("", "AbortError")),
   );
   const result = await generateWithVenice({
     providerModel: "qwen-edit-uncensored",

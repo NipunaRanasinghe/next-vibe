@@ -25,7 +25,8 @@ import { scopedTranslation } from "../i18n";
  * Each model family takes its own request shape (docs-json per model):
  * - Seedream: `size` { width, height }. Their default "2K" is billed $0.042;
  *   every size up to 2,601,123 px is $0.024 (docs.aimlapi.com, 2026-12-06), so
- *   an explicit size under that limit is always sent.
+ *   an explicit size under that limit is always sent. A single reference
+ *   goes in `image_url` on the same endpoint.
  * - Google Gemini image (Nano Banana): `aspect_ratio` + `resolution` "1K"
  *   (token-billed, 1K is the cheapest output); a reference goes in
  *   `image_urls` on the same endpoint. Without a ratio or reference their
@@ -36,6 +37,7 @@ import { scopedTranslation } from "../i18n";
 
 const AIMLAPI_IMAGES_URL = "https://api.aimlapi.com/v1/images/generations";
 const AIMLAPI_IMAGE_EDITS_URL = "https://api.aimlapi.com/v1/images/edits";
+const AIMLAPI_SEEDREAM_55 = "aimlapi/seedream-5.5-uncensored";
 
 type AimlapiImageFamily = "gemini" | "gptImage" | "sized";
 
@@ -120,12 +122,15 @@ interface AimlapiImageResponse {
   meta?: {
     usage?: { usd_spent?: number | null; credits_used?: number | null } | null;
   } | null;
-  error?: {
-    name?: string;
-    message?: string;
-    code?: string;
-    moderation_details?: z.infer<typeof moderationDetailsSchema>;
-  } | string | null;
+  error?:
+    | {
+        name?: string;
+        message?: string;
+        code?: string;
+        moderation_details?: z.infer<typeof moderationDetailsSchema>;
+      }
+    | string
+    | null;
   moderation_details?: z.infer<typeof moderationDetailsSchema>;
   message?: string | string[];
 }
@@ -303,6 +308,9 @@ async function buildAimlapiImageRequest(params: {
       safety_identifier: safetyIdentifier,
       size,
       response_format: "url",
+      ...(providerModel === AIMLAPI_SEEDREAM_55 && inputMediaUrl
+        ? { image_url: inputMediaUrl }
+        : {}),
     }),
     submittedSize: `${String(size.width)}x${String(size.height)}`,
   };
@@ -313,7 +321,7 @@ export async function generateWithAimlapi(params: {
   prompt: string;
   safetyIdentifier: string;
   aspectRatio?: string;
-  /** Reference image (data URI or URL); Gemini and GPT Image families only. */
+  /** Reference image (data URI or URL) for Seedream, Gemini and GPT Image. */
   inputMediaUrl?: string;
   onProviderJobId?: (providerJobId: string) => void;
   logger: EndpointLogger;
@@ -386,7 +394,7 @@ export async function generateWithAimlapi(params: {
     if (typeof request.body === "string") {
       headers["Content-Type"] = "application/json";
     }
-    const seedream = providerModel === "aimlapi/seedream-5.5-uncensored";
+    const seedream = providerModel === AIMLAPI_SEEDREAM_55;
     if (seedream) {
       logger.info(OperationalOutcome.AIMLAPI_SEEDREAM_SUBMITTED);
     }
@@ -436,7 +444,8 @@ export async function generateWithAimlapi(params: {
           providerJobId ??
           /request id(?:\s*:\s*|\s+)([\w-]{1,128})(?:\.|\s|$)/i.exec(
             errorMessage,
-          )?.[1] ?? null;
+          )?.[1] ??
+          null;
         const evidence = {
           status: response.status,
           model: providerModel,

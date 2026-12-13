@@ -152,7 +152,11 @@ describe("model changelog extraction", () => {
     };
     expect(
       buildSnapshot(
-        [registry([{ key: "A", id: "model-a", name: "A", input: 2, output: 6 }])],
+        [
+          registry([
+            { key: "A", id: "model-a", name: "A", input: 2, output: 6 },
+          ]),
+        ],
         factors,
       ).models.get("text:model-a")?.prices,
     ).toEqual({ input: 2.24, output: 6.72 });
@@ -178,8 +182,19 @@ describe("model changelog extraction", () => {
         [
           { key: "OLD", id: "old", name: "Old", legacy: true },
           { key: "NEW", id: "new", name: "New" },
-          { key: "TIERED", id: "tiered", name: "Tiered", content: "UNCENSORED" },
-          { key: "PRICED", id: "priced", name: "Priced", input: 0.5, output: 2 },
+          {
+            key: "TIERED",
+            id: "tiered",
+            name: "Tiered",
+            content: "UNCENSORED",
+          },
+          {
+            key: "PRICED",
+            id: "priced",
+            name: "Priced",
+            input: 0.5,
+            output: 2,
+          },
         ],
         [["OLD", "NEW"]],
       ),
@@ -212,8 +227,10 @@ describe("model changelog extraction", () => {
 
   test("reads every historical shape of the price factor files", () => {
     const current = parsePriceFactors({
-      constants: "export const STANDARD_MARKUP_PERCENTAGE = 0.6; // markup\n",
-      openUncensored: "export const OPENUNCENSORED_SETTLEMENT_MULTIPLIER = 1.2;\n",
+      constants:
+        "export const STANDARD_MARKUP_PERCENTAGE = 0.6;\nexport const OPENROUTER_MARKUP_PERCENTAGE = 0.65;\n",
+      openUncensored:
+        "export const OPENUNCENSORED_SETTLEMENT_MULTIPLIER = 1.2;\n",
       models: [
         "export const PROVIDER_SETTLEMENT_FACTORS: Readonly<",
         "  Partial<Record<ApiProvider, number>>",
@@ -236,12 +253,14 @@ describe("model changelog extraction", () => {
     });
     expect(current).toEqual({
       markup: 0.6,
+      markupByProvider: { OPENROUTER: 0.65 },
       funding: { OPENROUTER: 1.134, VENICE_AI: 1.005 },
       settlement: { OPENUNCENSORED: 1.2 },
       failedJob: { OPENROUTER: { "x-ai/grok-imagine-video": 1.5 } },
     });
     const older = parsePriceFactors({
-      constants: "export const STANDARD_MARKUP_PERCENTAGE = 0.3; // 30% markup\n",
+      constants:
+        "export const STANDARD_MARKUP_PERCENTAGE = 0.3; // 30% markup\n",
       openUncensored: "",
       models: [
         "export function getProviderFundingFactor(",
@@ -260,6 +279,7 @@ describe("model changelog extraction", () => {
     });
     expect(older).toEqual({
       markup: 0.3,
+      markupByProvider: {},
       funding: { OPENROUTER: 1.134 },
       settlement: {},
       failedJob: { OPENROUTER: { "x-ai/grok-imagine-video": 1.5 } },
@@ -286,6 +306,20 @@ describe("model changelog extraction", () => {
     expect(events[0]?.priceChanges).toEqual([
       { metric: "input", from: 1.5, to: 1.5075 },
       { metric: "output", from: 3, to: 3.015 },
+    ]);
+    expect(
+      diffSnapshots(
+        buildSnapshot(files, before),
+        buildSnapshot(files, {
+          ...before,
+          markupByProvider: { OPENROUTER: 0.6 },
+        }),
+        "2026-12-13",
+        "f02",
+      )[0]?.priceChanges,
+    ).toEqual([
+      { metric: "input", from: 1.5, to: 1.6 },
+      { metric: "output", from: 3, to: 3.2 },
     ]);
     // Settlement and failed-job factors of other providers change nothing.
     const unrelated: PriceFactors = {
@@ -320,15 +354,24 @@ describe("model changelog extraction", () => {
     });
     // 3.8 -> 24 on Dec 3, back to 3.8 on Dec 5: a mistake, not a change.
     expect(
-      finalizeEvents([moved("2026-12-03", 3.8, 24), moved("2026-12-05", 24, 3.8)]),
+      finalizeEvents([
+        moved("2026-12-03", 3.8, 24),
+        moved("2026-12-05", 24, 3.8),
+      ]),
     ).toEqual([]);
     // The same reversal after the window is two real changes.
     expect(
-      finalizeEvents([moved("2026-12-01", 3.8, 24), moved("2026-12-09", 24, 3.8)]),
+      finalizeEvents([
+        moved("2026-12-01", 3.8, 24),
+        moved("2026-12-09", 24, 3.8),
+      ]),
     ).toHaveLength(2);
     // A move that is not undone stays.
     expect(
-      finalizeEvents([moved("2026-12-03", 3.8, 24), moved("2026-12-04", 24, 30)]),
+      finalizeEvents([
+        moved("2026-12-03", 3.8, 24),
+        moved("2026-12-04", 24, 30),
+      ]),
     ).toHaveLength(2);
   });
 

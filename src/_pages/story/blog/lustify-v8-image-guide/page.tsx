@@ -53,12 +53,10 @@ import { createHref } from "@/_pages/create/_shared/create-kinds";
 import { formatNumber } from "@/_pages/models/_shared/model-format";
 import { listMediaFacts } from "@/_pages/models/_shared/model-media-facts";
 import { configScopedTranslation } from "@/env/i18n";
-import {
-  FREE_CREDIT_ALLOWANCE,
-  STANDARD_MARKUP_PERCENTAGE,
-} from "@/products/constants";
+import { FREE_CREDIT_ALLOWANCE } from "@/products/constants";
 import {
   formatCreditUnitPrice,
+  formatModelMarkupRange,
   getCreditUnitPrice,
 } from "@/products/credit-money";
 import { ProductIds, productsRepository } from "@/products/platform-products";
@@ -303,7 +301,7 @@ export function TanstackPage({
     appName,
     credits: num(lustifyCredits),
     price: lustify?.price ?? "",
-    markup: Math.round(STANDARD_MARKUP_PERCENTAGE * 100),
+    markup: formatModelMarkupRange(locale),
     creditValue: formatCreditUnitPrice(locale),
     runs: ITERATION_RUNS,
     tenRuns: num(tenRuns),

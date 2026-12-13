@@ -1,0 +1,42 @@
+{
+  "type": "json",
+  "url": "https://api.aimlapi.com/v1/images/generations",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-aimlapi-credits-used": "67200",
+    "x-aimlapi-model": "aimlapi/seedream-5.5-uncensored",
+    "x-aimlapi-provider": "aimlapi",
+    "x-aimlapi-usd-spent": "0.033600000",
+    "x-request-id": "seedream-reference-fixture"
+  },
+  "body": {
+    "model": "dola-seedream-5-5-261028",
+    "created": 1797183806,
+    "data": [
+      {
+        "url": "https://files.aimlapi.com/files/seedream-reference-fixture.png",
+        "size": "1920x1088",
+        "output_format": "png",
+        "background": "opaque"
+      }
+    ],
+    "usage": {
+      "input_images": 1,
+      "generated_images": 1,
+      "output_tokens": 8160,
+      "total_tokens": 8160
+    },
+    "meta": {
+      "model": "aimlapi/seedream-5.5-uncensored",
+      "provider": "aimlapi",
+      "usage": {
+        "credits_used": 67200,
+        "usd_spent": 0.0336
+      },
+      "metrics": {
+        "duration_ms": 11794
+      }
+    }
+  }
+}

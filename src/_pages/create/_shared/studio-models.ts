@@ -19,6 +19,7 @@ import {
 } from "next-vibe/agent/image-upscale/models";
 import type { CommercialUseInfo } from "next-vibe/agent/models/commercial-use/enum";
 import { ModelUtility } from "next-vibe/agent/models/enum";
+import { mediaRefusalQuote } from "next-vibe/agent/models/media-refusal";
 import {
   getModelPrice,
   isLegacyModel,
@@ -68,7 +69,8 @@ import {
 type MediaOption = Pick<
   ModelOptionBase,
   "icon" | "provider" | "intelligence" | "utilities" | "commercialUse"
->;
+> &
+  Parameters<typeof mediaRefusalQuote>[0];
 
 let optionsById: Map<string, MediaOption> | undefined;
 let addedById: Map<string, string> | undefined;
@@ -225,6 +227,7 @@ export async function studioModelLists(
         (entry.inputs.includes("image") && !entry.inputs.includes("text")) ||
         (kind === "video" && videoGenModelRequiresImage(entry.id)),
       acceptsImage: entry.inputs.includes("image"),
+      refusalQuote: option ? mediaRefusalQuote(option) : undefined,
       providerRate:
         speech?.creditCostPerCharacter ?? stt?.creditCostPerSecond ?? 0,
       providerApi: speech?.apiProvider ?? stt?.apiProvider ?? null,

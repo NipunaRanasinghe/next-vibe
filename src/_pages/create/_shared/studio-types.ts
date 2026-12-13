@@ -1,4 +1,5 @@
 import type { CommercialUseInfo } from "next-vibe/agent/models/commercial-use/enum";
+import type { MediaRefusalQuote } from "next-vibe/agent/models/media-refusal";
 import type { ApiProvider } from "next-vibe/agent/models/models";
 import type {
   ContentLevelValue,
@@ -18,6 +19,7 @@ export interface StudioModel {
   requiresImage: boolean;
   /** Takes an input image (edit / image-to-video); offered in the image Edit mode. */
   acceptsImage: boolean;
+  refusalQuote?: MediaRefusalQuote;
   providerRate: number;
   /** Provider of the voice or transcription route; null for other kinds. */
   providerApi: ApiProvider | null;

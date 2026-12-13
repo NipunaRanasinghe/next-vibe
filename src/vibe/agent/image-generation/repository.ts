@@ -55,6 +55,12 @@ import {
   type ProviderJobIdRecorder,
 } from "../media-studio/repository";
 import { toStudioSettings } from "../media-studio/settings";
+import { scopedTranslation as modelsScopedTranslation } from "../models/i18n";
+import {
+  formatMediaRefusalCredits,
+  mediaRefusalCredits,
+  mediaRefusalProvider,
+} from "../models/media-refusal";
 import {
   ApiProvider,
   isModelOptionImageBased,
@@ -63,6 +69,7 @@ import {
 } from "../models/models";
 import { formatPromptChars } from "../models/prompt-limits";
 import { UncensoredConsentRepository } from "../models/uncensored-consent/repository";
+import { aimlapiSafetyIdentifier } from "../shared/aimlapi-safety-identifier";
 import {
   type MediaDownload,
   readDeliveredMedia,
@@ -79,7 +86,6 @@ import {
   type MediaProviderAttempt,
   recordMediaToolTiming,
 } from "../shared/media-tool-timing";
-import { aimlapiSafetyIdentifier } from "../shared/aimlapi-safety-identifier";
 import { normalizeProviderJobId } from "../shared/provider-job-id";
 import { NO_SKILL_ID } from "../skills/constants";
 import { buildFavoriteConfig } from "../skills/favorites/repository";
@@ -484,6 +490,7 @@ export class ImageGenerationRepository {
       imageModel,
       size,
       data.quality,
+      Boolean(data.inputMediaUrl),
     );
 
     // Check provider availability before attempting generation
@@ -792,25 +799,69 @@ export class ImageGenerationRepository {
         if (refusal.kind === "contentPolicy") {
           providerAttempt.outcome = "content-refusal";
         }
-        // The user pays nothing for a refusal, but the provider may still have
-        // billed it: record that as absorbed cost so the hourly Venice drain
-        // check can explain the wallet debit.
-        if (generationResult.data.providerChargedRefusal) {
-          await recordAbsorbedProviderCharge(
-            {
-              apiProvider: imageModel.apiProvider,
-              modelId: imageModel.id,
-              providerModel: imageModel.providerModel,
-              providerJobId: generationResult.data.providerJobId ?? null,
-              httpStatus: 422,
-              costUsd: catalogProviderCredits * CREDIT_VALUE_USD,
-              startedAt: dispatchedAt,
-            },
+        const provider = mediaRefusalProvider(imageModel);
+        if (provider && generationResult.data.providerChargedRefusal) {
+          const upstreamCostUsd = catalogProviderCredits * CREDIT_VALUE_USD;
+          const refusalCredits = mediaRefusalCredits(
+            upstreamCostUsd,
+            imageModel.apiProvider,
+          );
+          const deduction = await deductMediaCredits(
+            user,
+            refusalCredits,
+            IMAGE_GEN_ALIAS,
+            locale,
             logger,
+            tCredits,
+            {
+              modelId: imageModel.id,
+              apiProvider: imageModel.apiProvider,
+              providerJobId: generationResult.data.providerJobId,
+            },
+            upstreamCostUsd,
+            holdId ? [holdId] : undefined,
+            undefined,
+            true,
+          );
+          if (!deduction.success) {
+            await recordAbsorbedProviderCharge(
+              {
+                apiProvider: imageModel.apiProvider,
+                modelId: imageModel.id,
+                providerModel: imageModel.providerModel,
+                providerJobId: generationResult.data.providerJobId ?? null,
+                httpStatus: 422,
+                costUsd: upstreamCostUsd,
+                startedAt: dispatchedAt,
+              },
+              logger,
+            );
+            return deduction;
+          }
+          holdSettled = true;
+          return success(
+            {
+              imageUrl: "",
+              creditCost: refusalCredits,
+              refusal: {
+                ...refusal,
+                message: modelsScopedTranslation
+                  .scopedT(locale)
+                  .t("mediaRefusal.charged", {
+                    provider,
+                    credits: formatMediaRefusalCredits(refusalCredits, locale),
+                  }),
+              },
+            },
+            { isErrorResponse: true },
           );
         }
         return success(
-          { imageUrl: "", creditCost: 0, refusal },
+          {
+            imageUrl: "",
+            creditCost: generationResult.data.creditCost ?? 0,
+            refusal,
+          },
           { isErrorResponse: true },
         );
       }

@@ -15,6 +15,7 @@ import {
 } from "../video-generation/models";
 import { chatModelOptionsPool } from "../ai-stream/models";
 import { ChatModelId } from "../ai-stream/models-definitions";
+import { mediaRefusalQuote } from "./media-refusal";
 import {
   ApiProvider,
   calculateCreditCost,
@@ -69,9 +70,9 @@ describe("provider net margin guard", () => {
     expect(providersBelowMarginTarget()).toEqual([]);
   });
 
-  it("lands the 1:1 providers on the 30% target the markup was set for", () => {
+  it("targets 32% on OpenRouter and 30% on other providers with the standard funding assumptions", () => {
     expect(providerNetMargin(ApiProvider.MODELSLAB)).toBeCloseTo(0.3, 4);
-    expect(providerNetMargin(ApiProvider.OPENROUTER)).toBeCloseTo(0.3, 4);
+    expect(providerNetMargin(ApiProvider.OPENROUTER)).toBeCloseTo(0.32, 4);
   });
 
   it("lifts OpenUncensored above target with the 1.20 settlement factor", () => {
@@ -120,13 +121,17 @@ describe("media model net margin guard", () => {
     expect(below).toEqual([]);
   });
 
-  it("charges Grok video for the rejected jobs OpenRouter still bills", () => {
+  it("quotes Grok video refusals at the provider rate and removes the surcharge from delivered clips", () => {
     const lite = videoGenModelOptions.find(
       (option) =>
         option.id === "grok-imagine-video-1.5-lite" &&
         option.apiProvider === ApiProvider.OPENROUTER,
     );
-    expect(lite && getRouteFailedJobFactor(lite)).toBe(1.5);
+    expect(lite && getRouteFailedJobFactor(lite)).toBe(1);
+    expect(lite && mediaRefusalQuote(lite)).toEqual({
+      provider: "xAI",
+      credits: 19.1,
+    });
     // Seedance rejections are not billed by OpenRouter: no surcharge.
     const seedance = videoGenModelOptions.find(
       (option) =>
@@ -134,6 +139,7 @@ describe("media model net margin guard", () => {
         option.apiProvider === ApiProvider.OPENROUTER,
     );
     expect(seedance && getRouteFailedJobFactor(seedance)).toBe(1);
+    expect(seedance && mediaRefusalQuote(seedance)).toBeUndefined();
   });
 
   it("covers the billed Grok 4.7 attempts measured on December 12 UTC", () => {
@@ -157,7 +163,8 @@ describe("media model net margin guard", () => {
       6,
     );
     const cashPerLedgerUsd =
-      (PROVIDER_WALLET_EVIDENCE[ApiProvider.OPENROUTER]?.cashPerTariffUsd ?? 1) *
+      (PROVIDER_WALLET_EVIDENCE[ApiProvider.OPENROUTER]?.cashPerTariffUsd ??
+        1) *
       (3.5071835 / 2.7995315);
     const revenuePerLedgerUsd =
       (upstreamCostToCredits(100, grok) / 100) * PAID_NET_CASH_PER_CREDIT_USD;
@@ -173,7 +180,7 @@ describe("media model net margin guard", () => {
     expect(kimi && getRouteFailedJobFactor(kimi)).toBe(1);
   });
 
-  it("shows the Grok surcharge in the listed price, not only in the charge", () => {
+  it("uses the same Grok retail price in the catalog and at checkout", () => {
     const lite = videoGenModelOptions.find(
       (option) =>
         option.id === "grok-imagine-video-1.5-lite" &&
@@ -189,4 +196,3 @@ describe("media model net margin guard", () => {
     }
   });
 });
-

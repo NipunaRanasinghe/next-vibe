@@ -235,7 +235,7 @@ export const translations: typeof enTranslations = {
       faq: {
         uncensored: {
           q: "Je na {{appName}} necenzurovaný generátor videa AI?",
-          a: "Áno. Seedance 2.5 Uncensored a Seedance 2.5 Flash Uncensored ukážu nahotu a zmyselné scény po jednorazovom potvrdení, že máte 18 rokov. Explicitný sex vychádza zjemnený. Každý iný video model beží za filtrami svojho poskytovateľa a odmietnuté úlohy nič nestoja.",
+          a: "Áno. Seedance 2.5 Uncensored a Seedance 2.5 Flash Uncensored ukážu nahotu a zmyselné scény po jednorazovom potvrdení, že máte 18 rokov. Explicitný sex vychádza zjemnený. Každý iný video model beží za filtrami svojho poskytovateľa.",
         },
         free: {
           q: "Môžem vyskúšať generovanie videa AI bez účtu?",

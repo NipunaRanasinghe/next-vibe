@@ -10,8 +10,22 @@ import type {
 } from "next-vibe/core/i18n/core/config";
 import { toIntlLocale } from "next-vibe/core/i18n/core/language-utils";
 
-import { FREE_CREDIT_SIGNED_IN_TOTAL } from "./constants";
+import {
+  FREE_CREDIT_SIGNED_IN_TOTAL,
+  OPENROUTER_MARKUP_PERCENTAGE,
+  STANDARD_MARKUP_PERCENTAGE,
+} from "./constants";
 import { ProductIds, productsRepository } from "./repository-client";
+
+/** Rounded range for copy that covers model routes across providers. */
+export function formatModelMarkupRange(locale: CountryLanguage): string {
+  return new Intl.NumberFormat(toIntlLocale(locale), {
+    maximumFractionDigits: 0,
+  }).formatRange(
+    Math.min(STANDARD_MARKUP_PERCENTAGE, OPENROUTER_MARKUP_PERCENTAGE) * 100,
+    Math.max(STANDARD_MARKUP_PERCENTAGE, OPENROUTER_MARKUP_PERCENTAGE) * 100,
+  );
+}
 
 /** Price of a single credit in the locale's checkout currency. */
 export function getCreditUnitPrice(locale: CountryLanguage): {

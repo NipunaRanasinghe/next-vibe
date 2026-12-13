@@ -4,6 +4,7 @@ import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-fiel
 
 import {
   CREDIT_VALUE_USD,
+  OPENROUTER_MARKUP_PERCENTAGE,
   STANDARD_MARKUP_PERCENTAGE,
 } from "@/products/constants";
 
@@ -168,42 +169,30 @@ export function getProviderFundingFactor(
     : (PROVIDER_FUNDING_FACTORS.get(apiProvider) ?? 1);
 }
 
+export function getProviderMarkupFactor(apiProvider?: string): number {
+  return (
+    1 +
+    (apiProvider === ApiProvider.OPENROUTER
+      ? OPENROUTER_MARKUP_PERCENTAGE
+      : STANDARD_MARKUP_PERCENTAGE)
+  );
+}
+
 /**
- * Rejected jobs a provider still bills, carried by the delivered output of the
- * same route (users are never charged for a failed job). Keyed by provider,
- * then providerModel prefix. Applied to every listed media price of the route
- * (model pages, blog tables, /v1 catalog, pre-flight and charge) through
- * {@link routeRetailCredits}, and to every token rate and reported cost of a
- * chat route through {@link PricedRoute}; the model changelog diffs it like a
- * list price.
+ * Unsuccessful chat attempts that the provider bills and the delivered
+ * response covers. Keyed by provider and providerModel prefix. The model
+ * changelog diffs the affected rates like a list price.
  * - OpenRouter xAI Grok 4.7: Google billed unsuccessful attempts and
  *   the retry's serving host billed the successful attempt. On December 11
  *   and 12 UTC the provider charged 1.20x and 1.25x the cost of steps in the
  *   customer ledger. The 1.27 factor covers the measured attempts and
  *   maintains 30% net margin at the December 12 mix after funding.
- * - Venice image edits (Qwen Edit, FireRed): Venice bills an edit it refuses
- *   (HTTP 422) at the full $0.04. Over the wallet hours with balance evidence
- *   2026-12-04..12-10 UTC the wallet debited $74.26 against $73.11 of ledger
- *   cost (edits 98% of it) and the charged credits brought $103.87 net:
- *   28.5% net, 26.9% on 12-10. 1.05 lifts the week to 31.7% and 12-10 to 30.1%.
- * - OpenRouter xAI Grok Imagine Video: OpenRouter /generation reports
- *   content_filter jobs at full price (12 jobs $3.43 on 1.5 Lite, 2 jobs $0.82
- *   on 1.5, 2026-12-01..12-04) against $7.94 billed for 31 delivered 1.5 Lite
- *   clips (2026-11-29..12-06): 1.43x, plus 4 later rejections whose model the
- *   merged error log no longer names. Veo, Wan 3.0, Flux 3 and Seedance
- *   rejections return 404 on /generation: OpenRouter bills them nothing.
- * Checked 2026-12-06; the finance-margin-guard cron re-measures daily.
  */
 export const PROVIDER_FAILED_JOB_FACTORS: Readonly<
   Partial<Record<ApiProvider, Readonly<Record<string, number>>>>
 > = {
   [ApiProvider.OPENROUTER]: {
-    "x-ai/grok-imagine-video": 1.5,
     "x-ai/grok-4.7": 1.27,
-  },
-  [ApiProvider.VENICE_AI]: {
-    "qwen-edit-uncensored": 1.05,
-    "firered-image-edit": 1.05,
   },
 };
 
@@ -349,6 +338,8 @@ export interface ModelProviderConfigImageBased {
   providerModel: string;
   /** Fixed credits per generated image (base price) */
   creditCostPerImage: number;
+  /** Additional provider credits for the single input image. */
+  creditCostPerReferenceImage?: number;
   /** Which image sizes this model supports (empty = no size option; undefined = all sizes) */
   supportedSizes?: readonly string[];
   /** Which quality options this model supports (empty/undefined = no quality option) */
@@ -678,6 +669,7 @@ export function isModelOptionImageBased(
 }
 export interface ModelOptionImageBased extends ModelOptionBase {
   creditCostPerImage: number;
+  creditCostPerReferenceImage?: number;
   /** Which image sizes this model supports (empty = no size option; undefined = all sizes) */
   supportedSizes?: readonly string[];
   /** Which quality options this model supports (empty/undefined = no quality option) */
@@ -1143,7 +1135,7 @@ export interface RetailPriceRoute {
 /**
  * Unrounded retail credits for `providerCredits` of a media route's listed
  * price (credits per image, clip, second or character, no markup): the
- * route's failed-job factor, its provider's funding factor and the standard
+ * route's failed-job factor, its provider's funding factor and its provider's
  * markup. The single source for displayed media rates ("credits per second"
  * on model pages, blog tables and the /v1 catalog). Charges round it with
  * {@link chargeForRouteCredits}.
@@ -1443,7 +1435,7 @@ export function providerUsdToCredits(usd: number, route?: PricedRoute): number {
   return (
     (usd / CREDIT_VALUE_USD) *
     routeCostFactor(route) *
-    (1 + STANDARD_MARKUP_PERCENTAGE)
+    getProviderMarkupFactor(pricedProvider(route))
   );
 }
 

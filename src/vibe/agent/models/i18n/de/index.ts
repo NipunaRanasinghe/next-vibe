@@ -1,5 +1,11 @@
 import type { translations as enTranslations } from "../en";
 export const translations: typeof enTranslations = {
+  mediaRefusal: {
+    warning:
+      "{{provider}} kann die Generierung ablehnen und den Versuch trotzdem berechnen. Bei einer Ablehnung kostet der Versuch etwa {{credits}} Credits.",
+    charged:
+      "{{provider}} hat die Generierung abgelehnt. Dafür wurden {{credits}} Credits abgebucht.",
+  },
   selector: {
     bestForFilter: "Bestes für diesen Filter",
     setupRequired: "Einrichtung erforderlich",

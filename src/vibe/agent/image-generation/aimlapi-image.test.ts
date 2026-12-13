@@ -42,12 +42,13 @@ import { ImageGenModelId } from "./models";
 import { ImageGenerationRepository } from "./repository";
 
 const PREFIX = "vibe-agent-image-generation-aimlapi";
+const EDIT_PREFIX = "vibe-agent-image-generation-aimlapi-reference";
 const logger = createEndpointLogger(false, defaultLocale);
 const { t } = scopedTranslation.scopedT(defaultLocale);
 
 /** usd_spent of the recorded generation (the provider's real charge). */
-function recordedUsdSpent(): number | undefined {
-  const dir = cacheDir(PREFIX);
+function recordedUsdSpent(prefix: string): number | undefined {
+  const dir = cacheDir(prefix);
   let spent: number | undefined;
   for (const name of readdirSync(dir).filter((f) => f.endsWith("-res.json"))) {
     const parsed = z
@@ -106,6 +107,7 @@ async function usageSince(
 describe("AI/ML API Seedream 5.5 Uncensored (recorded)", () => {
   let buyer: E2ECreditUser | undefined;
   const scope = crypto.randomUUID();
+  const editScope = crypto.randomUUID();
   const originalKey = agentEnv.AIMLAPI_API_KEY;
   const originalReplayOnly = process.env["VIBE_FIXTURE_REPLAY_ONLY"];
   const recorded =
@@ -122,12 +124,15 @@ describe("AI/ML API Seedream 5.5 Uncensored (recorded)", () => {
       aimlApi: true,
     });
     await seedFixtureThread(scope, PREFIX, false);
+    await seedFixtureThread(editScope, EDIT_PREFIX, false);
     buyer = await createE2ECreditUser("aimlapi-image", 300);
   }, 60_000);
 
   afterAll(async () => {
     try {
-      await db.delete(fixtures).where(inArray(fixtures.threadId, [scope]));
+      await db
+        .delete(fixtures)
+        .where(inArray(fixtures.threadId, [scope, editScope]));
       await buyer?.remove();
     } finally {
       agentEnv.AIMLAPI_API_KEY = originalKey;
@@ -158,72 +163,116 @@ describe("AI/ML API Seedream 5.5 Uncensored (recorded)", () => {
     expect(refused.success).toBe(false);
   });
 
-  it("generates a 16:9 image and bills the provider's real charge", async () => {
-    if (!buyer) {
-      expect.unreachable("buyer not created");
-    }
-    const agreed = await UncensoredConsentRepository.agree(
-      buyer.user,
-      logger,
-      consentScopedTranslation.scopedT(defaultLocale).t,
-    );
-    expect(agreed.success).toBe(true);
+  it.each([
+    {
+      label: "a prompt alone",
+      prefix: PREFIX,
+      fixtureScopeId: scope,
+      prompt: "A red apple on a wooden table, soft daylight, photo",
+      inputMediaUrl: undefined,
+    },
+    {
+      label: "a prompt and an uploaded image",
+      prefix: EDIT_PREFIX,
+      fixtureScopeId: editScope,
+      prompt:
+        "Turn the blue ball from the reference into a red ball on white paper.",
+      inputMediaUrl: `data:image/png;base64,${readFileSync(
+        new URL("./test-data/blue-ball.png", import.meta.url),
+      ).toString("base64")}`,
+    },
+  ])(
+    "generates a 16:9 image with $label and bills the actual charge",
+    async ({ prefix, fixtureScopeId, prompt, inputMediaUrl }) => {
+      if (!buyer) {
+        expect.unreachable("buyer not created");
+      }
+      const agreed = await UncensoredConsentRepository.agree(
+        buyer.user,
+        logger,
+        consentScopedTranslation.scopedT(defaultLocale).t,
+      );
+      expect(agreed.success).toBe(true);
 
-    const since = new Date();
-    const result = await ImageGenerationRepository.generateImage(
-      definition.POST.requestSchema.parse({
-        model: ImageGenModelId.SEEDREAM_5_5_UNCENSORED,
-        prompt: "A red apple on a wooden table, soft daylight, photo",
-        aspectRatio: "16:9",
-      }),
-      buyer.user,
-      defaultLocale,
-      logger,
-      t,
-      {
-        ...makeHeadlessContext(undefined, undefined, "UTC"),
-        fixtureScopeId: scope,
-      },
-      Platform.CLI,
-    );
-    expect(result.success, JSON.stringify(result)).toBe(true);
-    if (!result.success) {
-      return;
-    }
-    // Stored in our own storage, never the provider URL or a data: URI.
-    expect(result.data.imageUrl).toContain("/files/");
-    expect(result.data.imageUrl.startsWith("data:")).toBe(false);
-    // The explicit size under the $0.024 price step reached the provider.
-    expect({ width: result.data.width, height: result.data.height }).toEqual({
-      width: 1920,
-      height: 1088,
-    });
+      const since = new Date();
+      const result = await ImageGenerationRepository.generateImage(
+        definition.POST.requestSchema.parse({
+          model: ImageGenModelId.SEEDREAM_5_5_UNCENSORED,
+          prompt,
+          inputMediaUrl,
+          aspectRatio: "16:9",
+        }),
+        buyer.user,
+        defaultLocale,
+        logger,
+        t,
+        {
+          ...makeHeadlessContext(undefined, undefined, "UTC"),
+          fixtureScopeId,
+        },
+        Platform.CLI,
+      );
+      expect(result.success, JSON.stringify(result)).toBe(true);
+      if (!result.success) {
+        return;
+      }
+      // Stored in our own storage, never the provider URL or a data: URI.
+      expect(result.data.imageUrl).toContain("/files/");
+      expect(result.data.imageUrl.startsWith("data:")).toBe(false);
+      // The explicit size under the $0.024 price step reached the provider.
+      expect({ width: result.data.width, height: result.data.height }).toEqual({
+        width: 1920,
+        height: 1088,
+      });
 
-    const spent = recordedUsdSpent();
-    expect(spent).toBeGreaterThan(0);
-    const expected = resolveMediaCharge(spent, 0, ApiProvider.AIMLAPI).credits;
-    expect(result.data.creditCost).toBe(expected);
+      const spent = recordedUsdSpent(prefix);
+      expect(spent).toBeGreaterThan(0);
+      if (inputMediaUrl) {
+        expect(spent).toBeCloseTo(0.0336, 6);
+        const requestFile = readdirSync(cacheDir(prefix)).find(
+          (name) => name.includes("seedream") && name.endsWith("-req.json"),
+        );
+        expect(requestFile).toBeDefined();
+        const recordedRequest = z
+          .object({ body: z.object({ image_url: z.string() }) })
+          .parse(
+            JSON.parse(
+              readFileSync(join(cacheDir(prefix), requestFile ?? ""), "utf8"),
+            ),
+          );
+        expect(recordedRequest.body.image_url).toStartWith(
+          "data:image/png;base64,",
+        );
+      }
+      const expected = resolveMediaCharge(
+        spent,
+        0,
+        ApiProvider.AIMLAPI,
+      ).credits;
+      expect(result.data.creditCost).toBe(expected);
 
-    // Ledger: the usage debit at that charge, carrying the provider's cost.
-    const debits = await usageSince(buyer.user.id, since);
-    expect(debits.reduce((sum, row) => sum - row.amount, 0)).toBe(expected);
-    expect(debits.map((row) => row.modelId)).toContain(
-      ImageGenModelId.SEEDREAM_5_5_UNCENSORED,
-    );
-    // A debit split across funding buckets splits the upstream cost with it.
-    const recordedCost = debits.reduce(
-      (sum, row) =>
-        sum +
-        (z
-          .object({ apiProvider: z.string(), upstreamCostUsd: z.number() })
-          .safeParse(row.metadata).data?.upstreamCostUsd ?? 0),
-      0,
-    );
-    expect(recordedCost).toBeCloseTo(spent ?? 0, 6);
-    expect(JSON.stringify(debits.map((row) => row.metadata))).toContain(
-      `"apiProvider":"${ApiProvider.AIMLAPI}"`,
-    );
-  }, 300_000);
+      // Ledger: the usage debit at that charge, carrying the provider's cost.
+      const debits = await usageSince(buyer.user.id, since);
+      expect(debits.reduce((sum, row) => sum - row.amount, 0)).toBe(expected);
+      expect(debits.map((row) => row.modelId)).toContain(
+        ImageGenModelId.SEEDREAM_5_5_UNCENSORED,
+      );
+      // A debit split across funding buckets splits the upstream cost with it.
+      const recordedCost = debits.reduce(
+        (sum, row) =>
+          sum +
+          (z
+            .object({ apiProvider: z.string(), upstreamCostUsd: z.number() })
+            .safeParse(row.metadata).data?.upstreamCostUsd ?? 0),
+        0,
+      );
+      expect(recordedCost).toBeCloseTo(spent ?? 0, 6);
+      expect(JSON.stringify(debits.map((row) => row.metadata))).toContain(
+        `"apiProvider":"${ApiProvider.AIMLAPI}"`,
+      );
+    },
+    300_000,
+  );
 
   it("returns a localized policy refusal without downloading or billing an image", async () => {
     if (!buyer) {
@@ -298,5 +347,5 @@ describe("AI/ML API Seedream 5.5 Uncensored (recorded)", () => {
         process.env["VIBE_FIXTURE_REPLAY_ONLY"] = replayOnly;
       }
     }
-  });
+  }, 60_000);
 });

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from "bun:test";
 import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
-import { ErrorResponseTypes, success } from "next-vibe/core/route/response.schema";
+import {
+  ErrorResponseTypes,
+  success,
+} from "next-vibe/core/route/response.schema";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { hasReportedHttpRefusal } from "next-vibe/logger/security-event";
@@ -33,10 +36,16 @@ afterEach(() => {
 it("records a non-JSON submit outage without copying its body into the error log", async () => {
   const logger = createEndpointLogger(false, "en-US");
   const error = spyOn(logger, "error").mockImplementation(() => undefined);
-  const handler = mock(async () => new Response("<html>private fixture</html>", {
-    status: 502,
-    headers: { "content-type": "text/html", "x-request-id": "fixture-outage" },
-  }));
+  const handler = mock(
+    async () =>
+      new Response("<html>private fixture</html>", {
+        status: 502,
+        headers: {
+          "content-type": "text/html",
+          "x-request-id": "fixture-outage",
+        },
+      }),
+  );
   const result = await generateVideoWithOpenRouter({
     providerModel: "fixture",
     prompt: "fixture",
@@ -50,7 +59,11 @@ it("records a non-JSON submit outage without copying its body into the error log
     "[OpenRouter Video] Submit failed",
     expect.objectContaining({
       status: 502,
-      submittedSettings: { duration: null, aspectRatio: null, resolution: null },
+      submittedSettings: {
+        duration: null,
+        aspectRatio: null,
+        resolution: null,
+      },
       providerJobId: "fixture-outage",
       failureKind: "outage",
       responseKind: "non-json",
@@ -99,32 +112,28 @@ it("submits WebP bookends as PNG, preserves audio references and returns a struc
     .webp()
     .toBuffer();
   const detail = "Unsupported reference video duration";
-  const handler = mock(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe("https://openrouter.ai/api/v1/videos");
-      const body: {
-        frame_images: { image_url: { url: string } }[];
-        input_references: { type: string }[];
-      } = JSON.parse(String(init?.body));
-      const frame = body.frame_images[0]?.image_url.url ?? "";
-      expect(frame).toStartWith("data:image/png;base64,");
-      expect(
-        await sharp(
-          Buffer.from(frame.split(",")[1] ?? "", "base64"),
-        ).metadata(),
-      ).toMatchObject({
-        format: "png",
-        width: 4,
-        height: 3,
-        hasAlpha: true,
-      });
-      expect(body.input_references[0]?.type).toBe("audio_url");
-      return Response.json(
-        { error: { code: 400, message: detail } },
-        { status: 400 },
-      );
-    },
-  );
+  const handler = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(String(input)).toBe("https://openrouter.ai/api/v1/videos");
+    const body: {
+      frame_images: { image_url: { url: string } }[];
+      input_references: { type: string }[];
+    } = JSON.parse(String(init?.body));
+    const frame = body.frame_images[0]?.image_url.url ?? "";
+    expect(frame).toStartWith("data:image/png;base64,");
+    expect(
+      await sharp(Buffer.from(frame.split(",")[1] ?? "", "base64")).metadata(),
+    ).toMatchObject({
+      format: "png",
+      width: 4,
+      height: 3,
+      hasAlpha: true,
+    });
+    expect(body.input_references[0]?.type).toBe("audio_url");
+    return Response.json(
+      { error: { code: 400, message: detail } },
+      { status: 400 },
+    );
+  });
   const result = await generateVideoWithOpenRouter({
     providerModel: "fixture",
     prompt: "fixture",
@@ -231,7 +240,11 @@ it("keeps the generation and poll receipts when a terminal job has no reason", a
       providerJobId: "fixture-gen",
       pollRequestId: "fixture-poll",
       hasProviderMessage: false,
-      submittedSettings: { duration: 8, aspectRatio: "16:9", resolution: "720p" },
+      submittedSettings: {
+        duration: 8,
+        aspectRatio: "16:9",
+        resolution: "720p",
+      },
       terminalUsage: { costReported: false, outputUrlCount: 0 },
     }),
   );
@@ -263,7 +276,9 @@ it.each([Platform.AI, Platform.NEXT_API])(
               id: "fixture-job",
               generation_id: "fixture-generation",
               status: "failed",
-              error: { message: "Responsible AI policy violation. Private fixture." },
+              error: {
+                message: "Responsible AI policy violation. Private fixture.",
+              },
             },
             { headers: { "x-request-id": "fixture-poll" } },
           ),
@@ -280,9 +295,15 @@ it.each([Platform.AI, Platform.NEXT_API])(
         model: model.id,
         prompt: "Animate the lighthouse",
         duration: 4,
-        frameReferences: [{ url: "https://images.example.test/frame.png", role: "first" }],
+        frameReferences: [
+          { url: "https://images.example.test/frame.png", role: "first" },
+        ],
       }),
-      { isPublic: true, leadId: crypto.randomUUID(), roles: [UserPermissionRole.PUBLIC] },
+      {
+        isPublic: true,
+        leadId: crypto.randomUUID(),
+        roles: [UserPermissionRole.PUBLIC],
+      },
       "en-US",
       logger,
       t,
@@ -317,40 +338,52 @@ it.each([Platform.AI, Platform.NEXT_API])(
   },
 );
 
-it("returns the no-charge refusal when Grok Imagine moderation rejects the video", async () => {
-  const logger = createEndpointLogger(false, "en-US");
-  const error = spyOn(logger, "error").mockImplementation(() => undefined);
-  const fetchFixture = mock(async (input: RequestInfo | URL) =>
-    String(input).endsWith("/videos")
-      ? Response.json(
+it.each([0, 0.31])(
+  "looks up Grok Imagine's missing refusal receipt ($%s)",
+  async (cost) => {
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const fetchFixture = mock(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/v1/videos") {
+        return Response.json(
           { id: "gen-vid-fixture", status: "pending" },
           { status: 202, headers: { "x-vibe-fixture-replay": "true" } },
-        )
-      : Response.json(
-          {
-            id: "gen-vid-fixture",
-            status: "failed",
-            error: { message: "Generated video rejected by content moderation." },
-          },
-          { headers: { "x-request-id": "fixture-poll" } },
-        ),
-  );
-  const result = await generateVideoWithOpenRouter({
-    providerModel: "x-ai/grok-imagine-video-1.5-lite",
-    prompt: "Animate the lighthouse",
-    fetchImpl: Object.assign(fetchFixture, { preconnect: fetch.preconnect }),
-    logger,
-    locale: "en-US",
-  });
+        );
+      }
+      if (url.pathname === "/api/v1/generation") {
+        expect(url.searchParams.get("id")).toBe("gen-vid-fixture");
+        return Response.json({ data: { total_cost: cost } });
+      }
+      return Response.json({
+        id: "gen-vid-fixture",
+        status: "failed",
+        error: { message: "Generated video rejected by content moderation." },
+      });
+    });
+    const result = await generateVideoWithOpenRouter({
+      providerModel: "x-ai/grok-imagine-video-1.5-lite",
+      prompt: "Animate the lighthouse",
+      fetchImpl: Object.assign(fetchFixture, { preconnect: fetch.preconnect }),
+      logger,
+      locale: "en-US",
+    });
 
-  expect(result).toMatchObject({
-    success: true,
-    data: { policyRefused: true, stage: "poll", httpStatus: 200 },
-  });
-  expect(error).not.toHaveBeenCalled();
-});
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        policyRefused: true,
+        stage: "poll",
+        httpStatus: 200,
+        upstreamCostUsd: cost,
+      },
+    });
+    expect(fetchFixture).toHaveBeenCalledTimes(3);
+    expect(error).not.toHaveBeenCalled();
+  },
+);
 
-it("retains the error when a failed policy job reports a charge", async () => {
+it("keeps a billed refusal classified as a refusal when the poll already includes the receipt", async () => {
   const logger = createEndpointLogger(false, "en-US");
   const error = spyOn(logger, "error").mockImplementation(() => undefined);
   const fetchFixture = mock(async (input: RequestInfo | URL) =>
@@ -374,16 +407,11 @@ it("retains the error when a failed policy job reports a charge", async () => {
   });
 
   expect(result).toMatchObject({
-    success: false,
-    errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+    success: true,
+    data: { policyRefused: true, upstreamCostUsd: 0.1 },
   });
-  expect(error).toHaveBeenCalledWith(
-    "[OpenRouter Video] Job terminal failure",
-    expect.objectContaining({
-      failureKind: "contentPolicy",
-      terminalUsage: { costReported: true, outputUrlCount: 0 },
-    }),
-  );
+  expect(fetchFixture).toHaveBeenCalledTimes(2);
+  expect(error).not.toHaveBeenCalled();
 });
 
 it("names an external frame the serving model could not download", async () => {

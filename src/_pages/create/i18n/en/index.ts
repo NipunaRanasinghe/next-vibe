@@ -226,7 +226,7 @@ export const translations = {
       faq: {
         uncensored: {
           q: "Is there an uncensored AI video generator on {{appName}}?",
-          a: "Yes. Seedance 2.5 Uncensored and Seedance 2.5 Flash Uncensored show nudity and sensual scenes after a one-time 18+ confirmation. Explicit sex acts come out softened. Every other video model runs behind its provider's filters, and refused jobs cost nothing.",
+          a: "Yes. Seedance 2.5 Uncensored and Seedance 2.5 Flash Uncensored show nudity and sensual scenes after a one-time 18+ confirmation. Explicit sex acts come out softened. Every other video model runs behind its provider's filters.",
         },
         free: {
           q: "Can I try AI video generation without an account?",

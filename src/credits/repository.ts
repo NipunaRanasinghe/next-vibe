@@ -40,8 +40,8 @@ import {
   and,
   desc,
   eq,
-  gte,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -99,6 +99,7 @@ import type {
   ImageVisionModelId,
   VideoVisionModelId,
 } from "../vibe/agent/ai-stream/vision-models";
+import { MEDIA_PROVIDER_REFUSAL_REASON } from "../vibe/agent/models/media-refusal";
 import { ApiProvider } from "../vibe/agent/models/models";
 import { withTransaction } from "../vibe/database/utils/repository-helpers";
 import { createEndpointEmitter } from "../vibe/realtime/core/emitter";
@@ -3600,7 +3601,9 @@ export class CreditRepository {
     t: CreditsT,
     locale: CountryLanguage,
     allowPartial = false, //  allow deducting less than requested
-    upstreamCost?: UsageUpstreamCost,
+    upstreamCost?: UsageUpstreamCost & {
+      reason?: typeof MEDIA_PROVIDER_REFUSAL_REASON;
+    },
     apiProvider?: UsageAttribution["apiProvider"],
     tokenUsage?: UsageCacheTokens,
     providerJob?: {
@@ -3903,6 +3906,29 @@ export class CreditRepository {
           }
         }
         const primaryProviderJobId = normalizedJobIds[0] ?? null;
+        if (
+          upstreamCost?.reason === MEDIA_PROVIDER_REFUSAL_REASON &&
+          primaryProviderJobId
+        ) {
+          const [settledRefusal] = await tx
+            .select({ id: creditTransactions.id })
+            .from(creditTransactions)
+            .where(
+              and(
+                eq(creditTransactions.providerJobId, primaryProviderJobId),
+                inArray(
+                  creditTransactions.walletId,
+                  walletsForDeduction.map((wallet) => wallet.id),
+                ),
+                sql`${creditTransactions.metadata}->>'apiProvider' = ${apiProvider}`,
+                sql`${creditTransactions.metadata}->>'reason' = ${MEDIA_PROVIDER_REFUSAL_REASON}`,
+              ),
+            )
+            .limit(1);
+          if (settledRefusal) {
+            return settleDebit(amount, false);
+          }
+        }
         const extraProviderJobIds =
           normalizedJobIds.length > 1 ? normalizedJobIds : undefined;
         const usageChannel = walletRun?.usageAttribution ??
@@ -3936,7 +3962,9 @@ export class CreditRepository {
               amount: creditTransactions.amount,
             });
             invoiceRows.push(inserted.id);
-            invoicedCredits = roundHoldCredits(invoicedCredits - inserted.amount);
+            invoicedCredits = roundHoldCredits(
+              invoicedCredits - inserted.amount,
+            );
           } else {
             await insert;
           }
@@ -4085,7 +4113,9 @@ export class CreditRepository {
             }
 
             remaining = roundHoldCredits(remaining - deduction);
-            freeCreditsToDeduct = roundHoldCredits(freeCreditsToDeduct - deduction);
+            freeCreditsToDeduct = roundHoldCredits(
+              freeCreditsToDeduct - deduction,
+            );
             freeCreditsDeducted += deduction;
           }
         }
@@ -5681,7 +5711,9 @@ export class CreditRepository {
     // oxlint-disable-next-line no-unused-vars -- locale is unused on server, but required on native
     locale: CountryLanguage,
     attribution?: UsageAttribution,
-    upstreamCost?: UsageUpstreamCost,
+    upstreamCost?: UsageUpstreamCost & {
+      reason?: typeof MEDIA_PROVIDER_REFUSAL_REASON;
+    },
     holdIds?: readonly string[],
   ): Promise<ResponseType<DeductForModelResult>> {
     if (cost <= 0) {

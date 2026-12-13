@@ -10,6 +10,10 @@ import type { AgentTranslationKey } from "next-vibe/agent/i18n";
 import type { CommercialUseInfo } from "next-vibe/agent/models/commercial-use/enum";
 import { type Modality, ModelUtility } from "next-vibe/agent/models/enum";
 import {
+  type MediaRefusalQuote,
+  mediaRefusalQuote,
+} from "next-vibe/agent/models/media-refusal";
+import {
   type AnyModelId,
   apiProviderDisplayNames,
   getModelPrice,
@@ -111,6 +115,7 @@ export interface MediaModelFacts {
   variablePrice: boolean;
   /** Price of one reference use, when it can be estimated from a listed rate. */
   price: MediaPrice | null;
+  refusalQuote?: MediaRefusalQuote;
 }
 
 function buildAll(availability: AgentEnvAvailability): MediaModelFacts[] {
@@ -157,6 +162,7 @@ function buildAll(availability: AgentEnvAvailability): MediaModelFacts[] {
         commercialUse: def.commercialUse ?? null,
         variablePrice,
         price: variablePrice ? null : mediaPrice(type, first),
+        refusalQuote: mediaRefusalQuote(first),
       });
     }
   }

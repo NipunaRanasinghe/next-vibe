@@ -230,7 +230,7 @@ export const translations: typeof enTranslations = {
       faq: {
         uncensored: {
           q: "Czy na {{appName}} jest generator wideo AI bez cenzury?",
-          a: "Tak. Seedance 2.5 Uncensored i Seedance 2.5 Flash Uncensored pokazują nagość i zmysłowe sceny po jednorazowym potwierdzeniu, że masz 18 lat. Dosadny seks wychodzi złagodzony. Każdy inny model wideo działa za filtrami swojego dostawcy, a odrzucone zadania nic nie kosztują.",
+          a: "Tak. Seedance 2.5 Uncensored i Seedance 2.5 Flash Uncensored pokazują nagość i zmysłowe sceny po jednorazowym potwierdzeniu, że masz 18 lat. Dosadny seks wychodzi złagodzony. Każdy inny model wideo działa za filtrami swojego dostawcy.",
         },
         free: {
           q: "Czy mogę przetestować generowanie wideo AI bez konta?",

@@ -1,6 +1,12 @@
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  mediaRefusal: {
+    warning:
+      "{{provider}} dapat menolak pembuatan konten dan tetap menagih biaya percobaan. Percobaan yang ditolak dikenai biaya sekitar {{credits}} kredit.",
+    charged:
+      "{{provider}} menolak pembuatan konten. Sebanyak {{credits}} kredit telah dipotong.",
+  },
   selector: {
     bestForFilter: "Terbaik untuk filter ini",
     setupRequired: "Perlu konfigurasi",

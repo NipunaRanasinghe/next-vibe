@@ -11,8 +11,11 @@ import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
+import { reconcileCutOffStepCost } from "../../ai-stream/repository/errors/cut-off-cost";
 import { agentEnv } from "../../env";
 import { classifyImageProviderError } from "../../image-generation/provider-error";
+import { mediaRefusalProvider } from "../../models/media-refusal";
+import { ApiProvider } from "../../models/models";
 import { pollDelay } from "../../shared/poll-delay";
 import {
   extractHeaderRequestId,
@@ -165,6 +168,7 @@ type OpenRouterVideoPolicyRefusal = {
   providerRequestId: string | null;
   httpStatus: number;
   policySubject?: string;
+  upstreamCostUsd?: number;
 };
 
 /**
@@ -603,10 +607,8 @@ export async function generateVideoWithOpenRouter(params: {
             "x-request-id",
             "cf-ray",
           ]) ?? null;
-        // The provider's moderation refused the prompt or the rendered video:
-        // no output, no cost. Veo names its Responsible AI policy; xAI Grok
-        // Imagine answers "Generated video rejected by content moderation."
-        // (prod 2026-12-06, XOeafx2Yh_e4hg56, 22 jobs, costReported false).
+        // Veo names its Responsible AI policy. Grok Imagine can omit the bill
+        // from the failed poll even when /generation records the charge.
         const moderationRefusal =
           reason !== undefined &&
           ((providerModel.startsWith("google/veo-") &&
@@ -619,15 +621,49 @@ export async function generateVideoWithOpenRouter(params: {
           statusData.status === "failed" &&
           statusRes.ok &&
           moderationRefusal &&
-          !statusData.unsigned_urls?.length &&
-          (statusData.usage?.cost ?? 0) === 0
+          !statusData.unsigned_urls?.length
         ) {
+          let upstreamCostUsd = statusData.usage?.cost;
+          if (
+            !upstreamCostUsd &&
+            providerJobId &&
+            mediaRefusalProvider({
+              apiProvider: ApiProvider.OPENROUTER,
+              providerModel,
+            })
+          ) {
+            const cost = await reconcileCutOffStepCost({
+              apiProvider: ApiProvider.OPENROUTER,
+              generationId: providerJobId,
+              fetchImpl,
+              production: true,
+              apiKey: accountKey,
+              sleep: (delay) => pollDelay(delay, statusRes),
+            });
+            if (cost.kind === "reconciled") {
+              upstreamCostUsd = cost.costUsd;
+            } else {
+              logger.error(
+                "[OpenRouter Video] Refusal cost could not be verified",
+                {
+                  providerModel,
+                  providerJobId,
+                  reason: cost.reason,
+                  lastFailure: cost.lastFailure,
+                },
+              );
+            }
+          }
+          if (providerJobId && providerJobId !== submittedJobId) {
+            onProviderJobId?.(providerJobId);
+          }
           return success<OpenRouterVideoPolicyRefusal>({
             policyRefused: true,
             stage: "poll",
             providerJobId,
             providerRequestId: pollRequestId,
             httpStatus: statusRes.status,
+            ...(upstreamCostUsd !== undefined && { upstreamCostUsd }),
           });
         }
         const referenceDownloadBlocked =
@@ -673,8 +709,6 @@ export async function generateVideoWithOpenRouter(params: {
             costReported: typeof statusData.usage?.cost === "number",
             outputUrlCount: statusData.unsigned_urls?.length ?? 0,
           },
-          // contentPolicy = the provider's filter refused the prompt or the
-          // output (user sees the refusal text, is not charged).
           failureKind: referenceDownloadBlocked
             ? "reference-download-blocked"
             : classifyImageProviderError(reason ?? statusData.status),

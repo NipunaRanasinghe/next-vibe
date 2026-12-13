@@ -20,21 +20,18 @@
  * assumed to debit exactly their tariff times their funding factor.
  */
 
-import {
-  CREDIT_VALUE_USD,
-  STANDARD_MARKUP_PERCENTAGE,
-} from "@/products/constants";
+import { PAID_NET_CASH_PER_CREDIT_USD } from "@/products/constants";
 
 import {
   ApiProvider,
   getProviderFundingFactor,
   getProviderSettlementFactor,
+  providerUsdToCredits,
 } from "./models";
 
 export const TARGET_NET_MARGIN = 0.3;
 
-/** Net cash per paid credit after payment fees and plan bonus credits (USD). */
-export const PAID_NET_CASH_PER_CREDIT_USD = 0.008909;
+export { PAID_NET_CASH_PER_CREDIT_USD };
 
 export interface ProviderWalletEvidence {
   /** Real cash the provider costs per USD of its listed tariff (funding fees included). */
@@ -54,7 +51,7 @@ export const PROVIDER_WALLET_EVIDENCE: Readonly<
   [ApiProvider.OPENROUTER]: {
     cashPerTariffUsd: 1.134,
     source:
-      "1.134x funding fee; chat and image usage match the key counter (margin-1205). xAI moderation-rejected video jobs are billed by OpenRouter (verified per job id via /generation) and priced per route by PROVIDER_FAILED_JOB_FACTORS (models.ts)",
+      "1.134x funding fee; chat and image usage match the key counter (margin-1205). OpenRouter reports billed xAI video refusals by job ID.",
   },
   [ApiProvider.MODELSLAB]: {
     cashPerTariffUsd: 1,
@@ -94,9 +91,8 @@ export const PROVIDER_WALLET_EVIDENCE: Readonly<
 
 /**
  * Real cash cost of one priced media unit, measured against the provider's
- * wallet (or OpenRouter's per-generation cost), funding fees and
- * provider-billed failed jobs included. media-margin.test.ts prices each one
- * with the live route config and fails below TARGET_NET_MARGIN.
+ * wallet (or OpenRouter's per-generation cost), with funding fees included.
+ * provider-margin.test.ts checks the margin on delivered media at catalog prices.
  */
 export interface MediaModelCostEvidence {
   readonly modelId: string;
@@ -221,10 +217,9 @@ export const MEDIA_MODEL_COST_EVIDENCE: readonly MediaModelCostEvidence[] = [
     apiProvider: ApiProvider.OPENROUTER,
     units: 5,
     resolution: "720p",
-    // $0.03/s reported x card funding fee x 1.43 failed-job share
-    cashUsd: 0.15 * 1.134 * 1.43,
+    cashUsd: 0.15 * 1.134,
     source:
-      "OpenRouter /generation: 12 content_filter jobs $3.43 vs $7.94 for 31 delivered clips, 2026-11-29..12-06 UTC",
+      "OpenRouter /generation: $0.03 per second for 720p, with the 1.134 funding factor",
   },
   {
     modelId: "seedance-2-5-uncensored",
@@ -266,11 +261,10 @@ export const MEDIA_MODEL_COST_EVIDENCE: readonly MediaModelCostEvidence[] = [
 /** Revenue (net cash) the platform keeps per USD of listed provider tariff. */
 export function revenuePerTariffUsd(apiProvider: ApiProvider): number {
   return (
-    (getProviderSettlementFactor(apiProvider) *
-      getProviderFundingFactor(apiProvider) *
-      (1 + STANDARD_MARKUP_PERCENTAGE) *
-      PAID_NET_CASH_PER_CREDIT_USD) /
-    CREDIT_VALUE_USD
+    providerUsdToCredits(
+      getProviderSettlementFactor(apiProvider),
+      apiProvider,
+    ) * PAID_NET_CASH_PER_CREDIT_USD
   );
 }
 
