@@ -479,9 +479,7 @@ export class StreamingTTSHandler {
 
   private emitVoiceError(
     message: string,
-    errorCode:
-      | typeof ErrorResponseTypes.EXTERNAL_SERVICE_ERROR.errorKey
-      | typeof ErrorResponseTypes.PAYMENT_REQUIRED.errorKey,
+    errorCode: typeof ErrorResponseTypes.EXTERNAL_SERVICE_ERROR.errorKey,
   ): void {
     if (this.wsEmit && !this.isCancelled && !this.abortSignal.aborted) {
       this.wsEmit("error", {

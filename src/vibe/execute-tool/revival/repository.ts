@@ -406,8 +406,7 @@ export class RevivalRepository {
     locale: CountryLanguage,
     logger: EndpointLogger,
     t: RevivalT,
-    abortSignal: AbortSignal,
-    subAgentDepth: number,
+    ...[, subAgentDepth]: [abortSignal: AbortSignal, subAgentDepth: number]
   ): Promise<ResponseType<RevivalResponseOutput>> {
     const {
       threadId,
@@ -426,7 +425,6 @@ export class RevivalRepository {
     // The caller's abortSignal is intentionally NOT propagated: a revival is an
     // independent turn (the original stream's signal is usually already aborted).
     // A fresh, never-triggered signal keeps the revival stream running to end.
-    void abortSignal;
     const revivalAbortSignal = new AbortController().signal;
     const { t: aiStreamT } = aiStreamScopedTranslation.scopedT(locale);
 
@@ -632,9 +630,7 @@ export class RevivalRepository {
               .where(eq(chatThreads.id, threadId))
               .limit(1);
             effectiveModelId =
-              ((lastAsst?.model ??
-                threadDefaults?.defaultModel) as ChatModelId | null) ??
-              undefined;
+              lastAsst?.model ?? threadDefaults?.defaultModel ?? undefined;
             effectiveSkillId =
               effectiveSkillId ?? threadDefaults?.defaultSkill ?? undefined;
           }

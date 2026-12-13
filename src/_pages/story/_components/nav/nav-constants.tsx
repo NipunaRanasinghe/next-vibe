@@ -18,7 +18,6 @@ export type NavPaths =
   | "/subscription"
   | "/subscription/overview"
   | "/subscription/buy"
-  | "/subscription/overview"
   | "/subscription/history"
   | "/story"
   | "/story/about-us"

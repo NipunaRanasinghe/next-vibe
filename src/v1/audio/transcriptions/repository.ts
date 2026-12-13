@@ -73,12 +73,12 @@ export function transcriptSegments(
 }
 
 export function toSrt(segments: SttSegment[]): string {
-  return `${segments
+  return segments
     .map(
       (segment, index) =>
         `${String(index + 1)}\n${timestamp(segment.start, ",")} --> ${timestamp(segment.end, ",")}\n${segment.text}\n`,
     )
-    .join("\n")}`;
+    .join("\n");
 }
 
 export function toVtt(segments: SttSegment[]): string {

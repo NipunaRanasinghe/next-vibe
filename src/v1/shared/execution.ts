@@ -215,7 +215,7 @@ export interface V1Call {
     usage: InferenceUsage | undefined,
     outputChars: number,
     providerMetadata: ProviderMetadata | undefined,
-    providerJobId?: string | undefined,
+    providerJobId?: string,
     noCharge?: boolean,
   ) => Promise<V1Totals>;
 }

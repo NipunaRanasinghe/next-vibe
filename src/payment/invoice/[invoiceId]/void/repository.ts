@@ -29,7 +29,6 @@ import { accountingDay } from "@/chart-of-accounts/shared/journal-validation";
 import { lockLedgerCompany } from "@/chart-of-accounts/shared/ledger-write";
 import { getInvoiceOpenBalanceParts } from "@/finance/document-balance";
 import { getDocumentAccess } from "@/finance/document-company-scope";
-
 import { releaseVoidedSalesInvoice } from "@/sales/order/shared";
 
 import { paymentInvoices } from "../../../db";

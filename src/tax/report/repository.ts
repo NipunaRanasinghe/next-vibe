@@ -75,11 +75,11 @@ import {
   postedExpenseScope,
 } from "./expense-vat";
 import {
-  invoiceVatTotal,
   billSettlementPostingJoin,
   billSettlementScope,
   billSettlementVatCorrection,
   billVatTotal,
+  invoiceVatTotal,
   settlementPostingJoin,
   settlementScope,
   settlementVatCorrection,

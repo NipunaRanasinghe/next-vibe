@@ -39,11 +39,11 @@ import { getInvoiceOpenBalanceParts } from "@/finance/document-balance";
 import { getDocumentAccess } from "@/finance/document-company-scope";
 
 import { paymentInvoices } from "../../../db";
+import { InvoiceStatus } from "../../../enum";
 import {
   getCustomerAdvanceBalance,
   invoiceCustomerKey,
 } from "../apply-advance/advances";
-import { InvoiceStatus } from "../../../enum";
 import type {
   InvoiceReversePaymentRequest,
   InvoiceReversePaymentResponse,
