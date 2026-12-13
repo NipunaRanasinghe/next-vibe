@@ -50,6 +50,7 @@ export function Logo({
           )}
           width={32}
           height={32}
+          unoptimized
           priority
         />
         <Image
@@ -62,6 +63,7 @@ export function Logo({
           )}
           width={32}
           height={32}
+          unoptimized
           priority
         />
       </Div>
