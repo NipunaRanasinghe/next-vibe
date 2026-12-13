@@ -1,0 +1,71 @@
+{
+  "cli": "claude",
+  "mode": "wait",
+  "remote": true,
+  "deny": false,
+  "format": "vibe-native-mcp-capture-1",
+  "version": "2.1.346",
+  "model": "native-claude-haiku",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "execute-tool",
+      "arguments": {
+        "toolName": "cortex-mkdir",
+        "input": {
+          "path": "/documents/gateway-replay"
+        },
+        "callbackMode": "wait",
+        "instanceId": "gateway-peer"
+      }
+    }
+  },
+  "nativeUsage": [
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 2,
+        "cacheReadTokens": 14969,
+        "cacheWriteTokens": 5062,
+        "cacheWrite1hTokens": 5062
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 32,
+        "cacheReadTokens": 20031,
+        "cacheWriteTokens": 704,
+        "cacheWrite1hTokens": 704
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 20735,
+        "cacheWriteTokens": 244,
+        "cacheWrite1hTokens": 244
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 6,
+        "outputTokens": 304,
+        "cacheReadTokens": 55735,
+        "cacheWriteTokens": 6010,
+        "cacheWrite1hTokens": 6010
+      }
+    }
+  ]
+}

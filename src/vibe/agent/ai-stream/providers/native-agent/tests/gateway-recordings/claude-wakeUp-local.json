@@ -1,0 +1,92 @@
+{
+  "cli": "claude",
+  "mode": "wakeUp",
+  "remote": false,
+  "deny": false,
+  "format": "vibe-native-mcp-capture-1",
+  "version": "2.1.346",
+  "model": "native-claude-haiku",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "execute-tool",
+      "arguments": {
+        "toolName": "cortex-mkdir",
+        "input": {
+          "path": "/documents/gateway-replay"
+        },
+        "callbackMode": "wakeUp"
+      }
+    }
+  },
+  "nativeUsage": [
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 6,
+        "cacheReadTokens": 15437,
+        "cacheWriteTokens": 4583,
+        "cacheWrite1hTokens": 4583
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 32,
+        "cacheReadTokens": 20020,
+        "cacheWriteTokens": 720,
+        "cacheWrite1hTokens": 720
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 20740,
+        "cacheWriteTokens": 278,
+        "cacheWrite1hTokens": 278
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 6,
+        "outputTokens": 295,
+        "cacheReadTokens": 56197,
+        "cacheWriteTokens": 5581,
+        "cacheWrite1hTokens": 5581
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 3,
+        "cacheReadTokens": 21018,
+        "cacheWriteTokens": 329,
+        "cacheWrite1hTokens": 329
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 207,
+        "cacheReadTokens": 21018,
+        "cacheWriteTokens": 329,
+        "cacheWrite1hTokens": 329
+      }
+    }
+  ]
+}

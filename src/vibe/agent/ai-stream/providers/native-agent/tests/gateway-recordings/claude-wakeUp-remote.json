@@ -1,0 +1,93 @@
+{
+  "cli": "claude",
+  "mode": "wakeUp",
+  "remote": true,
+  "deny": false,
+  "format": "vibe-native-mcp-capture-1",
+  "version": "2.1.346",
+  "model": "native-claude-haiku",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "execute-tool",
+      "arguments": {
+        "toolName": "cortex-mkdir",
+        "input": {
+          "path": "/documents/gateway-replay"
+        },
+        "callbackMode": "wakeUp",
+        "instanceId": "gateway-peer"
+      }
+    }
+  },
+  "nativeUsage": [
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 12108,
+        "cacheWriteTokens": 8008,
+        "cacheWrite1hTokens": 8008
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 32,
+        "cacheReadTokens": 20116,
+        "cacheWriteTokens": 723,
+        "cacheWrite1hTokens": 723
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 20839,
+        "cacheWriteTokens": 323,
+        "cacheWrite1hTokens": 323
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 6,
+        "outputTokens": 330,
+        "cacheReadTokens": 53063,
+        "cacheWriteTokens": 9054,
+        "cacheWrite1hTokens": 9054
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 21162,
+        "cacheWriteTokens": 342,
+        "cacheWrite1hTokens": 342
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 122,
+        "cacheReadTokens": 21162,
+        "cacheWriteTokens": 342,
+        "cacheWrite1hTokens": 342
+      }
+    }
+  ]
+}

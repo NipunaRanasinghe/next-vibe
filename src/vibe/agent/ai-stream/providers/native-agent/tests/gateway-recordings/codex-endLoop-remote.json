@@ -1,0 +1,37 @@
+{
+  "cli": "codex",
+  "mode": "endLoop",
+  "remote": true,
+  "deny": false,
+  "format": "vibe-native-mcp-capture-1",
+  "version": "0.170.0",
+  "model": "native-codex-sol",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "execute-tool",
+      "arguments": {
+        "toolName": "cortex-mkdir",
+        "input": {
+          "path": "/documents/gateway-replay"
+        },
+        "callbackMode": "endLoop",
+        "instanceId": "gateway-peer"
+      }
+    }
+  },
+  "nativeUsage": [
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2062,
+        "outputTokens": 70,
+        "cacheReadTokens": 13440,
+        "cacheWriteTokens": 0
+      }
+    }
+  ]
+}

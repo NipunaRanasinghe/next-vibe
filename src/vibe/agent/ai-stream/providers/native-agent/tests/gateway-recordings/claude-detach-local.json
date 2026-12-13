@@ -1,0 +1,70 @@
+{
+  "cli": "claude",
+  "mode": "detach",
+  "remote": false,
+  "deny": false,
+  "format": "vibe-native-mcp-capture-1",
+  "version": "2.1.346",
+  "model": "native-claude-haiku",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "execute-tool",
+      "arguments": {
+        "toolName": "cortex-mkdir",
+        "input": {
+          "path": "/documents/gateway-replay"
+        },
+        "callbackMode": "detach"
+      }
+    }
+  },
+  "nativeUsage": [
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 4,
+        "cacheReadTokens": 15009,
+        "cacheWriteTokens": 5025,
+        "cacheWrite1hTokens": 5025
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 32,
+        "cacheReadTokens": 20034,
+        "cacheWriteTokens": 718,
+        "cacheWrite1hTokens": 718
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "request",
+      "usage": {
+        "inputTokens": 2,
+        "outputTokens": 8,
+        "cacheReadTokens": 20752,
+        "cacheWriteTokens": 234,
+        "cacheWrite1hTokens": 234
+      }
+    },
+    {
+      "type": "usage",
+      "scope": "turn",
+      "usage": {
+        "inputTokens": 6,
+        "outputTokens": 322,
+        "cacheReadTokens": 55795,
+        "cacheWriteTokens": 5977,
+        "cacheWrite1hTokens": 5977
+      }
+    }
+  ]
+}
