@@ -38,7 +38,7 @@ export const translations: typeof enTranslations = {
       "Introduce el código de seis cifras que enviamos a {{email}}. Caduca en 30 minutos. También puedes abrir el enlace del correo y volver a iniciar sesión.",
     mail: "Confirma tu dirección con el enlace de abajo. Si estás iniciando sesión, también puedes introducir este código en los próximos 30 minutos.",
     notice:
-      "Confirma {{email}} antes de volver a iniciar sesión. Puedes seguir usando tu cuenta.",
+      "Confirma tu dirección de correo {{email}}. Mientras tanto, puedes seguir usando tu cuenta.",
     undeliverable:
       "No pudimos entregar el correo a {{email}}. Si tienes la sesión abierta, revisa la dirección en Ajustes. También puedes contactar con soporte.",
     invalid:

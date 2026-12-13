@@ -36,7 +36,7 @@ export const translations = {
       "Enter the six-digit code sent to {{email}}. It works for 30 minutes. You can also confirm with the link in the email and sign in again.",
     mail: "Confirm this email address using the link below. If you’re signing in, you can also enter this code within 30 minutes.",
     notice:
-      "Confirm {{email}} before your next sign-in. You can keep using your account now.",
+      "Confirm your email address {{email}}. You can keep using your account in the meantime.",
     undeliverable:
       "We couldn’t deliver the email to {{email}}. Check the address in Settings if you’re signed in, or contact support.",
     invalid:

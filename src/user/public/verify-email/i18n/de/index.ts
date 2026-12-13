@@ -38,7 +38,7 @@ export const translations: typeof enTranslations = {
       "Gib den sechsstelligen Code ein, den wir an {{email}} geschickt haben. Er gilt 30 Minuten. Du kannst auch den Link in der E-Mail öffnen und dich danach anmelden.",
     mail: "Bestätige deine E-Mail-Adresse über den Link unten. Beim Anmelden kannst du auch diesen Code eingeben. Er gilt 30 Minuten.",
     notice:
-      "Bestätige {{email}} vor deiner nächsten Anmeldung. Dein Konto kannst du jetzt weiter nutzen.",
+      "Bestätige deine E-Mail-Adresse {{email}}. Bis dahin kannst du dein Konto weiter nutzen.",
     undeliverable:
       "Die E-Mail an {{email}} konnte nicht zugestellt werden. Wenn du angemeldet bist, prüfe die Adresse in den Einstellungen. Sonst wende dich an den Support.",
     invalid:

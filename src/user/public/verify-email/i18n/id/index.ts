@@ -38,7 +38,7 @@ export const translations: typeof enTranslations = {
       "Masukkan kode enam digit yang dikirim ke {{email}}. Kode berlaku selama 30 menit. Anda juga bisa membuka tautan di email untuk konfirmasi, lalu masuk kembali.",
     mail: "Konfirmasi alamat email ini lewat tautan di bawah. Saat proses masuk, Anda juga bisa menggunakan kode ini dalam waktu 30 menit.",
     notice:
-      "Konfirmasi {{email}} sebelum masuk lagi. Untuk sekarang, akun masih bisa digunakan.",
+      "Verifikasi alamat email {{email}}. Sementara itu, kamu tetap bisa memakai akunmu.",
     undeliverable:
       "Email ke {{email}} gagal dikirim. Jika masih masuk, periksa alamat di Pengaturan. Jika perlu, hubungi tim dukungan.",
     invalid:

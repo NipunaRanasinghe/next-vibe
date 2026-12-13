@@ -38,7 +38,7 @@ export const translations: typeof enTranslations = {
       "Zadaj šesťmiestny kód, ktorý sme poslali na {{email}}. Platí 30 minút. Adresu môžeš potvrdiť aj odkazom z e-mailu a potom sa znova prihlásiť.",
     mail: "Potvrď e-mailovú adresu odkazom nižšie. Pri prihlásení môžeš do 30 minút použiť aj tento kód.",
     notice:
-      "Pred ďalším prihlásením potvrď {{email}}. Zatiaľ môžeš účet používať.",
+      "Over svoju e-mailovú adresu {{email}}. Účet môžeš zatiaľ používať ďalej.",
     undeliverable:
       "E-mail na adresu {{email}} sa nepodarilo doručiť. Ak si prihlásený, skontroluj adresu v nastaveniach. Inak kontaktuj podporu.",
     invalid:

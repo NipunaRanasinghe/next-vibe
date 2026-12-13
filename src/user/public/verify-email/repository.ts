@@ -71,16 +71,13 @@ export class VerifyEmailRepository {
           errorType: ErrorResponseTypes.NOT_FOUND,
         });
       }
-      if (
-        !row.verified &&
-        data.notice &&
-        isSignupVerificationDeferred(row.email)
-      ) {
-        return success({
-          verified: false,
+      if (!row.verified && isSignupVerificationDeferred(row.email)) {
+        const message = t("accountChallenge.undeliverable", {
           email: row.email,
-          message: t("accountChallenge.notice", { email: row.email }),
         });
+        return data.notice
+          ? success({ verified: false, email: row.email, message })
+          : fail({ message, errorType: ErrorResponseTypes.EMAIL_ERROR });
       }
       if (!row.verified) {
         const issued = await requestAccountChallenge(
