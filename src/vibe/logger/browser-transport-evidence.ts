@@ -25,6 +25,39 @@ interface EdgeResponse {
 
 const edgeResponses: EdgeResponse[] = [];
 
+type RequestAbortEvidence = {
+  endpoint: string;
+  requestId: string;
+  phase: string | null;
+  responseStatus: number | null;
+};
+
+const requestAborts = new WeakMap<Error, RequestAbortEvidence[]>();
+
+/** Match an unhandled abort by the actual AbortSignal reason, never by timing. */
+export function recordBrowserRequestAbort(
+  reason: Error,
+  receipt: RequestAbortEvidence,
+): void {
+  const receipts = requestAborts.get(reason);
+  if (!receipts) {
+    requestAborts.set(reason, [receipt]);
+    return;
+  }
+  if (
+    receipts.length < TRANSPORT_SAMPLE_LIMIT &&
+    !receipts.some(({ requestId }) => requestId === receipt.requestId)
+  ) {
+    receipts.push(receipt);
+  }
+}
+
+export function browserRequestAbortEvidence(
+  reason: Error,
+): readonly RequestAbortEvidence[] | undefined {
+  return requestAborts.get(reason);
+}
+
 function recordSample<T extends Failure>(samples: T[], sample: T): void {
   const previous = samples.findIndex(
     ({ requestId }) => requestId === sample.requestId,

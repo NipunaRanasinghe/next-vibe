@@ -50,6 +50,7 @@ import {
   recordApplicationScriptPolicyBlock,
 } from "./browser-script-load";
 import {
+  browserRequestAbortEvidence,
   browserTransportComparison,
   nearbyBrowserTransportFailure,
   recordApplicationScriptFailure,
@@ -2863,6 +2864,7 @@ function handleUnhandledRejection(
           ...navigationTimingEvidence(),
           ...routeRenderTransportEvidence(Date.now()),
           exceptionStackShape: readExceptionStackShape(reason.stack),
+          linkedRequestAbort: browserRequestAbortEvidence(reason) ?? null,
           lastTrustedInteraction: readOpaqueInteraction(),
         },
       });

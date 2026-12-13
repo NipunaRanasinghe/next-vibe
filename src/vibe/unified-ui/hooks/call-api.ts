@@ -55,6 +55,7 @@ import {
   browserTransportComparison,
   nearbyBrowserTransportFailure,
   recordBrowserEdgeResponse,
+  recordBrowserRequestAbort,
   recordBrowserTransportFailure,
 } from "../../logger/browser-transport-evidence";
 import { currentBuildId } from "../../logger/chunk-reload";
@@ -2688,6 +2689,14 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
     diag.thrown = error instanceof Error ? error : new Error(String(error));
     if (signal?.aborted) {
       diag.callerAborted = true;
+      if (signal.reason instanceof Error) {
+        recordBrowserRequestAbort(signal.reason, {
+          endpoint: `${endpoint.path.join("/")}/${endpoint.method}`,
+          requestId: diag.requestId,
+          phase: diag.phase ?? null,
+          responseStatus: diag.status ?? null,
+        });
+      }
     }
     if (typeof document !== "undefined" && readingJsonResponse) {
       const length = readingJsonResponse.headers.get("content-length");

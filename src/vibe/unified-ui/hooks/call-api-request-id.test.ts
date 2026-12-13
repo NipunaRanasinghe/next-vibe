@@ -42,6 +42,7 @@ import signupDefinition from "@/user/public/signup/definition";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import { coreClientEnv, platform } from "../../core/env-client";
 import {
+  browserRequestAbortEvidence,
   recordBrowserEdgeResponse,
   recordBrowserTransportFailure,
   resetBrowserTransportEvidenceForTests,
@@ -3992,11 +3993,23 @@ describe("request id propagation", () => {
       await new Promise((resolve) => {
         setTimeout(resolve, 10);
       });
-      controller.abort();
+      const abortReason = new DOMException("signal is aborted without reason", "AbortError");
+      controller.abort(abortReason);
       const result = await pending;
       expect(result.success).toBe(false);
       expect(fetchCalls).toBe(1);
       expect(reportedIds).toHaveLength(0);
+      expect(browserRequestAbortEvidence(abortReason)).toEqual([
+        {
+          endpoint: "analytics/web-vitals/POST",
+          requestId: expect.any(String),
+          phase: "fetch",
+          responseStatus: null,
+        },
+      ]);
+      expect(browserRequestAbortEvidence(
+        new DOMException("Aborted by user cancel", "AbortError"),
+      )).toBeUndefined();
       expect(
         rows.filter((row) => row.level === "error" || row.level === "warn"),
       ).toHaveLength(0);
