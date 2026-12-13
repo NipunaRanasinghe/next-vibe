@@ -31,6 +31,7 @@ import {
   StandardSyncCursorSchema,
   ThreadsSyncCursorSchema,
 } from "../db";
+import { readCapabilitiesPayload } from "./capabilities-payload";
 import type { SyncRequestOutput, SyncResponseOutput } from "./definition";
 import { scopedTranslation } from "./i18n";
 
@@ -96,30 +97,6 @@ export class TaskSyncRepository {
       : roles.includes(UserPermissionRole.CUSTOMER)
         ? "customer"
         : "public";
-  }
-
-  /**
-   * Load capabilities JSON for a given role. Returns parsed + validated array, or null.
-   */
-  private static async loadCapabilities(
-    roleSlug: "admin" | "customer" | "public",
-  ): Promise<z.infer<typeof RemoteToolCapabilitySchema>[] | null> {
-    const capFileImport =
-      roleSlug === "admin"
-        ? await import("@/generated/remote-capabilities/en/admin.json").catch(
-            () => null,
-          )
-        : roleSlug === "customer"
-          ? await import("@/generated/remote-capabilities/en/customer.json").catch(
-              () => null,
-            )
-          : await import("@/generated/remote-capabilities/en/public.json").catch(
-              () => null,
-            );
-    if (!capFileImport) {
-      return null;
-    }
-    return z.array(RemoteToolCapabilitySchema).parse(capFileImport.default);
   }
 
   /**
@@ -344,10 +321,6 @@ export class TaskSyncRepository {
       });
     }
     markPhase("serialize");
-    const totalPhaseMs = Object.values(phaseMs).reduce((a, b) => a + b, 0);
-    if (totalPhaseMs > 5_000) {
-      logger.warn("Slow sync exchange", { instanceId, totalPhaseMs, phaseMs });
-    }
 
     // buildSyncPayloads already served ONLY the scope-enabled domains, so its
     // output maps ARE the scoped response — no second filtering pass needed.
@@ -364,10 +337,15 @@ export class TaskSyncRepository {
 
     if (capVersionDiffers) {
       const roleSlug = await TaskSyncRepository.getUserRoleSlug(user.id);
-      const caps = await TaskSyncRepository.loadCapabilities(roleSlug);
-      if (caps) {
-        capabilitiesPayload = JSON.stringify(caps);
-      }
+      capabilitiesPayload = await readCapabilitiesPayload(
+        roleSlug,
+        CAPABILITIES_VERSION,
+      );
+    }
+    markPhase("capabilities");
+    const totalPhaseMs = Object.values(phaseMs).reduce((a, b) => a + b, 0);
+    if (totalPhaseMs > 5_000) {
+      logger.warn("Slow sync exchange", { instanceId, totalPhaseMs, phaseMs });
     }
 
     if (pushSucceeded) {
