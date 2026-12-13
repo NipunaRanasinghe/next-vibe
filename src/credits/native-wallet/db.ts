@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 /** Durable terminal accounting and hold ownership for a stored native chat run. */
 export const creditNativeWalletRuns = pgTable("credit_native_wallet_runs", {
@@ -13,5 +20,6 @@ export const creditNativeWalletRuns = pgTable("credit_native_wallet_runs", {
     .default(sql`'{}'::uuid[]`),
   requested: numeric("requested", { precision: 16, scale: 6 }),
   deducted: numeric("deducted", { precision: 16, scale: 6 }),
+  partial: boolean("partial"),
   settledAt: timestamp("settled_at", { withTimezone: true }),
 });
