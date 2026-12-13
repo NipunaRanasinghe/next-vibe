@@ -512,6 +512,11 @@ describe("signup email checks", () => {
   it("suggests a correction without modifying the local part", () => {
     expect(suggestSignupEmail("Sam+tag@gmial.com")).toBe("Sam+tag@gmail.com");
     expect(suggestSignupEmail("Sam@outlook.con")).toBe("Sam@outlook.com");
+    expect(suggestSignupEmail("Sam@gmal.cmo")).toBe("Sam@gmail.com");
+    expect(suggestSignupEmail("Sam@gmail.co")).toBe("Sam@gmail.com");
+    expect(suggestSignupEmail("Sam@hotmail.comm")).toBe("Sam@hotmail.com");
+    expect(suggestSignupEmail("Sam@yahoo.co.uk")).toBeNull();
+    expect(suggestSignupEmail("Sam@company.co")).toBeNull();
     expect(suggestSignupEmail("Sam@ordinary.com")).toBeNull();
   });
   it("accepts MX or implicit address records, rejects null MX and missing hosts, and fails open on DNS timeouts", async () => {
