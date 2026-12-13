@@ -15,7 +15,6 @@ import { agentUsageLedger } from "../../usage-meter/db";
 import { createE2EUser } from "../../chat/testing/e2e-seed";
 import { chatFolders, chatThreads } from "../../chat/db";
 import { ChatModelId } from "../models";
-import { nativeReplayPrefix } from "../providers/native-agent/tests/replay-samples";
 import { isolateNativeIndexing } from "../providers/native-agent/tests/replay-user";
 import { AiStreamRepository } from "../repository";
 import { scopedTranslation } from "../stream/i18n";
@@ -35,8 +34,15 @@ afterEach(async () => {
   }
 });
 
+const recordings = [
+  {model:ChatModelId.NATIVE_CLAUDE_HAIKU,promptTokens:28660,completionTokens:15},
+  {model:ChatModelId.NATIVE_CODEX_SOL,promptTokens:21267,completionTokens:9},
+  {model:ChatModelId.NATIVE_AGY_NEON,promptTokens:16312,completionTokens:85},
+];
+
+for (const {model,promptTokens,completionTokens} of recordings) {
 it.skipIf(process.env.VIBE_FIXTURE_REPLAY_ONLY !== "1")(
-  "a private thread's ai-run persists its reply in a separate background folder",
+  `replays ${model} from a private parent and persists the recorded reply in its own background folder`,
   async () => {
     const { user } = await createE2EUser(`child-replay-${crypto.randomUUID()}@example.invalid`);
     cleanup.push(async () => {
@@ -68,12 +74,8 @@ it.skipIf(process.env.VIBE_FIXTURE_REPLAY_ONLY !== "1")(
         title: "Parent",
         rootFolderId: DefaultFolderId.PRIVATE,
       });
-    await seedFixtureThread(
-      parentId,
-      await nativeReplayPrefix("native-codex-continuation", cleanup),
-      false,
-    );
-    const prompt = "Background child fixture";
+    await seedFixtureThread(parentId, "native-subscription-smoke", false);
+    const prompt = "Reply with exactly NATIVE_PARITY_OK. Use no tools.";
     const context = makeHeadlessContext(undefined, undefined, "UTC");
     context.rootFolderId = DefaultFolderId.PRIVATE;
     context.callerToolCallId = "synthetic-child-dispatch";
@@ -87,7 +89,7 @@ it.skipIf(process.env.VIBE_FIXTURE_REPLAY_ONLY !== "1")(
       toolExecutionContext: context,
       data: endpoints.POST.requestSchema.parse({
         prompt,
-        model: ChatModelId.NATIVE_CODEX_SOL,
+        model,
         rootFolderId: DefaultFolderId.PRIVATE,
         excludeMemories: true,
         availableTools: [],
@@ -95,7 +97,7 @@ it.skipIf(process.env.VIBE_FIXTURE_REPLAY_ONLY !== "1")(
     });
     expect(result).toMatchObject({
       success: true,
-      data: { text: expect.stringContaining("CODEX_READY") },
+      data: { text: "NATIVE_PARITY_OK", promptTokens, completionTokens },
     });
     if (!result.success || !result.data.threadId) return;
     const [child] = await db
@@ -126,3 +128,4 @@ it.skipIf(process.env.VIBE_FIXTURE_REPLAY_ONLY !== "1")(
     expect(played?.counter).toBe(1);
   },
 );
+}

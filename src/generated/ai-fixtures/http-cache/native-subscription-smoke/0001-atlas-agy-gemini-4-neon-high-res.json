@@ -1,0 +1,52 @@
+{
+  "type": "parts",
+  "modelId": "agy:gemini-4-neon-high",
+  "parts": [
+    {
+      "type": "stream-start",
+      "warnings": []
+    },
+    {
+      "type": "text-start",
+      "id": "reply"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "NATIVE_PARITY_OK"
+    },
+    {
+      "type": "text-end",
+      "id": "reply"
+    },
+    {
+      "type": "finish",
+      "usage": {
+        "inputTokens": {
+          "total": 16312,
+          "noCache": 16312,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "outputTokens": {
+          "total": 85
+        },
+        "raw": {
+          "input_tokens": 16312,
+          "output_tokens": 85,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0
+        }
+      },
+      "finishReason": {
+        "unified": "stop",
+        "raw": "completed"
+      },
+      "providerMetadata": {
+        "native-agent": {
+          "cli": "agy"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "type": "parts",
+  "modelId": "codex:gpt-6.2-sol",
+  "parts": [
+    {
+      "type": "stream-start",
+      "warnings": []
+    },
+    {
+      "type": "text-start",
+      "id": "reply"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "N"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "ATIVE"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "_PAR"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "ITY"
+    },
+    {
+      "type": "text-delta",
+      "id": "reply",
+      "delta": "_OK"
+    },
+    {
+      "type": "text-end",
+      "id": "reply"
+    },
+    {
+      "type": "finish",
+      "usage": {
+        "inputTokens": {
+          "total": 21267,
+          "noCache": 7827,
+          "cacheRead": 13440,
+          "cacheWrite": 0
+        },
+        "outputTokens": {
+          "total": 9
+        },
+        "raw": {
+          "input_tokens": 7827,
+          "output_tokens": 9,
+          "cache_read_input_tokens": 13440,
+          "cache_creation_input_tokens": 0
+        }
+      },
+      "finishReason": {
+        "unified": "stop",
+        "raw": "completed"
+      },
+      "providerMetadata": {
+        "native-agent": {
+          "cli": "codex"
+        }
+      }
+    }
+  ]
+}
