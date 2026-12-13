@@ -279,6 +279,18 @@ export const nanoGptCostExtractor: MetadataExtractor = {
           promptTokens = null;
           completionTokens = null;
           chunkCount = 0;
+          // The buffer emits a standalone announcement with only these two
+          // fields. A receipt alongside provider data still carries evidence.
+          if (
+            typeof parsedChunk === "object" &&
+            parsedChunk !== null &&
+            Object.keys(parsedChunk).length === 2 &&
+            "choices" in parsedChunk &&
+            Array.isArray(parsedChunk.choices) &&
+            parsedChunk.choices.length === 0
+          ) {
+            return;
+          }
         }
         chunkCount += 1;
         const evidence = readNanoGptCostChunk(parsedChunk);

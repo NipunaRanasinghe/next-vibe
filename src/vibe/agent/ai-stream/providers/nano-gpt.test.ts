@@ -13,6 +13,7 @@ import {
   isRouteStalled,
   PROVIDER_BALANCE_REPROBE_MS,
 } from "./route-stall-breaker";
+import { nanoGptCostExtractor } from "./shared/upstream-cost";
 
 const rateLimitBody = JSON.stringify({
   error: {
@@ -157,6 +158,40 @@ it.each([false, true])(
       .toBe(replacementId ?? undefined);
   },
 );
+
+it("resets NanoGPT cost evidence without counting the standalone receipt announcement", () => {
+  const extractor = nanoGptCostExtractor.createStreamExtractor();
+  extractor.processChunk({
+    choices: [],
+    nano_gpt_receipt_id: "nano-original-paid",
+    usage: { cost: 0.013 },
+  });
+  expect(extractor.buildMetadata()?.[ApiProvider.NANO_GPT]).toEqual({
+    requestId: "nano-original-paid",
+    usage: { cost: 0.013 },
+  });
+
+  extractor.processChunk({ choices: [], nano_gpt_receipt_id: null });
+  expect(extractor.buildMetadata()?.[ApiProvider.NANO_GPT]).toMatchObject({
+    requestId: null,
+    missingCostEvidence: { sawUsage: false, rawUsageCost: null, chunkCount: 0 },
+  });
+
+  extractor.processChunk({
+    choices: [],
+    nano_gpt_receipt_id: null,
+    usage: { prompt_tokens: 14, completion_tokens: 2 },
+  });
+  expect(extractor.buildMetadata()?.[ApiProvider.NANO_GPT]).toMatchObject({
+    requestId: null,
+    missingCostEvidence: {
+      sawUsage: true,
+      promptTokens: 14,
+      completionTokens: 2,
+      chunkCount: 1,
+    },
+  });
+});
 
 describe("NanoGPT upstream errors", () => {
   it.each([
