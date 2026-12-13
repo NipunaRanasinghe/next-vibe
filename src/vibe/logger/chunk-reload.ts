@@ -1335,117 +1335,120 @@ export function handleChunkLoadFailure(
   }
   pendingReload = record;
   pendingReloadBrowserEntry = failedBrowserEntry;
+  let pageCached = false;
+  let restoredFromPageCache = false;
   // The report waits for the reloaded page, which sends it with its outcome.
   // Leaving before the reload starts means no next page will: send it now,
   // unless the browser provably aborted an in-flight lazy chunk on a healthy
   // document during page unload.
-  addWindowListener(
-    "pagehide",
-    (event) => {
-      if (reloadRequestedAt === null) {
-        const stored = readRecord(logger);
-        if (stored && stored.at === record.at && !stored.reported) {
-          const persisted =
-            "persisted" in event && typeof event.persisted === "boolean"
-              ? event.persisted
-              : null;
-          const storedReport = parseStoredReport(stored);
-          const responseSource =
-            typeof storedReport["responseSource"] === "string"
-              ? storedReport["responseSource"]
-              : null;
-          const resourceTimingPhase =
-            typeof storedReport["resourceTimingPhase"] === "string"
-              ? storedReport["resourceTimingPhase"]
-              : null;
-          const transferSize =
-            typeof storedReport["transferSize"] === "number"
-              ? storedReport["transferSize"]
-              : null;
-          const encodedBodySize =
-            typeof storedReport["encodedBodySize"] === "number"
-              ? storedReport["encodedBodySize"]
-              : null;
-          const decodedBodySize =
-            typeof storedReport["decodedBodySize"] === "number"
-              ? storedReport["decodedBodySize"]
-              : null;
-          const responseWaitMs =
-            typeof storedReport["responseWaitMs"] === "number"
-              ? storedReport["responseWaitMs"]
-              : null;
-          const responseReadMs =
-            typeof storedReport["responseReadMs"] === "number"
-              ? storedReport["responseReadMs"]
-              : null;
-          const nearbyAssetEdgeTransfers =
-            typeof storedReport["nearbyAssetEdgeTransfers"] === "number"
-              ? storedReport["nearbyAssetEdgeTransfers"]
-              : null;
-          const nearbyAssetHttpErrors =
-            typeof storedReport["nearbyAssetHttpErrors"] === "number"
-              ? storedReport["nearbyAssetHttpErrors"]
-              : null;
-          if (
-            isPagehideAbortedChunkLoad({
-              reloadRequestedAt,
-              persisted,
-              failKind: stored.failKind,
-              edgeRequestId: stored.edgeRequestId,
-              responseStatus: stored.responseStatus,
-              responseSource,
-              resourceTimingPhase,
-              transferSize,
-              encodedBodySize,
-              decodedBodySize,
-              responseWaitMs,
-              responseReadMs,
-              nearbyAssetEdgeTransfers,
-              nearbyAssetHttpErrors,
-              elapsedSinceFailureMs: Date.now() - stored.at,
-            })
-          ) {
-            stopWatchingTriggers();
-            clearTimeout(reloadTimer);
-            removeSessionItem(CHUNK_RELOAD_KEY, logger);
-            logger.info(OperationalOutcome.CHUNK_ABORTED_ON_PAGEHIDE, {
-              ...storedReport,
-              recoveredByReload: null,
-              recoveryEvidence: "page-left-aborted",
-            });
-            return;
-          }
+  const stopWatchingPageHide = addWindowListener("pagehide", (event) => {
+    const persisted =
+      "persisted" in event && typeof event.persisted === "boolean"
+        ? event.persisted
+        : null;
+    pageCached = persisted === true;
+    if (reloadRequestedAt === null) {
+      const stored = readRecord(logger);
+      if (stored && stored.at === record.at && !stored.reported) {
+        const storedReport = parseStoredReport(stored);
+        const responseSource =
+          typeof storedReport["responseSource"] === "string"
+            ? storedReport["responseSource"]
+            : null;
+        const resourceTimingPhase =
+          typeof storedReport["resourceTimingPhase"] === "string"
+            ? storedReport["resourceTimingPhase"]
+            : null;
+        const transferSize =
+          typeof storedReport["transferSize"] === "number"
+            ? storedReport["transferSize"]
+            : null;
+        const encodedBodySize =
+          typeof storedReport["encodedBodySize"] === "number"
+            ? storedReport["encodedBodySize"]
+            : null;
+        const decodedBodySize =
+          typeof storedReport["decodedBodySize"] === "number"
+            ? storedReport["decodedBodySize"]
+            : null;
+        const responseWaitMs =
+          typeof storedReport["responseWaitMs"] === "number"
+            ? storedReport["responseWaitMs"]
+            : null;
+        const responseReadMs =
+          typeof storedReport["responseReadMs"] === "number"
+            ? storedReport["responseReadMs"]
+            : null;
+        const nearbyAssetEdgeTransfers =
+          typeof storedReport["nearbyAssetEdgeTransfers"] === "number"
+            ? storedReport["nearbyAssetEdgeTransfers"]
+            : null;
+        const nearbyAssetHttpErrors =
+          typeof storedReport["nearbyAssetHttpErrors"] === "number"
+            ? storedReport["nearbyAssetHttpErrors"]
+            : null;
+        if (
+          isPagehideAbortedChunkLoad({
+            reloadRequestedAt,
+            persisted,
+            failKind: stored.failKind,
+            edgeRequestId: stored.edgeRequestId,
+            responseStatus: stored.responseStatus,
+            responseSource,
+            resourceTimingPhase,
+            transferSize,
+            encodedBodySize,
+            decodedBodySize,
+            responseWaitMs,
+            responseReadMs,
+            nearbyAssetEdgeTransfers,
+            nearbyAssetHttpErrors,
+            elapsedSinceFailureMs: Date.now() - stored.at,
+          })
+        ) {
           stopWatchingTriggers();
           clearTimeout(reloadTimer);
-          if (failedUnseen(stored)) {
-            setSessionItem(
-              CHUNK_RELOAD_KEY,
-              JSON.stringify({ ...stored, reported: true }),
-              logger,
-            );
-            logger.info(OperationalOutcome.CHUNK_LEFT_UNSEEN, {
-              ...storedReport,
-              recoveredByReload: null,
-              recoveryEvidence: "background-tab-unseen",
-            });
-            return;
-          }
-          reportStoredFailure(
-            logger,
-            stored,
-            "[chunk] Load failed, page left before the reload",
-            {
-              recoveredByReload: null,
-              recoveryEvidence: "page-left",
-            },
-          );
+          removeSessionItem(CHUNK_RELOAD_KEY, logger);
+          logger.info(OperationalOutcome.CHUNK_ABORTED_ON_PAGEHIDE, {
+            ...storedReport,
+            recoveredByReload: null,
+            recoveryEvidence: "page-left-aborted",
+          });
+          return;
         }
+        if (!pageCached) {
+          stopWatchingTriggers();
+          clearTimeout(reloadTimer);
+        }
+        record.reported = true;
+        if (failedUnseen(stored)) {
+          setSessionItem(
+            CHUNK_RELOAD_KEY,
+            JSON.stringify({ ...stored, reported: true }),
+            logger,
+          );
+          logger.info(OperationalOutcome.CHUNK_LEFT_UNSEEN, {
+            ...storedReport,
+            recoveredByReload: null,
+            recoveryEvidence: "background-tab-unseen",
+          });
+          return;
+        }
+        reportStoredFailure(
+          logger,
+          stored,
+          "[chunk] Load failed, page left before the reload",
+          {
+            recoveredByReload: null,
+            recoveryEvidence: "page-left",
+            pagehidePersisted: persisted,
+          },
+        );
       }
-    },
-    { once: true },
-  );
+    }
+  });
   const requestReload = (): void => {
-    if (pendingReload !== record || reloadRequestedAt !== null) {
+    if (pendingReload !== record || reloadRequestedAt !== null || pageCached) {
       return;
     }
     if (
@@ -1460,6 +1463,11 @@ export function handleChunkLoadFailure(
     }
     stopWatchingTriggers();
     clearTimeout(reloadTimer);
+    // Another document may have stored a newer incident while this one was
+    // cached. Leave its reload guard in place.
+    if (restoredFromPageCache && readRecord(logger)?.at !== record.at) {
+      return;
+    }
     reloadRequestedAt = Date.now();
     // Capture the pathname actually being reloaded in case the SPA navigated
     // (e.g. /threads/private/new -> /threads/private/:id) during the 800 ms
@@ -1472,12 +1480,32 @@ export function handleChunkLoadFailure(
       ...pendingReload,
       path: reloadPath,
       reloadRequestedAt,
+      ...(restoredFromPageCache
+        ? {
+            report: JSON.stringify({
+              ...parseStoredReport(record),
+              restoredFromPageCache: true,
+            }),
+          }
+        : {}),
     };
     Object.assign(pendingReload, updatedRecord);
     setSessionItem(CHUNK_RELOAD_KEY, JSON.stringify(updatedRecord), logger);
     reloadPage();
   };
-  const reloadTimer = setTimeout(requestReload, CHUNK_RELOAD_DELAY_MS);
+  let reloadTimer = setTimeout(requestReload, CHUNK_RELOAD_DELAY_MS);
+  const stopWatchingPageShow = addWindowListener("pageshow", (event) => {
+    if (!pageCached || !event.persisted) {
+      return;
+    }
+    pageCached = false;
+    restoredFromPageCache = true;
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(
+      requestReload,
+      Math.max(0, record.at + CHUNK_RELOAD_DELAY_MS - Date.now()),
+    );
+  });
   // Hidden tabs can defer the timer long after its wall-clock deadline.
   const stopWatchingVisibility = addDocumentListener("visibilitychange", () => {
     if (getVisibilityState() === "visible") {
@@ -1503,6 +1531,8 @@ export function handleChunkLoadFailure(
   const stopWatchingTriggers = (): void => {
     stopWatchingVisibility();
     stopWatchingOnline();
+    stopWatchingPageHide();
+    stopWatchingPageShow();
   };
   return true;
 }

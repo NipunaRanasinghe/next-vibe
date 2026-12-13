@@ -824,6 +824,35 @@ describe("handleChunkLoadFailure", () => {
     ]);
   });
 
+  it("resumes the pending reload if a failed page returns from the browser cache", async () => {
+    const calls: LoggedCall[] = [];
+    const logger = createCapturingLogger(calls);
+    const started = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(started);
+    try {
+      expect(handleChunkLoadFailure(logger, { source: "test", error: chunkError() })).toBe(true);
+      pageEvents.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+      clock.mockReturnValue(started + 2_000);
+      await waitForReload();
+      expect(reloads).toBe(0);
+
+      pageEvents.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(reloads).toBe(1);
+      expect(calls).toMatchObject([
+        {
+          level: "error",
+          message: "[chunk] Load failed, page left before the reload",
+          context: { pagehidePersisted: true },
+        },
+      ]);
+      expect(session.getItem(CHUNK_RELOAD_KEY)).toContain('"reported":true');
+      expect(session.getItem(CHUNK_RELOAD_KEY)).toContain('\\"restoredFromPageCache\\":true');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it.each([
     ["edge-request-id", "unhandledrejection", "route-error"],
     ["browser-resource-entry", "unhandledrejection", "route-error"],
