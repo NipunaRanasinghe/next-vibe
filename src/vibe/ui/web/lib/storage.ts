@@ -846,6 +846,20 @@ export function createIndexedDbBackend(options?: {
         const request =
           mode === "put" ? store.put(value, key) : store.delete(key);
         let requestSucceeded = false;
+        const transactionEvidence = (): NonNullable<
+          LargeStoreFailure["transaction"]
+        > => ({
+          requestSucceeded,
+          elapsedMs: Math.round(performance.now() - transactionStartedAt),
+          durability: tx.durability,
+          connectionAgeMs: Math.round(transactionStartedAt - openedAt),
+          connectionState: db.value.state,
+          databaseVersion: database.version,
+          pageVisibility:
+            typeof document === "undefined"
+              ? null
+              : document.visibilityState,
+        });
         request.addEventListener("success", () => {
           requestSucceeded = true;
         });
@@ -856,6 +870,7 @@ export function createIndexedDbBackend(options?: {
             ok: false,
             error: domError(request.error, "indexedDB write request failed"),
             stage: "write-request",
+            transaction: transactionEvidence(),
           }),
         );
         // Resolve on commit: QuotaExceededError surfaces as a transaction abort
@@ -867,18 +882,7 @@ export function createIndexedDbBackend(options?: {
             ok: false,
             error: domError(tx.error, "transaction aborted"),
             stage: "transaction-abort",
-            transaction: {
-              requestSucceeded,
-              elapsedMs: Math.round(performance.now() - transactionStartedAt),
-              durability: tx.durability,
-              connectionAgeMs: Math.round(transactionStartedAt - openedAt),
-              connectionState: db.value.state,
-              databaseVersion: database.version,
-              pageVisibility:
-                typeof document === "undefined"
-                  ? null
-                  : document.visibilityState,
-            },
+            transaction: transactionEvidence(),
           }),
         );
         tx.addEventListener("error", () =>
@@ -886,6 +890,7 @@ export function createIndexedDbBackend(options?: {
             ok: false,
             error: domError(tx.error, "transaction error"),
             stage: "transaction-error",
+            transaction: transactionEvidence(),
           }),
         );
       } catch (error) {

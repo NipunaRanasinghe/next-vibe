@@ -200,12 +200,13 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
     });
   });
 
-  it("reports the request error before the transaction receives it", async () => {
+  it("reports the inactive write request with its transaction evidence", async () => {
     const open = new EventTarget();
     const request = new EventTarget();
     const transaction = new EventTarget();
     Object.assign(transaction, {
       error: null,
+      durability: "default",
       objectStore: () => ({
         put: (): EventTarget => {
           queueMicrotask(() => {
@@ -217,15 +218,24 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
       }),
     });
     Object.assign(request, {
-      error: new DOMException("Write refused", "QuotaExceededError"),
+      error: new DOMException(
+        "Attempt to delete range from database without an in-progress transaction",
+        "UnknownError",
+      ),
     });
     Object.assign(open, {
       result: Object.assign(new EventTarget(), {
         objectStoreNames: { contains: () => true },
+        version: 1,
         transaction: () => transaction,
       }),
     });
     const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+    const originalDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { visibilityState: "hidden" },
+    });
     Object.defineProperty(globalThis, "indexedDB", {
       configurable: true,
       value: {
@@ -240,12 +250,24 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
       const store = createLargeStorage(() => backend);
       await store.setItem("incognito_messages", "{}", logger);
       expect(calls).toHaveLength(1);
+      expect(calls[0]?.level).toBe("error");
       expect(calls[0]?.context).toMatchObject({
-        errorName: "QuotaExceededError",
-        errorMessage: "Write refused",
+        errorName: "UnknownError",
+        errorMessage:
+          "Attempt to delete range from database without an in-progress transaction",
         indexedDbStage: "write-request",
+        indexedDbRequestSucceeded: false,
+        indexedDbDurability: "default",
+        indexedDbConnectionState: "open",
+        indexedDbVersion: 1,
+        indexedDbPageVisibility: "hidden",
       });
     } finally {
+      if (originalDoc) {
+        Object.defineProperty(globalThis, "document", originalDoc);
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
       if (original) {
         Object.defineProperty(globalThis, "indexedDB", original);
       } else {
