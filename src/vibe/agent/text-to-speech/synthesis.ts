@@ -151,6 +151,27 @@ const NODE = hostname();
 const ORPHEUS_OPENROUTER_MAX_CHARS = 300;
 
 export class TtsSynthesis {
+  private static readonly streamingAttempts = new WeakMap<
+    AbortSignal,
+    { completedAt: number; attempt: MediaProviderAttempt }[]
+  >();
+
+  /** Provider time that overlapped the final speech flush. */
+  static streamingAttemptsSince(
+    signal: AbortSignal,
+    startedAt: number,
+  ): MediaProviderAttempt[] {
+    return (this.streamingAttempts.get(signal) ?? []).flatMap(
+      ({ completedAt, attempt }) =>
+        completedAt > startedAt
+          ? [{
+              ...attempt,
+              elapsedMs: Math.min(attempt.elapsedMs, Math.round(completedAt - startedAt)),
+            }]
+          : [],
+    );
+  }
+
   static resolvePrimary(
     params: Parameters<typeof TtsSynthesis.resolvePrimaryWithReason>[0],
   ): TtsModelOption | null {
@@ -348,15 +369,26 @@ export class TtsSynthesis {
               errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
             });
       } finally {
-        params.onAttempt?.({
+        const completedAt = performance.now();
+        const evidence = {
           provider: model.apiProvider,
           model: model.providerModel,
-          elapsedMs: Math.round(performance.now() - startedAt),
+          elapsedMs: Math.round(completedAt - startedAt),
           requestId: transport.providerRequestId ?? undefined,
           requestCount: transport.requestCount,
           responseHeadersMs: transport.lastResponseAtMs ?? undefined,
           firstBodyMs: transport.lastResponseFirstBodyAtMs ?? undefined,
-        });
+        };
+        params.onAttempt?.(evidence);
+        if (params.caller.kind === "streaming") {
+          const { turnSignal } = params.caller;
+          const observed = this.streamingAttempts.get(turnSignal) ?? [];
+          observed.push({ completedAt, attempt: evidence });
+          if (observed.length > 32) {
+            observed.shift();
+          }
+          this.streamingAttempts.set(turnSignal, observed);
+        }
       }
     };
 

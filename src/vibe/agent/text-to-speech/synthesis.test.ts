@@ -285,6 +285,31 @@ describe("shared TTS synthesis fallback", () => {
     });
   });
 
+  it("attributes only the in-flight portion of streaming speech to the final flush", async () => {
+    let now = 100;
+    const clock = spyOn(performance, "now").mockImplementation(() => now);
+    const { signal: turnSignal } = new AbortController();
+    const { signal: audioSignal } = new AbortController();
+    try {
+      const generated = await run(async () => {
+        now = 160;
+        return audio();
+      }, {
+        caller: { kind: "streaming", turnSignal, audioSignal, chunkIndex: 0 },
+      });
+      expect(generated.success).toBe(true);
+      expect(TtsSynthesis.streamingAttemptsSince(turnSignal, 150)).toMatchObject([{
+        provider: ApiProvider.NANO_GPT,
+        requestId: "tts_fixture_id",
+        elapsedMs: 10,
+      }]);
+      expect(TtsSynthesis.streamingAttemptsSince(turnSignal, 160)).toEqual([]);
+      expect(TtsSynthesis.streamingAttemptsSince(audioSignal, 150)).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("correlates an interrupted audio body and delivers the fallback", async () => {
     const calls: string[] = [];
     const onAttempt = mock();

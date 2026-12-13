@@ -272,6 +272,7 @@ export class TurnTiming {
   >();
   private readonly slowestToolCallIds = new Map<number, string>();
   private readonly mediaToolTimings = new Map<number, MediaToolTiming>();
+  private readonly stepSpeechAttempts = new Map<number, readonly MediaProviderAttempt[]>();
   private readonly fetchSupplierReceipts = new Map<
     number,
     FetchUrlSupplierReceipt
@@ -651,14 +652,17 @@ export class TurnTiming {
    * step stops the turn there). Prod X81Ur0 (12-07): a 23.4 s
    * step-finalization could not say whether speech or persistence took it.
    */
-  finishStepSpeech(): () => void {
+  finishStepSpeech(): (attempts?: readonly MediaProviderAttempt[]) => void {
     const step = this.steps[this.consumerStep - 1];
     const start = performance.now();
-    return (): void => {
+    return (attempts): void => {
       if (step) {
         step.finishStepSpeechMs =
           (step.finishStepSpeechMs ?? 0) +
           Math.round(performance.now() - start);
+        if (attempts?.length) {
+          this.stepSpeechAttempts.set(step.index, attempts);
+        }
       }
     };
   }
@@ -940,6 +944,25 @@ export class TurnTiming {
         ownSlow = { ...candidate, ms: ownWarningMs, thresholdMs: ownThreshold };
       }
     };
+    const considerSequentialMedia = (
+      phase: string,
+      elapsed: number,
+      stepIndex: number,
+      attempts: readonly MediaProviderAttempt[],
+    ): void => {
+      const byVendor = new Map<string, number>();
+      let providerMs = 0;
+      for (const attempt of attempts) {
+        if (attempt.requestCount !== 0) {
+          byVendor.set(attempt.provider, (byVendor.get(attempt.provider) ?? 0) + attempt.elapsedMs);
+          providerMs += attempt.elapsedMs;
+        }
+      }
+      consider(phase, elapsed - providerMs, stepIndex);
+      for (const [vendor, elapsedMs] of byVendor) {
+        consider(phase, elapsed, stepIndex, undefined, SLOW_PHASE_MS, elapsedMs, vendor, false);
+      }
+    };
     const bridgeCalls = this.attachmentBridgeCalls.toSorted(
       (a, b) => b.elapsedMs - a.elapsedMs,
     );
@@ -1044,32 +1067,7 @@ export class TurnTiming {
         (step.longestToolTarget ?? step.longestToolName) === AI_RUN_ALIAS;
       const media = this.mediaToolTimings.get(step.index);
       if (media && "attempts" in media && step.longestToolMs !== undefined) {
-        const providerMsByVendor = new Map<string, number>();
-        let providerMs = 0;
-        // Media provider attempts are measured in sequence, including retries.
-        for (const attempt of media.attempts) {
-          if (attempt.requestCount === 0) {
-            continue;
-          }
-          providerMsByVendor.set(
-            attempt.provider,
-            (providerMsByVendor.get(attempt.provider) ?? 0) + attempt.elapsedMs,
-          );
-          providerMs += attempt.elapsedMs;
-        }
-        consider("tool-execution", step.longestToolMs - providerMs, step.index);
-        for (const [vendor, elapsedMs] of providerMsByVendor) {
-          consider(
-            "tool-execution",
-            step.longestToolMs,
-            step.index,
-            undefined,
-            SLOW_PHASE_MS,
-            elapsedMs,
-            vendor,
-            false,
-          );
-        }
+        considerSequentialMedia("tool-execution", step.longestToolMs, step.index, media.attempts);
       } else {
         consider(
           "tool-execution",
@@ -1129,7 +1127,14 @@ export class TurnTiming {
           : step.finishStepMs - (step.finishStepSpeechMs ?? 0),
         step.index,
       );
-      consider("step-finalization-speech", step.finishStepSpeechMs, step.index);
+      if (step.finishStepSpeechMs !== undefined) {
+        considerSequentialMedia(
+          "step-finalization-speech",
+          step.finishStepSpeechMs,
+          step.index,
+          this.stepSpeechAttempts.get(step.index) ?? [],
+        );
+      }
       consider("tool-persistence", step.toolPersistenceMs, step.index);
       let hasSlowProviderWait = false;
       for (const [attemptIndex, attempt] of step.attempts.entries()) {
@@ -1349,6 +1354,10 @@ export class TurnTiming {
         fetchSupplierReceipt:
           slowPhase === "tool-execution" && slowStepIndex !== undefined
             ? this.fetchSupplierReceipts.get(slowStepIndex)
+            : undefined,
+        speechAttempts:
+          slowPhase === "step-finalization-speech" && slowStepIndex !== undefined
+            ? this.stepSpeechAttempts.get(slowStepIndex)
             : undefined,
         compactionProvider:
           slowPhase === "compaction"

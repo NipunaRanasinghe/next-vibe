@@ -245,7 +245,7 @@ it("counts a system prompt build that waited on the embedding API, with its stag
   }
 });
 
-it("names endLoop speech inside a slow step finalization (prod X81Ur0)", () => {
+it.each([undefined, "eden-ai-tts"])("attributes endLoop speech inside a slow step finalization (%s)", (vendor) => {
   let now = 0;
   const clock = spyOn(performance, "now").mockImplementation(() => now);
   try {
@@ -257,7 +257,13 @@ it("names endLoop speech inside a slow step finalization (prod X81Ur0)", () => {
     now += 80;
     const speechDone = timing.finishStepSpeech();
     now += 23_300;
-    speechDone();
+    const attempts = vendor ? [{
+      provider: vendor,
+      model: "nova",
+      elapsedMs: 22_100,
+      requestId: "fixture-speech-receipt",
+    }] : undefined;
+    speechDone(attempts);
     finish();
     const warn = mock<typeof logger.warn>(() => undefined);
     timing.log(
@@ -267,9 +273,16 @@ it("names endLoop speech inside a slow step finalization (prod X81Ur0)", () => {
       "run-fixture",
     );
     expect(warn).toHaveBeenCalledWith(
-      "[AI Stream] Slow turn phase",
-      expect.objectContaining({ slowPhase: "step-finalization-speech" }),
+      vendor ? `[AI Stream] Slow upstream wait: ${vendor}` : "[AI Stream] Slow turn phase",
+      expect.objectContaining({
+        slowPhase: "step-finalization-speech",
+        ...(vendor && {
+          upstreamMs: 22_100,
+          slowTurnTiming: expect.objectContaining({ speechAttempts: attempts }),
+        }),
+      }),
     );
+    expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-speech-receipt");
   } finally {
     clock.mockRestore();
   }

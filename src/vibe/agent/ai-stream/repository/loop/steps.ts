@@ -17,6 +17,7 @@ import { z } from "zod";
 import { ThreadStreamingState } from "../../../chat/enum";
 import { ApiProvider, calculateCreditCost } from "../../../models/models";
 import { withNanoGptReceiptId } from "../../../shared/provider-job-id";
+import { TtsSynthesis } from "../../../text-to-speech/synthesis";
 import { truncateToContextWindow } from "../context/token-budget";
 import { AbortReason, StreamAbortError } from "../core/constants";
 import { buildSseMessageRow } from "../core/db-writer/sse-row";
@@ -109,9 +110,12 @@ export async function onFinishStep(
     // The SDK's stop predicate already blocks the next model step. Finish
     // speech for this step while the turn's user cancellation signal is live.
     if (ttsHandler) {
+      const speechStartedAt = performance.now();
       const speechDone = state.p.timing?.finishStepSpeech();
       await ttsHandler.flush();
-      speechDone?.();
+      speechDone?.(
+        TtsSynthesis.streamingAttemptsSince(toolExecutionContext.abortSignal, speechStartedAt),
+      );
     }
     logger.debug(
       "[AI Stream] Step complete - model requested loop stop via endLoop, aborting stream",
