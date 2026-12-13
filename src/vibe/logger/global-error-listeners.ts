@@ -1299,7 +1299,8 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         });
       }
       const script = target instanceof HTMLScriptElement ? target : null;
-      const scriptOrLink = script !== null || target instanceof HTMLLinkElement;
+      const link = target instanceof HTMLLinkElement ? target : null;
+      const scriptOrLink = script !== null || link !== null;
       const resourceFailedAt = Date.now();
       const visibilityAtFailure = getVisibilityState();
       const resourceContext = scriptOrLink
@@ -1309,6 +1310,19 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                   scriptAsync: script.async,
                   scriptDefer: script.defer,
                   scriptIsModule: script.type === "module",
+                }
+              : {}),
+            ...(link
+              ? {
+                  linkPreload: link.relList.contains("preload"),
+                  linkModulePreload: link.relList.contains("modulepreload"),
+                  linkStylesheet: link.relList.contains("stylesheet"),
+                  linkDestination:
+                    link.as === "font" ||
+                    link.as === "script" ||
+                    link.as === "style"
+                      ? link.as
+                      : null,
                 }
               : {}),
             documentReadyStateAtFailure: getReadyState(),
@@ -1472,6 +1486,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       // events can arrive after the element error, even with HTTP 200.
       const recheck =
         readScriptLifecycle !== null ||
+        (link !== null && applicationBundle) ||
         details.responseSource === "never-sent" ||
         (applicationBundle && (details.responseStatus ?? 0) === 0) ||
         image !== null ||
