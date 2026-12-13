@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import type { CreateApiEndpointAny } from "next-vibe/core/definition/endpoint-base";
 import { coreEnv } from "next-vibe/core/env";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { NOINDEX_FOLLOW_ROBOTS } from "next-vibe/core/i18n/core/metadata";
@@ -37,40 +38,57 @@ import {
   ToolsSignedOut,
 } from "./page-client";
 
-// Feature the public pages people can use directly from the tools landing.
+// The signed-out landing needs these three definitions. Loading the full
+// alias registry here stalled the production renderer during /tools warmup.
 const PUBLIC_ENTRIES: readonly {
   alias: string;
   path: ToolsPublicEntry["path"];
+  load: () => Promise<CreateApiEndpointAny>;
 }[] = [
-  { alias: "models", path: "models" },
-  { alias: "forum-threads", path: "threads/public" },
-  { alias: "refusal-index-leaderboard", path: "story/refusal-index" },
+  {
+    alias: "models",
+    path: "models",
+    load: async () =>
+      (await import("next-vibe/agent/models/list/definition")).default.GET,
+  },
+  {
+    alias: "forum-threads",
+    path: "threads/public",
+    load: async () =>
+      (await import("next-vibe/agent/chat/public-feed/definition")).default.GET,
+  },
+  {
+    alias: "refusal-index-leaderboard",
+    path: "story/refusal-index",
+    load: async () =>
+      (await import("next-vibe/agent/refusal-index/leaderboard/definition"))
+        .default.GET,
+  },
 ];
 
 async function loadPublicEntries(
   locale: CountryLanguage,
   user: JWTPublicPayloadType,
 ): Promise<ToolsPublicEntry[]> {
-  const { getEndpoint } = await import("@/generated/endpoints/endpoint");
-  const entries = await Promise.all(
-    PUBLIC_ENTRIES.map(async ({ alias, path }) => {
-      const endpoint = await getEndpoint(alias);
-      if (
-        !endpoint ||
-        !permissionsRegistry.validateEndpointAccess(
-          endpoint,
-          user,
-          Platform.NEXT_PAGE,
-        ).allowed
-      ) {
-        return null;
-      }
-
+  const entries: ToolsPublicEntry[] = [];
+  // Avoid running cold imports of cyclic definition graphs concurrently in Vite.
+  for (const { load, path } of PUBLIC_ENTRIES) {
+    const endpoint = await load();
+    if (
+      permissionsRegistry.validateEndpointAccess(
+        endpoint,
+        user,
+        Platform.NEXT_PAGE,
+      ).allowed
+    ) {
       const scopedT = endpoint.scopedTranslation.scopedT(locale);
-      return { path, title: scopedT.t(endpoint.titleShort ?? endpoint.title) };
-    }),
-  );
-  return entries.filter((entry) => entry !== null);
+      entries.push({
+        path,
+        title: scopedT.t(endpoint.titleShort ?? endpoint.title),
+      });
+    }
+  }
+  return entries;
 }
 
 /**
@@ -90,14 +108,12 @@ async function publicPageFor(
   if (!name || !entry) {
     return undefined;
   }
-  const { getEndpoint } = await import("@/generated/endpoints/endpoint");
-  const endpoint = await getEndpoint(name);
-  return endpoint &&
-    permissionsRegistry.validateEndpointAccess(
-      endpoint,
-      user,
-      Platform.NEXT_PAGE,
-    ).allowed
+  const endpoint = await entry.load();
+  return permissionsRegistry.validateEndpointAccess(
+    endpoint,
+    user,
+    Platform.NEXT_PAGE,
+  ).allowed
     ? entry.path
     : undefined;
 }
