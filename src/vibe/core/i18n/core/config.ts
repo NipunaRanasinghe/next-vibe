@@ -59,18 +59,18 @@ export const LanguagesOptions = [
 ];
 
 // Create a proper enum-like object for CountryLanguageValues that works with z.enum()
-const countryLanguageList: [CountryLanguage, ...CountryLanguage[]] = [
-  `${languageDefaults.language}-${languageDefaults.country}`,
-];
+const countryLanguageList: CountryLanguage[] = [];
 for (const language of languageConfig.languagesArr) {
   for (const country of languageConfig.countriesArr) {
-    const key: CountryLanguage = `${language}-${country}`;
-    if (key !== countryLanguageList[0]) {
-      countryLanguageList.push(key);
-    }
+    countryLanguageList.push(`${language}-${country}`);
   }
 }
-export const CountryLanguageValues = z.enum(countryLanguageList).enum;
+const countryLanguageTuple: [CountryLanguage, ...CountryLanguage[]] = [
+  countryLanguageList[0] ??
+    `${languageDefaults.language}-${languageDefaults.country}`,
+  ...countryLanguageList.slice(1),
+];
+export const CountryLanguageValues = z.enum(countryLanguageTuple).enum;
 
 // Other useful exports
 export const currencyByCountry = languageConfig.mappings.currencyByCountry;

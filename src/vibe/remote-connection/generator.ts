@@ -36,7 +36,7 @@ import {
   writeGeneratedFile,
 } from "../core/generators/shared/utils";
 import type { CountryLanguage } from "../core/i18n/core/config";
-import { type WidgetData, WidgetDataSchema } from "../core/utils/json";
+import type { WidgetData } from "../core/utils/json";
 import { parseError } from "../core/utils/parse-error";
 import type { UserPermissionRoleValue } from "../identity/roles/enum";
 import {
@@ -406,8 +406,15 @@ class RemoteCapabilitiesGenerator {
 
         // Serialize fields - JSON.stringify drops render/function refs,
         // then walk the result and resolve all translatable string values.
+        // Avoid calling WidgetDataSchema.safeParse here: invoking z.lazy on
+        // the shared WidgetDataSchema singleton caches a cyclic reference on
+        // its def, which breaks subsequent JSON.stringify calls on endpoints
+        // whose definitions embed WidgetDataSchema.
         const parsedFields = z
-          .record(z.string(), WidgetDataSchema)
+          .custom<Record<string, WidgetData>>(
+            (val) =>
+              typeof val === "object" && val !== null && !Array.isArray(val),
+          )
           .safeParse(
             JSON.parse(
               RemoteCapabilitiesGenerator.serializeFields(definition.fields),
