@@ -39,6 +39,7 @@ import {
   takeOpenUncensoredCharge,
 } from "../../providers/openuncensored";
 import type { ProviderFamilyHold } from "../../providers/route-stall-breaker";
+import { withSdkImageFileParts } from "../../providers/shared/sdk-image-parts";
 import { RESERVED_OUTPUT_TOKENS } from "../context/token-budget";
 import {
   type InlineThinkEvent,
@@ -660,7 +661,7 @@ export async function runCompactingLLM(params: {
       // Do NOT pass system prompt or tools - compacting is a pure summarization
       // task that should not be influenced by skill personas, tool definitions,
       // or other system-level instructions that would bloat the context.
-      messages: compactingMessages,
+      messages: withSdkImageFileParts(compactingMessages),
       allowSystemInMessages: true,
       ...temperatureParam,
       // The route's own output limit, never the host default (output-token-limit.ts).

@@ -83,6 +83,7 @@ import {
   activeProviderFamilyHold,
 } from "../../providers/route-stall-breaker";
 import { openCancellableStreamReader } from "../../providers/shared/cancellable-reader";
+import { withSdkImageFileParts } from "../../providers/shared/sdk-image-parts";
 import { hasActiveFixtureReplay } from "../../testing/fetch-cache";
 import { liveExecuteToolOutput } from "../context/tool-output";
 import {
@@ -1193,7 +1194,7 @@ export class StreamLoop implements StreamLoopState {
     let completion: GenerateTextEndEvent | undefined;
     const streamResult = aiStreamText({
       model: languageModel,
-      messages,
+      messages: withSdkImageFileParts(messages),
       onStepStart: ({ stepNumber }): void => {
         this.p.timing?.startStep(stepNumber);
       },
@@ -1417,7 +1418,12 @@ export class StreamLoop implements StreamLoopState {
               ctx.activeProviderRequestId = null;
               ctx.creditBudgetOutputTokens =
                 nextStep?.maxOutputTokens ?? initialMaxOutputTokens ?? null;
-              return nextStep ?? {};
+              return nextStep?.messages
+                ? {
+                    ...nextStep,
+                    messages: withSdkImageFileParts(nextStep.messages),
+                  }
+                : (nextStep ?? {});
             },
           }
         : {}),

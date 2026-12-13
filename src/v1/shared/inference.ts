@@ -28,6 +28,7 @@ import {
   takeOpenUncensoredCharge,
 } from "next-vibe/agent/ai-stream/providers/openuncensored";
 import type { CacheControl } from "next-vibe/agent/ai-stream/providers/shared/prompt-cache";
+import { withSdkImageFileParts } from "next-vibe/agent/ai-stream/providers/shared/sdk-image-parts";
 import { ProviderFactory } from "next-vibe/agent/ai-stream/repository/core/infra";
 import {
   type InlineThinkEvent,
@@ -321,7 +322,7 @@ function buildCall(request: InferenceRequest): {
   );
   return {
     model,
-    messages: request.messages,
+    messages: withSdkImageFileParts(request.messages),
     allowSystemInMessages: true,
     experimental_download: createFixtureDownload(
       request.toolExecutionContext,

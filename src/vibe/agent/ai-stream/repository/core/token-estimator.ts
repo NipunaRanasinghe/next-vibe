@@ -259,7 +259,11 @@ export function estimateInputTokens(
       let characters = 0;
       let imageTokens = 0;
       for (const part of content) {
-        if (part.type === "image") {
+        if (
+          part.type === "image" ||
+          (part.type === "file" &&
+            (part.mediaType === "image" || part.mediaType.startsWith("image/")))
+        ) {
           imageTokens += 400;
         } else if (
           part.type === "tool-result" &&
@@ -337,7 +341,12 @@ function flattenMessage(msg: ModelMessage): string {
               : JSON.stringify(part.result),
           );
         }
-      } else if (part.type === "image") {
+      } else if (
+        part.type === "image" ||
+        (part.type === "file" &&
+          typeof part.mediaType === "string" &&
+          (part.mediaType === "image" || part.mediaType.startsWith("image/")))
+      ) {
         // images count as tokens but we can't measure them well - use a fixed overhead
         parts.push("[image]");
       } else if (part.type === "reasoning" && typeof part.text === "string") {

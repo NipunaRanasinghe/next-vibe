@@ -1147,7 +1147,9 @@ export class BridgeCall {
     if (!visionModel) {
       logger.warn(
         "[GapFill] No image vision model configured, skipping image bridge",
-        { modality },
+        {
+          modality,
+        },
       );
       return bridgeFail(
         "no vision model configured — add one in favorite settings",
@@ -1165,11 +1167,9 @@ export class BridgeCall {
       resolveFallback: bridgeFallbackResolver("image", user, availability),
       toolExecutionContext: params.toolExecutionContext,
       contentPart: {
-        type: "image" as const,
-        image: part.image,
-        ...(part.mediaType
-          ? { mimeType: part.mediaType as `image/${string}` }
-          : {}),
+        type: "file",
+        data: part.image,
+        mediaType: part.mediaType ?? "image",
       },
       promptText: BRIDGE_PROMPTS.image,
       abortSignal: params.abortSignal,
@@ -1222,7 +1222,9 @@ export class BridgeCall {
     if (!audioVisionModel) {
       logger.warn(
         "[GapFill] No audio-vision model configured, skipping audio bridge",
-        { modality },
+        {
+          modality,
+        },
       );
       return bridgeFail(
         "no audio-vision model configured — add one in favorite settings",
@@ -1295,7 +1297,9 @@ export class BridgeCall {
     if (!videoVisionModel) {
       logger.warn(
         "[GapFill] No video vision model configured, skipping video bridge",
-        { modality },
+        {
+          modality,
+        },
       );
       return bridgeFail(
         "no video vision model configured — add one in favorite settings",
@@ -1403,18 +1407,16 @@ export class BridgeCall {
     }
 
     // Build content parts per modality - separate paths for correct typing
-    const contentParts: ImagePart | FilePart =
-      modality === "image"
-        ? {
-            type: "image" as const,
-            image: base64Data,
-            mediaType: "image/png",
-          }
-        : {
-            type: "file" as const,
-            data: base64Data,
-            mediaType: modality === "video" ? "video/mp4" : "audio/mpeg",
-          };
+    const contentParts: FilePart = {
+      type: "file",
+      data: base64Data,
+      mediaType:
+        modality === "image"
+          ? "image/png"
+          : modality === "video"
+            ? "video/mp4"
+            : "audio/mpeg",
+    };
 
     // Emit GAP_FILL_STARTED so the frontend can show a status indicator
     if (chatMessageId) {
