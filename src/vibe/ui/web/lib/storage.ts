@@ -592,6 +592,7 @@ interface LargeStoreFailure {
     elapsedMs: number;
     upgradeStarted: boolean;
   };
+  retainedForPage?: true;
   removeVerification?: "present" | "unavailable";
   transaction?: {
     requestSucceeded: boolean;
@@ -647,6 +648,17 @@ function isHiddenTabTransactionAbort(failure: LargeStoreFailure): boolean {
   );
 }
 
+function isHiddenTabWriteRequestWithoutTransaction(
+  failure: LargeStoreFailure,
+): boolean {
+  return (
+    failure.stage === "write-request" &&
+    failure.transaction?.pageVisibility === "hidden" &&
+    !failure.transaction.requestSucceeded &&
+    isInactiveIndexedDbTransaction(failure.error)
+  );
+}
+
 /**
  * Safari/WebKit drops its `WebIDBServer` IPC helper under sleep/wake or memory
  * pressure (`UnknownError: Connection to Indexed Database server lost...`).
@@ -692,6 +704,14 @@ interface IndexedDbConnection {
   state: "open" | "version-change" | "closed";
 }
 
+function isClosingIndexedDbConnection(error: Error | string): boolean {
+  return (
+    typeof error !== "string" &&
+    error.name === "InvalidStateError" &&
+    /database connection is closing/i.test(error.message)
+  );
+}
+
 function domError(
   error: DOMException | Error | null,
   fallback: string,
@@ -712,6 +732,14 @@ export function createIndexedDbBackend(options?: {
   const serverLostRetryDelaysMs =
     options?.serverLostRetryDelaysMs ?? DEFAULT_IDB_SERVER_LOST_RETRY_DELAYS_MS;
   let dbPromise: Promise<LargeStoreResult<IndexedDbConnection>> | null = null;
+  let activeConnection: IndexedDbConnection | null = null;
+
+  const discardConnection = (connection: IndexedDbConnection): void => {
+    if (activeConnection === connection) {
+      activeConnection = null;
+      dbPromise = null;
+    }
+  };
 
   /**
    * `version` undefined opens whatever exists (creating v1 + store when new).
@@ -766,15 +794,16 @@ export function createIndexedDbBackend(options?: {
           openedAt: performance.now(),
           state: "open",
         };
+        activeConnection = connection;
         // Another tab upgrading or the browser evicting: reopen next time
         db.addEventListener("versionchange", () => {
           connection.state = "version-change";
           db.close();
-          dbPromise = null;
+          discardConnection(connection);
         });
         db.addEventListener("close", () => {
           connection.state = "closed";
-          dbPromise = null;
+          discardConnection(connection);
         });
         resolve({ ok: true, value: connection });
       });
@@ -904,7 +933,7 @@ export function createIndexedDbBackend(options?: {
         );
       } catch (error) {
         if (error instanceof Error && error.name === "InvalidStateError") {
-          dbPromise = null;
+          discardConnection(db.value);
         }
         resolve({
           ok: false,
@@ -940,9 +969,13 @@ export function createIndexedDbBackend(options?: {
             });
           });
         } catch (error) {
+          const failure = error instanceof Error ? error : String(error);
+          if (isClosingIndexedDbConnection(failure)) {
+            discardConnection(db.value);
+          }
           resolve({
             ok: false,
-            error: error instanceof Error ? error : String(error),
+            error: failure,
             stage: "transaction-setup",
           });
         }
@@ -985,6 +1018,15 @@ function isBackingStoreUnavailable(failure: LargeStoreFailure): boolean {
   return /backing store/i.test(text);
 }
 
+function isIndexedDbFileUnavailable(failure: LargeStoreFailure): boolean {
+  return (
+    failure.stage === "open-request" &&
+    typeof failure.error !== "string" &&
+    failure.error.name === "UnknownError" &&
+    /unable to open database file on disk/i.test(failure.error.message)
+  );
+}
+
 /** Report the failing IndexedDB stage, with origin usage for quota failures. */
 async function reportIdb(
   backend: LargeStoreBackend,
@@ -1023,6 +1065,7 @@ async function reportIdb(
       ...(failure.removeVerification && {
         indexedDbRemoveVerification: failure.removeVerification,
       }),
+      ...(failure.retainedForPage && { indexedDbRetainedForPage: true }),
       fallbackValueFound: fallbackValueFound ?? null,
       ...(failure.transaction && {
         indexedDbRequestSucceeded: failure.transaction.requestSucceeded,
@@ -1044,6 +1087,10 @@ async function reportIdb(
 export function createLargeStorage(
   getBackend: () => LargeStoreBackend | null,
 ): Storage {
+  // WebKit can fail to open its database file before starting a transaction.
+  // Keep the latest value or removal readable in this document, without
+  // writing it later over data another tab may have stored in the meantime.
+  const failedOpenValues = new Map<string, string | null>();
   const pendingHiddenWrites = new Map<
     string,
     { value: string; logger: EndpointLogger; version: number }
@@ -1107,6 +1154,7 @@ export function createLargeStorage(
           }
           if (retried.ok) {
             pendingHiddenWrites.delete(key);
+            failedOpenValues.delete(key);
             removeLocalItem(key, pending.logger);
             pending.logger.info(
               OperationalOutcome.INDEXED_DB_HIDDEN_WRITE_RECOVERED,
@@ -1115,8 +1163,18 @@ export function createLargeStorage(
                 valueLength: pending.value.length,
               },
             );
+          } else if (isHiddenTabWriteRequestWithoutTransaction(retried)) {
+            await reportIdb(
+              backend,
+              "set",
+              key,
+              { ...retried, retainedForPage: true },
+              pending.logger,
+              pending.value.length,
+            );
+            break;
           } else if (isHiddenTabTransactionAbort(retried)) {
-            // The tab went hidden again during the retry; wait for the next resume.
+            // The tab went hidden again during the retry. Wait for the next resume.
             break;
           } else {
             pendingHiddenWrites.delete(key);
@@ -1177,20 +1235,26 @@ export function createLargeStorage(
       if (pending !== undefined) {
         return pending.value;
       }
+      const retained = failedOpenValues.get(key);
+      if (retained !== undefined) {
+        return retained;
+      }
       const backend = getBackend();
       if (!backend) {
         return getLocalItem(key, logger);
       }
       let stored = await backend.get(key);
-      const abortedOpen =
+      const readConnectionFailure =
         !stored.ok &&
-        stored.stage === "open-request" &&
-        typeof stored.error !== "string" &&
-        stored.error.name === "AbortError"
+        ((stored.stage === "open-request" &&
+          typeof stored.error !== "string" &&
+          stored.error.name === "AbortError") ||
+          (stored.stage === "transaction-setup" &&
+            isClosingIndexedDbConnection(stored.error)))
           ? stored
           : null;
       if (
-        abortedOpen ||
+        readConnectionFailure ||
         (!stored.ok &&
           stored.stage === "read-request" &&
           isInactiveIndexedDbTransaction(stored.error))
@@ -1198,12 +1262,12 @@ export function createLargeStorage(
         // The first request never read the value. Read it in a new transaction.
         stored = await backend.get(key);
       }
-      if (abortedOpen && stored.ok) {
+      if (readConnectionFailure && stored.ok) {
         await reportIdb(
           backend,
           "get",
           key,
-          abortedOpen,
+          readConnectionFailure,
           logger,
           undefined,
           undefined,
@@ -1227,7 +1291,7 @@ export function createLargeStorage(
           logger,
           undefined,
           fallback !== null,
-          abortedOpen ? false : undefined,
+          readConnectionFailure ? false : undefined,
         );
         return fallback;
       }
@@ -1254,6 +1318,7 @@ export function createLargeStorage(
       const version = bumpVersion(key);
       const backend = getBackend();
       if (!backend) {
+        failedOpenValues.delete(key);
         pendingHiddenWrites.delete(key);
         if (pendingHiddenWrites.size === 0) {
           detachResumeListeners();
@@ -1264,6 +1329,7 @@ export function createLargeStorage(
       const written = await backend.put(key, value);
       if (written.ok) {
         if (writeVersions.get(key) === version) {
+          failedOpenValues.delete(key);
           pendingHiddenWrites.delete(key);
           if (pendingHiddenWrites.size === 0) {
             detachResumeListeners();
@@ -1273,25 +1339,54 @@ export function createLargeStorage(
         }
         return;
       }
-      if (isHiddenTabTransactionAbort(written)) {
-        if (writeVersions.get(key) !== version) {
+      const requestLostTransaction =
+        isHiddenTabWriteRequestWithoutTransaction(written);
+      if (isHiddenTabTransactionAbort(written) || requestLostTransaction) {
+        const superseded = writeVersions.get(key) !== version;
+        if (superseded && !requestLostTransaction) {
           // A newer setItem/removeItem already superseded this hidden write.
           return;
         }
-        if (typeof document !== "undefined") {
+        if (!superseded && typeof document !== "undefined") {
           pendingHiddenWrites.set(key, { value, logger, version });
           ensureResumeListeners();
+          if (requestLostTransaction) {
+            await reportIdb(
+              backend,
+              "set",
+              key,
+              { ...written, retainedForPage: true },
+              logger,
+              value.length,
+            );
+          }
           if (document.visibilityState === "visible") {
             void flushPendingHiddenWrites();
           }
           return;
         }
       }
-      if (writeVersions.get(key) === version) {
+      const currentWrite = writeVersions.get(key) === version;
+      if (currentWrite) {
         pendingHiddenWrites.delete(key);
         if (pendingHiddenWrites.size === 0) {
           detachResumeListeners();
         }
+      }
+      if (currentWrite && isIndexedDbFileUnavailable(written)) {
+        failedOpenValues.set(key, value);
+        await reportIdb(
+          backend,
+          "set",
+          key,
+          {
+            ...written,
+            retainedForPage: true,
+          },
+          logger,
+          value.length,
+        );
+        return;
       }
       if (isBackingStoreUnavailable(written)) {
         // IndexedDB cannot open, so no stale copy can shadow this value on
@@ -1309,7 +1404,8 @@ export function createLargeStorage(
     },
 
     removeItem: async (key, logger) => {
-      bumpVersion(key);
+      const version = bumpVersion(key);
+      failedOpenValues.delete(key);
       pendingHiddenWrites.delete(key);
       if (pendingHiddenWrites.size === 0) {
         detachResumeListeners();
@@ -1346,11 +1442,29 @@ export function createLargeStorage(
           logger.info(OperationalOutcome.INDEXED_DB_BACKING_STORE_UNAVAILABLE, {
             operation: "remove",
           });
+        } else if (
+          !removed.ok &&
+          isIndexedDbFileUnavailable(removed) &&
+          writeVersions.get(key) === version
+        ) {
+          failedOpenValues.set(key, null);
+          await reportIdb(
+            backend,
+            "remove",
+            key,
+            {
+              ...removed,
+              retainedForPage: true,
+            },
+            logger,
+          );
         } else if (!removed.ok) {
           await reportIdb(backend, "remove", key, removed, logger);
         }
       }
-      removeLocalItem(key, logger);
+      if (writeVersions.get(key) === version) {
+        removeLocalItem(key, logger);
+      }
     },
   };
 }

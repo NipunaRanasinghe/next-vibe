@@ -234,7 +234,7 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
     const originalDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "document", {
       configurable: true,
-      value: { visibilityState: "hidden" },
+      value: Object.assign(new EventTarget(), { visibilityState: "hidden" }),
     });
     Object.defineProperty(globalThis, "indexedDB", {
       configurable: true,
@@ -549,6 +549,81 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
     },
   );
 
+  it("reconnects concurrent reads on a closing database and keeps the new connection", async () => {
+    installLocalStorage(new FakeLocalStorage());
+    const closing = Object.assign(new EventTarget(), {
+      objectStoreNames: { contains: () => true },
+      version: 1,
+      transaction: () => {
+        throw new DOMException(
+          "Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.",
+          "InvalidStateError",
+        );
+      },
+    });
+    const fresh = Object.assign(new EventTarget(), {
+      objectStoreNames: { contains: () => true },
+      version: 1,
+      transaction: () => ({
+        objectStore: () => ({
+          get: (key: string) => {
+            const request = Object.assign(new EventTarget(), {
+              result: `[value for ${key}]`,
+            });
+            queueMicrotask(() => request.dispatchEvent(new Event("success")));
+            return request;
+          },
+        }),
+      }),
+    });
+    let opens = 0;
+    const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: {
+        open: () => {
+          opens++;
+          const request = Object.assign(new EventTarget(), {
+            result: opens === 1 ? closing : fresh,
+          });
+          queueMicrotask(() => request.dispatchEvent(new Event("success")));
+          return request;
+        },
+      },
+    });
+    try {
+      const backend = createIndexedDbBackend();
+      const store = createLargeStorage(() => backend);
+      expect(await Promise.all([
+        store.getItem("incognito_threads", logger),
+        store.getItem("incognito_folders", logger),
+      ])).toEqual(["[value for incognito_threads]", "[value for incognito_folders]"]);
+      expect(opens).toBe(2);
+      expect(calls).toHaveLength(2);
+      for (const warning of calls) {
+        expect(warning).toMatchObject({
+          level: "warn",
+          message: "[storage] indexedDB.get failed",
+          context: {
+            errorName: "InvalidStateError",
+            indexedDbStage: "transaction-setup",
+            indexedDbReadRetryRecovered: true,
+          },
+        });
+      }
+
+      closing.dispatchEvent(new Event("close"));
+      expect(await store.getItem("incognito_threads", logger)).toBe("[value for incognito_threads]");
+      expect(opens).toBe(2);
+    } finally {
+      if (original) {
+        Object.defineProperty(globalThis, "indexedDB", original);
+      } else {
+        Reflect.deleteProperty(globalThis, "indexedDB");
+      }
+    }
+  });
+
   it("counts an unopenable IndexedDB backing store and keeps values in localStorage", async () => {
     const local = new FakeLocalStorage();
     installLocalStorage(local);
@@ -579,6 +654,42 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
       OperationalOutcome.INDEXED_DB_BACKING_STORE_UNAVAILABLE,
       OperationalOutcome.INDEXED_DB_BACKING_STORE_UNAVAILABLE,
     ]);
+  });
+
+  it("keeps edits and deletes readable in the page when WebKit cannot open its database file", async () => {
+    installLocalStorage(new FakeLocalStorage());
+    const { backend, data } = createMemoryBackend();
+    const put = backend.put;
+    const remove = backend.delete;
+    const fileFailure = {
+      ok: false,
+      stage: "open-request",
+      error: new DOMException("Unable to open database file on disk", "UnknownError"),
+    } as const;
+    backend.put = async () => fileFailure;
+    backend.delete = async () => fileFailure;
+    data.set("incognito_threads", "[older copy]");
+    data.set("incognito_folders", "[old folders]");
+    const store = createLargeStorage(() => backend);
+
+    await store.setItem("incognito_threads", "[new chat]", logger);
+    await store.removeItem("incognito_folders", logger);
+    expect(await store.getItem("incognito_threads", logger)).toBe("[new chat]");
+    expect(await store.getItem("incognito_folders", logger)).toBeNull();
+    expect(calls).toMatchObject([
+      { level: "error", context: { indexedDbRetainedForPage: true } },
+      { level: "warn", context: { indexedDbRetainedForPage: true } },
+    ]);
+
+    backend.put = put;
+    backend.delete = remove;
+    expect(data.get("incognito_threads")).toBe("[older copy]");
+    expect(data.get("incognito_folders")).toBe("[old folders]");
+    await store.setItem("incognito_threads", "[saved chat]", logger);
+    await store.removeItem("incognito_folders", logger);
+    expect(await store.getItem("incognito_threads", logger)).toBe("[saved chat]");
+    expect(data.get("incognito_threads")).toBe("[saved chat]");
+    expect(data.has("incognito_folders")).toBe(false);
   });
 
   it("recovers an inactive read transaction without losing the stored value", async () => {
@@ -753,6 +864,79 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
       ]);
       expect(isClientOperationalOutcome(outcomes[0] ?? "")).toBe(true);
       expect(calls).toEqual([]);
+    } finally {
+      if (originalDoc) {
+        Object.defineProperty(globalThis, "document", originalDoc);
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+    }
+  });
+
+  it("reports a hidden WebKit write without a transaction and flushes on resume", async () => {
+    installLocalStorage(new FakeLocalStorage());
+    const docTarget = new EventTarget();
+    let visibilityState: DocumentVisibilityState = "hidden";
+    Object.defineProperty(docTarget, "visibilityState", {
+      get: () => visibilityState,
+    });
+    const originalDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: docTarget,
+    });
+    try {
+      const { backend, data } = createMemoryBackend();
+      const put = backend.put;
+      let writes = 0;
+      backend.put = async (key, value) => {
+        writes++;
+        if (visibilityState === "visible") {
+          return put(key, value);
+        }
+        return {
+          ok: false,
+          error: new DOMException(
+            "Attempt to delete range from database without an in-progress transaction",
+            "UnknownError",
+          ),
+          stage: "write-request",
+          transaction: {
+            requestSucceeded: false,
+            elapsedMs: 498,
+            durability: "default",
+            connectionAgeMs: 1000,
+            connectionState: "open",
+            databaseVersion: 1,
+            pageVisibility: visibilityState,
+          },
+        };
+      };
+      const store = createLargeStorage(() => backend);
+      await store.setItem("incognito_threads", "[first]", logger);
+      await store.setItem("incognito_threads", "[latest]", logger);
+      expect(await store.getItem("incognito_threads", logger)).toBe("[latest]");
+      expect(writes).toBe(2);
+      expect(data.has("incognito_threads")).toBe(false);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toMatchObject({
+        level: "error",
+        message: "[storage] indexedDB.set failed",
+        context: {
+          indexedDbStage: "write-request",
+          indexedDbRequestSucceeded: false,
+          indexedDbRetainedForPage: true,
+        },
+      });
+
+      visibilityState = "visible";
+      docTarget.dispatchEvent(new Event("visibilitychange"));
+      for (let tick = 0; tick < 10; tick++) {
+        await Promise.resolve();
+      }
+      expect(writes).toBe(3);
+      expect(data.get("incognito_threads")).toBe("[latest]");
+      expect(calls).toHaveLength(2);
     } finally {
       if (originalDoc) {
         Object.defineProperty(globalThis, "document", originalDoc);
