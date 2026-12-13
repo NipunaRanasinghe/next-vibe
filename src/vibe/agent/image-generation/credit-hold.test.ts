@@ -13,12 +13,21 @@ import {
   success,
 } from "next-vibe/core/route/response.schema";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
+import {
+  httpFailureSource,
+  setHttpSecurityContext,
+} from "next-vibe/logger/security-event";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { Platform } from "next-vibe/platforms/platforms";
+import { NextRequest } from "next-vibe/ui/lib/request";
 import sharp from "sharp";
 
 import { scopedTranslation as creditsTranslation } from "@/credits/i18n";
 
+import {
+  AbortReason,
+  StreamAbortError,
+} from "../ai-stream/repository/core/constants";
 import * as fixtureFetch from "../ai-stream/testing/fetch-cache";
 import * as storageIndex from "../chat/storage/index";
 import * as envAvailability from "../env-availability";
@@ -104,6 +113,7 @@ describe("ImageGenerationRepository credit hold lifecycle", () => {
         threadId: "t",
       },
     });
+    const abortController = new AbortController();
     const provider = spyOn(modelsLabProvider, "generateImageWithModelsLab")
       .mockResolvedValueOnce(
         success({
@@ -111,12 +121,19 @@ describe("ImageGenerationRepository credit hold lifecycle", () => {
           providerJobId: "195872464",
         }),
       )
-      .mockResolvedValueOnce(
-        fail({
-          message: t("post.errors.generationFailed"),
+      .mockImplementationOnce(async () => {
+        abortController.abort(
+          new StreamAbortError(
+            AbortReason.CLIENT_DISCONNECTED,
+            undefined,
+            "request-signal",
+          ),
+        );
+        return fail({
+          message: t("post.errors.requestAborted"),
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-        }),
-      );
+        });
+      });
 
     const request = definition.POST.requestSchema.parse({
       model: model.id,
@@ -138,16 +155,32 @@ describe("ImageGenerationRepository credit hold lifecycle", () => {
     expect(deduct.mock.calls[0]?.[8]).toEqual(["hold-image-1"]);
     expect(releaseCalls).toEqual([true]);
 
+    const httpRequest = new NextRequest(
+      "https://example.test/api/en-US/vibe/agent/image-generation",
+      { method: "POST", signal: abortController.signal },
+    );
+    setHttpSecurityContext(logger, httpRequest.headers, undefined, httpRequest);
     const failed = await ImageGenerationRepository.generateImage(
       request,
       user,
       "en-US",
       logger,
       t,
-      rootlessToolExecutionContext(),
+      { ...rootlessToolExecutionContext(), abortSignal: httpRequest.signal },
       Platform.NEXT_API,
     );
     expect(failed.success).toBe(false);
+    expect(failed.success ? null : httpFailureSource(failed)).toMatchObject({
+      stage: "handler-result",
+      evidence: {
+        model: model.id,
+        apiProvider: ApiProvider.MODELSLAB,
+        elapsedMs: expect.any(Number),
+        callerSignalAborted: true,
+        abortReason: AbortReason.CLIENT_DISCONNECTED,
+        cancelSource: "request-signal",
+      },
+    });
     expect(provider).toHaveBeenCalledTimes(2);
     expect(deduct).toHaveBeenCalledTimes(1);
     expect(releaseCalls).toEqual([true, false]);

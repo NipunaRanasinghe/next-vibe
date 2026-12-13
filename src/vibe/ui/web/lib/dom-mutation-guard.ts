@@ -301,8 +301,8 @@ export interface DomGuardEvent {
    */
   uncertainDetachedCount: number;
   /**
-   * First hit of an `alreadyDetached` removal: direct children of the parent
-   * that React does not own (no React fiber). 0 verifies the removal.
+   * Direct children React does not own when the anchor is missing.
+   * Zero verifies an already-detached removal.
    */
   foreignChildCount: number | null;
   /** Summary only: "operation:resolution=count" list */
@@ -463,11 +463,13 @@ function beforeRepair(
   const targetExtensionMarkers = getMutationTargetMarkers(target);
   const structure = mutationStructure(parent, target);
   const mutation = `${parent.nodeName} > ${target.nodeName} > ${target.parentNode?.nodeName ?? "detached"} @ ${path}`;
-  // An already detached node needs no removal. The repair is verified when
-  // the parent holds only nodes React rendered: nothing another script put
-  // there (a translator's replacement text) can still be visible in its place.
+  // Identify whether an uncertain insertion shares the parent with foreign
+  // children. For an already detached removal, zero means no replacement
+  // from another script can still be visible in the parent's direct children.
   const foreignChildCount =
-    resolution === "alreadyDetached" ? countForeignChildren(parent) : null;
+    resolution === "alreadyDetached" || appendAnchorEvidence !== null
+      ? countForeignChildren(parent)
+      : null;
   // Fallbacks leave either the reference position or the replacement unknown.
   const confirmed =
     resolution !== "appended" &&
@@ -488,7 +490,11 @@ function beforeRepair(
         }
       }
       if (appendAnchorEvidence) {
-        laterAppendEvidence.add(appendAnchorEvidence);
+        const ownership =
+          foreignChildCount === 0
+            ? "no-foreign-child"
+            : "foreign-child-present";
+        laterAppendEvidence.add(`${appendAnchorEvidence}/${ownership}`);
       }
       const kind = `${operation}:${resolution}`;
       laterOperations.set(kind, (laterOperations.get(kind) ?? 0) + 1);

@@ -392,6 +392,23 @@ it("keeps uncertain summary details and repairs a verified replacement across ob
       uncertainCount: 0,
       operations: "removeChild:removedReplacement=3",
     });
+
+    const appendButton = document.createElement("button");
+    const retainedLabel = Object.assign(document.createTextNode("Retained"), {
+      __reactFiber$fixture: true,
+    });
+    const nextLabel = document.createTextNode("Next");
+    appendButton.append(retainedLabel);
+    document.body.append(appendButton);
+    appendButton.insertBefore(nextLabel, document.createTextNode("Old"));
+    expect([...appendButton.childNodes]).toEqual([retainedLabel, nextLabel]);
+    jest.advanceTimersByTime(30_000);
+    expect(events.at(-1)).toMatchObject({
+      operations: "insertBefore:appended=1",
+      uncertainCount: 1,
+      appendAnchorEvidence:
+        "detached-reference/one-child/no-direct-font-wrapper/no-foreign-child",
+    });
   } finally {
     stop();
     dom.window.close();

@@ -15,6 +15,7 @@ import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import type { ResolvedRelayContext } from "next-vibe/realtime/core/relay-context";
+import type { EmitResult } from "next-vibe/realtime/core/structured-events";
 
 import {
   DefaultFolderId,
@@ -542,7 +543,7 @@ export async function emitStreamFinished(params: {
   logger: EndpointLogger;
   user: JwtPayloadType;
   resolvedRelayContext?: ResolvedRelayContext;
-}): Promise<void> {
+}): Promise<EmitResult> {
   const {
     threadId,
     state,
@@ -566,7 +567,7 @@ export async function emitStreamFinished(params: {
     streamingState: state,
     updatedAt,
   };
-  createMessagesGetEmitter(logger, user, {
+  const messagesDelivery = createMessagesGetEmitter(logger, user, {
     threadId,
     rootFolderId: rootFolderId ?? DefaultFolderId.PRIVATE,
     resolvedRelayContext,
@@ -600,4 +601,5 @@ export async function emitStreamFinished(params: {
       },
     });
   }
+  return messagesDelivery;
 }

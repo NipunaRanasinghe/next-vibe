@@ -2526,15 +2526,26 @@ export class AiStreamRepository {
         // Emit STREAM_FINISHED with finalState so the client knows whether to
         // show the stop button (waiting) or go idle after the stream ends.
         // Superseded = a newer stream owns the claim; it emits its own events.
-        if (!clearResult.superseded) {
-          await emitStreamFinished({
+        const messagesDelivery = clearResult.superseded
+          ? null
+          : await emitStreamFinished({
+              threadId: threadResultThreadId,
+              state: clearResult.state,
+              updatedAt: clearResult.updatedAt,
+              rootFolderId: data.rootFolderId,
+              logger,
+              user,
+              resolvedRelayContext,
+            });
+        if (abortReasonName === AbortReason.USER_CANCELLED) {
+          logger.info("[Cancel] Stopped stream finalized", {
             threadId: threadResultThreadId,
-            state: clearResult.state,
-            updatedAt: clearResult.updatedAt,
+            runId: toolExecutionContext.streamRunId ?? null,
             rootFolderId: data.rootFolderId,
-            logger,
-            user,
-            resolvedRelayContext,
+            finalState: clearResult.state,
+            superseded: clearResult.superseded,
+            messagesPublishScheduled: messagesDelivery?.delivered ?? null,
+            messagesRelayed: messagesDelivery?.relayed ?? null,
           });
         }
 

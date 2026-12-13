@@ -32,6 +32,7 @@ import {
   trackOpenRouterFetch,
 } from "../ai-stream/provider-costs/recorder";
 import { AiStreamRepository } from "../ai-stream/repository";
+import { isStreamAbort } from "../ai-stream/repository/core/constants";
 import type { HeadlessAiStreamResult } from "../ai-stream/repository/setup/setup";
 import type { AiStreamPostRequestOutput } from "../ai-stream/stream/definition";
 import { scopedTranslation as aiStreamScopedTranslation } from "../ai-stream/stream/i18n";
@@ -221,12 +222,26 @@ function providerFailure(
   message: string,
   t: ImageGenerationT,
   logger: EndpointLogger,
-  evidence: {
+  attempt: {
     model: string;
     apiProvider: ApiProvider;
     referenceCount: number;
+    startedAt: Date;
+    signal: AbortSignal;
   },
 ): ResponseType<never> {
+  const { signal, startedAt, ...modelEvidence } = attempt;
+  const streamAbort =
+    signal.reason instanceof Error && isStreamAbort(signal.reason)
+      ? signal.reason
+      : null;
+  const evidence = {
+    ...modelEvidence,
+    elapsedMs: Date.now() - startedAt.getTime(),
+    callerSignalAborted: signal.aborted,
+    abortReason: streamAbort?.reason ?? null,
+    cancelSource: streamAbort?.cancelSource ?? null,
+  };
   const kind = classifyImageProviderError(message);
   // The templates add their own sentence break after {{error}}; a provider
   // reason ending in "." rendered as "moderation.. This is a refusal".
@@ -243,18 +258,21 @@ function providerFailure(
       evidence,
     );
   }
-  if (kind === ImageProviderFailureKind.OUTAGE) {
-    return fail({
-      message: t("post.errors.providerOutage", { error: reason }),
+  return withHttpFailureSource(
+    logger,
+    fail({
+      message: t(
+        kind === ImageProviderFailureKind.OUTAGE
+          ? "post.errors.providerOutage"
+          : "post.errors.generationFailedWithReason",
+        { error: reason },
+      ),
       errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-    });
-  }
-  return fail({
-    // Carry the provider's reason: a bare "failed" left users and the AI
-    // guessing.
-    message: t("post.errors.generationFailedWithReason", { error: reason }),
-    errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-  });
+    }),
+    "handler-result",
+    undefined,
+    evidence,
+  );
 }
 
 export class ImageGenerationRepository {
@@ -738,6 +756,8 @@ export class ImageGenerationRepository {
           model: imageModel.id,
           apiProvider: imageModel.apiProvider,
           referenceCount: inputMediaUrl ? 1 : 0,
+          startedAt: dispatchedAt,
+          signal: toolExecutionContext.abortSignal,
         });
       }
 
@@ -1152,6 +1172,7 @@ export class ImageGenerationRepository {
         fixtureScopeId: toolExecutionContext.fixtureScopeId,
       });
 
+    const dispatchedAt = new Date();
     let result = await runHeadless(syntheticData.threadId);
     let attempts = 1;
     // Thinking image models (gemini-3-pro-image-preview, prod 2026-11-18)
@@ -1233,6 +1254,8 @@ export class ImageGenerationRepository {
           model: modelConfig.id,
           apiProvider: modelConfig.apiProvider,
           referenceCount: referenceAttachments?.length ?? 0,
+          startedAt: dispatchedAt,
+          signal: toolExecutionContext.abortSignal,
         });
       }
       // No image and no provider error: the model answered with text (a
