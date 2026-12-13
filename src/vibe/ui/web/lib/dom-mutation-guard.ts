@@ -80,6 +80,7 @@ const MAX_TEXT_REPLACEMENT_HOPS = 8;
 
 interface TextReplacementObserver {
   findReplacement: (parent: Node, text: Node) => Node | null;
+  findRemovalSuccessor: (parent: Node, text: Node) => Node | null;
   observeShadowRoot: (root: ShadowRoot) => void;
 }
 
@@ -194,6 +195,15 @@ function observeTextReplacements(): TextReplacementObserver {
 
   return {
     observeShadowRoot,
+    findRemovalSuccessor: (parent, text) => {
+      // findReplacement has already consumed queued records. A different
+      // child mutation invalidates this exact removal slot.
+      const removal = pendingRemovals.get(parent);
+      return removal?.removedNodes[0] === text &&
+        removal.nextSibling?.parentNode === parent
+        ? removal.nextSibling
+        : null;
+    },
     findReplacement: (parent, text) => {
       if (text.nodeType !== Node.TEXT_NODE || text.parentNode !== null) {
         return null;
@@ -451,7 +461,8 @@ function beforeRepair(
   // that returned can count as a repair.
   const appendAnchorEvidence =
     resolution === "appended" ||
-    resolution === "insertedBeforePossibleReplacement"
+    resolution === "insertedBeforePossibleReplacement" ||
+    resolution === "insertedBeforeRemovalSuccessor"
       ? describeAppendAnchor(parent, target.parentNode !== null)
       : null;
   const path = sanitizeTelemetryUrl(window.location.pathname) ?? "/";
@@ -470,10 +481,12 @@ function beforeRepair(
     resolution === "alreadyDetached" || appendAnchorEvidence !== null
       ? countForeignChildren(parent)
       : null;
-  // Fallbacks leave either the reference position or the replacement unknown.
+  // Fallbacks leave either the reference position or the missing node's
+  // ownership unknown. A successor preserves order and retains the warning.
   const confirmed =
     resolution !== "appended" &&
     resolution !== "insertedBeforePossibleReplacement" &&
+    resolution !== "insertedBeforeRemovalSuccessor" &&
     (resolution !== "alreadyDetached" || foreignChildCount === 0);
 
   return (): void => {
@@ -629,6 +642,7 @@ export interface InsertPlan<N> {
     | "insertedBeforeWrapper"
     | "insertedBeforeReplacement"
     | "insertedBeforePossibleReplacement"
+    | "insertedBeforeRemovalSuccessor"
     | "appended"
     | null;
   reference: N | null;
@@ -640,6 +654,7 @@ export function planInsertBefore<N extends GuardTreeNode<N>>(
   reference: N | null,
   detachedReplacement: NoInfer<N> | null = null,
   possibleReplacement: NoInfer<N> | null = null,
+  removalSuccessor: NoInfer<N> | null = null,
 ): InsertPlan<N> {
   if (!reference || reference.parentNode === parent) {
     return { resolution: null, reference };
@@ -655,6 +670,15 @@ export function planInsertBefore<N extends GuardTreeNode<N>>(
     return {
       resolution: "insertedBeforeReplacement",
       reference: detachedReplacement,
+    };
+  }
+  if (
+    reference.parentNode === null &&
+    removalSuccessor?.parentNode === parent
+  ) {
+    return {
+      resolution: "insertedBeforeRemovalSuccessor",
+      reference: removalSuccessor,
     };
   }
   if (
@@ -781,8 +805,13 @@ export function installDomMutationGuard(): void {
     const replacement = child
       ? textObserver?.findReplacement(this, child)
       : null;
+    const removalSuccessor =
+      !replacement && child?.parentNode === null
+        ? textObserver?.findRemovalSuccessor(this, child)
+        : null;
     const possibleReplacement =
       !replacement &&
+      !removalSuccessor &&
       child?.nodeType === Node.TEXT_NODE &&
       child.parentNode === null &&
       this instanceof Element &&
@@ -794,6 +823,7 @@ export function installDomMutationGuard(): void {
       child,
       replacement,
       possibleReplacement,
+      removalSuccessor,
     );
     const report =
       plan.resolution && child

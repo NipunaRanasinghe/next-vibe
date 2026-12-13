@@ -409,9 +409,43 @@ it("keeps uncertain summary details and repairs a verified replacement across ob
       appendAnchorEvidence:
         "detached-reference/one-child/no-direct-font-wrapper/no-foreign-child",
     });
+
+    const observedButton = document.createElement("button");
+    const observedLabel = document.createTextNode("Old");
+    const observedSibling = document.createElement("span");
+    observedButton.append(observedLabel, observedSibling);
+    document.body.append(observedButton);
+    observedButton.removeChild(observedLabel);
+    await Promise.resolve();
+    const inserted = document.createTextNode("New");
+    observedButton.insertBefore(inserted, observedLabel);
+    expect([...observedButton.childNodes]).toEqual([inserted, observedSibling]);
+    jest.advanceTimersByTime(30_000);
+    expect(events.at(-1)).toMatchObject({
+      operations: "insertBefore:insertedBeforeRemovalSuccessor=1",
+      uncertainCount: 1,
+    });
+
+    const changedButton = document.createElement("button");
+    const changedLabel = document.createTextNode("Old");
+    const changedSibling = document.createElement("span");
+    const intervening = document.createElement("span");
+    changedButton.append(changedLabel, changedSibling);
+    document.body.append(changedButton);
+    changedButton.removeChild(changedLabel);
+    await Promise.resolve();
+    changedButton.prepend(intervening);
+    const later = document.createTextNode("New");
+    changedButton.insertBefore(later, changedLabel);
+    expect([...changedButton.childNodes]).toEqual([
+      intervening,
+      changedSibling,
+      later,
+    ]);
   } finally {
     stop();
     dom.window.close();
+    await Promise.resolve();
     for (const [index, name] of names.entries()) {
       const descriptor = original[index];
       if (descriptor) {
