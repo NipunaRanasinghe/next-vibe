@@ -117,13 +117,8 @@ export function ProvisionsCreateWidget({
 
   const previewCurrency = (watchedCurrency || companyCurrency).toUpperCase();
   const previewAmount =
-    Number.isSafeInteger(Number(originalAmountCents)) &&
-    Number(originalAmountCents) > 0
-      ? formatMoney(
-          formatCents(Number(originalAmountCents)),
-          previewCurrency,
-          locale,
-        )
+    Number.isSafeInteger(originalAmountCents) && originalAmountCents > 0
+      ? formatMoney(formatCents(originalAmountCents), previewCurrency, locale)
       : null;
 
   const openList = (): void => {

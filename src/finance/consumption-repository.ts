@@ -270,8 +270,10 @@ export class ConsumptionRepository {
   }
 
   /** A flat-rate plan only costs money while its key is configured here. */
+  private static readonly GAB_AI_PROVIDER_KEY: string = ApiProvider.GAB_AI;
+
   private static flatRateActive(provider: string): boolean {
-    return provider === ApiProvider.GAB_AI
+    return provider === ConsumptionRepository.GAB_AI_PROVIDER_KEY
       ? Boolean(agentEnv.GAB_AI_API_KEY)
       : true;
   }

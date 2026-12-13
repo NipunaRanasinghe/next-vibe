@@ -78,6 +78,10 @@ function statusVariant(
     case "RELEASED":
     case "UTILIZED":
       return "success";
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
   }
 }
 

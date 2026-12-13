@@ -62,7 +62,7 @@ export function privacyRuleMatches(
       return input === pattern;
     case "contains":
       return input.includes(pattern);
-    case "startsWith":
+    default:
       return input.startsWith(pattern);
   }
 }

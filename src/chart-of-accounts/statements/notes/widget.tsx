@@ -95,7 +95,7 @@ export function StatementNotesWidget({
     data.entity !== undefined &&
     (!showInputs ||
       ((!companyId || data.entity.companyId === companyId) &&
-        (!fiscalYear || data.entity.fiscalYear === Number(fiscalYear)) &&
+        (!fiscalYear || data.entity.fiscalYear === fiscalYear) &&
         (!requestedCurrency || data.entity.currency === requestedCurrency)));
 
   const formatAmount = (value: number): string =>
@@ -852,7 +852,7 @@ export function StatementNotesEditWidget({
                         onChange={(e) =>
                           updateDispositionField(
                             "netResult",
-                            Number(e.target.value) || 0,
+                            e.target.value || 0,
                           )
                         }
                       />
@@ -866,7 +866,7 @@ export function StatementNotesEditWidget({
                         onChange={(e) =>
                           updateDispositionField(
                             "toLegalReserve",
-                            Number(e.target.value) || 0,
+                            e.target.value || 0,
                           )
                         }
                       />
@@ -880,7 +880,7 @@ export function StatementNotesEditWidget({
                         onChange={(e) =>
                           updateDispositionField(
                             "toRetainedEarnings",
-                            Number(e.target.value) || 0,
+                            e.target.value || 0,
                           )
                         }
                       />
@@ -894,7 +894,7 @@ export function StatementNotesEditWidget({
                         onChange={(e) =>
                           updateDispositionField(
                             "toDividends",
-                            Number(e.target.value) || 0,
+                            e.target.value || 0,
                           )
                         }
                       />
@@ -908,7 +908,7 @@ export function StatementNotesEditWidget({
                         onChange={(e) =>
                           updateDispositionField(
                             "toLossCoverage",
-                            Number(e.target.value) || 0,
+                            e.target.value || 0,
                           )
                         }
                       />

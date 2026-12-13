@@ -122,6 +122,10 @@ function formatMetricValue(
       return formatRatio(formatNumberLocale(value, locale, 2));
     case "days":
       return formatDays(formatNumberLocale(value, locale, 1));
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
   }
 }
 
@@ -146,6 +150,10 @@ function formatDeltaValue(
       return `${sign}${formatNumberLocale(delta, locale, 2)}x`;
     case "days":
       return `${sign}${formatDays(formatNumberLocale(delta, locale, 1))}`;
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
   }
 }
 
@@ -177,6 +185,10 @@ function zoneToVariant(zone: RiskScoreZone): StatusPillVariant {
       return "danger";
     case "unavailable":
       return "muted";
+    default: {
+      const exhaustive: never = zone;
+      return exhaustive;
+    }
   }
 }
 
@@ -725,6 +737,10 @@ export function FinancialAnalysisWidget({
         return t("widget.driverLeverage");
       case "none":
         return t("widget.driverNone");
+      default: {
+        const exhaustive: never = driver;
+        return exhaustive;
+      }
     }
   };
 
@@ -752,6 +768,10 @@ export function FinancialAnalysisWidget({
         return t("widget.groupLongTermLiabilities");
       case "equity":
         return t("widget.groupEquity");
+      default: {
+        const exhaustive: never = group;
+        return exhaustive;
+      }
     }
   };
 
@@ -790,6 +810,10 @@ export function FinancialAnalysisWidget({
         return t("widget.riskZoneDistress");
       case "unavailable":
         return t("widget.riskZoneUnavailable");
+      default: {
+        const exhaustive: never = zone;
+        return exhaustive;
+      }
     }
   };
 

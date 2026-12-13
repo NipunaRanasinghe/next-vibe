@@ -8,6 +8,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { FINANCE_CONFIG } from "../config";
 
 export type JsonValue =
@@ -35,6 +37,17 @@ export interface HttpResult {
 
 export type FinanceHttp = (request: HttpRequest) => Promise<HttpResult>;
 
+const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValueSchema),
+    z.record(z.string(), jsonValueSchema),
+  ]),
+);
+
 /** Live implementation. Network errors surface as a rejected promise; callers catch per source. */
 export const liveHttp: FinanceHttp = async (request) => {
   // Third-party provider API (our own account), not an own-endpoint call.
@@ -49,7 +62,16 @@ export const liveHttp: FinanceHttp = async (request) => {
     redirect: request.rejectRedirects ? "error" : "follow",
     signal: AbortSignal.timeout(FINANCE_CONFIG.requestTimeoutMs),
   });
-  const json: JsonValue = await response.json().catch((): JsonValue => null);
+  const rawText = await response.text().catch(() => "");
+  let json: JsonValue = null;
+  if (rawText) {
+    try {
+      const parsed = jsonValueSchema.safeParse(JSON.parse(rawText));
+      json = parsed.success ? parsed.data : null;
+    } catch {
+      json = null;
+    }
+  }
   const retryAfter = response.headers.get("Retry-After");
   const retryAfterMs =
     retryAfter === null

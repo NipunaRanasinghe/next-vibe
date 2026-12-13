@@ -338,16 +338,16 @@ export class BankSplitRepository {
                   )
                   .limit(1)
               : [];
-            const amount = Number(control?.amount ?? 0);
+            const amount = control?.amount ?? 0;
             const booked =
               control?.functionalAmount === null ||
               control?.functionalAmount === undefined
                 ? null
-                : Number(control.functionalAmount);
+                : control.functionalAmount;
             const rate =
               control?.exchangeRate !== null &&
               control?.exchangeRate !== undefined
-                ? Number(control.exchangeRate)
+                ? control.exchangeRate
                 : booked !== null && amount > 0
                   ? booked / amount
                   : null;

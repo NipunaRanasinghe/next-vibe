@@ -205,7 +205,7 @@ export function CashBookWidget({
   const interactive = useWidgetIsInteractive() && !responseOnly;
   const workspaceCompany = useToolCompanyId();
   const scope = form?.watch("companyId");
-  const page = Number(form?.watch("page") ?? 1);
+  const page = form?.watch("page") ?? 1;
   const selectedDesk = form?.watch("deskId");
   const companyId = workspaceCompany ?? scope;
   const result = useWidgetValue<typeof definition.GET>();

@@ -233,8 +233,10 @@ export function readXmlSource(base64: string): {
     if (encoding === "windows-1250" && xml.includes("\uFFFD")) {
       return null;
     }
-    if (![...xml].every(isXmlCharacter)) {
-      return null;
+    for (const character of xml) {
+      if (!isXmlCharacter(character)) {
+        return null;
+      }
     }
     const root = parseXml(
       xml.slice(header?.[0].length ?? 0).replace(/\r\n?/gu, "\n"),

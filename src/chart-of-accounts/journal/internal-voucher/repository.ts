@@ -150,7 +150,7 @@ async function loadJournalLinesMap(
       accountCode: row.accountCode,
       accountName: row.accountName,
       type: toLineSide(row.type),
-      amount: Number(row.amount),
+      amount: row.amount,
       currency: row.currency,
       description: row.description,
     });

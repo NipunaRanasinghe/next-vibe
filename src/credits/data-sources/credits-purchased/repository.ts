@@ -60,6 +60,10 @@ function kindCondition(kind: typeof CreditIssueKindValue): SQL | undefined {
         ]),
         hasSession,
       );
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
   }
 }
 

@@ -162,11 +162,11 @@ export class DimensionsManageRepository {
 
       const allocMap = new Map<string, number>();
       for (const item of allocCounts) {
-        allocMap.set(item.dimensionId, Number(item.total));
+        allocMap.set(item.dimensionId, item.total);
       }
       const ruleCountMap = new Map<string, number>();
       for (const item of ruleCounts) {
-        ruleCountMap.set(item.dimensionId, Number(item.total));
+        ruleCountMap.set(item.dimensionId, item.total);
       }
 
       return success({

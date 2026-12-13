@@ -506,5 +506,7 @@ export class CreditRepository {
 }
 
 // Compile-time type check
-const _typeCheck: CreditRepositoryType = CreditRepository;
-void _typeCheck;
+export type CreditRepositoryTypeCheck =
+  typeof CreditRepository extends CreditRepositoryType
+    ? CreditRepositoryType
+    : never;

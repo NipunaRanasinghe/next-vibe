@@ -544,14 +544,13 @@ export function parsePayrollJson(rawJson: string): ParsePayrollOutcome {
     return { ok: false, code: "EMPTY_PAYLOAD" };
   }
 
-  let decoded: z.infer<ReturnType<typeof z.json>>;
+  let validated: ReturnType<typeof jsonPayrollPayloadSchema.safeParse>;
   try {
-    decoded = JSON.parse(trimmed);
+    validated = jsonPayrollPayloadSchema.safeParse(JSON.parse(trimmed));
   } catch {
     return { ok: false, code: "INVALID_JSON" };
   }
 
-  const validated = jsonPayrollPayloadSchema.safeParse(decoded);
   if (!validated.success) {
     return { ok: false, code: "INVALID_JSON" };
   }
@@ -721,13 +720,12 @@ export function parseManualPayrollText(text: string): ParsePayrollOutcome {
   if (trimmed.length === 0) {
     return { ok: false, code: "NO_LINES" };
   }
-  let decoded: z.infer<ReturnType<typeof z.json>>;
+  let lines: ReturnType<typeof manualLineTextSchema.safeParse>;
   try {
-    decoded = JSON.parse(trimmed);
+    lines = manualLineTextSchema.safeParse(JSON.parse(trimmed));
   } catch {
     return { ok: false, code: "INVALID_JSON" };
   }
-  const lines = manualLineTextSchema.safeParse(decoded);
   if (!lines.success) {
     return { ok: false, code: "INVALID_JSON" };
   }
@@ -745,7 +743,7 @@ export function parsePayrollImportPayload(input: {
       return parsePayrollCsv(input.rawPayload ?? "");
     case "JSON_V1":
       return parsePayrollJson(input.rawPayload ?? "");
-    case "MANUAL_SUMMARY":
+    default:
       return parseManualPayrollText(input.manualLines ?? "");
   }
 }

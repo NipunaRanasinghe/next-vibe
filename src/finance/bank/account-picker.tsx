@@ -35,7 +35,7 @@ export function BankAccountPicker({
   accountId?: string;
   accountName?: string | null;
   accountStatuses?: z.infer<typeof bankAccountStatusSchema>[];
-  onSelect(id: string): void;
+  onSelect: (id: string) => void;
 }): JSX.Element {
   const locale = useWidgetLocale();
   const logger = useWidgetLogger();

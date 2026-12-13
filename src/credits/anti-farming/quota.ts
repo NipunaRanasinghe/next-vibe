@@ -130,7 +130,7 @@ async function claimSlot(
         eq(freePoolClaims.granted, true),
       ),
     );
-  const granted = Number(used) < limit;
+  const granted = used < limit;
   const [inserted] = await db
     .insert(freePoolClaims)
     .values({ kind, subnet, period, poolKey, granted })

@@ -2602,7 +2602,7 @@ export class CreditRepository {
         const [leadLink] = await db
           .select()
           .from(userLeadLinks)
-          .where(eq(userLeadLinks.leadId, identifier.leadId!))
+          .where(eq(userLeadLinks.leadId, identifier.leadId))
           .limit(1);
 
         if (leadLink) {
@@ -2619,7 +2619,7 @@ export class CreditRepository {
         } else {
           // Lead is not linked - use lead wallet
           walletResult = await CreditRepository.getOrCreateLeadWallet(
-            identifier.leadId!,
+            identifier.leadId,
             logger,
             t,
             locale,
@@ -3393,7 +3393,7 @@ export class CreditRepository {
             freshHeldCredits: roundHoldCredits(Number(held?.freshTotal ?? 0)),
             holders: holders.map((hold) => ({
               holdId: hold.holdId,
-              amount: Number(hold.amount),
+              amount: hold.amount,
               modelId: hold.modelId ?? null,
               ageMs: now.getTime() - hold.createdAt.getTime(),
               // Creation and every refresh set the same TTL on the hold.
@@ -4814,9 +4814,13 @@ export class CreditRepository {
 
     const [{ count, spent, granted }] = await db
       .select({
-        count: sql<number>`count(*)`,
-        spent: sql<number>`coalesce(sum(-${creditTransactions.amount}) filter (where ${creditTransactions.amount} < 0), 0)`,
-        granted: sql<number>`coalesce(sum(${creditTransactions.amount}) filter (where ${creditTransactions.amount} > 0), 0)`,
+        count: sql<string | number>`count(*)`,
+        spent: sql<
+          string | number
+        >`coalesce(sum(-${creditTransactions.amount}) filter (where ${creditTransactions.amount} < 0), 0)`,
+        granted: sql<
+          string | number
+        >`coalesce(sum(${creditTransactions.amount}) filter (where ${creditTransactions.amount} > 0), 0)`,
       })
       .from(creditTransactions)
       .where(visible);
@@ -5043,8 +5047,10 @@ export class CreditRepository {
         : sql`false`;
     const [row] = await db
       .select({
-        paid: sql<number>`coalesce(sum(${creditWallets.balance}), 0)`,
-        free: sql<number>`coalesce(sum(${creditWallets.freeCreditsRemaining}), 0)`,
+        paid: sql<string | number>`coalesce(sum(${creditWallets.balance}), 0)`,
+        free: sql<
+          string | number
+        >`coalesce(sum(${creditWallets.freeCreditsRemaining}), 0)`,
       })
       .from(creditWallets)
       .where(where);
@@ -5184,7 +5190,7 @@ export class CreditRepository {
             logger,
             t,
             locale,
-            Boolean(isAdmin),
+            isAdmin,
             ledgerFilter,
           )
         : effectiveLeadId !== undefined
@@ -5195,7 +5201,7 @@ export class CreditRepository {
               logger,
               t,
               locale,
-              Boolean(isAdmin),
+              isAdmin,
               ledgerFilter,
             )
           : fail({
@@ -6120,7 +6126,14 @@ export class CreditRepository {
         return;
       }
 
-      const meta = invoice.metadata as Record<string, string>;
+      const meta: Record<string, string> = {};
+      for (const [key, value] of Object.entries(invoice.metadata)) {
+        if (typeof value === "string") {
+          meta[key] = value;
+        } else if (typeof value === "number" || typeof value === "boolean") {
+          meta[key] = String(value);
+        }
+      }
 
       if (meta.type !== "credit_pack") {
         logger.info("Invoice is not a credit_pack, skipping", {

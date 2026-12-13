@@ -149,7 +149,7 @@ export async function reattributeSearchCharge(input: {
       ),
     );
   const totalCollected = rows.reduce(
-    (sum, row) => sum + Math.max(0, -Number(row.amount)),
+    (sum, row) => sum + Math.max(0, -row.amount),
     0,
   );
   if (!(totalCollected > 0)) {

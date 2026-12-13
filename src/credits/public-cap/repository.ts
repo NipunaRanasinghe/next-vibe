@@ -122,7 +122,7 @@ async function readFreeCreditsUsed(
         tx,
       )
     : undefined;
-  return Number(own?.used ?? 0) + (related?.spent ?? 0);
+  return (own?.used ?? 0) + (related?.spent ?? 0);
 }
 
 export interface PublicCapActor {
@@ -232,57 +232,58 @@ export class PublicCapRepository {
       event.kind === "lead-cap" && event.actor?.isSignedIn === true;
     const isSignedInIpCap =
       event.kind === "ip-cap" && event.actor?.isSignedIn === true;
-    const logFn =
+    const isInfoEvent =
       event.kind === "pool-reserved" ||
       event.kind === "taper" ||
       event.kind === "newcomer-only" ||
       isSignedInLeadCap ||
-      isSignedInIpCap
-        ? logger.info
-        : logger.warn;
-    logFn.bind(logger)(
-      isSignedInLeadCap
-        ? OperationalOutcome.PUBLIC_CAP_SIGNED_IN_LEAD_REFUSED
-        : isSignedInIpCap
-          ? OperationalOutcome.PUBLIC_CAP_SIGNED_IN_IP_REFUSED
-          : isThreshold
-            ? `[PublicCap] ${event.kind}: shared free-tier pool spend crossed`
-            : `[PublicCap] ${event.kind}: ${actorLabel} request refused`,
-      {
-        kind: event.kind,
-        actor:
-          event.actor === undefined
-            ? "unknown"
-            : event.actor.isSignedIn
-              ? "signed-in"
-              : "guest",
-        // Per occurrence (outside the fingerprint): who, what and the math.
-        refusalDetail: {
-          userId: event.actor?.userId ?? null,
-          isSignedIn: event.actor?.isSignedIn ?? null,
-          leadId: event.leadId ?? null,
-          ipHash: event.ipHash ?? null,
-          model: event.model ?? null,
-          cost: event.cost,
-          poolSpendToday: event.spendToday,
-          poolSpendBeforeCharge: isThreshold
-            ? roundCredits(event.spendToday - event.cost)
-            : null,
-          measuredSpend: isThreshold ? "settled-charge" : null,
-          poolThresholdCredits: isThreshold
-            ? event.capAmount * (event.kind === "threshold-80" ? 0.8 : 1)
-            : null,
-          capAmount: event.capAmount,
-          subCap: event.subCap ?? null,
-          subCapSpend: event.subCapSpend ?? null,
-          limitLeft: used === undefined ? null : roundCredits(limit - used),
-          overLimitBy:
-            used === undefined ? null : roundCredits(used + event.cost - limit),
-          resetAt: PublicCapRepository.nextReset().toISOString(),
-          ...event.evidence,
-        },
+      isSignedInIpCap;
+    const logMessage = isSignedInLeadCap
+      ? OperationalOutcome.PUBLIC_CAP_SIGNED_IN_LEAD_REFUSED
+      : isSignedInIpCap
+        ? OperationalOutcome.PUBLIC_CAP_SIGNED_IN_IP_REFUSED
+        : isThreshold
+          ? `[PublicCap] ${event.kind}: shared free-tier pool spend crossed`
+          : `[PublicCap] ${event.kind}: ${actorLabel} request refused`;
+    const logMeta = {
+      kind: event.kind,
+      actor:
+        event.actor === undefined
+          ? "unknown"
+          : event.actor.isSignedIn
+            ? "signed-in"
+            : "guest",
+      // Per occurrence (outside the fingerprint): who, what and the math.
+      refusalDetail: {
+        userId: event.actor?.userId ?? null,
+        isSignedIn: event.actor?.isSignedIn ?? null,
+        leadId: event.leadId ?? null,
+        ipHash: event.ipHash ?? null,
+        model: event.model ?? null,
+        cost: event.cost,
+        poolSpendToday: event.spendToday,
+        poolSpendBeforeCharge: isThreshold
+          ? roundCredits(event.spendToday - event.cost)
+          : null,
+        measuredSpend: isThreshold ? "settled-charge" : null,
+        poolThresholdCredits: isThreshold
+          ? event.capAmount * (event.kind === "threshold-80" ? 0.8 : 1)
+          : null,
+        capAmount: event.capAmount,
+        subCap: event.subCap ?? null,
+        subCapSpend: event.subCapSpend ?? null,
+        limitLeft: used === undefined ? null : roundCredits(limit - used),
+        overLimitBy:
+          used === undefined ? null : roundCredits(used + event.cost - limit),
+        resetAt: PublicCapRepository.nextReset().toISOString(),
+        ...event.evidence,
       },
-    );
+    };
+    if (isInfoEvent) {
+      logger.info(logMessage, logMeta);
+    } else {
+      logger.warn(logMessage, logMeta);
+    }
     try {
       await db.insert(publicCapEvents).values({
         kind: event.kind,

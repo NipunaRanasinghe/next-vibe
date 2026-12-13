@@ -38,6 +38,7 @@ import {
   payrollImportBatches,
   payrollImportLines,
 } from "../db";
+import type { PayrollLegKey } from "../enum";
 import { scopedTranslation } from "../i18n";
 import {
   buildPayrollGlPreview,
@@ -50,6 +51,7 @@ import {
   loadCompanyAccounts,
   loadPayrollMapping,
   PAYROLL_LEG_COLUMNS,
+  type PayrollAccountInfo,
   resolveSuggestedAccountIds,
   toMappingAccounts,
 } from "../shared";
@@ -176,15 +178,13 @@ export class PayrollImportListRepository {
           profileStatus = "DRAFT_NEEDS_REVIEW";
           profileId = profile.id;
         }
-        const suggestions: Awaited<
-          ReturnType<typeof resolveSuggestedAccountIds>
-        > = profile
+        const suggestions = profile
           ? await resolveSuggestedAccountIds(
               db,
               selectedCompanyId,
               profile.suggestedAccountCodes,
             )
-          : new Map();
+          : new Map<PayrollLegKey, PayrollAccountInfo>();
         const mappedIds = mappingAccounts
           ? PAYROLL_LEG_COLUMNS.map(({ key }) => mappingAccounts[key]).filter(
               (id): id is string => id !== null,

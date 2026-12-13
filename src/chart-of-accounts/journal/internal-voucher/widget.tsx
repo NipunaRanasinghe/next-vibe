@@ -571,7 +571,7 @@ export function InternalVoucherCreateWidget({
     let debit = 0;
     let credit = 0;
     for (const line of lines) {
-      const value = Number(line.amount);
+      const value = line.amount;
       if (!Number.isFinite(value) || value <= 0) {
         continue;
       }

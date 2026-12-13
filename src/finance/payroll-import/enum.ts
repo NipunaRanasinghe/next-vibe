@@ -121,55 +121,54 @@ export const PayrollPostActionOptions: Array<{
   { value: "REVERSE", label: "enums.postAction.REVERSE" },
 ];
 
+const PAYROLL_BATCH_STATUS_LABEL_KEYS: Record<
+  PayrollBatchStatus,
+  PayrollImportTranslationKey
+> = {
+  DRAFT: "enums.batchStatus.DRAFT",
+  RECONCILED: "enums.batchStatus.RECONCILED",
+  POSTED: "enums.batchStatus.POSTED",
+  REVERSED: "enums.batchStatus.REVERSED",
+};
+
 export function payrollBatchStatusLabelKey(
   status: PayrollBatchStatus,
 ): PayrollImportTranslationKey {
-  switch (status) {
-    case "DRAFT":
-      return "enums.batchStatus.DRAFT";
-    case "RECONCILED":
-      return "enums.batchStatus.RECONCILED";
-    case "POSTED":
-      return "enums.batchStatus.POSTED";
-    case "REVERSED":
-      return "enums.batchStatus.REVERSED";
-  }
+  return PAYROLL_BATCH_STATUS_LABEL_KEYS[status];
 }
+
+const PAYROLL_BATCH_STATUS_VARIANTS: Record<
+  PayrollBatchStatus,
+  "default" | "success" | "warning" | "danger" | "info" | "muted"
+> = {
+  DRAFT: "warning",
+  RECONCILED: "info",
+  POSTED: "success",
+  REVERSED: "danger",
+};
 
 export function payrollBatchStatusVariant(
   status: PayrollBatchStatus,
 ): "default" | "success" | "warning" | "danger" | "info" | "muted" {
-  switch (status) {
-    case "DRAFT":
-      return "warning";
-    case "RECONCILED":
-      return "info";
-    case "POSTED":
-      return "success";
-    case "REVERSED":
-      return "danger";
-  }
+  return PAYROLL_BATCH_STATUS_VARIANTS[status];
 }
+
+const PAYROLL_LEG_LABEL_KEYS: Record<
+  PayrollLegKey,
+  PayrollImportTranslationKey
+> = {
+  GROSS_WAGE_EXPENSE: "enums.legKey.GROSS_WAGE_EXPENSE",
+  EMPLOYER_SOCIAL_EXPENSE: "enums.legKey.EMPLOYER_SOCIAL_EXPENSE",
+  EMPLOYER_HEALTH_EXPENSE: "enums.legKey.EMPLOYER_HEALTH_EXPENSE",
+  NET_WAGES_PAYABLE: "enums.legKey.NET_WAGES_PAYABLE",
+  INCOME_TAX_PAYABLE: "enums.legKey.INCOME_TAX_PAYABLE",
+  SOCIAL_FUND_PAYABLE: "enums.legKey.SOCIAL_FUND_PAYABLE",
+  HEALTH_FUND_PAYABLE: "enums.legKey.HEALTH_FUND_PAYABLE",
+  OTHER_DEDUCTIONS_PAYABLE: "enums.legKey.OTHER_DEDUCTIONS_PAYABLE",
+};
 
 export function payrollLegLabelKey(
   leg: PayrollLegKey,
 ): PayrollImportTranslationKey {
-  switch (leg) {
-    case "GROSS_WAGE_EXPENSE":
-      return "enums.legKey.GROSS_WAGE_EXPENSE";
-    case "EMPLOYER_SOCIAL_EXPENSE":
-      return "enums.legKey.EMPLOYER_SOCIAL_EXPENSE";
-    case "EMPLOYER_HEALTH_EXPENSE":
-      return "enums.legKey.EMPLOYER_HEALTH_EXPENSE";
-    case "NET_WAGES_PAYABLE":
-      return "enums.legKey.NET_WAGES_PAYABLE";
-    case "INCOME_TAX_PAYABLE":
-      return "enums.legKey.INCOME_TAX_PAYABLE";
-    case "SOCIAL_FUND_PAYABLE":
-      return "enums.legKey.SOCIAL_FUND_PAYABLE";
-    case "HEALTH_FUND_PAYABLE":
-      return "enums.legKey.HEALTH_FUND_PAYABLE";
-    case "OTHER_DEDUCTIONS_PAYABLE":
-      return "enums.legKey.OTHER_DEDUCTIONS_PAYABLE";
-  }
+  return PAYROLL_LEG_LABEL_KEYS[leg];
 }

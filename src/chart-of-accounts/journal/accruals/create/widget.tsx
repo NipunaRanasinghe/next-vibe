@@ -124,8 +124,8 @@ export function AccrualsCreateWidget({
   const canWrite = companyScope ? companyScope.canWrite : true;
 
   const previewPlan = useMemo(() => {
-    const amountNum = Number(totalAmount);
-    const countNum = Number(installmentCount);
+    const amountNum = totalAmount;
+    const countNum = installmentCount;
     if (
       !Number.isFinite(amountNum) ||
       amountNum <= 0 ||

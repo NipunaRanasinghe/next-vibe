@@ -175,7 +175,11 @@ function reasonScore(
 
 export class BankReconciliationRepository {
   private static readonly pageSize = 25;
-  static applySplit = BankSplitRepository.applySplit;
+  static applySplit(
+    ...args: Parameters<typeof BankSplitRepository.applySplit>
+  ): ReturnType<typeof BankSplitRepository.applySplit> {
+    return BankSplitRepository.applySplit(...args);
+  }
 
   static async importStatement(
     userId: string,
@@ -634,7 +638,7 @@ export class BankReconciliationRepository {
           autoMatched,
           skipped:
             keyed.rows.length - newRows.length + keyed.skipped + data.skipped,
-          preview: data.dryRun === true,
+          preview: data.dryRun,
           screenedOut: data.screenedOut,
           selectedCompanyId: data.companyId,
           selectedAccountId: data.accountId,

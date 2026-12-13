@@ -110,13 +110,17 @@ export function legacyModelIdsForProviders(
     .map(([modelId]) => modelId);
 }
 
+const API_PROVIDER_BY_KEY: ReadonlyMap<string, ApiProvider> = new Map(
+  Object.values(ApiProvider).map((p): [string, ApiProvider] => [p, p]),
+);
+
 /** Display name of a cost provider key. */
 export function costProviderLabel(key: string): string {
   const service = toolServices.find(({ apiProvider }) => apiProvider === key);
   if (service) {
     return service.label;
   }
-  const match = Object.values(ApiProvider).find((p) => p === key);
+  const match = API_PROVIDER_BY_KEY.get(key);
   // eslint-disable-next-line i18next/no-literal-string -- operator-facing label
   return match ? apiProviderDisplayNames[match] : "Unattributed";
 }

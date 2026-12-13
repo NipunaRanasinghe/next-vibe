@@ -60,8 +60,8 @@ export function TaxRecordsWidget(): JSX.Element {
   const [companyId, year, month] = form.watch(["companyId", "year", "month"]);
   const [yearText, setYearText] = useState<string>();
   const [currentYear] = useState(() => new Date().getUTCFullYear());
-  const appliedYear = Number(year ?? currentYear);
-  const appliedMonth = month === undefined ? null : Number(month);
+  const appliedYear = year ?? currentYear;
+  const appliedMonth = month ?? null;
   const data =
     result?.company &&
     (!interactive ||

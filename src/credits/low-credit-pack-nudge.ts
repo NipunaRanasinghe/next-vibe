@@ -61,7 +61,7 @@ async function readUserUsage7d(userId: string, now: Date): Promise<number> {
         gte(creditTransactions.createdAt, since),
       ),
     );
-  return Number(row?.spent ?? 0);
+  return row?.spent ?? 0;
 }
 
 export async function resolveBillingLowCreditPackNudge(params: {

@@ -140,8 +140,8 @@ export function utilizationSeries({
   let cursor = bucketStart(range.from, resolution);
   while (cursor.getTime() <= range.to.getTime()) {
     const end = nextBucketStart(cursor, resolution).getTime();
-    while (idx < events.length && events[idx]!.at.getTime() < end) {
-      const ev = events[idx]!;
+    while (idx < events.length && events[idx].at.getTime() < end) {
+      const ev = events[idx];
       const evMonth = utcMonthOrdinal(ev.at);
       if (evMonth !== monthKey) {
         monthKey = evMonth;

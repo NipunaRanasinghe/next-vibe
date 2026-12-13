@@ -141,10 +141,10 @@ export function DebtCreateWidget({
   const canWrite = companyScope ? companyScope.canWrite : true;
 
   const previewSchedule = useMemo(() => {
-    const principalNum = Number(principalAmount);
-    const rateNum = Number(annualInterestRatePercent);
-    const termNum = Number(termMonths);
-    const residualNum = Number(residualValue);
+    const principalNum = principalAmount;
+    const rateNum = annualInterestRatePercent;
+    const termNum = termMonths;
+    const residualNum = residualValue;
     if (
       !Number.isFinite(principalNum) ||
       principalNum <= 0 ||

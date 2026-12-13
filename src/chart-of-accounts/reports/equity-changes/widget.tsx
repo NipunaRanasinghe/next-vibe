@@ -155,6 +155,10 @@ export function EquityChangesWidget({
         return t("widget.colRetainedEarnings");
       case "currentPeriodResult":
         return t("widget.colCurrentResult");
+      default: {
+        const exhaustive: never = col;
+        return exhaustive;
+      }
     }
   };
 

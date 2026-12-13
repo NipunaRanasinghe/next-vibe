@@ -27,25 +27,24 @@ export function parseConsentFailureReason(
   return consentFailureReasons.find((reason) => reason === value);
 }
 
+const SESSION_FAILURE_REASONS: Record<
+  ProviderFailure["status"] | SessionFailure["status"],
+  ConsentFailureReason
+> = {
+  noLinkedAccounts: "noLinkedAccounts",
+  applicationAccessDenied: "applicationAccessDenied",
+  redirectNotRegistered: "applicationAccessDenied",
+  bankUnavailable: "bankMismatch",
+  invalidSession: "invalidSession",
+  invalidAuthorizationResponse: "invalidSession",
+  authorizationRequestRejected: "providerRejected",
+  unavailable: "providerUnavailable",
+  directoryUnavailable: "providerUnavailable",
+};
+
 /** Map an Enable Banking /sessions failure to what the owner can act on. */
 export function sessionFailureReason(
   status: ProviderFailure["status"] | SessionFailure["status"],
 ): ConsentFailureReason {
-  switch (status) {
-    case "noLinkedAccounts":
-      return "noLinkedAccounts";
-    case "applicationAccessDenied":
-    case "redirectNotRegistered":
-      return "applicationAccessDenied";
-    case "bankUnavailable":
-      return "bankMismatch";
-    case "invalidSession":
-    case "invalidAuthorizationResponse":
-      return "invalidSession";
-    case "authorizationRequestRejected":
-      return "providerRejected";
-    case "unavailable":
-    case "directoryUnavailable":
-      return "providerUnavailable";
-  }
+  return SESSION_FAILURE_REASONS[status];
 }

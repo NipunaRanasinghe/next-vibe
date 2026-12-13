@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import {
@@ -39,9 +39,7 @@ export class TaxRateListRepository {
     const { t } = scopedTranslation.scopedT(locale);
 
     try {
-      let companyIdCondition:
-        | ReturnType<typeof eq>
-        | ReturnType<typeof inArray>;
+      let companyIdCondition: SQL;
 
       if (!data.companyId) {
         // Get all companies the user is an active member of

@@ -786,10 +786,10 @@ export function SupplierEvidenceRecordWidget({
           <SubmitButtonWidget<typeof definition.POST>
             field={{
               text: bankDraftBillId
-                ? form.watch("dryRun") === false
+                ? !form.watch("dryRun")
                   ? "suppliers.linkToBankBill"
                   : "suppliers.previewBankLink"
-                : form.watch("dryRun") === false
+                : !form.watch("dryRun")
                   ? "suppliers.record"
                   : "suppliers.previewEvidence",
             }}

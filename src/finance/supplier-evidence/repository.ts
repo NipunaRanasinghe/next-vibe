@@ -1090,7 +1090,7 @@ export class SupplierEvidenceRepository {
           lt(journalEntries.date, nextAccountingDay(date)),
         ),
       );
-    return remaining?.sufficient === true;
+    return remaining ? remaining.sufficient : false;
   }
 
   private static async sponsorship(

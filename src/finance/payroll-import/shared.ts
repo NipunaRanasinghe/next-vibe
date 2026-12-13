@@ -219,7 +219,7 @@ export function translateParseFailure(
       return t("errors.parse.noLines");
     case "TOO_MANY_LINES":
       return t("errors.parse.tooManyLines");
-    case "TOTAL_TOO_LARGE":
+    default:
       return t("errors.parse.totalTooLarge");
   }
 }

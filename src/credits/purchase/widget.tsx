@@ -96,14 +96,14 @@ export function CreditsPurchaseContainer({
   const value = useWidgetValue<typeof definition.POST>();
   const { locale } = useTranslation();
   const user = useWidgetUser();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.POST>();
   const onSubmit = useWidgetOnSubmit();
   const children = field.children;
 
   const logger = useWidgetLogger();
   const subscriptionRead = useSubscription(logger, user).read;
   const subscription = subscriptionRead?.data;
-  const subscriptionLoading = subscriptionRead?.isLoading === true;
+  const subscriptionLoading = subscriptionRead.isLoading;
   const offerState = getPlanOfferState({
     isPublic: user.isPublic,
     subscription,
@@ -171,7 +171,7 @@ export function CreditsPurchaseContainer({
           <DialogHeader>
             <DialogTitle>{t("post.provider.label")}</DialogTitle>
             <DialogDescription>
-              {t("post.provider.description")}{" "}{tCheckout("guardianConsent")}
+              {t("post.provider.description")} {tCheckout("guardianConsent")}
             </DialogDescription>
           </DialogHeader>
           <Div className="grid gap-4 py-4">
@@ -252,7 +252,7 @@ export function CreditsPurchaseContainer({
         <CardHeader>
           <CardTitle className="text-2xl">{t("post.pack.title")}</CardTitle>
           <CardDescription>
-            {t("post.pack.description")}{" "}{tCheckout("guardianConsent")}
+            {t("post.pack.description")} {tCheckout("guardianConsent")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">

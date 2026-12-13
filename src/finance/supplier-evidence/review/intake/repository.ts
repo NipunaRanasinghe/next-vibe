@@ -71,8 +71,7 @@ function parseLinesInput(
     return { ok: true, lines: [] };
   }
   try {
-    const decoded: z.infer<ReturnType<typeof z.json>> = JSON.parse(trimmed);
-    const parsed = linesArraySchema.safeParse(decoded);
+    const parsed = linesArraySchema.safeParse(JSON.parse(trimmed));
     return parsed.success ? { ok: true, lines: parsed.data } : { ok: false };
   } catch {
     return { ok: false };
@@ -94,8 +93,7 @@ function parseHintsInput(
     return { ok: true, hints: {} };
   }
   try {
-    const decoded: z.infer<ReturnType<typeof z.json>> = JSON.parse(trimmed);
-    const parsed = confidenceHintsSchema.safeParse(decoded);
+    const parsed = confidenceHintsSchema.safeParse(JSON.parse(trimmed));
     return parsed.success ? { ok: true, hints: parsed.data } : { ok: false };
   } catch {
     return { ok: false };

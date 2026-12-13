@@ -54,7 +54,7 @@ export class QueryCreditsTransactionsCountRepository {
 
     const raw = rows.map((r): DataPoint => ({
       timestamp: new Date(r.bucket),
-      value: Number(r.total ?? 0),
+      value: r.total ?? 0,
     }));
     const result = fillGaps(raw, range, resolution);
     return success({

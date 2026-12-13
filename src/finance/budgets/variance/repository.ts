@@ -331,7 +331,7 @@ export class BudgetVarianceRepository {
                 ),
             ]);
 
-            excludedCount = Number(excludedRow[0]?.total ?? 0);
+            excludedCount = excludedRow[0]?.total ?? 0;
             actualRows = grouped.map((row) => {
               const debit = BigInt(row.debitUnits);
               const isRevenue = row.accountType === AccountType.REVENUE;
@@ -340,7 +340,7 @@ export class BudgetVarianceRepository {
                 code: row.code,
                 name: row.name,
                 accountType: row.accountType,
-                month: Number(row.month),
+                month: row.month,
                 pnlUnits: isRevenue ? -debit : debit,
               };
             });
@@ -394,7 +394,7 @@ export class BudgetVarianceRepository {
                 .where(and(...baseGlConditions, currencyMismatch)),
             ]);
 
-            excludedCount = Number(excludedRow[0]?.total ?? 0);
+            excludedCount = excludedRow[0]?.total ?? 0;
             actualRows = grouped.map((row) => {
               const debit = BigInt(row.debitUnits);
               const isRevenue = row.accountType === AccountType.REVENUE;
@@ -403,7 +403,7 @@ export class BudgetVarianceRepository {
                 code: row.code,
                 name: row.name,
                 accountType: row.accountType,
-                month: Number(row.month),
+                month: row.month,
                 pnlUnits: isRevenue ? -debit : debit,
               };
             });

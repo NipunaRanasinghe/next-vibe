@@ -126,10 +126,7 @@ export type RawHasher = (
 /** argon2id over the token with a hex-string salt, raw digest (as the page's worker). */
 export const argon2Hasher: RawHasher = async (token, salt, challenge) =>
   await hashRaw(token, {
-    // @node-rs/argon2 ships const enums, unusable under isolatedModules:
-    // algorithm 2 = Argon2id, version 1 = 0x13.
-    algorithm: 2,
-    version: 1,
+    // The @node-rs/argon2 binding defaults to Argon2id (2) and Version 0x13 (1).
     salt: Buffer.from(salt),
     memoryCost: challenge.memorySizeKib,
     timeCost: challenge.iterations,
@@ -398,7 +395,7 @@ async function captchaFor(
   if (!challenge) {
     return { value: "" };
   }
-  const solved = await solveChallenge(challenge, deps.hasher, deps.now);
+  const solved = await solveChallenge(challenge, deps.hasher, () => deps.now());
   return solved === null
     ? { value: null, reason: "Brave captcha had no solution within its limit" }
     : { value: solved };

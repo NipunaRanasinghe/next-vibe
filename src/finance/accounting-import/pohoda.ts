@@ -106,13 +106,15 @@ function version(node: XmlNode): boolean {
 }
 
 function bounded(value: string | null | undefined): value is string {
-  return Boolean(
-    value &&
-    value.length <= 64 &&
-    [...value].every(
-      (character) => character >= " " && character !== String.fromCharCode(127),
-    ),
-  );
+  if (!value || value.length > 64) {
+    return false;
+  }
+  for (const character of value) {
+    if (character < " " || character === String.fromCharCode(127)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Read numbers exactly to the precision available in the draft bill API. */

@@ -9,7 +9,6 @@
  */
 
 import { eq } from "drizzle-orm";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { db, isPglite } from "next-vibe/database";
 import { isTransientConnectError } from "next-vibe/database/pool";
 import { formatDatabase } from "next-vibe/logger/formatters";
@@ -55,7 +54,7 @@ async function seedCompanyTaxRates(logger: EndpointLogger): Promise<void> {
         .where(eq(companies.id, company.id))
         .limit(1);
       if (stillThere) {
-        return Promise.reject(error);
+        await Promise.reject(error);
       }
       logger.debug("Tax seeds: company removed while seeding, skipped", {
         companyId: company.id,
@@ -68,11 +67,7 @@ async function seedCompanyTaxRates(logger: EndpointLogger): Promise<void> {
   );
 }
 
-export async function dev(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
+export async function dev(logger: EndpointLogger): Promise<void> {
   try {
     await seedCompanyTaxRates(logger);
   } catch (error) {
@@ -85,13 +80,14 @@ export async function dev(
       !(cause instanceof Error) ||
       !isTransientConnectError(cause)
     ) {
-      return Promise.reject(error);
+      await Promise.reject(error);
+      return;
     }
     // A disconnected connection can lose the reply to a committed insert.
     // Every insert here ignores conflicts on the company's existing rate codes.
     logger.error(
       "PGlite connection lost while seeding tax rates. Retrying once.",
-      cause,
+      { error: cause.message },
     );
     await seedCompanyTaxRates(logger);
   }
@@ -117,10 +113,6 @@ export async function dev(
   }
 }
 
-export async function prod(
-  logger: EndpointLogger,
-  locale: CountryLanguage,
-): Promise<void> {
-  void locale;
+export async function prod(logger: EndpointLogger): Promise<void> {
   await seedCompanyTaxRates(logger);
 }

@@ -144,7 +144,7 @@ export type ParseInboundUblResult =
 interface XmlElement {
   rawName: string;
   localName: string;
-  attrs: Record<string, string>;
+  attrs: Map<string, string>;
   children: XmlElement[];
   textParts: string[];
 }
@@ -438,7 +438,7 @@ function parseXmlDocument(input: string): XmlParseResult {
       };
     }
 
-    const attrs: Record<string, string> = Object.create(null);
+    const attrs = new Map<string, string>();
     let selfClosing = false;
 
     while (pos < len) {
@@ -497,7 +497,7 @@ function parseXmlDocument(input: string): XmlParseResult {
           message: decodedAttr.message,
         };
       }
-      attrs[localNameOf(attrName)] = decodedAttr.value;
+      attrs.set(localNameOf(attrName), decodedAttr.value);
       pos = valueEnd + 1;
     }
 
@@ -706,7 +706,7 @@ function parseParty(partyNode: XmlElement | undefined): InboundUblParty {
     taxId,
     registrationNumber: textOf(childOf(legalEntity, "CompanyID")),
     endpointId: textOf(endpointNode),
-    endpointScheme: endpointNode?.attrs["schemeID"] ?? null,
+    endpointScheme: endpointNode?.attrs.get("schemeID") ?? null,
     country:
       textOf(pathOf(address, "Country", "IdentificationCode"))?.toUpperCase() ??
       null,
@@ -823,7 +823,7 @@ export function parseInboundUblXml(xml: string): ParseInboundUblResult {
   const payableNode = childOf(monetaryTotalNode, "PayableAmount");
   const rawCurrency =
     textOf(childOf(root, "DocumentCurrencyCode")) ??
-    payableNode?.attrs["currencyID"] ??
+    payableNode?.attrs.get("currencyID") ??
     null;
   const currency = rawCurrency ? rawCurrency.trim().toUpperCase() : null;
   const buyerReference = textOf(childOf(root, "BuyerReference"));
@@ -880,7 +880,8 @@ export function parseInboundUblXml(xml: string): ParseInboundUblResult {
   const documentTaxTotal =
     taxTotalNodes.find((tt) => {
       const amountNode = childOf(tt, "TaxAmount");
-      const attrCurrency = amountNode?.attrs["currencyID"]
+      const attrCurrency = amountNode?.attrs
+        .get("currencyID")
         ?.trim()
         .toUpperCase();
       return !currency || !attrCurrency || attrCurrency === currency;
@@ -973,7 +974,7 @@ export function parseInboundUblXml(xml: string): ParseInboundUblResult {
     const qtyNode = childOf(lineNode, quantityTag);
     const parsedQty = parseFiniteDecimal(textOf(qtyNode));
     const quantity = parsedQty ?? 1;
-    const unitCode = qtyNode?.attrs["unitCode"] ?? null;
+    const unitCode = qtyNode?.attrs.get("unitCode") ?? null;
 
     const lineNet = parseMonetaryField(
       childOf(lineNode, "LineExtensionAmount"),

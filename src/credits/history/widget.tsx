@@ -175,9 +175,9 @@ export function CreditHistoryContainer({
       : t("history.get.grantedBy", { actor, surface: t(grantedBy.surface) });
   };
 
-  const pageNumber = Number(form?.watch("paginationInfo.page")) || 1;
+  const pageNumber = form?.watch("paginationInfo.page") || 1;
   const pageLimit =
-    Number(form?.watch("paginationInfo.limit")) || transactions.length || 1;
+    form?.watch("paginationInfo.limit") || transactions.length || 1;
   const rangeFrom = (pageNumber - 1) * pageLimit + 1;
   const resubmit = (): void => {
     form.setValue("paginationInfo.page", 1, { shouldDirty: true });

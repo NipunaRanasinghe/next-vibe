@@ -132,8 +132,7 @@ async function clusterBudget(
     remaining: Math.max(
       0,
       Math.round(
-        (protectionEnv.FREE_CLUSTER_CREDITS - Number(row?.used ?? 0)) *
-          1_000_000,
+        (protectionEnv.FREE_CLUSTER_CREDITS - (row?.used ?? 0)) * 1_000_000,
       ) / 1_000_000,
     ),
   };

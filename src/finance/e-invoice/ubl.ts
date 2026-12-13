@@ -240,7 +240,7 @@ export function ublTaxCategory(
       return "K";
     case VatTreatment.EXPORT_EXEMPT:
       return "G";
-    case VatTreatment.EXEMPT:
+    default:
       return "E";
   }
 }

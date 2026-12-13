@@ -210,7 +210,7 @@ export const getPoolBalance = defineDbFunction({
 
   // eslint-disable-next-line no-unused-vars -- p_lead_id used by compiled queries (q.*ForLead), not directly in logic body
   logic: (q, { p_user_id, p_lead_id: _p_lead_id, p_free_cap }) => {
-    const MAX_FREE_PER_POOL = Number(p_free_cap) || 0;
+    const MAX_FREE_PER_POOL = p_free_cap || 0;
 
     // ── Step 1: Determine which query set to use (user vs lead pool) ──────
     const isUserPool = p_user_id !== null;
@@ -241,13 +241,13 @@ export const getPoolBalance = defineDbFunction({
         "INSERT INTO credit_transactions (wallet_id, amount, balance_after, type, pack_id, free_period_id, metadata) VALUES ($1,$2,$3,'enums.transactionType.expiry',$4,$5,$6::jsonb)",
         [
           ep.walletId,
-          -Number(ep.remaining),
-          Number(balAfter),
+          -ep.remaining,
+          balAfter,
           ep.id,
           fpId,
           JSON.stringify({
             expiredPackId: ep.id,
-            expiredAmount: Number(ep.remaining),
+            expiredAmount: ep.remaining,
           }),
         ],
       );
@@ -284,7 +284,7 @@ export const getPoolBalance = defineDbFunction({
 
     for (const w of wallets) {
       if (w.leadId !== null) {
-        totalFreeInWallets += Number(w.freeCreditsRemaining) || 0;
+        totalFreeInWallets += w.freeCreditsRemaining || 0;
       }
     }
 
@@ -299,8 +299,8 @@ export const getPoolBalance = defineDbFunction({
     let earliestExpiry: Date | null = null;
 
     for (const pack of packs) {
-      const rem = Number(pack.remaining) || 0;
-      const orig = Number(pack.originalAmount) || 0;
+      const rem = pack.remaining || 0;
+      const orig = pack.originalAmount || 0;
       totalPaid += rem;
       packCapacity += orig;
       if (
@@ -340,7 +340,7 @@ export const getPoolBalance = defineDbFunction({
         "freeCreditsUsed" in metadata &&
         metadata.freeCreditsUsed
       ) {
-        freeCreditsSpent += Number(metadata.freeCreditsUsed) || 0;
+        freeCreditsSpent += metadata.freeCreditsUsed || 0;
       }
     }
 

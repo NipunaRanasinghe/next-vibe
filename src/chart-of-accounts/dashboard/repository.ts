@@ -186,7 +186,7 @@ export class AccountingDashboardRepository {
       const canConfigure =
         authResult.data.role === CompanyMemberRole.ADMIN ||
         authResult.data.role === CompanyMemberRole.OWNER;
-      const hasSetup = Number(accountCount) > 0;
+      const hasSetup = accountCount > 0;
       const canPost =
         canConfigure || authResult.data.role === CompanyMemberRole.ACCOUNTANT;
       let primaryActionAlias: AccountingDashboardResponseOutput["primaryActionAlias"];
@@ -211,9 +211,9 @@ export class AccountingDashboardRepository {
           openPeriod?.startDate?.toISOString().slice(0, 10) ?? null,
         currentPeriodEndDate:
           openPeriod?.endDate?.toISOString().slice(0, 10) ?? null,
-        accountCount: Number(accountCount),
-        draftEntryCount: Number(draftEntryCount),
-        postedThisMonthCount: Number(postedThisMonthCount),
+        accountCount,
+        draftEntryCount,
+        postedThisMonthCount,
         hasSetup,
         currency,
         calculatedAt: now.toISOString(),

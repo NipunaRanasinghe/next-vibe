@@ -339,7 +339,7 @@ export function AntiFarmingReportWidget({
   const data = useWidgetValue<typeof definition.GET>();
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   if (responseOnly && (isCliPlatform(platform) || platform === Platform.MCP)) {

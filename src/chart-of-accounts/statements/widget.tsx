@@ -508,7 +508,7 @@ export function WorksheetWidget({
     report &&
     (!showForm ||
       (report.reportCompany === (activeCompany ?? companyId) &&
-        report.reportYear === Number(year) &&
+        report.reportYear === year &&
         report.reportSize === (size ?? null)));
   const token = matching ? report.reviewToken : null;
   return (

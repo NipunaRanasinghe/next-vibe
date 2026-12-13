@@ -85,7 +85,7 @@ export function PostingReviewWidget(): JSX.Element {
     reportCompanyId && workspace?.active?.id === reportCompanyId,
   );
   const kind = form.watch("kind");
-  const page = Number(form.watch("page") ?? 1);
+  const page = form.watch("page") ?? 1;
   const ready =
     data &&
     (!showInputs ||

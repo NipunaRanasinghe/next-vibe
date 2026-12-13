@@ -912,7 +912,5 @@ export const PROVIDER_ADAPTERS: readonly ProviderAdapter[] = [
 ];
 
 export function providerLabel(source: typeof FinanceSourceValue): string {
-  return (
-    PROVIDER_ADAPTERS.find((a) => a.source === source)?.label ?? String(source)
-  );
+  return PROVIDER_ADAPTERS.find((a) => a.source === source)?.label ?? source;
 }

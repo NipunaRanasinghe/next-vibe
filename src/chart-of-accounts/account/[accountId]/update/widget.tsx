@@ -28,7 +28,9 @@ import { TextFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/text-f
 import { TextareaFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/textarea-field/widget";
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
 import { type JSX, useEffect, useMemo, useRef } from "react";
+import { z } from "zod";
 
+import { AccountSubtype, AccountType } from "../../../enum";
 import { scopedTranslation as coaScopedTranslation } from "../../../i18n";
 import { getCachedAccount } from "../../_shared/account-picker-cache";
 import getDefinition from "../get/definition";
@@ -45,28 +47,26 @@ export function CoaAccountUpdateWidget({
   const rawData = useWidgetValue<typeof definition.PATCH>();
 
   // GET response shape: { result: { id, code, name, type, subtype, isSystem, isActive, ... } }
-  // Cast to GET response to extract context fields for the header (prefillFromGet path)
-  const getResponseData = rawData as
-    | (typeof getDefinition.GET)["types"]["ResponseOutput"]
-    | null
-    | undefined;
-  const prefillAccount = getResponseData?.result;
+  // Parse GET response to extract context fields for the header (prefillFromGet path)
+  const parsedGetResponse = getDefinition.GET.responseSchema.safeParse(rawData);
+  const prefillAccount = parsedGetResponse.success
+    ? parsedGetResponse.data.result
+    : undefined;
 
   const navigation = useWidgetNavigation();
   const t = useWidgetTranslation<typeof definition.PATCH>();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.PATCH>();
   const locale = useWidgetLocale();
   const { t: tCoa } = coaScopedTranslation.scopedT(locale);
   const logger = useWidgetLogger();
   const user = useWidgetUser();
 
-  const accountId = form?.watch("accountId") as string | undefined;
+  const accountId = form?.watch("accountId");
   const hasAccount =
     accountId !== undefined && accountId !== null && accountId !== "";
 
   // Detect success: PATCH response is { updated: true }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const isSuccess = (rawData as any)?.updated !== undefined;
+  const isSuccess = rawData?.updated !== undefined;
 
   // Account context: prefillFromGet > picker cache > fetched by id (a URL
   // opened directly carries only the id).
@@ -154,8 +154,7 @@ export function CoaAccountUpdateWidget({
     >
       <EntityPickerFieldWidget
         fieldName="accountId"
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        field={field.children.accountId as any}
+        field={field.children.accountId}
       />
 
       {hasAccount && account && (
@@ -164,24 +163,32 @@ export function CoaAccountUpdateWidget({
             <StatusPill
               status="muted"
               variant="muted"
-              label={tCoa(account.type as Parameters<typeof tCoa>[0])}
+              label={(() => {
+                const parsed = z.enum(AccountType).safeParse(account.type);
+                return parsed.success ? tCoa(parsed.data) : account.type;
+              })()}
             />
           )}
           {account.subtype && (
             <StatusPill
               status="muted"
               variant="muted"
-              label={tCoa(account.subtype as Parameters<typeof tCoa>[0])}
+              label={(() => {
+                const parsed = z
+                  .enum(AccountSubtype)
+                  .safeParse(account.subtype);
+                return parsed.success ? tCoa(parsed.data) : account.subtype;
+              })()}
             />
           )}
-          {account.isActive === false && (
+          {!account.isActive && (
             <StatusPill
               status="warning"
               variant="warning"
               label={t("patch.widget.inactiveNotice")}
             />
           )}
-          {account.isSystem === true && (
+          {account.isSystem && (
             <Span className="text-sm text-muted-foreground">
               {t("patch.widget.systemNotice")}
             </Span>

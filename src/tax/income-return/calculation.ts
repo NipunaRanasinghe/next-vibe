@@ -108,6 +108,7 @@ export function corporateMinimum(
     case "half":
       return standard / BigInt(2);
     case "exempt":
+    default:
       return BigInt(0);
   }
 }

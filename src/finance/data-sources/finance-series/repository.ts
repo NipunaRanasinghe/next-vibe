@@ -110,7 +110,7 @@ export function ledgerMetricValue(
       return bucket.aiMarginPct;
     case FinanceMetric.PAID_MARGIN_USD:
       return bucket.paidMarginUsd;
-    case FinanceMetric.PAID_MARGIN_PCT:
+    default:
       return bucket.paidMarginPct;
   }
 }
@@ -353,19 +353,6 @@ export class FinanceSeriesRepository {
           range,
           data.provider,
         );
-      // Ledger metrics are answered in query() before rows() is reached.
-      case FinanceMetric.PROVIDER_COST:
-      case FinanceMetric.COST_TOTAL:
-      case FinanceMetric.COST_PAID:
-      case FinanceMetric.COST_FREE:
-      case FinanceMetric.CONSUMED_LIST:
-      case FinanceMetric.EARNED:
-      case FinanceMetric.FREE_LIST:
-      case FinanceMetric.AI_MARGIN_USD:
-      case FinanceMetric.AI_MARGIN_PCT:
-      case FinanceMetric.PAID_MARGIN_USD:
-      case FinanceMetric.PAID_MARGIN_PCT:
-        return Promise.resolve([]);
       case FinanceMetric.ALERTS:
         return db
           .select({
@@ -384,6 +371,9 @@ export class FinanceSeriesRepository {
           )
           .groupBy(sql`1`)
           .orderBy(sql`1`);
+      // Ledger metrics are answered in query() before rows() is reached.
+      default:
+        return Promise.resolve([]);
     }
   }
 }

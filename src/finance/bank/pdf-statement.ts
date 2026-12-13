@@ -287,7 +287,7 @@ function parseStrictMoney(
   let sign: "+" | "-" | undefined;
   // Leading sign
   if (text.startsWith("+") || text.startsWith("-")) {
-    sign = text[0] === "-" ? "-" : "+";
+    sign = text.startsWith("-") ? "-" : "+";
     text = text.slice(1).trim();
   }
   // Trailing sign or CR/DR/H/S indicator

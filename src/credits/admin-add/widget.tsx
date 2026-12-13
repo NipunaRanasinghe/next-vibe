@@ -192,7 +192,7 @@ export function GrantRecipientContainer({
             ) : (
               value.recentGrants.map((grant) => (
                 <Span
-                  key={`${grant.createdAt}-${grant.amount}`}
+                  key={`${grant.createdAt instanceof Date ? grant.createdAt.toISOString() : String(grant.createdAt)}-${grant.amount}`}
                   className="text-sm tabular-nums"
                 >
                   {t("adminAdd.recipient.grantLine", {

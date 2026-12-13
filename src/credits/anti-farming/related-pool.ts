@@ -647,9 +647,9 @@ export async function readRelatedFreeUsage(
           )
       : [];
   return {
-    spent: Number(query.rows[0]?.spent ?? 0),
-    held: Number(holds?.total ?? 0),
-    carryover: Number(query.rows[0]?.carryover ?? 0),
+    spent: query.rows[0]?.spent ?? 0,
+    held: holds?.total ?? 0,
+    carryover: query.rows[0]?.carryover ?? 0,
     shared: Boolean(peer),
   };
 }

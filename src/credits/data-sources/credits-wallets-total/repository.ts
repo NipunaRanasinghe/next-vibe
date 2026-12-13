@@ -66,11 +66,11 @@ export class QueryCreditsWalletsTotalRepository {
         .orderBy(sql`1`),
     ]);
 
-    let running = Number(baselineRows[0]?.total ?? 0);
+    let running = baselineRows[0]?.total ?? 0;
     const result = fillGaps(
       createdRows.map((r): DataPoint => ({
         timestamp: new Date(r.bucket),
-        value: Number(r.total ?? 0),
+        value: r.total ?? 0,
       })),
       range,
       resolution,

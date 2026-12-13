@@ -64,9 +64,7 @@ export function burstScore(
   return rows.reduce(
     (sum, row) =>
       sum +
-      (PER_NETWORK_BURST_KINDS.some((k) => k === row.kind)
-        ? 1
-        : Number(row.events)),
+      (PER_NETWORK_BURST_KINDS.some((k) => k === row.kind) ? 1 : row.events),
     0,
   );
 }
@@ -245,13 +243,13 @@ export async function maybeSendBurstAlert(
       networkCount: new Set(rows.map(({ subnet }) => subnet).filter(Boolean))
         .size,
       dominantKind: rows[0]?.kind,
-      dominantBucketEvents: Number(rows[0]?.events ?? 0),
+      dominantBucketEvents: rows[0]?.events ?? 0,
       crawlerNetworks: crawlerRows.length,
       sent,
       refusalDetail: {
         linkedPoolScore,
         linkedPoolEvents: linkedPoolRows.reduce(
-          (total, { events }) => total + Number(events),
+          (total, { events }) => total + events,
           0,
         ),
         enforcedLimitScore,

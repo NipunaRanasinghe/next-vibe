@@ -42,6 +42,13 @@ import type { OssReturnRequest, OssReturnResponse } from "./definition";
 
 const MAX_DOCUMENTS = 20_000;
 const CHUNK = 1_000;
+const OSS_EXCLUSION_KEYS = [
+  "DOMESTIC",
+  "B2B",
+  "OUTSIDE_SCHEME",
+  "NOT_TAXED",
+  "NO_COUNTRY",
+] as const satisfies readonly (keyof typeof OssExclusion)[];
 
 const SCHEME_KEYS: Record<
   (typeof OssScheme)[keyof typeof OssScheme],
@@ -185,9 +192,9 @@ export class OssReturnRepository {
         for (const line of lines) {
           const list = linesByDoc.get(line.invoiceId) ?? [];
           list.push({
-            taxRate: Number(line.taxRate),
-            taxAmount: Number(line.taxAmount),
-            lineTotal: Number(line.lineTotal),
+            taxRate: line.taxRate,
+            taxAmount: line.taxAmount,
+            lineTotal: line.lineTotal,
           });
           linesByDoc.set(line.invoiceId, list);
         }
@@ -237,14 +244,12 @@ export class OssReturnRepository {
         filingCurrency: EU_OSS.filingCurrency,
         rows: aggregate.rows,
         corrections: aggregate.corrections,
-        excluded: (
-          Object.keys(aggregate.excluded) as (keyof typeof aggregate.excluded)[]
-        )
-          .filter((reason) => aggregate.excluded[reason] > 0)
-          .map((reason) => ({
-            reason: OssExclusion[reason],
-            count: aggregate.excluded[reason],
-          })),
+        excluded: OSS_EXCLUSION_KEYS.filter(
+          (reason) => aggregate.excluded[reason] > 0,
+        ).map((reason) => ({
+          reason: OssExclusion[reason],
+          count: aggregate.excluded[reason],
+        })),
         totalVatCents: filing.reduce((sum, row) => sum + row.vatCents, 0),
         thresholdExceededInPeriod:
           scheme === "UNION" && filingNet > EU_OSS.thresholdCents,

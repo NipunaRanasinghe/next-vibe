@@ -166,7 +166,7 @@ export class YearEndRepository {
       tax: data.tax,
       assessedTax: data.assessedTax,
     });
-    if (data.confirm !== true || !evidence.success) {
+    if (!data.confirm || !evidence.success) {
       return fail({
         message: t("errors.validation"),
         errorType: ErrorResponseTypes.VALIDATION_ERROR,

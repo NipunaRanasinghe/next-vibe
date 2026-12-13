@@ -344,7 +344,7 @@ export function BankImportWidget({
         return t("fields.bookedDate");
       case "amount":
         return t("fields.amount");
-      case "currency":
+      default:
         return t("fields.currency");
     }
   };

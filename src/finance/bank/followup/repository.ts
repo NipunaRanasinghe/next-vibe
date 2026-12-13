@@ -309,7 +309,7 @@ export class BankFollowupRepository {
         .filter(
           (row) =>
             Math.round(Number(row.paid) * 10_000) <
-            Math.round(Number(row.total) * 10_000),
+            Math.round(row.total * 10_000),
         )
         .map((row) => row.id);
       if (reopen.length > 0) {

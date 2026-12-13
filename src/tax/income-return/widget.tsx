@@ -176,7 +176,7 @@ export default function IncomeReturnWidget({
     worksheet &&
     (!showForm ||
       (worksheet.companyId === (activeCompany ?? companyId) &&
-        worksheet.year === Number(year) &&
+        worksheet.year === year &&
         worksheet.taxpayer === taxpayer &&
         worksheet.returnKind === (returnKind ?? ReturnKind.ORIGINAL)));
 
@@ -185,7 +185,7 @@ export default function IncomeReturnWidget({
       priorLosses: { reference: "", entries: [] },
       taxAdvances: { reference: "", payments: [] },
       ...(returnKind && returnKind !== ReturnKind.ORIGINAL
-        ? { previousReturn: { taxYear: Number(year || 2025), reference: "" } }
+        ? { previousReturn: { taxYear: year || 2025, reference: "" } }
         : {}),
     };
     const template =

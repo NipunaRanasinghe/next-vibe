@@ -93,6 +93,10 @@ export function directionCondition(
       return sql`${creditTransactions.amount} < 0`;
     case undefined:
       return undefined;
+    default: {
+      const exhaustive: never = direction;
+      return exhaustive;
+    }
   }
 }
 
@@ -118,6 +122,10 @@ export function usageKindCondition(
       return sql`(${isUsage} AND ${creditTransactions.feature} IS NOT NULL AND NOT ${isAnyMedia})`;
     case undefined:
       return undefined;
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
   }
 }
 
@@ -144,5 +152,9 @@ export function sourceCondition(
       return sql`${creditTransactions.type} = ${CreditTransactionType.REFERRAL_EARNING}`;
     case undefined:
       return undefined;
+    default: {
+      const exhaustive: never = source;
+      return exhaustive;
+    }
   }
 }

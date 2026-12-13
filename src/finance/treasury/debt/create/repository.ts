@@ -170,7 +170,7 @@ export class DebtCreateRepository {
 
       const rateStr = formatRatePercent(data.annualInterestRatePercent);
       const startYear = Number(data.startDate.slice(0, 4));
-      const isDryRun = data.dryRun === true;
+      const isDryRun = data.dryRun;
 
       if (isDryRun) {
         return await db.transaction(

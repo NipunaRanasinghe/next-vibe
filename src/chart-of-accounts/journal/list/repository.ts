@@ -89,7 +89,7 @@ export class CoaJournalListRepository {
 
       const conditions =
         companyIds.length === 1
-          ? [eq(journalEntries.companyId, companyIds[0] as string)]
+          ? [eq(journalEntries.companyId, companyIds[0])]
           : [inArray(journalEntries.companyId, companyIds)];
 
       if (data.periodId) {

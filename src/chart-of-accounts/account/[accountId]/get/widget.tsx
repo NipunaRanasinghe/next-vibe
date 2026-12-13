@@ -20,8 +20,9 @@ import { AdminForm } from "next-vibe/unified-ui/widgets/containers/admin-form/wi
 import { EntityPickerFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/entity-picker-field/widget";
 import { SubmitButtonWidget } from "next-vibe/unified-ui/widgets/interactive/submit-button/widget";
 import type { JSX } from "react";
+import { z } from "zod";
 
-import { AccountType } from "../../../enum";
+import { AccountSubtype, AccountType } from "../../../enum";
 import type definition from "./definition";
 
 const TYPE_VARIANT: Record<string, StatusPillVariant> = {
@@ -55,9 +56,8 @@ export function CoaAccountGetWidget({
       navigation.push(updateDef.default.PATCH, {
         // accountId goes to both urlPathParams (for the GET prefill fetch) and
         // autoPrefillData (so form.watch("accountId") returns a value in the widget).
-        // The `as never` matches the framework's own cast in EndpointsPage.tsx for the read path.
-        urlPathParams: { accountId: account.id } as never,
-        data: { accountId: account.id } as never,
+        urlPathParams: { accountId: account.id },
+        data: { accountId: account.id },
         prefillFromGet: true,
         getEndpoint: getDef.default.GET,
         popNavigationOnSuccess: 1,
@@ -122,8 +122,12 @@ export function CoaAccountGetWidget({
     );
   }
 
-  const typeLabel = t(account.type as Parameters<typeof t>[0]);
-  const subtypeLabel = t(account.subtype as Parameters<typeof t>[0]);
+  const parsedType = z.enum(AccountType).safeParse(account.type);
+  const typeLabel = parsedType.success ? t(parsedType.data) : account.type;
+  const parsedSubtype = z.enum(AccountSubtype).safeParse(account.subtype);
+  const subtypeLabel = parsedSubtype.success
+    ? t(parsedSubtype.data)
+    : account.subtype;
 
   return (
     <WidgetShell layout="page" className="mx-auto max-w-3xl">
