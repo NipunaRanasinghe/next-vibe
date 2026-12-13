@@ -466,6 +466,13 @@ class RemoteCapabilitiesGenerator {
     fields: CreateApiEndpointAny["fields"],
   ): string {
     return JSON.stringify(fields ?? {}, (key, value) => {
+      // Zod v4 lazy schemas cache `_cachedInner` on `.def` after the first
+      // parse, creating a cyclic reference for recursive schemas like
+      // WidgetDataSchema. Drop the cache slot so serialization stays acyclic
+      // and matches unparsed schemas byte-for-byte.
+      if (key === "_cachedInner") {
+        return undefined;
+      }
       // The root is the fields tree itself, never a zod def.
       if (
         key === "" ||
