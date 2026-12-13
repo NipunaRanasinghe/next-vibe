@@ -576,6 +576,7 @@ export class ImageGenerationRepository {
         providerJobId?: string;
         providerEdgeId?: string;
         submittedSize?: string;
+        jobTiming?: MediaProviderAttempt["jobTiming"];
         veniceResponseEvidence?: VeniceImageResponseEvidence;
         refusal?: ImageGenerationPostResponseOutput["refusal"];
         /** The provider billed the refused request (see VeniceImageResult). */
@@ -729,6 +730,7 @@ export class ImageGenerationRepository {
               /^[a-z0-9_.:-]{1,160}$/i,
             )?.[0]
           : undefined,
+        jobTiming: generationResult.success ? generationResult.data.jobTiming : undefined,
       };
 
       if (!generationResult.success) {

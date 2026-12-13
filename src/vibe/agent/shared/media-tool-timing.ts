@@ -9,6 +9,15 @@ export type MediaProviderAttempt = {
   requestCount?: number;
   responseHeadersMs?: number;
   firstBodyMs?: number;
+  jobTiming?: {
+    submitMs: number;
+    pollDelayMs: number;
+    pollRequestMs: number;
+    pollCount: number;
+    failedPollCount: number;
+    initialEtaSeconds: number | null;
+    providerGenerationTime: number | null;
+  };
 };
 
 export type MediaToolTiming =

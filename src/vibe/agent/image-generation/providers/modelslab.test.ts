@@ -178,11 +178,12 @@ test("uses Seedream's edit ID and polls the v7 job by ID", async () => {
   const { result, calls } = run(
     "seedream-4.5",
     [
-      mockResponse({ status: "processing", id: "job-123" }),
+      mockResponse({ status: "processing", id: "job-123", eta: "24" }),
       mockResponse({ status: "processing", id: "job-123" }),
       mockResponse({
         status: "success",
         output: [IMAGE],
+        generationTime: 19.5,
         meta: { model_id: "seedream-4.5-i2i" },
       }),
     ],
@@ -190,7 +191,19 @@ test("uses Seedream's edit ID and polls the v7 job by ID", async () => {
   );
   expect(await result).toMatchObject({
     success: true,
-    data: { imageUrl: IMAGE, providerJobId: "job-123" },
+    data: {
+      imageUrl: IMAGE,
+      providerJobId: "job-123",
+      jobTiming: {
+        submitMs: expect.any(Number),
+        pollDelayMs: expect.any(Number),
+        pollRequestMs: expect.any(Number),
+        pollCount: 2,
+        failedPollCount: 0,
+        initialEtaSeconds: 24,
+        providerGenerationTime: 19.5,
+      },
+    },
   });
   expect(calls).toEqual([
     {

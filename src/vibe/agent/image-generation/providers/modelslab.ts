@@ -16,6 +16,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { agentEnv } from "../../env";
+import type { MediaProviderAttempt } from "../../shared/media-tool-timing";
 import { pollDelay } from "../../shared/poll-delay";
 import { extractModelsLabJobId } from "../../shared/provider-job-id";
 import { prepareInlineFrameImage } from "../../video-generation/providers/inline-frame-image";
@@ -188,6 +189,7 @@ type ModelsLabImageResult = {
   imageUrl: string;
   providerJobId?: string;
   submittedSize?: string;
+  jobTiming: NonNullable<MediaProviderAttempt["jobTiming"]>;
 };
 
 type AttemptOutcome =
@@ -283,6 +285,15 @@ export async function generateImageWithModelsLab(params: {
   let activeJobId: string | null = null;
   let activePollAttempt: number | null = null;
   let lastHttpStatus: number | null = null;
+  const jobTiming: ModelsLabImageResult["jobTiming"] = {
+    submitMs: 0,
+    pollDelayMs: 0,
+    pollRequestMs: 0,
+    pollCount: 0,
+    failedPollCount: 0,
+    initialEtaSeconds: null,
+    providerGenerationTime: null,
+  };
 
   const aborted = (): ErrorResponseType =>
     withHttpFailureSource(
@@ -358,7 +369,8 @@ export async function generateImageWithModelsLab(params: {
       height: response.meta?.height ?? null,
       latencyMs: Math.round(performance.now() - startedAt),
     });
-    return success({ imageUrl, providerJobId, submittedSize });
+    jobTiming.providerGenerationTime = response.generationTime ?? null;
+    return success({ imageUrl, providerJobId, submittedSize, jobTiming });
   };
 
   /**
@@ -373,6 +385,7 @@ export async function generateImageWithModelsLab(params: {
     activeJobId = null;
     activePollAttempt = null;
     lastHttpStatus = null;
+    const submitStartedAt = performance.now();
     const submitResponse = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -394,6 +407,7 @@ export async function generateImageWithModelsLab(params: {
 
     if (!submitResponse.ok) {
       const errorText = await submitResponse.text();
+      jobTiming.submitMs += Math.round(performance.now() - submitStartedAt);
       const failed = fail({
         message: t("post.errors.externalServiceError", { message: errorText }),
         errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
@@ -444,6 +458,7 @@ export async function generateImageWithModelsLab(params: {
     }
 
     const result = modelsLabImageResponse.parse(await submitResponse.json());
+    jobTiming.submitMs += Math.round(performance.now() - submitStartedAt);
     const submittedJobId = extractModelsLabJobId(
       result.id,
       undefined,
@@ -472,11 +487,14 @@ export async function generateImageWithModelsLab(params: {
       let lastResponse: Response = submitResponse;
       let failedPolls = 0;
       let lastEta = result.eta ?? null;
+      jobTiming.initialEtaSeconds ??= lastEta;
       let reportedSlowJob = false;
       for (let attempt = 1; ; attempt++) {
         transportStage = "poll-delay";
         activePollAttempt = attempt;
+        const delayStartedAt = performance.now();
         await pollDelay(POLL_INTERVAL_MS, lastResponse, signal);
+        jobTiming.pollDelayMs += Math.round(performance.now() - delayStartedAt);
         if (signal?.aborted) {
           return {
             kind: "done",
@@ -484,6 +502,8 @@ export async function generateImageWithModelsLab(params: {
           };
         }
         transportStage = "poll";
+        jobTiming.pollCount++;
+        const pollStartedAt = performance.now();
         const pollResponse = await fetchImpl(fetchUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -495,6 +515,8 @@ export async function generateImageWithModelsLab(params: {
 
         if (!pollResponse.ok) {
           failedPolls++;
+          jobTiming.failedPollCount++;
+          jobTiming.pollRequestMs += Math.round(performance.now() - pollStartedAt);
           const { status } = pollResponse;
           if (
             status >= 400 &&
@@ -551,6 +573,7 @@ export async function generateImageWithModelsLab(params: {
         const pollResult = modelsLabImageResponse.parse(
           await pollResponse.json(),
         );
+        jobTiming.pollRequestMs += Math.round(performance.now() - pollStartedAt);
         lastEta = pollResult.eta ?? lastEta;
 
         if (pollResult.status === "success") {
