@@ -91,6 +91,19 @@ describe("attemptRow", () => {
       attemptRow({ ...record, generationId: null, endedAt: null }).settledAt,
     ).toBeNull();
   });
+
+  it("records a known system embedding charge even when no generation id arrived", () => {
+    const row = attemptRow(
+      { ...record, generationId: null, reportedCostUsd: 0.000002 },
+      noJitter,
+      "system-embedding",
+    );
+    expect(row).toMatchObject({
+      absorptionReason: "system-embedding",
+      ledgered: false,
+      providerCostUsd: 0.000002,
+    });
+  });
 });
 
 describe("applyLookupResult", () => {

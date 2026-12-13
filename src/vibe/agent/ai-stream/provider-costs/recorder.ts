@@ -41,6 +41,7 @@ export function firstLookupAt(
 export function attemptRow(
   record: Readonly<GenerationAttemptRecord>,
   random: () => number = Math.random,
+  absorptionReason?: NewProviderGenerationAttempt["absorptionReason"],
 ): NewProviderGenerationAttempt {
   const costKnown = record.reportedCostUsd !== null;
   return {
@@ -59,6 +60,8 @@ export function attemptRow(
     reportedCostUsd: record.reportedCostUsd,
     providerCostUsd: record.reportedCostUsd,
     costSource: costKnown ? "stream-usage" : null,
+    absorptionReason,
+    ledgered: absorptionReason ? false : null,
     // Without an id there is nothing to look up or to match in the ledger.
     lookupState: record.generationId ? "pending" : "no-id",
     settledAt: record.generationId || !record.endedAt ? null : record.endedAt,
@@ -70,12 +73,13 @@ export function attemptRow(
 
 export function createDbGenerationAttemptRecorder(
   logger: EndpointLogger,
+  absorptionReason?: NewProviderGenerationAttempt["absorptionReason"],
 ): GenerationAttemptRecorder {
   const write = async (
     stage: "started" | "ended",
     record: Readonly<GenerationAttemptRecord>,
   ): Promise<void> => {
-    const row = attemptRow(record);
+    const row = attemptRow(record, Math.random, absorptionReason);
     try {
       await db
         .insert(providerGenerationAttempts)
@@ -237,10 +241,14 @@ export function trackOpenRouterFetch(
     modelId: string;
     threadId?: string;
     messageId?: string;
+    absorptionReason?: NewProviderGenerationAttempt["absorptionReason"];
   },
 ): typeof globalThis.fetch {
   return new OpenRouterGenerationAttempts({
-    recorder: createDbGenerationAttemptRecorder(options.logger),
+    recorder: createDbGenerationAttemptRecorder(
+      options.logger,
+      options.absorptionReason,
+    ),
     modelId: options.modelId,
     context: () => ({
       threadId: options.threadId,

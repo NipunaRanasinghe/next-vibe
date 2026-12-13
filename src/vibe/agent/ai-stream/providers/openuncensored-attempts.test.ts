@@ -96,7 +96,12 @@ describe("OpenUncensored attempt settlement", () => {
       const model = createOpenUncensored(
         { ...logger, warn }, fetchImpl, undefined, BILLING_ROUTE,
       ).chat("glm-5.3-uncensored");
-      const result = await generateText({ model, prompt, maxRetries: 0 });
+      const result = await generateText({
+        model,
+        prompt,
+        maxRetries: 0,
+        maxOutputTokens: 2000,
+      });
       expect(result.text).toBe("Hi");
       expect(result.usage).toMatchObject({ inputTokens: 51, outputTokens: 4000 });
       const charge = await takeOpenUncensoredCharge(model, "v1");
@@ -104,13 +109,13 @@ describe("OpenUncensored attempt settlement", () => {
       expect(charge?.upstreamCost.providerRequests).toMatchObject([{
         billingBasis: upstreamModel ? "estimate" : "host-tariff",
         host: upstreamModel ? "openuncensored" : "uncensuredai",
-        tokens: { input: 51, output: 4000, estimatedInput: false, estimatedOutput: false },
+        tokens: { input: 51, output: 2000, reportedOutput: 4000, estimatedInput: false, estimatedOutput: false },
         settlementMultiplier: OPENUNCENSORED_SETTLEMENT_MULTIPLIER,
       }]);
       if (upstreamModel) {
         expect(warn).toHaveBeenCalledWith(warning, expect.anything());
       } else {
-        const cost = ((51 * 0.39 + 4000 * 1.32) * OPENUNCENSORED_SETTLEMENT_MULTIPLIER) / 1_000_000;
+        const cost = ((51 * 0.39 + 2000 * 1.32) * OPENUNCENSORED_SETTLEMENT_MULTIPLIER) / 1_000_000;
         expect(readStepUpstreamCost(result.providerMetadata)).toMatchObject({
           provider: "uncensuredai",
           costUsd: expect.closeTo(cost, 12),
@@ -142,7 +147,7 @@ describe("OpenUncensored attempt settlement", () => {
         }
         return sse("req_retry", [
           'data: {"choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}]}',
-          'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":2},"ou":{"cost_usd":0.012}}',
+          'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":2,"cost":0.012}}',
           "data: [DONE]",
         ]);
       }),
@@ -155,7 +160,7 @@ describe("OpenUncensored attempt settlement", () => {
     expect(attempts).toBe(2);
     expect(charge?.upstreamCost.providerRequests).toMatchObject([
       { status: 200, endedBy: "body-error", billingBasis: "no-charge-evidence", usd: 0 },
-      { status: 200, billingBasis: "reported-cost", usd: 0.012 },
+      { status: 200, billingBasis: "reported-cost", usd: 0.012, settlementMultiplier: 1 },
     ]);
   });
 

@@ -176,11 +176,11 @@ export function getProviderFundingFactor(
  * {@link routeRetailCredits}, and to every token rate and reported cost of a
  * chat route through {@link PricedRoute}; the model changelog diffs it like a
  * list price.
- * - OpenRouter xAI Grok 4.7: xAI bills $0.05 for a request its content
- *   filter stops (finish_reason content_filter), and the user pays nothing.
- *   2026-12-06..12-11 UTC: 3 such stops ($0.15) plus one cut-off ($0.03)
- *   against $1.80 of charged turns (10.1%), which put the model at 16.9% net
- *   on 12-08. 1.12 keeps it above 30% net at that refusal rate.
+ * - OpenRouter xAI Grok 4.7: Google billed unsuccessful attempts and
+ *   the retry's serving host billed the successful attempt. On December 11
+ *   and 12 UTC the provider charged 1.20x and 1.25x the cost of steps in the
+ *   customer ledger. The 1.27 factor covers the measured attempts and
+ *   maintains 30% net margin at the December 12 mix after funding.
  * - Venice image edits (Qwen Edit, FireRed): Venice bills an edit it refuses
  *   (HTTP 422) at the full $0.04. Over the wallet hours with balance evidence
  *   2026-12-04..12-10 UTC the wallet debited $74.26 against $73.11 of ledger
@@ -199,7 +199,7 @@ export const PROVIDER_FAILED_JOB_FACTORS: Readonly<
 > = {
   [ApiProvider.OPENROUTER]: {
     "x-ai/grok-imagine-video": 1.5,
-    "x-ai/grok-4.7": 1.12,
+    "x-ai/grok-4.7": 1.27,
   },
   [ApiProvider.VENICE_AI]: {
     "qwen-edit-uncensored": 1.05,

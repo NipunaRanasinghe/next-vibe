@@ -337,6 +337,30 @@ describe("turn completion (models without tools)", () => {
 });
 
 describe("step-tracked turns (models with tools)", () => {
+  it("keeps the unanswered step's request id out of the paid tool turn", async () => {
+    const { loop, ctx, run } = setup(
+      ChatModelId.GROK_4_7,
+      chunkStream({ finishReason: "stop" }),
+    );
+    const deduct = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(undefined);
+    onStepFinish(loop, {
+      ...EMPTY_STEP,
+      toolCallCount: 1,
+      response: { id: "gen-paid-tool" },
+    });
+    onStepFinish(loop, {
+      ...EMPTY_STEP,
+      finishReason: "error",
+      response: { id: "gen-absorbed-empty" },
+    });
+    await complete(loop, run());
+
+    expect(deduct.mock.calls[0]?.[0]).toMatchObject({
+      providerJob: { providerJobId: "gen-paid-tool" },
+    });
+    expect(ctx.providerJobIds).toEqual(["gen-paid-tool"]);
+  });
+
   it("bills only the request that delivered output (flat price per request)", async () => {
     const model = ChatModelId.UNCENSORED_LM_V1_2;
     const { loop, ctx, run, billed } = setup(

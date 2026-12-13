@@ -70,6 +70,10 @@ export const providerGenerationAttempts = pgTable(
     lastLookupFailure: text("last_lookup_failure"),
     /** A ledger row carries this generation id (null until the task checked). */
     ledgered: boolean("ledgered"),
+    /** Why a system request was sent without a customer charge. */
+    absorptionReason: text("absorption_reason", {
+      enum: ["system-embedding"],
+    }),
     startedAt: timestamp("started_at").notNull(),
     endedAt: timestamp("ended_at"),
     settledAt: timestamp("settled_at"),

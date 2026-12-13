@@ -342,7 +342,11 @@ export async function complete(
   const aggregateProviderJobId = recordBilledProviderRequestIds(
     state.p.provider,
     responseMeta,
-    state.p.ctx.providerJobIds,
+    // Once step accounting has run, the aggregate response can name an
+    // empty final step. Its id cannot establish a customer debit.
+    state.p.ctx.tokenStepCount === 0 && state.p.ctx.emptyModelSteps === 0
+      ? state.p.ctx.providerJobIds
+      : undefined,
     true,
   );
 

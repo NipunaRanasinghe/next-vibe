@@ -1,0 +1,1 @@
+ALTER TABLE "provider_generation_attempts" ADD COLUMN "absorption_reason" text;

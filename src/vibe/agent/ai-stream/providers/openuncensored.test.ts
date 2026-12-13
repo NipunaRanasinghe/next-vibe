@@ -106,6 +106,19 @@ describe("readOpenUncensoredCostUsd", () => {
       0.000021,
     );
     expect(readOpenUncensoredCostUsd({ ou: { cost_usd: 0 } })).toBeNull();
+    expect(readOpenUncensoredCostUsd({ usage: { cost: 0 } })).toBe(0);
+    expect(
+      readOpenUncensoredCostUsd({
+        usage: { cost: 0.000011 },
+        ou: { cost_usd: 0.000021 },
+      }),
+    ).toBe(0.000011);
+    expect(
+      readOpenUncensoredCostUsd({
+        usage: { cost: -1 },
+        ou: { cost_usd: 0.000021 },
+      }),
+    ).toBe(0.000021);
     expect(readOpenUncensoredCostUsd({ ou: { model: "x" } })).toBeNull();
     expect(readOpenUncensoredCostUsd({ usage: USAGE })).toBeNull();
     expect(readOpenUncensoredCostUsd("nope")).toBeNull();

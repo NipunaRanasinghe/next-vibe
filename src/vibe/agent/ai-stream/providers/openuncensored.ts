@@ -7,9 +7,8 @@
  * (OpenAI-compatible chat model: reasoning deltas surface, no strict-schema
  * normalisation of tool schemas).
  *
- * Routing compares the cheapest eligible host price. On a stream, bill the
- * final usage at the actual serving host's rates. Non-streamed responses
- * report their own cost in `ou.cost_usd`.
+ * Routing compares the cheapest eligible host price. Use the provider's final
+ * charge when reported, with serving-host tariffs as the fallback.
  */
 
 import "server-only";
@@ -609,9 +608,15 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
       (rawOutput !== undefined && observedOutput > rawOutput) ||
       observedOutput < (reasoningTokens ?? 0) ||
       (observedOutput === 0 && outputEstimate > 0);
-    const outputTokens = estimatedOutput
+    const observedOrEstimatedOutput = estimatedOutput
       ? Math.max(observedOutput, reasoningTokens ?? 0, outputEstimate)
       : observedOutput;
+    // The provider caps its bill at the requested limit, including reasoning.
+    // Retain provider-reported usage when the exact charge is available.
+    const outputTokens =
+      costUsd === null && attempt.maxOutputTokens !== undefined
+        ? Math.min(observedOrEstimatedOutput, attempt.maxOutputTokens)
+        : observedOrEstimatedOutput;
     const usageEstimated = estimatedInput || estimatedOutput;
     const cache = readCacheUsage({ raw: usage });
     const cachedInputTokens = !estimatedInput
@@ -836,6 +841,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
   private priceUsage(
     usage: ReturnType<typeof readBillableUsage>,
     rates: HostPriceLookup["rates"],
+    maxOutputTokens: number | undefined,
   ): { cost: number | null; estimatedCost: number | null } {
     // A stream can deliver output and finish normally or at a length limit
     // without sending the usage chunk. Price the estimates at the known rate
@@ -843,6 +849,10 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
     if (!usage.usageReported && !usage.estimatedOutput) {
       return { cost: null, estimatedCost: null };
     }
+    const outputTokens = Math.min(
+      usage.outputTokens,
+      maxOutputTokens ?? usage.outputTokens,
+    );
     if (rates) {
       const cost =
         calculateTokenCostUsd(
@@ -852,7 +862,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
             cacheReadTokenCost: rates.cacheRead,
           },
           usage.inputTokens,
-          usage.outputTokens,
+          outputTokens,
           usage.cachedInputTokens,
           usage.cacheWriteTokens,
         ) * OPENUNCENSORED_SETTLEMENT_MULTIPLIER;
@@ -877,7 +887,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
         calculateTokenCostUsd(
           route,
           usage.inputTokens,
-          usage.outputTokens,
+          outputTokens,
           usage.cachedInputTokens,
           usage.cacheWriteTokens,
         ) * OPENUNCENSORED_SETTLEMENT_MULTIPLIER,
@@ -1047,7 +1057,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
     }
 
     // Non-streamed calls (e.g. vision bridge, describe_image) may omit
-    // `ou.cost_usd`; compute the serving host's cost from headers + usage,
+    // a charge; compute the serving host's cost from headers and usage,
     // matching doStream().
     const upstreamModel = headers.get("x-ou-upstream-model")?.trim();
     const agreedRates =
@@ -1065,7 +1075,7 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
       0,
       estimatePromptTokens(options),
     );
-    const pricing = this.priceUsage(tokens, rates);
+    const pricing = this.priceUsage(tokens, rates, options.maxOutputTokens);
     const usage = {
       ...(lookup && "catalogFailure" in lookup
         ? { catalogFailure: { ...lookup.catalogFailure } }
@@ -1273,7 +1283,11 @@ class OpenUncensoredChatModel extends OpenAICompatibleChatLanguageModel {
             const pricing =
               typeof reportedCost === "number"
                 ? { cost: reportedCost, estimatedCost: null }
-                : this.priceUsage(tokens, rates);
+                : this.priceUsage(
+                    tokens,
+                    rates,
+                    attempt?.maxOutputTokens ?? options.maxOutputTokens,
+                  );
             const {
               inputTokens,
               outputTokens,

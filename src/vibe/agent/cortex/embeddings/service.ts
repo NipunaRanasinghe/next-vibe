@@ -201,7 +201,9 @@ export async function generateEmbedding(
   /** Fixture chain of the calling stream — undefined callers hit live fetch. */
   toolExecutionContext: ToolExecutionContext,
 ): Promise<number[] | null> {
-  const result = await generateEmbeddingWithCost(text, toolExecutionContext);
+  const result = await generateEmbeddingWithCost(text, toolExecutionContext, {
+    systemEmbedding: true,
+  });
   return result?.embedding ?? null;
 }
 
@@ -213,6 +215,7 @@ export async function generateEmbedding(
 export async function generateEmbeddingWithCost(
   text: string,
   toolExecutionContext: ToolExecutionContext,
+  { systemEmbedding = false }: { systemEmbedding?: boolean } = {},
 ): Promise<EmbeddingResult | null> {
   const apiKey = agentEnv.OPENROUTER_API_KEY;
   if (!apiKey) {
@@ -234,6 +237,8 @@ export async function generateEmbeddingWithCost(
       modelId: EMBEDDING_MODEL,
       threadId: toolExecutionContext.threadId,
       messageId: toolExecutionContext.aiMessageId,
+      // Automatic chat indexing and maintenance belong to the system.
+      absorptionReason: systemEmbedding ? "system-embedding" : undefined,
     },
   );
 

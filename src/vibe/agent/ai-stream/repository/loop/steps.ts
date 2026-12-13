@@ -848,21 +848,19 @@ export function onStepFinish(
     state.p.ctx.lastStepInputTokens = inputTokens;
   }
 
+  // Keep empty responses out of the visible-turn token counters.
+  // OpenUncensored settles the underlying HTTP attempts regardless of output.
+  const billStep = stepProducedOutput({
+    text: stepResult.text,
+    toolCallCount: stepResult.toolCallCount,
+    fileCount: stepResult.files?.length ?? 0,
+  });
   const stepProviderJobId = recordBilledProviderRequestIds(
     state.p.provider,
     stepResult.response,
-    state.p.ctx.providerJobIds,
+    billStep ? ctx.providerJobIds : undefined,
   );
-
-  // Keep empty responses out of the visible-turn token counters.
-  // OpenUncensored settles the underlying HTTP attempts regardless of output.
-  if (
-    !stepProducedOutput({
-      text: stepResult.text,
-      toolCallCount: stepResult.toolCallCount,
-      fileCount: stepResult.files?.length ?? 0,
-    })
-  ) {
+  if (!billStep) {
     ctx.emptyModelSteps += 1;
     ctx.stepImageCount = 0;
     const metered = modelConfig.apiProvider === ApiProvider.OPENUNCENSORED;

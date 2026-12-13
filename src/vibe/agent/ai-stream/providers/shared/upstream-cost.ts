@@ -9,10 +9,11 @@
  *   response body and on the last stream chunk.
  * - Venice: `cost.usd` on the response body and on the usage-only stream chunk.
  *   Paid in DIEM, `usd` is 0: no cost is reported then (listed-price fallback).
- * - OpenUncensored: `ou.cost_usd` on non-streamed response bodies. Streams
- *   use the serving host's tariff and reported usage instead.
+ * - OpenUncensored: `usage.cost` on the response body or final stream chunk.
+ *   Older responses may report the charge in `ou.cost_usd`.
  *
- * Only a finite cost > 0 counts; anything else is "no cost reported".
+ * Costs must be finite and positive, except for an explicit OpenUncensored
+ * `usage.cost` of zero.
  */
 
 import "server-only";
@@ -61,6 +62,12 @@ const veniceCostSchema = z.object({
 });
 
 const openUncensoredReceiptSchema = z.object({
+  usage: z
+    .object({
+      cost: z.number().nonnegative(),
+    })
+    .nullish()
+    .catch(undefined),
   ou: z
     .object({
       cost_usd: z.number().nullish().catch(undefined),
@@ -70,7 +77,8 @@ const openUncensoredReceiptSchema = z.object({
         .optional()
         .catch(undefined),
     })
-    .nullish(),
+    .nullish()
+    .catch(undefined),
 });
 
 const uncensoredAiCostSchema = z.object({
@@ -149,7 +157,7 @@ export function readVeniceCostUsd(
   return parsed.success ? positiveCost(parsed.data.cost?.usd) : null;
 }
 
-/** USD an OpenUncensored non-streamed response reports, null when none. */
+/** USD an OpenUncensored response or stream chunk reports, null when none. */
 export function readOpenUncensoredCostUsd(
   body: Parameters<MetadataExtractor["extractMetadata"]>[0]["parsedBody"],
 ): number | null {
@@ -161,8 +169,14 @@ export function readOpenUncensoredReceipt(
   body: Parameters<MetadataExtractor["extractMetadata"]>[0]["parsedBody"],
 ): { cost: number | null; host: string | undefined } {
   const parsed = openUncensoredReceiptSchema.safeParse(body);
-  const receipt = parsed.success ? parsed.data.ou : undefined;
-  return { cost: positiveCost(receipt?.cost_usd), host: receipt?.provider };
+  if (!parsed.success) {
+    return { cost: null, host: undefined };
+  }
+  const { usage, ou } = parsed.data;
+  return {
+    cost: usage?.cost ?? positiveCost(ou?.cost_usd),
+    host: ou?.provider,
+  };
 }
 
 /** USD an Uncensored.ai response or stream chunk reports, null when none. */

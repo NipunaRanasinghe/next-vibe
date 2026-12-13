@@ -215,7 +215,9 @@ export class ProviderCostsRepository {
 
       for (const row of rows) {
         const isLedgered =
-          row.generationId !== null && ledgeredIds.has(row.generationId);
+          row.absorptionReason === null &&
+          row.generationId !== null &&
+          ledgeredIds.has(row.generationId);
         let update: RowUpdate;
         if (row.providerCostUsd !== null || row.generationId === null) {
           update = {
@@ -247,7 +249,10 @@ export class ProviderCostsRepository {
             deps.random,
           );
         }
-        update.ledgered = row.generationId === null ? null : isLedgered;
+        update.ledgered =
+          row.generationId === null && row.absorptionReason === null
+            ? null
+            : isLedgered;
 
         const finalState = update.lookupState ?? row.lookupState;
         const cost = update.providerCostUsd ?? row.providerCostUsd;

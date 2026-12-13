@@ -136,7 +136,7 @@ describe("media model net margin guard", () => {
     expect(seedance && getRouteFailedJobFactor(seedance)).toBe(1);
   });
 
-  it("bills Grok 4.7 chat for the content-filter stops xAI still charges", () => {
+  it("covers the billed Grok 4.7 attempts measured on December 12 UTC", () => {
     const grok = chatModelOptionsPool.find(
       (option) =>
         option.id === ChatModelId.GROK_4_7 &&
@@ -146,20 +146,19 @@ describe("media model net margin guard", () => {
     if (!grok) {
       return;
     }
-    expect(getRouteFailedJobFactor(grok)).toBe(1.12);
+    expect(getRouteFailedJobFactor(grok)).toBe(1.27);
     // Reported cost and listed rates carry the factor; the bare provider does not.
     expect(upstreamCostToCredits(1, grok)).toBeCloseTo(
-      upstreamCostToCredits(1, ApiProvider.OPENROUTER) * 1.12,
+      upstreamCostToCredits(1, ApiProvider.OPENROUTER) * 1.27,
       0,
     );
     expect(listedTokenRateToCredits(2, grok)).toBeCloseTo(
-      listedTokenRateToCredits(2, ApiProvider.OPENROUTER) * 1.12,
+      listedTokenRateToCredits(2, ApiProvider.OPENROUTER) * 1.27,
       6,
     );
-    // 10.1% absorbed on top of the ledger cost (2026-12-06..12-11) stays >= 30% net.
     const cashPerLedgerUsd =
       (PROVIDER_WALLET_EVIDENCE[ApiProvider.OPENROUTER]?.cashPerTariffUsd ?? 1) *
-      1.101;
+      (3.5071835 / 2.7995315);
     const revenuePerLedgerUsd =
       (upstreamCostToCredits(100, grok) / 100) * PAID_NET_CASH_PER_CREDIT_USD;
     expect(1 - cashPerLedgerUsd / revenuePerLedgerUsd).toBeGreaterThanOrEqual(

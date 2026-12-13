@@ -46,6 +46,13 @@ function outputSize(value: JSONValue | undefined): number {
 const requestSchema = z.object({
   messages: z.array(z.json()),
   tools: z.array(z.json()).optional(),
+  max_tokens: z.number().int().positive().optional().catch(undefined),
+  max_completion_tokens: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined),
   stream_options: z
     .object({ include_usage: z.boolean().optional() })
     .optional()
@@ -60,7 +67,10 @@ function requestInfo(
   body: RequestInit["body"],
 ): Pick<
   OpenUncensoredAttempt,
-  "estimatedInputTokens" | "pinnedHost" | "streamUsageRequested"
+  | "estimatedInputTokens"
+  | "maxOutputTokens"
+  | "pinnedHost"
+  | "streamUsageRequested"
 > {
   const request =
     typeof body === "string"
@@ -76,6 +86,8 @@ function requestInfo(
   const {
     messages,
     tools,
+    max_tokens: maxTokens,
+    max_completion_tokens: maxCompletionTokens,
     routing,
     stream_options: streamOptions,
   } = request.data;
@@ -106,6 +118,10 @@ function requestInfo(
       Math.ceil(bytes / 3.5) +
         (tools ? Math.ceil(Buffer.byteLength(JSON.stringify(tools)) / 2.5) : 0),
     ),
+    maxOutputTokens:
+      maxTokens === undefined || maxCompletionTokens === undefined
+        ? (maxTokens ?? maxCompletionTokens)
+        : Math.min(maxTokens, maxCompletionTokens),
     pinnedHost:
       routing?.allow_fallbacks === false && routing.only.length === 1
         ? routing.only[0]
@@ -178,6 +194,7 @@ export interface OpenUncensoredAttempt {
   outputBytes: number;
   toolOutput: boolean;
   estimatedInputTokens: number;
+  maxOutputTokens?: number;
   pinnedHost: string | undefined;
   routingQuote?: HostQuote;
   streamUsageRequested: boolean | null;
@@ -406,10 +423,12 @@ export class OpenUncensoredAttempts {
           ) {
             attempt.wireError ??= wireErrorEvidence(error);
           }
-          if (isJsonRecord(ou)) {
+          if (isJsonRecord(usage) || isJsonRecord(ou)) {
             const receipt = readOpenUncensoredReceipt(payload);
             attempt.costUsd = receipt.cost ?? attempt.costUsd;
             attempt.reportedHost = receipt.host ?? attempt.reportedHost;
+          }
+          if (isJsonRecord(ou)) {
             if (typeof ou.request_id === "string") {
               attempt.requestId ??= identifier(ou.request_id);
             }
