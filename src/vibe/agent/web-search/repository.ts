@@ -14,6 +14,7 @@ import {
   type ResponseType,
   success,
 } from "next-vibe/core/route/response.schema";
+import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { UserRole } from "next-vibe/identity/roles/enum";
@@ -31,12 +32,12 @@ import { WEB_SEARCH_ALIAS } from "./constants";
 import type { WebSearchGetRequestOutput } from "./definition";
 import { mergeDiverseResults, selectSearchEngine } from "./engine-selection";
 import { SearchProvider, type SearchProviderValue } from "./enum";
-import type { WebSearchT } from "./i18n";
+import { scopedTranslation, type WebSearchT } from "./i18n";
 import {
   resolveSearchProviderChain,
-  SEARCH_PROVIDER_REGISTRY,
   type SearchProviderConfig,
   type SearchSupplierEvidence,
+  type WebSearchOptions,
   type WebSearchResponse,
 } from "./provider";
 
@@ -172,6 +173,7 @@ export class WebSearchRepository {
     }> = [];
     let lastResult: ResponseType<WebSearchResponse> | null = null;
     let lastProvider: SearchProviderValue | null = null;
+    let served: SearchRun | undefined;
     for (const [index, providerConfig] of chain.entries()) {
       logger.info("Web search dispatching", {
         provider: providerConfig.id,
@@ -180,24 +182,34 @@ export class WebSearchRepository {
 
       lastProvider = providerConfig.id;
       let supplier: SearchSupplierEvidence | undefined;
-      const result = await providerConfig.search(
-        data.query,
+      const run = await this.dispatch(
+        providerConfig,
         {
-          ...options,
-          observeSupplier: (evidence) => {
-            supplier = evidence;
+          query: data.query,
+          options: {
+            ...options,
+            observeSupplier: (evidence) => {
+              supplier = evidence;
+            },
           },
+          user,
+          logger,
+          locale,
+          toolExecutionContext,
         },
-        logger,
-        locale,
-        user,
-        toolExecutionContext,
+        FEATURE_COSTS.BRAVE_SEARCH,
+        true,
       );
+      const result = run.response;
       lastResult = result;
+      if (run.admissionFailed) {
+        continue;
+      }
       if (
         result.success &&
         (result.data.results.length > 0 || result.data.output?.trim())
       ) {
+        served = run;
         break;
       }
       if (!result.success) {
@@ -264,13 +276,8 @@ export class WebSearchRepository {
       }
     }
 
-    if (lastResult?.success && (resultCount > 0 || hasAnswer)) {
-      await this.settleCharge(
-        user,
-        [lastResult.data.usedProvider],
-        logger,
-        locale,
-      );
+    if (served) {
+      await this.settleCharge(user, [served], logger, locale);
     }
 
     return (
@@ -305,13 +312,26 @@ export class WebSearchRepository {
     if (independent.length < 2) {
       return null;
     }
-    const run = (config: SearchProviderConfig): Promise<DiverseRun> =>
-      config
-        .search(data.query, options, logger, locale, user, toolExecutionContext)
-        .then((response) => ({ config, response }));
-
-    const runs: DiverseRun[] = await Promise.all(
-      independent.slice(0, 2).map(run),
+    const input = {
+      query: data.query,
+      options,
+      logger,
+      locale,
+      user,
+      toolExecutionContext,
+    };
+    const run = (
+      config: SearchProviderConfig,
+      index: number,
+    ): Promise<SearchRun> =>
+      this.dispatch(
+        config,
+        input,
+        index === 0 ? FEATURE_COSTS.BRAVE_SEARCH : 0,
+        false,
+      );
+    const runs = await Promise.all(
+      independent.slice(0, 2).map((config, index) => run(config, index)),
     );
     // A failed or empty engine is replaced by the next independent one.
     for (const spare of independent.slice(2)) {
@@ -322,11 +342,11 @@ export class WebSearchRepository {
       if (failedIndex < 0) {
         break;
       }
-      runs[failedIndex] = await run(spare);
+      runs[failedIndex] = await run(spare, failedIndex);
     }
     const served = runs.flatMap((r) =>
       r.response.success && r.response.data.results.length > 0
-        ? [{ config: r.config, data: r.response.data }]
+        ? [{ run: r, data: r.response.data }]
         : [],
     );
     if (served.length === 0) {
@@ -338,15 +358,109 @@ export class WebSearchRepository {
     );
     await this.settleCharge(
       user,
-      served.map((s) => s.config.id),
+      served.map((s) => s.run),
       logger,
       locale,
     );
     return success({
-      usedProvider: served[0].config.id,
-      output: `Diverse mode: merged results from ${served.map((s) => s.config.creditAttribution.label).join(" and ")}.`,
+      usedProvider: served[0].run.config.id,
+      output: `Diverse mode: merged results from ${served.map((s) => s.run.config.creditAttribution.label).join(" and ")}.`,
       results: merged,
     });
+  }
+
+  private static async dispatch(
+    config: SearchProviderConfig,
+    input: SearchDispatchInput,
+    includedCredits: number,
+    acceptAnswer: boolean,
+  ): Promise<SearchRun> {
+    const { user, logger, locale, query, options, toolExecutionContext } =
+      input;
+    const extra = this.additionalCharge(config, includedCredits);
+    let holdId: string | undefined;
+    if (extra > 0) {
+      const { t } = creditsScopedTranslation.scopedT(locale);
+      const reservation = await CreditRepository.reserveModelRequest(
+        {
+          user,
+          model: config.creditAttribution.modelId,
+          desired: extra,
+          minimum: extra,
+        },
+        logger,
+        t,
+        locale,
+      );
+      if (!reservation.success) {
+        return { config, response: reservation, admissionFailed: true };
+      }
+      if (!reservation.data.holdId) {
+        return {
+          config,
+          response: fail({
+            message: t("errors.insufficientCredits", {
+              cost: FEATURE_COSTS.BRAVE_SEARCH + extra,
+            }),
+            errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+          }),
+          admissionFailed: true,
+        };
+      }
+      holdId = reservation.data.holdId;
+    }
+
+    let served = false;
+    try {
+      if (holdId) {
+        const { t } = creditsScopedTranslation.scopedT(locale);
+        const cap = await CreditRepository.checkFeatureFreeTierCap(
+          user,
+          FEATURE_COSTS.BRAVE_SEARCH + extra,
+          WEB_SEARCH_ALIAS,
+          logger,
+          t,
+          locale,
+        );
+        if (!cap.success) {
+          return { config, response: cap, admissionFailed: true };
+        }
+      }
+      const response = await config
+        .search(query, options, logger, locale, user, toolExecutionContext)
+        .catch((error) => {
+          logger.error(
+            `Web search failed while calling ${config.creditAttribution.label}`,
+            parseError(error),
+            { provider: config.id },
+          );
+          return fail({
+            message: scopedTranslation
+              .scopedT(locale)
+              .t("get.errors.searchFailed.title"),
+            errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+          });
+        });
+      served =
+        response.success &&
+        (response.data.results.length > 0 ||
+          (acceptAnswer && Boolean(response.data.output?.trim())));
+      return { config, response, holdId: served ? holdId : undefined };
+    } finally {
+      if (!served && holdId) {
+        await CreditRepository.releaseCreditHolds([holdId], logger);
+      }
+    }
+  }
+
+  private static additionalCharge(
+    config: SearchProviderConfig,
+    includedCredits: number,
+  ): number {
+    return Math.max(
+      0,
+      Math.round((config.creditCost - includedCredits) * 100) / 100,
+    );
   }
 
   /**
@@ -358,24 +472,23 @@ export class WebSearchRepository {
    */
   private static async settleCharge(
     user: JwtPayloadType,
-    served: readonly SearchProviderValue[],
+    served: readonly SearchRun[],
     logger: EndpointLogger,
     locale: CountryLanguage,
   ): Promise<void> {
     const tCredits = creditsScopedTranslation.scopedT(locale).t;
-    for (const [index, providerId] of served.entries()) {
-      const config = SEARCH_PROVIDER_REGISTRY[providerId];
-      if (!config) {
+    for (const [index, { config, holdId }] of served.entries()) {
+      const billedCredits = this.additionalCharge(
+        config,
+        index === 0 ? FEATURE_COSTS.BRAVE_SEARCH : 0,
+      );
+      const holdIds = holdId ? [holdId] : undefined;
+      if (billedCredits <= 0) {
+        if (holdIds) {
+          await CreditRepository.releaseCreditHolds(holdIds, logger);
+        }
         continue;
       }
-      const owed =
-        index === 0
-          ? Math.max(0, config.creditCost - FEATURE_COSTS.BRAVE_SEARCH)
-          : config.creditCost;
-      if (owed <= 0) {
-        continue;
-      }
-      const billedCredits = Math.round(owed * 100) / 100;
       const result = await CreditRepository.deductCreditsForFeature(
         user,
         billedCredits,
@@ -385,19 +498,35 @@ export class WebSearchRepository {
         locale,
         config.creditAttribution,
         resolveToolChargeCost(config.creditAttribution, billedCredits),
+        holdIds,
       );
       if (!result.success) {
         logger.warn("Web search settlement charge refused", {
-          provider: providerId,
-          owed,
+          provider: config.id,
+          owed: billedCredits,
+          reservationPresent: holdId !== undefined,
           errorKey: result.errorType.errorKey,
         });
+        if (holdIds) {
+          await CreditRepository.releaseCreditHolds(holdIds, logger);
+        }
       }
     }
   }
 }
 
-interface DiverseRun {
+interface SearchRun {
   config: SearchProviderConfig;
   response: ResponseType<WebSearchResponse>;
+  admissionFailed?: boolean;
+  holdId?: string;
+}
+
+interface SearchDispatchInput {
+  query: string;
+  options: WebSearchOptions;
+  logger: EndpointLogger;
+  locale: CountryLanguage;
+  user: JwtPayloadType;
+  toolExecutionContext: ToolExecutionContext;
 }

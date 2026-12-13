@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { makeHeadlessContext } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import {
@@ -42,6 +42,27 @@ const hit = (url: string): { title: string; url: string; snippet: string } => ({
 });
 
 const restores: Array<() => void> = [];
+beforeEach(() => {
+  const reserve = spyOn(CreditRepository, "reserveModelRequest")
+    .mockImplementation(async ({ desired }) =>
+      success({
+        holdId: "search-hold",
+        granted: desired,
+        available: 10,
+        spendable: 10,
+        reserved: 0,
+      }),
+    );
+  const cap = spyOn(CreditRepository, "checkFeatureFreeTierCap")
+    .mockResolvedValue(success());
+  const release = spyOn(CreditRepository, "releaseCreditHolds")
+    .mockResolvedValue(undefined);
+  restores.push(
+    () => reserve.mockRestore(),
+    () => cap.mockRestore(),
+    () => release.mockRestore(),
+  );
+});
 afterEach(() => {
   for (const restore of restores.splice(0)) {
     restore();
@@ -385,10 +406,49 @@ describe("web search settlement", () => {
     expect(result.success).toBe(true);
     expect(deduct.mock.calls).toHaveLength(1);
     expect(deduct.mock.calls[0]?.[6]).toBe(TOOL_COST_PROVIDERS.KAGI);
+    expect(deduct.mock.calls[0]?.[8]).toEqual(["search-hold"]);
     expect(deduct.mock.calls[0]?.[1]).toBe(
       Math.round(
         (FEATURE_COSTS.KAGI_SEARCH - FEATURE_COSTS.BRAVE_SEARCH) * 100,
       ) / 100,
+    );
+  });
+
+  it("does not dispatch a paid fallback if its additional charge cannot be reserved", async () => {
+    disableEngine(SearchProvider.BRAVE);
+    disableEngine(SearchProvider.MOJEEK);
+    disableEngine(SearchProvider.YEP);
+    stubEngine(SearchProvider.KAGI, [hit("https://example.test/")]);
+    const reserve = spyOn(CreditRepository, "reserveModelRequest")
+      .mockResolvedValue(
+        success({
+          holdId: null,
+          granted: 0,
+          available: 0,
+          spendable: 0,
+          reserved: 0,
+        }),
+      );
+    const result = await run({}, Platform.AI);
+    expect(result).toMatchObject({
+      success: false,
+      errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+    });
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(SEARCH_PROVIDER_REGISTRY[SearchProvider.KAGI]?.search).not.toHaveBeenCalled();
+  });
+
+  it("releases the extra hold when the provider returns no search results", async () => {
+    disableEngine(SearchProvider.BRAVE);
+    disableEngine(SearchProvider.MOJEEK);
+    disableEngine(SearchProvider.YEP);
+    stubEngine(SearchProvider.KAGI, []);
+
+    await run({}, Platform.AI);
+
+    expect(CreditRepository.releaseCreditHolds).toHaveBeenCalledWith(
+      ["search-hold"],
+      logger,
     );
   });
 });
