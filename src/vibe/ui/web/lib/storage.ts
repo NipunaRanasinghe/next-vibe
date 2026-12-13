@@ -588,6 +588,10 @@ interface LargeStoreFailure {
   ok: false;
   openRetried?: true;
   openRetryCount?: number;
+  openRequest?: {
+    elapsedMs: number;
+    upgradeStarted: boolean;
+  };
   removeVerification?: "present" | "unavailable";
   transaction?: {
     requestSucceeded: boolean;
@@ -645,8 +649,8 @@ function isHiddenTabTransactionAbort(failure: LargeStoreFailure): boolean {
 
 /**
  * Safari/WebKit drops its `WebIDBServer` IPC helper under sleep/wake or memory
- * pressure (`UnknownError: Connection to Indexed Database server lost...`, prod
- * `RQk3YKC_7feCqwJE`). Retrying on the next microtask (0 ms) hits the same dead
+ * pressure (`UnknownError: Connection to Indexed Database server lost...`).
+ * Retrying on the next microtask (0 ms) hits the same dead
  * IPC channel before the daemon rebinds; a short bounded backoff gives WebKit
  * time to reconnect.
  */
@@ -719,6 +723,8 @@ export function createIndexedDbBackend(options?: {
     healAttempts: number,
   ): Promise<LargeStoreResult<IndexedDbConnection>> =>
     new Promise<LargeStoreResult<IndexedDbConnection>>((resolve) => {
+      const requestStartedAt = performance.now();
+      let upgradeStarted = false;
       let request: IDBOpenDBRequest;
       try {
         request =
@@ -734,6 +740,7 @@ export function createIndexedDbBackend(options?: {
         return;
       }
       request.addEventListener("upgradeneeded", () => {
+        upgradeStarted = true;
         if (!request.result.objectStoreNames.contains(IDB_STORE)) {
           request.result.createObjectStore(IDB_STORE);
         }
@@ -776,6 +783,10 @@ export function createIndexedDbBackend(options?: {
           ok: false,
           error: domError(request.error, "indexedDB.open failed"),
           stage: "open-request",
+          openRequest: {
+            elapsedMs: Math.round(performance.now() - requestStartedAt),
+            upgradeStarted,
+          },
         });
       });
       request.addEventListener("blocked", () => {
@@ -856,9 +867,7 @@ export function createIndexedDbBackend(options?: {
           connectionState: db.value.state,
           databaseVersion: database.version,
           pageVisibility:
-            typeof document === "undefined"
-              ? null
-              : document.visibilityState,
+            typeof document === "undefined" ? null : document.visibilityState,
         });
         request.addEventListener("success", () => {
           requestSucceeded = true;
@@ -1003,6 +1012,10 @@ async function reportIdb(
       ...(failure.openRetried && { indexedDbOpenRetried: true }),
       ...(failure.openRetryCount !== undefined && {
         indexedDbOpenRetryCount: failure.openRetryCount,
+      }),
+      ...(failure.openRequest && {
+        indexedDbOpenRequestElapsedMs: failure.openRequest.elapsedMs,
+        indexedDbOpenUpgradeStarted: failure.openRequest.upgradeStarted,
       }),
       ...(readRetryRecovered !== undefined && {
         indexedDbReadRetryRecovered: readRetryRecovered,

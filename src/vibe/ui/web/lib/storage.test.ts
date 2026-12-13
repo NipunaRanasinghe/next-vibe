@@ -391,6 +391,8 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
               errorName: "UnknownError",
               indexedDbStage: "open-request",
               indexedDbOpenRetried: true,
+              indexedDbOpenRequestElapsedMs: expect.any(Number),
+              indexedDbOpenUpgradeStarted: false,
             });
           }
         }
