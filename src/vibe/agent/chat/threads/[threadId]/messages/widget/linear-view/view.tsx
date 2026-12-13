@@ -35,6 +35,7 @@ import { UserMessageBubble } from "../user-message-bubble";
 
 export interface LinearMessageViewProps {
   messages: ChatMessage[];
+  streamProgressMessageId?: string;
   branchInfo: Record<string, { siblings: ChatMessage[]; currentIndex: number }>;
   locale: CountryLanguage;
   logger: EndpointLogger;
@@ -144,6 +145,7 @@ const MessageBranchNavigator = memo(function MessageBranchNavigator({
 
 export const LinearMessageView = React.memo(function LinearMessageView({
   messages,
+  streamProgressMessageId,
   branchInfo,
   locale,
   logger,
@@ -194,6 +196,9 @@ export const LinearMessageView = React.memo(function LinearMessageView({
     }
     return map;
   }, [messageGroups]);
+  const streamProgressGroup = streamProgressMessageId
+    ? messageToGroupMap.get(streamProgressMessageId)
+    : undefined;
 
   const rootBranches = branchInfo[BRANCH_INDEX_KEY];
   const hasRootBranches = rootBranches && rootBranches.siblings.length > 1;
@@ -344,6 +349,7 @@ export const LinearMessageView = React.memo(function LinearMessageView({
                       group && (
                         <GroupedAssistantMessage
                           group={group}
+                          showStreamProgress={group === streamProgressGroup}
                           locale={locale}
                           onAnswerAsModel={onStartAnswer}
                           showAuthor={true}

@@ -42,6 +42,7 @@ import { ThreadedMessageContent } from "./content";
 import type { ThreadSegment } from "./thread-tree";
 
 interface ThreadedSharedProps {
+  streamProgressMessageId?: string;
   /** All messages of the thread (user profile card post counts) */
   allMessages: ChatMessage[];
   depth: number;
@@ -118,6 +119,7 @@ interface ThreadedMessageProps extends ThreadedSharedProps {
 
 function ThreadedMessage({
   messageGroup,
+  streamProgressMessageId,
   forks,
   allMessages,
   depth,
@@ -501,6 +503,14 @@ function ThreadedMessage({
               <ThreadedMessageContent
                 message={message}
                 messageGroup={messageGroup}
+                showStreamProgress={
+                  streamProgressMessageId !== undefined &&
+                  (message.id === streamProgressMessageId ||
+                    messageGroup.continuations.some(
+                      (continuation) =>
+                        continuation.id === streamProgressMessageId,
+                    ))
+                }
                 depth={depth}
                 locale={locale}
                 user={user}
@@ -598,6 +608,7 @@ function ThreadedMessage({
                     <ThreadedSegment
                       segment={fork}
                       allMessages={allMessages}
+                      streamProgressMessageId={streamProgressMessageId}
                       depth={depth + 1}
                       locale={locale}
                       logger={logger}

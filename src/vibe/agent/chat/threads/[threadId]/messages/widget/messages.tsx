@@ -86,7 +86,7 @@ import { LinearMessageView } from "./linear-view/view";
 import { DebugLinearMessageView } from "./linear-view/view-debug";
 import { LoadingIndicator } from "./loading-indicator";
 import { normalizeMessage } from "./normalize-message";
-import { shouldShowStreamProgress } from "./stream-progress";
+import { getStreamProgressTarget } from "./stream-progress";
 import { buildThreadSegments } from "./threaded-view/thread-tree";
 import { ThreadedSegment } from "./threaded-view/view";
 /**
@@ -860,15 +860,19 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
       ),
     [realMessages],
   );
-  const showStreamProgress =
-    Boolean(activeThreadId) &&
-    activeThreadId !== NEW_MESSAGE_ID &&
-    shouldShowStreamProgress(
-      viewMode === ViewMode.FLAT || viewMode === ViewMode.THREADED
-        ? flatSortedMessages
-        : realPath,
-      messagesData?.streamingState,
-    );
+  const streamProgress =
+    activeThreadId && activeThreadId !== NEW_MESSAGE_ID
+      ? getStreamProgressTarget(
+          viewMode === ViewMode.FLAT || viewMode === ViewMode.THREADED
+            ? flatSortedMessages
+            : realPath,
+          messagesData?.streamingState,
+        )
+      : null;
+  const streamProgressMessageId =
+    streamProgress?.location === "message"
+      ? streamProgress.messageId
+      : undefined;
 
   // Threaded view: the whole conversation as linear runs with forks at branch points
   const threadedSegments = useMemo(
@@ -1242,6 +1246,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                 // Flat view (4chan style) - ALL messages in chronological order
                 <FlatMessageView
                   messages={flatSortedMessages}
+                  streamProgressMessageId={streamProgressMessageId}
                   locale={locale}
                   logger={logger}
                   onMessageClick={handleFlatMessageClick}
@@ -1274,6 +1279,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                     <ThreadedSegment
                       segment={segment}
                       allMessages={realMessages}
+                      streamProgressMessageId={streamProgressMessageId}
                       depth={0}
                       locale={locale}
                       logger={logger}
@@ -1377,6 +1383,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                         {viewMode === ViewMode.DEBUG ? (
                           <DebugLinearMessageView
                             messages={visiblePath}
+                            streamProgressMessageId={streamProgressMessageId}
                             branchInfo={branchInfo}
                             locale={locale}
                             logger={logger}
@@ -1421,6 +1428,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                           >
                             <LinearMessageView
                               messages={visiblePath}
+                              streamProgressMessageId={streamProgressMessageId}
                               branchInfo={branchInfo}
                               locale={locale}
                               logger={logger}
@@ -1487,7 +1495,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                   {retiredModelNotice}
                 </Div>
               )}
-              {showStreamProgress && (
+              {streamProgress?.location === "thread" && (
                 <LoadingIndicator label={ts("generationProgress.thinking")} />
               )}
               <Div ref={messagesEndRef} />

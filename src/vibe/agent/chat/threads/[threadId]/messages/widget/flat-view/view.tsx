@@ -25,6 +25,7 @@ import { UserIdHoverCard } from "./user-id-hover-card";
 
 interface FlatMessageViewProps {
   messages: ChatMessage[];
+  streamProgressMessageId?: string;
   locale: CountryLanguage;
   logger: EndpointLogger;
   onMessageClick?: (messageId: string) => void;
@@ -57,6 +58,7 @@ interface FlatMessageViewProps {
 
 export const FlatMessageView = React.memo(function FlatMessageView({
   messages,
+  streamProgressMessageId,
   locale,
   logger,
   onInsertQuote: _onInsertQuote,
@@ -105,6 +107,9 @@ export const FlatMessageView = React.memo(function FlatMessageView({
     }
     return map;
   }, [messageGroups]);
+  const streamProgressGroup = streamProgressMessageId
+    ? messageToGroupMap.get(streamProgressMessageId)
+    : undefined;
 
   // Stable callbacks for hover state
   const handleSetHoveredRef = useCallback(
@@ -172,6 +177,9 @@ export const FlatMessageView = React.memo(function FlatMessageView({
           <ErrorBoundary key={message.id} locale={locale}>
             <FlatMessage
               message={message}
+              showStreamProgress={
+                message.id === streamProgressGroup?.primary.id
+              }
               index={index}
               postNum={message.id.split("-")[0]}
               messages={messages}

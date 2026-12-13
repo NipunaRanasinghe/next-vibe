@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import type { ChatMessage } from "../../../../db";
-import { ChatMessageRole } from "../../../../enum";
+import { ChatMessageRole, ThreadStreamingState } from "../../../../enum";
 import { groupMessagesBySequence, sumGroupCreditCost } from "./message-grouping";
+import { getStreamProgressTarget } from "./stream-progress";
 
 let clock = Date.parse("2026-11-30T21:00:00Z");
 
@@ -57,6 +58,25 @@ describe("sumGroupCreditCost", () => {
 });
 
 describe("groupMessagesBySequence", () => {
+  it("keeps an empty streaming continuation in the group that owns its header", () => {
+    const user = msg("u1", ChatMessageRole.USER, null);
+    const first = msg("a1", ChatMessageRole.ASSISTANT, "seq-1", "Checking");
+    const continuation = msg("a2", ChatMessageRole.ASSISTANT, "seq-1");
+    const messages = [user, first, continuation];
+
+    expect(groupMessagesBySequence(messages)).toEqual([
+      { primary: user, continuations: [], sequenceId: null },
+      {
+        primary: first,
+        continuations: [continuation],
+        sequenceId: "seq-1",
+      },
+    ]);
+    expect(
+      getStreamProgressTarget(messages, ThreadStreamingState.STREAMING),
+    ).toEqual({ location: "message", messageId: continuation.id });
+  });
+
   it("keeps unchanged groups as the same objects when one message changes", () => {
     const user = msg("u1", ChatMessageRole.USER, null);
     const first = msg("a1", ChatMessageRole.ASSISTANT, "seq-1", "done");

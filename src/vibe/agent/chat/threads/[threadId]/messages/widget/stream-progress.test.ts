@@ -2,33 +2,49 @@ import { describe, expect, it } from "bun:test";
 
 import type { ChatMessage } from "../../../../db";
 import { ChatMessageRole, ThreadStreamingState } from "../../../../enum";
-import { shouldShowStreamProgress } from "./stream-progress";
+import { getStreamProgressTarget } from "./stream-progress";
 
-const user = { role: ChatMessageRole.USER, content: "Question", metadata: {} };
+const user = {
+  id: "question",
+  role: ChatMessageRole.USER,
+  content: "Question",
+  metadata: {},
+};
 const assistant = {
+  id: "assistant",
   role: ChatMessageRole.ASSISTANT,
   content: "",
   metadata: {},
 };
 const tool = {
+  id: "tool",
   role: ChatMessageRole.TOOL,
   content: null,
   metadata: { toolCall: { toolCallId: "call", toolName: "search", args: {} } },
 };
 
 function whileStreaming(
-  ...messages: Pick<ChatMessage, "role" | "content" | "metadata">[]
-): boolean {
-  return shouldShowStreamProgress(messages, ThreadStreamingState.STREAMING);
+  ...messages: Pick<ChatMessage, "id" | "role" | "content" | "metadata">[]
+): ReturnType<typeof getStreamProgressTarget> {
+  return getStreamProgressTarget(messages, ThreadStreamingState.STREAMING);
 }
 
 describe("chat stream progress", () => {
-  it("shows before the first output, including an optimistic send", () => {
-    expect(whileStreaming()).toBe(true);
-    expect(whileStreaming(user)).toBe(true);
-    expect(whileStreaming(user, assistant)).toBe(true);
+  it("shows at the thread level before there is an assistant row", () => {
+    expect(whileStreaming()).toEqual({ location: "thread" });
+    expect(whileStreaming(user)).toEqual({ location: "thread" });
+  });
+
+  it("moves into the empty assistant row when the thread is streaming", () => {
+    expect(whileStreaming(user, assistant)).toEqual({
+      location: "message",
+      messageId: assistant.id,
+    });
+  });
+
+  it("targets an optimistic assistant row before the thread state updates", () => {
     expect(
-      shouldShowStreamProgress(
+      getStreamProgressTarget(
         [
           user,
           {
@@ -38,15 +54,18 @@ describe("chat stream progress", () => {
         ],
         ThreadStreamingState.IDLE,
       ),
-    ).toBe(true);
+    ).toEqual({ location: "message", messageId: assistant.id });
   });
 
-  it("keeps waiting through whitespace and a bare reasoning opener", () => {
-    expect(whileStreaming(user, { ...assistant, content: " \n" })).toBe(true);
-    expect(whileStreaming(user, { ...assistant, content: "<think>\n" })).toBe(
-      true,
-    );
-  });
+  it.each([" \n", "<think>\n"])(
+    "keeps waiting inside the assistant row through %j",
+    (content) => {
+      expect(whileStreaming(user, { ...assistant, content })).toEqual({
+        location: "message",
+        messageId: assistant.id,
+      });
+    },
+  );
 
   it.each([
     "<think>Working",
@@ -55,7 +74,7 @@ describe("chat stream progress", () => {
     "<think>Working</think>Answer",
   ])("hides as soon as the assistant renders %s", (content) => {
     // Real stream rows can have output before carrying isStreaming metadata.
-    expect(whileStreaming(user, { ...assistant, content })).toBe(false);
+    expect(whileStreaming(user, { ...assistant, content })).toBeNull();
   });
 
   it("hides for a tool row or result and resumes for an empty follow-up step", () => {
@@ -63,31 +82,41 @@ describe("chat stream progress", () => {
       ...tool,
       metadata: { toolCall: { ...tool.metadata.toolCall, result: "Found" } },
     };
-    expect(whileStreaming(user, assistant, tool)).toBe(false);
-    expect(whileStreaming(user, assistant, result)).toBe(false);
-    expect(whileStreaming(user, assistant, result, assistant)).toBe(true);
+    const followUp = { ...assistant, id: "follow-up" };
+    expect(whileStreaming(user, assistant, tool)).toBeNull();
+    expect(whileStreaming(user, assistant, result)).toBeNull();
+    expect(whileStreaming(user, assistant, result, followUp)).toEqual({
+      location: "message",
+      messageId: followUp.id,
+    });
     expect(
       whileStreaming(user, assistant, result, {
-        ...assistant,
+        ...followUp,
         content: "Found it",
       }),
-    ).toBe(false);
+    ).toBeNull();
   });
 
   it("distinguishes a new prompt from queued prompts and earlier replies", () => {
     const answer = { ...assistant, content: "Earlier reply" };
-    expect(whileStreaming(user, answer, user)).toBe(true);
+    expect(whileStreaming(user, answer, user)).toEqual({ location: "thread" });
     expect(
       whileStreaming(user, answer, { ...user, metadata: { isQueued: true } }),
-    ).toBe(false);
+    ).toBeNull();
+    expect(
+      whileStreaming(user, assistant, {
+        ...user,
+        metadata: { isQueued: true },
+      }),
+    ).toEqual({ location: "message", messageId: assistant.id });
   });
 
   it("hides when idle or when compaction already has its own indicator", () => {
     expect(
-      shouldShowStreamProgress([user, assistant], ThreadStreamingState.IDLE),
-    ).toBe(false);
+      getStreamProgressTarget([user, assistant], ThreadStreamingState.IDLE),
+    ).toBeNull();
     expect(
       whileStreaming(user, { ...assistant, metadata: { isCompacting: true } }),
-    ).toBe(false);
+    ).toBeNull();
   });
 });

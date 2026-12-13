@@ -34,6 +34,7 @@ import type { CollapseStateStore } from "../../hooks/use-collapse-state";
 import { useMessageEditorStore } from "../../hooks/use-message-editor-store";
 import { scopedTranslation } from "../../i18n";
 import { AiBadge } from "../ai-badge";
+import { LoadingIndicator } from "../loading-indicator";
 import { MessageEditor } from "../message-editor";
 import type { groupMessagesBySequence } from "../message-grouping";
 import { ModelSkillSelectorModal } from "../model-skill-selector-modal";
@@ -43,6 +44,7 @@ import { countPostsByUserId, countReplies, getDirectReplies } from "./helpers";
 
 export interface FlatMessageProps {
   message: ChatMessage;
+  showStreamProgress?: boolean;
   index: number;
   postNum: string;
   messages: ChatMessage[];
@@ -90,6 +92,7 @@ export interface FlatMessageProps {
 
 export const FlatMessage = memo(function FlatMessage({
   message,
+  showStreamProgress,
   postNum,
   messages,
   messageGroup,
@@ -726,6 +729,9 @@ export const FlatMessage = memo(function FlatMessage({
               </React.Fragment>
             );
           })}
+          {showStreamProgress && (
+            <LoadingIndicator label={t("generationProgress.thinking")} />
+          )}
         </Div>
       )}
 

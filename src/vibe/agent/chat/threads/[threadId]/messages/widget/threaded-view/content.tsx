@@ -22,11 +22,13 @@ import { scopedTranslation } from "../../i18n";
 import { AiBadge } from "../ai-badge";
 import { useMessageGroupName } from "../embedded-context";
 import { ErrorMessageBubble } from "../error-message-bubble";
+import { LoadingIndicator } from "../loading-indicator";
 import type { groupMessagesBySequence } from "../message-grouping";
 import { ToolDisplay } from "../tool-display";
 
 interface ThreadedMessageContentProps {
   message: ChatMessage;
+  showStreamProgress?: boolean;
   messageGroup?: ReturnType<typeof groupMessagesBySequence>[0];
   depth: number;
   locale: CountryLanguage;
@@ -44,6 +46,7 @@ interface ThreadedMessageContentProps {
 
 export function ThreadedMessageContent({
   message,
+  showStreamProgress,
   messageGroup,
   depth,
   locale,
@@ -221,6 +224,9 @@ export function ThreadedMessageContent({
               </React.Fragment>
             );
           })}
+          {showStreamProgress && (
+            <LoadingIndicator label={t("generationProgress.thinking")} />
+          )}
         </Div>
       </Div>
 
