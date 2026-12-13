@@ -158,6 +158,8 @@ const SCRIPT_PATH =
   /(?:^\/_next\/|^\/@fs\/|^\/@vite\/|^\/@id\/|^\/node_modules\/|^\/src\/|\.(?:m?js|tsx?|jsx)$)/;
 const MISSING_WEBVIEW_BRIDGE =
   /^(?:WebViewJavascriptBridge is not defined|Can't find variable: WebViewJavascriptBridge)$/;
+const WEBKIT_GAP_FILLER_STACK =
+  /^updateGapFiller@https?:\/\/[^\s]+:\d+:\d+\r?\nupdateFooterPositions@https?:\/\/[^\s]+:\d+:\d+\r?\n@user-script:\d+:\d+:\d+(?:\r?\n|$)/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -222,6 +224,21 @@ export function classifyErrorSource(
       extensionOrigin: extensionMatch[1],
       extensionScheme: scheme,
       extensionName,
+    };
+  }
+
+  // The host's gap-filler functions report the document URL after a client
+  // navigation. Their WebKit user-script caller is the source receipt. The
+  // generic CONFIG identifier on its own does not identify an injector.
+  if (
+    input.message === "Can't find variable: CONFIG" &&
+    WEBKIT_GAP_FILLER_STACK.test(stack)
+  ) {
+    return {
+      ...base,
+      errorSource: "injected-global",
+      injectedGlobal: "CONFIG",
+      injectedBy: "WebKit user script",
     };
   }
 

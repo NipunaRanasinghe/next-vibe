@@ -100,6 +100,29 @@ describe("classifyErrorSource", () => {
     );
   });
 
+  it("attributes CONFIG only with the WebKit gap-filler caller stack", () => {
+    const originalDocument = "https://example.test/en-US/story";
+    const message = "Can't find variable: CONFIG";
+    const frames = [
+      `updateGapFiller@${originalDocument}:311:46`,
+      `updateFooterPositions@${originalDocument}:449:18`,
+    ];
+    const result = classify(message, {
+      filename: originalDocument,
+      stack: [...frames, "@user-script:55:464:28"].join("\n"),
+    });
+    expect(result.errorSource).toBe("injected-global");
+    expect(result.injectedBy).toBe("WebKit user script");
+    expect(errorSourceTag(result)).toBe("[injected-global: CONFIG]");
+
+    expect(classify(message, { stack: frames.join("\n") }).injectedBy).toBeNull();
+    expect(
+      classify(message, {
+        stack: `readConfig@${pageOrigin}/_next/static/chunks/app.js:1:20\n@user-script:55:464:28`,
+      }).errorSource,
+    ).toBe("our-bundle");
+  });
+
   it("tags an opaque Script error. as opaque-cross-origin", () => {
     const result = classify("Script error.", { filename: "", lineno: 0 });
     expect(result.errorSource).toBe("opaque-cross-origin");
