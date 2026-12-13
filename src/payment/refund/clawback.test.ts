@@ -23,6 +23,7 @@ import {
 } from "next-vibe/tooling/testing/testing-suite/test-users";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { ADMIN_REVOKE_LEDGER_REASON } from "@/credits/admin-revoke/repository";
 import { creditPacks, creditTransactions, creditWallets } from "@/credits/db";
 import { CreditTransactionType } from "@/credits/enum";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
@@ -268,6 +269,122 @@ describe("PaymentClawbackRepository", () => {
     } finally {
       referral.mockRestore();
     }
+  });
+
+  it("subtracts prior admin_revoke recoveries on the payment pack before flagging unrecovered credits", async () => {
+    // Full pack already revoked by admin_revoke before webhook arrives: 0 unrecovered, no error.
+    const full = await buyPack("admin-revoked-full");
+    const [wallet] = await db
+      .select({ id: creditWallets.id, freePeriodId: creditWallets.freePeriodId })
+      .from(creditWallets)
+      .where(eq(creditWallets.userId, buyer.user.id));
+    expect(wallet).toBeDefined();
+    if (!wallet) {
+      return;
+    }
+    const [fullPack] = await db
+      .select({ id: creditPacks.id })
+      .from(creditPacks)
+      .where(sql`${creditPacks.metadata}->>'sessionId' = ${full.sessionId}`);
+    expect(fullPack).toBeDefined();
+    if (!fullPack) {
+      return;
+    }
+    await db
+      .update(creditPacks)
+      .set({ remaining: 0 })
+      .where(eq(creditPacks.id, fullPack.id));
+    await db
+      .update(creditWallets)
+      .set({ balance: sql`GREATEST(0, ${creditWallets.balance} - 500)` })
+      .where(eq(creditWallets.id, wallet.id));
+    await db.insert(creditTransactions).values({
+      walletId: wallet.id,
+      amount: -500,
+      balanceAfter: 0,
+      type: CreditTransactionType.REFUND,
+      packId: fullPack.id,
+      freePeriodId: wallet.freePeriodId,
+      metadata: {
+        reason: ADMIN_REVOKE_LEDGER_REASON,
+        revokedCredits: 500,
+        unrecoveredCredits: 0,
+      },
+    });
+    const fullError = mock();
+    const fullResult = await PaymentClawbackRepository.reverseCharge(
+      refundOf(full.paymentIntentId, 1),
+      { ...logger, error: fullError },
+    );
+    expect(fullResult.success).toBe(true);
+    if (fullResult.success) {
+      expect(fullResult.data.revokedCredits).toBe(0);
+      expect(fullResult.data.recoveredCredits).toBe(0);
+      expect(fullResult.data.unrecoveredCredits).toBe(0);
+    }
+    expect(fullError).not.toHaveBeenCalled();
+
+    // Partial spend (25 credits) + admin_revoke took remaining 475: webhook flags only 25 unrecovered.
+    const partial = await buyPack("admin-revoked-partial");
+    const [partialPack] = await db
+      .select({ id: creditPacks.id })
+      .from(creditPacks)
+      .where(sql`${creditPacks.metadata}->>'sessionId' = ${partial.sessionId}`);
+    expect(partialPack).toBeDefined();
+    if (!partialPack) {
+      return;
+    }
+    await db
+      .update(creditPacks)
+      .set({ remaining: 0 })
+      .where(eq(creditPacks.id, partialPack.id));
+    await db
+      .update(creditWallets)
+      .set({ balance: sql`GREATEST(0, ${creditWallets.balance} - 500)` })
+      .where(eq(creditWallets.id, wallet.id));
+    await db.insert(creditTransactions).values({
+      walletId: wallet.id,
+      amount: -475,
+      balanceAfter: 0,
+      type: CreditTransactionType.REFUND,
+      packId: partialPack.id,
+      freePeriodId: wallet.freePeriodId,
+      metadata: {
+        reason: ADMIN_REVOKE_LEDGER_REASON,
+        revokedCredits: 475,
+        unrecoveredCredits: 0,
+      },
+    });
+    const partialError = mock();
+    const partialResult = await PaymentClawbackRepository.reverseCharge(
+      refundOf(partial.paymentIntentId, 1),
+      { ...logger, error: partialError },
+    );
+    expect(partialResult.success).toBe(true);
+    if (partialResult.success) {
+      expect(partialResult.data.revokedCredits).toBe(25);
+      expect(partialResult.data.recoveredCredits).toBe(0);
+      expect(partialResult.data.unrecoveredCredits).toBe(25);
+    }
+    expect(partialError).toHaveBeenCalledWith(
+      "Payment reversal left credits unrecovered and needs manual review",
+      expect.objectContaining({
+        revokedCredits: 25,
+        unrecoveredCredits: 25,
+        refusalDetail: expect.objectContaining({
+          priorAdminRevokedCredits: 475,
+          recoveryEvidence: "insufficient-pack-balance",
+        }),
+      }),
+    );
+
+    // Replay is idempotent and does not re-emit the shortfall.
+    const replay = await PaymentClawbackRepository.reverseCharge(
+      refundOf(partial.paymentIntentId, 1),
+      { ...logger, error: partialError },
+    );
+    expect(replay.success && replay.data.revokedCredits).toBe(0);
+    expect(partialError).toHaveBeenCalledTimes(1);
   });
 
   it("a won dispute restores what the dispute revoked, once", async () => {

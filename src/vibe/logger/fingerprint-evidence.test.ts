@@ -1323,3 +1323,47 @@ it("groups chat error bubbles by the server's presented cause", () => {
     ]),
   ).not.toBe(overloaded);
 });
+
+it("groups unrecovered payment reversals by kind, recovery evidence and transaction match", () => {
+  const message =
+    "Payment reversal left credits unrecovered and needs manual review";
+  const fp = (
+    kind: string,
+    recoveryEvidence: string,
+    paymentTransactionMatched: boolean,
+    sourceRef: string,
+    unrecoveredCredits: number,
+  ): string | undefined =>
+    fingerprintFromEvidence("error", null, message, [
+      {
+        kind,
+        sourceRef,
+        userId: `user-${sourceRef}`,
+        transactionId: `tx-${sourceRef}`,
+        revokedCredits: 2050,
+        unrecoveredCredits,
+        refusalDetail: {
+          ledgerReceiptId: `rcpt-${sourceRef}`,
+          recoveredCredits: 2050 - unrecoveredCredits,
+          grantedCredits: 2050,
+          reversedFraction: 1,
+          matchedPackCount: recoveryEvidence === "no-matching-live-pack" ? 0 : 1,
+          packTakeCount: 1,
+          recoveryRule: "original-payment-packs-only",
+          recoveryEvidence,
+          paymentTransactionMatched,
+        },
+      },
+    ]);
+  const a = fp("refund", "insufficient-pack-balance", true, "rf-a", 725.3);
+  const b = fp("refund", "insufficient-pack-balance", true, "rf-b", 1672.52);
+  expect(a).toBeDefined();
+  expect(b).toBe(a);
+  expect(fp("refund", "no-matching-live-pack", true, "rf-c", 800)).not.toBe(a);
+  expect(fp("dispute", "insufficient-pack-balance", true, "dp-d", 400)).not.toBe(
+    a,
+  );
+  expect(
+    fp("refund", "insufficient-pack-balance", false, "rf-e", 800),
+  ).not.toBe(a);
+});

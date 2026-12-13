@@ -31,6 +31,7 @@ import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { CreditRevokeReason } from "@/credits/admin-revoke/enum";
+import { ADMIN_REVOKE_LEDGER_REASON } from "@/credits/admin-revoke/repository";
 import { creditPacks, creditTransactions, creditWallets } from "@/credits/db";
 import { CreditPackType, CreditTransactionType } from "@/credits/enum";
 import { revokeFromPacksInTx, roundCredits } from "@/credits/pack-revocation";
@@ -148,6 +149,7 @@ export class PaymentClawbackRepository {
                 revoked: 0,
                 recovered: 0,
                 unrecovered: 0,
+                priorAdminRevoked: 0,
                 packTakeCount: 0,
                 receiptId: null,
               };
@@ -165,7 +167,33 @@ export class PaymentClawbackRepository {
                   sql`${creditTransactions.metadata}->>'originalTransactionId' = ${target.key}`,
                 ),
               );
-            const alreadyRevoked = Number(already?.total ?? 0);
+            const priorAdminRow =
+              target.packIds.length > 0
+                ? (
+                    await tx
+                      .select({
+                        total: sql<string>`COALESCE(SUM(ABS(${creditTransactions.amount})), 0)`,
+                      })
+                      .from(creditTransactions)
+                      .where(
+                        and(
+                          eq(creditTransactions.walletId, wallet.id),
+                          eq(
+                            creditTransactions.type,
+                            CreditTransactionType.REFUND,
+                          ),
+                          inArray(creditTransactions.packId, target.packIds),
+                          sql`${creditTransactions.metadata}->>'reason' = ${ADMIN_REVOKE_LEDGER_REASON}`,
+                        ),
+                      )
+                  )[0]
+                : undefined;
+            const priorAdminRevoked = roundCredits(
+              Number(priorAdminRow?.total ?? 0),
+            );
+            const alreadyRevoked = roundCredits(
+              Number(already?.total ?? 0) + priorAdminRevoked,
+            );
             const revoke = roundCredits(
               target.grantedCredits * fraction - alreadyRevoked,
             );
@@ -174,6 +202,7 @@ export class PaymentClawbackRepository {
                 revoked: 0,
                 recovered: 0,
                 unrecovered: 0,
+                priorAdminRevoked,
                 packTakeCount: 0,
                 receiptId: null,
               };
@@ -211,6 +240,7 @@ export class PaymentClawbackRepository {
               revoked: revoke,
               recovered,
               unrecovered: toRecover,
+              priorAdminRevoked,
               packTakeCount: revocation.takes.length,
               receiptId: receipt?.id ?? null,
             };
@@ -219,6 +249,7 @@ export class PaymentClawbackRepository {
             revoked: 0,
             recovered: 0,
             unrecovered: 0,
+            priorAdminRevoked: 0,
             packTakeCount: 0,
             receiptId: null,
           };
@@ -239,6 +270,7 @@ export class PaymentClawbackRepository {
             refusalDetail: {
               ledgerReceiptId: credit.receiptId,
               recoveredCredits: credit.recovered,
+              priorAdminRevokedCredits: credit.priorAdminRevoked,
               grantedCredits: target.grantedCredits,
               reversedFraction: fraction,
               matchedPackCount: target.packIds.length,
@@ -249,6 +281,7 @@ export class PaymentClawbackRepository {
                   ? "no-matching-live-pack"
                   : "insufficient-pack-balance",
               paymentTransactionMatched: target.transactionId !== null,
+              protective: Boolean(target.protective),
             },
           },
         );

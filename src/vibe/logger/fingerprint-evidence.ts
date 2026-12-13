@@ -150,6 +150,8 @@ const UPSTREAM_STEP_ESTIMATE =
   "[AI Stream] Upstream cost missing for step - billing fallback price";
 const NOWPAYMENTS_SIGNATURE_FAILURE =
   "NOWPayments webhook signature verification failed";
+const PAYMENT_REVERSAL_UNRECOVERED =
+  "Payment reversal left credits unrecovered and needs manual review";
 const WS_DROPS = new Set([
   "[client] [WS Client] Connection lost",
   "[client] [WS Client] Connection did not recover by the outage deadline",
@@ -206,6 +208,28 @@ function getEvidence(
 ): EvidenceValue[] | undefined {
   const fields = fingerprintFields(metadata);
   const field = (key: string): EvidenceValue => evidenceValue(fields.get(key));
+
+  if (message === PAYMENT_REVERSAL_UNRECOVERED) {
+    const kind = field("kind");
+    const detail = fields.get("refusalDetail");
+    if (typeof kind !== "string" || !isEvidenceRecord(detail)) {
+      return undefined;
+    }
+    const detailFields = fingerprintFields([detail]);
+    const recoveryEvidence = evidenceValue(
+      detailFields.get("recoveryEvidence"),
+    );
+    const paymentTransactionMatched = evidenceValue(
+      detailFields.get("paymentTransactionMatched"),
+    );
+    if (
+      typeof recoveryEvidence !== "string" ||
+      typeof paymentTransactionMatched !== "boolean"
+    ) {
+      return undefined;
+    }
+    return [kind, recoveryEvidence, paymentTransactionMatched];
+  }
 
   if (message === PROVIDER_CONTENT_FILTER) {
     const apiProvider = field("apiProvider");
@@ -1421,6 +1445,7 @@ export function fingerprintFromEvidence(
     !OPENUNCENSORED_STEP_ESTIMATES.has(message) &&
     !INDEXED_DB_FAILURE.test(message) &&
     message !== NOWPAYMENTS_SIGNATURE_FAILURE &&
+    message !== PAYMENT_REVERSAL_UNRECOVERED &&
     !message.startsWith(DOM_GUARD_PREFIX) &&
     message !== CHAT_ERROR_BUBBLE
   ) {
