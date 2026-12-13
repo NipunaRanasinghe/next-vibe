@@ -4,7 +4,7 @@
  *
  * command: vibe gen
  * source: git history of the model registry and price factor files since 5ea48c1386
- * events: 1449
+ * events: 1453
  */
 
 import type { ModelChangelogEvent } from "next-vibe/agent/models/model-changelog/types";
@@ -4506,6 +4506,30 @@ export const MODEL_CHANGELOG_EVENTS: readonly ModelChangelogEvent[] = [
     date: "2026-12-13",
     commit: "2352ee743a",
     type: "repriced",
+    modelId: "firered-image-edit",
+    modelType: "image",
+    name: "FireRed Image Edit",
+    content: "uncensored",
+    priceChanges: [
+      { metric: "image", from: 6.76847, to: 6.44616 },
+    ],
+  },
+  {
+    date: "2026-12-13",
+    commit: "2352ee743a",
+    type: "repriced",
+    modelId: "qwen-edit",
+    modelType: "image",
+    name: "Qwen Edit Uncensored",
+    content: "uncensored",
+    priceChanges: [
+      { metric: "image", from: 6.76847, to: 6.44616 },
+    ],
+  },
+  {
+    date: "2026-12-13",
+    commit: "2352ee743a",
+    type: "repriced",
     modelId: "recraft-v4.1-flash",
     modelType: "image",
     name: "Recraft V4.1 Flash",
@@ -5307,6 +5331,30 @@ export const MODEL_CHANGELOG_EVENTS: readonly ModelChangelogEvent[] = [
     priceChanges: [
       { metric: "input", from: 0.192423, to: 0.211665 },
       { metric: "output", from: 0.801762, to: 0.865903 },
+    ],
+  },
+  {
+    date: "2026-12-11",
+    commit: "4cdfeb6410",
+    type: "repriced",
+    modelId: "firered-image-edit",
+    modelType: "image",
+    name: "FireRed Image Edit",
+    content: "uncensored",
+    priceChanges: [
+      { metric: "image", from: 6.44616, to: 6.76847 },
+    ],
+  },
+  {
+    date: "2026-12-11",
+    commit: "4cdfeb6410",
+    type: "repriced",
+    modelId: "qwen-edit",
+    modelType: "image",
+    name: "Qwen Edit Uncensored",
+    content: "uncensored",
+    priceChanges: [
+      { metric: "image", from: 6.44616, to: 6.76847 },
     ],
   },
   {

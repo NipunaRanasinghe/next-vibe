@@ -562,10 +562,13 @@ function daysBetween(from: string, to: string): number {
 /**
  * Drop per-metric moves that a later move of the same model reverses within
  * PRICE_REVERT_WINDOW_DAYS (the later `to` lands back on the earlier `from`).
- * Every move in between goes too: the price never really left. `events` is in
- * commit order (oldest first); repriced events left without moves are removed.
+ * Keep moves around a pricing factor change so deliberate policy rollouts and
+ * reversals both appear. `events` is in commit order (oldest first).
  */
-function dropRevertedMoves(events: ModelChangelogEvent[]): void {
+function dropRevertedMoves(
+  events: ModelChangelogEvent[],
+  factorChanges: ReadonlySet<ModelChangelogEvent>,
+): void {
   const moves = new Map<
     string,
     { event: ModelChangelogEvent; change: ModelChangelogPriceChange }[]
@@ -598,7 +601,11 @@ function dropRevertedMoves(events: ModelChangelogEvent[]): void {
           break;
         }
         if (!isPriceMove(start.change.from, end.change.to)) {
-          for (const entry of list.slice(i, j + 1)) {
+          const reverted = list.slice(i, j + 1);
+          if (reverted.some(({ event }) => factorChanges.has(event))) {
+            continue;
+          }
+          for (const entry of reverted) {
             dropped.add(entry.change);
           }
           i = j;
@@ -621,9 +628,11 @@ function dropRevertedMoves(events: ModelChangelogEvent[]): void {
  */
 export function finalizeEvents(
   events: readonly ModelChangelogEvent[],
+  factorChangeCommits: ReadonlySet<string> = new Set(),
 ): ModelChangelogEvent[] {
   const result: ModelChangelogEvent[] = [];
   const repricedByDay = new Map<string, ModelChangelogEvent>();
+  const factorChanges = new Set<ModelChangelogEvent>();
   for (const event of events) {
     if (event.type !== "repriced" || event.priceChanges === undefined) {
       result.push(event);
@@ -638,6 +647,9 @@ export function finalizeEvents(
       };
       repricedByDay.set(key, copy);
       result.push(copy);
+      if (factorChangeCommits.has(event.commit)) {
+        factorChanges.add(copy);
+      }
       continue;
     }
     const merged = [...existing.priceChanges];
@@ -651,8 +663,11 @@ export function finalizeEvents(
     }
     existing.priceChanges = merged;
     existing.commit = event.commit;
+    if (factorChangeCommits.has(event.commit)) {
+      factorChanges.add(existing);
+    }
   }
-  dropRevertedMoves(result);
+  dropRevertedMoves(result, factorChanges);
   return result
     .map((event) =>
       event.priceChanges === undefined

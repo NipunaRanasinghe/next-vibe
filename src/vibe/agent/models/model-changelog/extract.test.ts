@@ -359,6 +359,13 @@ describe("model changelog extraction", () => {
         moved("2026-12-05", 24, 3.8),
       ]),
     ).toEqual([]);
+    // Pricing factor changes are published even when they are quickly reversed.
+    expect(
+      finalizeEvents(
+        [moved("2026-12-03", 3.8, 24), moved("2026-12-05", 24, 3.8)],
+        new Set(["2026-12-05"]),
+      ),
+    ).toHaveLength(2);
     // The same reversal after the window is two real changes.
     expect(
       finalizeEvents([

@@ -165,25 +165,29 @@ export function collectModelChangelogFromGit(
     .map((line) => line.trim().split(" "))
     .filter((parts) => parts.length === 2);
 
+  let previousFactors = readFactorsAt(root, TRACKING_START_COMMIT);
   let previous: ModelSnapshot = buildSnapshot(
     readFilesAt(root, TRACKING_START_COMMIT),
-    readFactorsAt(root, TRACKING_START_COMMIT),
+    previousFactors,
   );
   const events: ModelChangelogEvent[] = [];
+  const factorChangeCommits = new Set<string>();
   for (const [commit, date] of commits) {
-    const next = buildSnapshot(
-      readFilesAt(root, commit),
-      readFactorsAt(root, commit),
-    );
+    const factors = readFactorsAt(root, commit);
+    const next = buildSnapshot(readFilesAt(root, commit), factors);
     // A commit that fails to parse (0 models) would read as "everything removed".
     if (next.models.size > 0) {
       events.push(...diffSnapshots(previous, next, date, commit));
+      if (JSON.stringify(factors) !== JSON.stringify(previousFactors)) {
+        factorChangeCommits.add(commit);
+      }
       previous = next;
+      previousFactors = factors;
     }
   }
   return {
     available: true,
-    events: finalizeEvents(events),
+    events: finalizeEvents(events, factorChangeCommits),
     commits: commits.length,
     trackingStart: startDate.stdout.trim(),
   };
