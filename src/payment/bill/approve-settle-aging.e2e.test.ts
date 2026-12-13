@@ -579,19 +579,21 @@ describe("E2E: approve, settle and reconcile a supplier bill", () => {
             .waitFor();
         };
         if (!journalSourceOnly) {
-          await fixtures.goto(`/tools/${billView}?billId=${targetId}`, locale);
-          await saveAdminViewMatrix(
-            page,
-            category,
-            `${locale}-paid-bill`,
-            paidReady,
-          );
           await fixtures.goto(`/tools/${reportView}?${reportParams}`, locale);
           await saveAdminViewMatrix(
             page,
             category,
             `${locale}-aging-after-settlement`,
             agingReady,
+          );
+        }
+        await fixtures.goto(`/tools/${billView}?billId=${targetId}`, locale);
+        if (!journalSourceOnly) {
+          await saveAdminViewMatrix(
+            page,
+            category,
+            `${locale}-paid-bill`,
+            paidReady,
           );
         }
         for (const [label, posting, entry, account, link] of [
@@ -603,10 +605,13 @@ describe("E2E: approve, settle and reconcile a supplier bill", () => {
             exact: true,
           });
           for (const timeout of [10_000, 20_000]) {
-            await fixtures.goto(
-              `/tools/${billView}?billId=${targetId}`,
-              locale,
-            );
+            if (timeout === 20_000) {
+              await fixtures.goto(
+                `/tools/${billView}?billId=${targetId}`,
+                locale,
+              );
+            }
+            // The matrix opens the paid bill, and each journal source link returns to it.
             await paidReady();
             await link.click();
             try {
