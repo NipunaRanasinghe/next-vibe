@@ -741,6 +741,10 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
             let fieldInViewport: boolean | null = null;
             let inlineMessageInViewport: boolean | null = null;
             let feedbackTarget: string | null = null;
+            let controlMarkedInvalid: boolean | null = null;
+            let inlineMessageFound: boolean | null = null;
+            let inlineMessageHasLayout: boolean | null = null;
+            let inlineMessageHasText: boolean | null = null;
             const revealInvalidField = (): ValidationFeedback => {
               if (activeForm && !activeForm.isConnected) {
                 return "form-unmounted";
@@ -765,25 +769,41 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
                 fieldRef,
               });
               if (target && target instanceof HTMLElement) {
-                target.scrollIntoView({ block: "center" });
+                // Validation feedback must be visible when focus moves. The
+                // page's smooth scroll leaves it offscreen during the move.
+                target.scrollIntoView({ block: "center", behavior: "instant" });
                 target.focus({ preventScroll: true });
                 feedbackTarget = target.tagName.toLowerCase();
                 fieldInViewport = isInViewport(target);
-                const describedBy = target.getAttribute("aria-describedby");
+                const messages = target
+                  .getAttribute("aria-describedby")
+                  ?.split(/\s+/)
+                  .flatMap((id) => {
+                    const element = target.ownerDocument.getElementById(id);
+                    return element?.hasAttribute("data-field-error")
+                      ? [
+                          {
+                            element,
+                            hasLayout: element.getClientRects().length > 0,
+                            hasText: Boolean(element.textContent?.trim()),
+                          },
+                        ]
+                      : [];
+                  });
+                const shownMessage = messages?.find(
+                  ({ hasLayout, hasText }) => hasLayout && hasText,
+                );
+                const message = shownMessage ?? messages?.at(-1);
+                controlMarkedInvalid =
+                  target.getAttribute("aria-invalid") === "true";
+                inlineMessageFound = Boolean(message);
+                inlineMessageHasLayout = message?.hasLayout ?? null;
+                inlineMessageHasText = message?.hasText ?? null;
+                inlineMessageInViewport = message
+                  ? isInViewport(message.element)
+                  : null;
                 inlineMessageVisible =
-                  target.getAttribute("aria-invalid") === "true" &&
-                  (describedBy?.split(/\s+/).some((id) => {
-                    const message = target.ownerDocument.getElementById(id);
-                    if (!message?.hasAttribute("data-field-error")) {
-                      return false;
-                    }
-                    inlineMessageInViewport = isInViewport(message);
-                    return (
-                      message.getClientRects().length > 0 &&
-                      Boolean(message.textContent?.trim())
-                    );
-                  }) ??
-                    false);
+                  controlMarkedInvalid && Boolean(shownMessage);
                 return target === target.ownerDocument.activeElement
                   ? isFirstField
                     ? "first-field-focused"
@@ -850,6 +870,10 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
                   fieldInViewport,
                   inlineMessageInViewport,
                   feedbackTarget,
+                  controlMarkedInvalid,
+                  inlineMessageFound,
+                  inlineMessageHasLayout,
+                  inlineMessageHasText,
                 },
               };
               const errorLogMessage = formBlockErrorLogMessage({
