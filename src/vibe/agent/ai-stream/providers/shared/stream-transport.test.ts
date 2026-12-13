@@ -138,6 +138,8 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
     headers: {
       ...sseHeaders,
       "x-request-id": "fixture-provider-request",
+      "cf-ray": "1234567890abcdef-FRA",
+      "server-timing": 'queue;desc="private, fixture; label";dur=103.5, inference;dur="7", other;dur=9, upstream;dur=-1',
       "x-unrelated": "private-fixture-header",
     },
   }));
@@ -168,6 +170,13 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
         providerAttempts: [{
           index: 0,
           requestId: "fixture-provider-request",
+          responseTiming: {
+            edgeRequestId: "1234567890abcdef-FRA",
+            serverTiming: [
+              { metric: "queue", duration: 103.5 },
+              { metric: "inference", duration: 7 },
+            ],
+          },
           wirePrelude: { comments: 1, controlFrames: 1, lastEventAtMs: expect.any(Number) },
           wireOutput: {
             first: { kind: "reasoning", receivedAtMs: expect.any(Number) },
@@ -196,6 +205,8 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   expect(snapshot).not.toContain("providerOutputChars");
   expect(snapshot).not.toContain("wireOutput");
   expect(snapshot).not.toContain("wirePrelude");
+  expect(snapshot).not.toContain("responseTiming");
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("private, fixture; label");
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
 });
 

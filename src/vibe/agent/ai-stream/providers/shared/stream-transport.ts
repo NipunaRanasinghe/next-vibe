@@ -9,6 +9,54 @@ import type { TurnTiming } from "../../repository/core/turn-timing";
 const streamingRequest = z.looseObject({ stream: z.literal(true) });
 export type WireOutputKind = "text" | "reasoning" | "tool-input";
 export type WirePreludeKind = "comment" | "control";
+export type ProviderResponseTiming = {
+  edgeRequestId?: string;
+  serverTiming?: Array<{ metric: string; duration: number }>;
+};
+
+const providerTimingMetrics = new Set([
+  "queue",
+  "upstream",
+  "processing",
+  "inference",
+  "generation",
+]);
+
+function readProviderResponseTiming(
+  headers: Headers,
+): ProviderResponseTiming | undefined {
+  const edgeRequestId = extractHeaderRequestId(headers, [
+    "cf-ray",
+    "x-edge-request-id",
+  ])?.match(/^[a-z0-9._:-]{1,128}$/i)?.[0];
+  const serverTiming: NonNullable<ProviderResponseTiming["serverTiming"]> = [];
+  const entries =
+    headers.get("server-timing")?.slice(0, 2048).match(/(?:[^,"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
+  for (const entry of entries) {
+    const [name, ...parameters] = entry.match(/(?:[^;"]|"(?:[^"\\]|\\.)*")+/g) ?? [];
+    const metric = name?.trim().toLowerCase();
+    if (!metric || !providerTimingMetrics.has(metric)) {
+      continue;
+    }
+    const durationParam = parameters.find((parameter) =>
+      /^\s*dur\s*=/i.test(parameter),
+    );
+    const raw = durationParam?.split("=", 2)[1]?.trim().replace(/^"|"$/g, "");
+    if (raw && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw)) {
+      const duration = Number(raw);
+      if (Number.isFinite(duration)) {
+        serverTiming.push({ metric, duration });
+      }
+    }
+    if (serverTiming.length === 8) {
+      break;
+    }
+  }
+  return edgeRequestId || serverTiming.length > 0
+    ? { edgeRequestId, ...(serverTiming.length > 0 && { serverTiming }) }
+    : undefined;
+}
+
 const wireOutputObservers = new WeakMap<
   ReadableStream<Uint8Array>,
   {
@@ -80,6 +128,7 @@ export function waitForProviderStream(
               "request-id",
               "cf-ray",
             ]),
+            readProviderResponseTiming(received.headers),
           );
           if (!received.body) {
             attempt.end("no-body");
