@@ -2132,6 +2132,10 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
             opaqueScriptTiming,
             opaqueScriptElementLoads: scriptElementLoads,
             opaqueExecutingScript,
+            ...(opaqueExecutingScript?.origin ===
+            "https://appassets.androidplatform.net"
+              ? { opaqueExecutingScriptHost: "android-webview-asset-loader" }
+              : {}),
             opaqueInteraction: event.isTrusted ? readOpaqueInteraction() : null,
             opaqueNearbyHttp: event.isTrusted
               ? (browserTransportComparison("http", Date.now()) ?? null)
@@ -2799,6 +2803,11 @@ function handleUnhandledRejection(
       reason.message,
       attributed,
     );
+    const stackShape = readExceptionStackShape(reason.stack);
+    const browserMasked =
+      stackShape !== null &&
+      stackShape.frameCount > 0 &&
+      stackShape.frameKinds["browser-masked"] === stackShape.frameCount;
     logger.error(report.text, reason, {
       source: "unhandledrejection",
       ...report.meta,
@@ -2806,7 +2815,16 @@ function handleUnhandledRejection(
       browserTransportDetail: {
         ...navigationTimingEvidence(),
         ...routeRenderTransportEvidence(Date.now()),
-        exceptionStackShape: readExceptionStackShape(reason.stack),
+        exceptionStackShape: stackShape,
+        ...(browserMasked
+          ? {
+              maskedRejection: {
+                documentReadyState: getReadyState(),
+                lastTrustedInteraction: readOpaqueInteraction(),
+                recentScriptTiming: readOpaqueScriptTiming(),
+              },
+            }
+          : {}),
       },
       ...renderLoopMetadata(reason.message),
       ...serverRenderErrorEvidence(reason),
