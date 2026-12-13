@@ -421,6 +421,33 @@ describe("processStreamingResponseWithToolCalls", () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain("private fixture text");
   });
 
+  it("reports a partial SSE data line at EOF and preserves the earlier answer", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const truncated = 'data: {"choices":[{"index":0';
+    const result = await run(
+      new Response(
+        'data: {"id":"fixture-upstream-id","choices":[{"index":0,"delta":{"content":"Answer"}}]}\n\n' +
+          truncated,
+      ),
+      true,
+      { ...logger, error },
+    );
+
+    expect(result.text).toBe("Answer");
+    expect(result.finishReason).toBeUndefined();
+    expect(error).toHaveBeenCalledWith(
+      "[test] Failed to parse SSE chunk",
+      expect.objectContaining({
+        failureKind: "invalid-json",
+        endedWithoutLineBreak: true,
+        lineChars: truncated.length,
+        responseId: "fixture-upstream-id",
+        sawDoneMarker: false,
+      }),
+    );
+    expect(JSON.stringify(error.mock.calls)).not.toContain(truncated);
+  });
+
   it("releases text after a < split across chunks", async () => {
     const result = await run(upstream(["x <", " 5 and done."], "stop"));
     expect(result.text).toBe("x < 5 and done.");

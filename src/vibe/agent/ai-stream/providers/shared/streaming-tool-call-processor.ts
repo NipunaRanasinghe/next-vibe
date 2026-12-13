@@ -62,7 +62,8 @@ export const streamResponseSchema = z.looseObject({
 
 const streamedProviderError = z.object({
   message: z.string().optional(),
-  code: z.union([z.string().regex(/^[a-z0-9_.:-]{1,80}$/i), z.number().int()])
+  code: z
+    .union([z.string().regex(/^[a-z0-9_.:-]{1,80}$/i), z.number().int()])
     .optional()
     .catch(undefined),
 });
@@ -683,7 +684,7 @@ export async function processStreamingResponseWithToolCalls(
           const lines = buffer.split("\n");
           buffer = done ? "" : (lines.pop() ?? "");
 
-          for (const line of lines) {
+          for (const [lineIndex, line] of lines.entries()) {
             if (!line.startsWith("data:")) {
               continue;
             }
@@ -704,16 +705,21 @@ export async function processStreamingResponseWithToolCalls(
               continue;
             }
             dataAfterDone ||= sawDoneMarker;
+            const endedWithoutLineBreak =
+              done && lineIndex === lines.length - 1;
+            let parsingJson = true;
 
             try {
               const parsed = streamResponseSchema.safeParse(
                 JSON.parse(jsonStr),
               );
+              parsingJson = false;
               if (!parsed.success) {
                 malformedEvents += 1;
                 logger.error(`[${providerName}] Failed to parse SSE chunk`, {
                   failureKind: "invalid-shape",
                   lineChars: line.length,
+                  endedWithoutLineBreak,
                 });
                 continue;
               }
@@ -746,7 +752,9 @@ export async function processStreamingResponseWithToolCalls(
                 upstreamErrorReceived = true;
                 const error = streamedProviderError.safeParse(data.error).data;
                 upstreamErrorCode = error?.code;
-                upstreamReason = providerErrorTranslationKey(error?.message ?? null);
+                upstreamReason = providerErrorTranslationKey(
+                  error?.message ?? null,
+                );
                 controller.enqueue(encoder.encode(`data: ${jsonStr}\n\n`));
                 continue;
               }
@@ -895,10 +903,14 @@ export async function processStreamingResponseWithToolCalls(
               malformedEvents += 1;
               logger.error(`[${providerName}] Failed to parse SSE chunk`, {
                 failureKind:
-                  error instanceof SyntaxError
+                  parsingJson && error instanceof SyntaxError
                     ? "invalid-json"
                     : "processing-error",
                 lineChars: line.length,
+                endedWithoutLineBreak,
+                receivedChunks,
+                responseId: readStreamTraceId(baseId),
+                sawDoneMarker,
               });
             }
           }
