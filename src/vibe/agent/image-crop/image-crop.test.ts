@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { makeHeadlessContext } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
+import { httpFailureSource } from "next-vibe/logger/security-event";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import sharp from "sharp";
 
@@ -392,6 +393,10 @@ describe("crop_image (repository + storage + sharp)", () => {
     expect(result).toMatchObject({
       success: false,
       errorType: ErrorResponseTypes.NOT_FOUND,
+    });
+    expect(result.success ? null : httpFailureSource(result)).toMatchObject({
+      denialCode: "image-crop-source-unavailable",
+      evidence: { referenceFailure: expect.any(String) },
     });
   }, 60_000);
 });

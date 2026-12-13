@@ -17,6 +17,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
+import { withRouteFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { parseAspectRatio } from "../image-generation/aspect-ratio";
@@ -63,6 +64,7 @@ export class ImageCropRepository {
       });
     }
 
+    let referenceFailure = "unavailable";
     const loaded = await loadOwnMediaFile({
       url: data.inputMediaUrl,
       position: 1,
@@ -70,12 +72,13 @@ export class ImageCropRepository {
       locale,
       logger,
       logTag: LOG_TAG,
+      onFailure: (reason) => { referenceFailure = reason; },
     });
     if (!loaded) {
-      return fail({
+      return withRouteFailureSource(fail({
         message: t("post.errors.imageUnavailable"),
         errorType: ErrorResponseTypes.NOT_FOUND,
-      });
+      }), "handler-result", "image-crop-source-unavailable", { referenceFailure });
     }
     if (loaded.bytes.length > IMAGE_TOOL_MAX_INPUT_BYTES) {
       return fail({

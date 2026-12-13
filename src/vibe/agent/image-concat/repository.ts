@@ -16,6 +16,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
+import { withRouteFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import {
@@ -65,6 +66,7 @@ export class ImageConcatRepository {
     const sources: Array<{ bytes: Buffer; size: ImageSize }> = [];
     for (const [index, url] of urls.entries()) {
       const position = index + 1;
+      let referenceFailure = "unavailable";
       const loaded = await loadOwnMediaFile({
         url,
         position,
@@ -72,12 +74,13 @@ export class ImageConcatRepository {
         locale,
         logger,
         logTag: LOG_TAG,
+        onFailure: (reason) => { referenceFailure = reason; },
       });
       if (!loaded) {
-        return fail({
+        return withRouteFailureSource(fail({
           message: t("post.errors.imageUnavailable", { position }),
           errorType: ErrorResponseTypes.NOT_FOUND,
-        });
+        }), "handler-result", "image-concat-source-unavailable", { position, referenceFailure });
       }
       if (loaded.bytes.length > IMAGE_TOOL_MAX_INPUT_BYTES) {
         return fail({

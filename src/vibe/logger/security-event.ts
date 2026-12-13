@@ -104,10 +104,20 @@ export function withHttpFailureSource(
   denialCode?: string,
   evidence?: LoggerMetadata,
 ): ErrorResponseType {
-  if (
-    !httpRejectionContext.get(logger)?.request ||
-    httpFailureSources.has(error)
-  ) {
+  if (!httpRejectionContext.get(logger)?.request) {
+    return error;
+  }
+  return withRouteFailureSource(error, stage, denialCode, evidence);
+}
+
+/** Preserve private failure evidence for an HTTP or in-process tool call. */
+export function withRouteFailureSource(
+  error: ErrorResponseType,
+  stage: HttpFailureSource["stage"],
+  denialCode?: string,
+  evidence?: LoggerMetadata,
+): ErrorResponseType {
+  if (httpFailureSources.has(error)) {
     return error;
   }
   // Copy the result so two requests can safely return the same error.

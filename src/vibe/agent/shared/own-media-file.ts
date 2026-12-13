@@ -47,12 +47,14 @@ export async function loadOwnMediaFile(params: {
   locale: CountryLanguage;
   logger: EndpointLogger;
   logTag: string;
+  onFailure?: (reason: string) => void;
 }): Promise<OwnMediaFile | null> {
-  const { url, position, user, locale, logger, logTag } = params;
+  const { url, position, user, locale, logger, logTag, onFailure } = params;
   const ref = parseStorageFileRef(url);
   if (ref) {
     const file = await ChatFileRepository.getFile(ref, user, logger, locale);
     if (file.buffer.length === 0) {
+      onFailure?.(file.failure ?? "empty");
       logger.info(`${logTag} File not readable`, {
         position,
         reason: file.failure ?? "empty",
@@ -98,11 +100,16 @@ export async function loadOwnMediaFile(params: {
     user,
     logger,
     locale,
-    (reason) =>
-      logger.info(`${logTag} File not resolvable`, { position, reason }),
+    (reason) => {
+      onFailure?.(reason);
+      logger.info(`${logTag} File not resolvable`, { position, reason });
+    },
   );
   const inline = reference ? parseBase64DataUri(reference) : null;
   if (!inline) {
+    if (reference) {
+      onFailure?.("external-url-requires-owned-file");
+    }
     logger.info(`${logTag} File refused: not a stored file`, {
       position,
       external: reference !== null,

@@ -22,6 +22,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { fetchPublicUrl } from "next-vibe/core/utils/ssrf-guard";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
+import { withRouteFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { createFixtureFetch } from "../ai-stream/testing/fetch-cache";
@@ -102,19 +103,22 @@ export class ImageUpscaleRepository {
     t: ImageUpscaleT,
     fetchImpl: typeof globalThis.fetch,
   ): Promise<ResponseType<Buffer>> {
+    let referenceFailure = "unavailable";
     const reference = await resolveMediaReference(
       inputMediaUrl,
       user,
       logger,
       locale,
-      (reason) =>
-        logger.info("[Upscale] Source image not resolvable", { reason }),
+      (reason) => {
+        referenceFailure = reason;
+        logger.info("[Upscale] Source image not resolvable", { reason });
+      },
     );
     if (!reference) {
-      return fail({
+      return withRouteFailureSource(fail({
         message: t("post.errors.imageUnavailable"),
         errorType: ErrorResponseTypes.NOT_FOUND,
-      });
+      }), "handler-result", "image-upscale-source-unavailable", { referenceFailure });
     }
     const inline = parseBase64DataUri(reference);
     if (inline) {
@@ -129,12 +133,15 @@ export class ImageUpscaleRepository {
         blocked: response === null,
       });
       void response?.body?.cancel().catch(() => undefined);
-      return fail({
+      return withRouteFailureSource(fail({
         message: t("post.errors.imageUnreachable", {
           host,
           status: String(response?.status ?? "-"),
         }),
         errorType: ErrorResponseTypes.NOT_FOUND,
+      }), "handler-result", "image-upscale-source-download-failed", {
+        httpStatus: response?.status ?? null,
+        blocked: response === null,
       });
     }
     return success(Buffer.from(await response.arrayBuffer()));

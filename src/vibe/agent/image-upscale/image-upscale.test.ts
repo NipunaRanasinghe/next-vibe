@@ -16,8 +16,12 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { and, eq, gte, inArray, or } from "drizzle-orm";
 import { makeHeadlessContext } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
+import * as ssrfGuard from "next-vibe/core/utils/ssrf-guard";
 import { db } from "next-vibe/database";
 import { userLeadLinks } from "next-vibe/identity/lead/db";
+import { UserPermissionRole } from "next-vibe/identity/roles/enum";
+import { httpFailureSource } from "next-vibe/logger/security-event";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import sharp from "sharp";
 
@@ -223,6 +227,31 @@ describe("upscale to an exact size", () => {
       await owner.remove();
     }
   }, 60_000);
+});
+
+it("keeps the HTTP status of an unavailable image outside the tool response", async () => {
+  const fetchReference = spyOn(ssrfGuard, "fetchPublicUrl").mockResolvedValue(
+    new Response(null, { status: 404 }),
+  );
+  try {
+    const result = await ImageUpscaleRepository.upscale(
+      definition.POST.requestSchema.parse({ inputMediaUrl: "https://example.com/fixture.jpg" }),
+      { isPublic: true, leadId: crypto.randomUUID(), roles: [UserPermissionRole.PUBLIC] },
+      defaultLocale,
+      logger,
+      t,
+      makeHeadlessContext(undefined, undefined, "UTC"),
+    );
+    expect(result).toMatchObject({ success: false, errorType: ErrorResponseTypes.NOT_FOUND });
+    expect(result.success ? null : httpFailureSource(result)).toMatchObject({
+      denialCode: "image-upscale-source-download-failed",
+      evidence: { httpStatus: 404, blocked: false },
+    });
+    expect(JSON.stringify(result)).not.toContain("httpStatus");
+    expect(fetchReference).toHaveBeenCalledTimes(1);
+  } finally {
+    fetchReference.mockRestore();
+  }
 });
 
 describe("Venice upscale (recorded)", () => {
