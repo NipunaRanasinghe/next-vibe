@@ -187,31 +187,8 @@ export class PaymentClawbackRepository {
         return { revoked: revoke, recovered, receiptId: receipt?.id ?? null };
       });
 
-      if (target.transactionId && fraction >= 1) {
-        await db
-          .update(paymentTransactions)
-          .set({ status: PaymentStatus.REFUNDED, updatedAt: new Date() })
-          .where(eq(paymentTransactions.id, target.transactionId));
-      }
-
-      // Commission on reversed money is not earned: reduce the payment's
-      // referral earnings by the same share of the payment that was reversed.
-      let referralCanceledPending = 0;
-      let referralReversedConfirmed = 0;
-      if (target.transactionId) {
-        const referral = await ReferralRepository.reverseEarningsForTransaction(
-          target.transactionId,
-          reversal.kind,
-          logger,
-          fraction,
-        );
-        if (!referral.success) {
-          return referral;
-        }
-        referralCanceledPending = referral.data.canceledPending;
-        referralReversedConfirmed = referral.data.reversedConfirmed;
-      }
-
+      // The matching ledger debit has committed. Emit its shortfall before
+      // ancillary updates can fail and a replay sees the debit as applied.
       const unrecovered = roundCredits(credit.revoked - credit.recovered);
       if (unrecovered > 0) {
         logger.error(
@@ -238,6 +215,32 @@ export class PaymentClawbackRepository {
           },
         );
       }
+
+      if (target.transactionId && fraction >= 1) {
+        await db
+          .update(paymentTransactions)
+          .set({ status: PaymentStatus.REFUNDED, updatedAt: new Date() })
+          .where(eq(paymentTransactions.id, target.transactionId));
+      }
+
+      // Commission on reversed money is not earned: reduce the payment's
+      // referral earnings by the same share of the payment that was reversed.
+      let referralCanceledPending = 0;
+      let referralReversedConfirmed = 0;
+      if (target.transactionId) {
+        const referral = await ReferralRepository.reverseEarningsForTransaction(
+          target.transactionId,
+          reversal.kind,
+          logger,
+          fraction,
+        );
+        if (!referral.success) {
+          return referral;
+        }
+        referralCanceledPending = referral.data.canceledPending;
+        referralReversedConfirmed = referral.data.reversedConfirmed;
+      }
+
       logger.info("Payment reversal applied", {
         kind: reversal.kind,
         sourceRef: reversal.sourceRef,

@@ -8,9 +8,10 @@
 
 import "server-only";
 
-import { mock } from "bun:test";
+import { mock, spyOn } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import {
@@ -41,6 +42,7 @@ import {
 
 import { paymentTransactions } from "../db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "../enum";
+import { scopedTranslation as paymentTranslation } from "../i18n";
 import { PaymentClawbackRepository } from "./clawback";
 
 const logger = createEndpointLogger(false, defaultLocale);
@@ -228,6 +230,42 @@ describe("PaymentClawbackRepository", () => {
         ),
       );
     expect(refundTx?.metadata).toMatchObject({ unrecoveredCredits: 400 });
+  });
+
+  it("reports a committed shortfall before a referral failure can hide it on replay", async () => {
+    const { paymentIntentId, sessionId } = await buyPack("referral-failure");
+    await db
+      .update(creditPacks)
+      .set({ remaining: 0 })
+      .where(sql`${creditPacks.metadata}->>'sessionId' = ${sessionId}`);
+    await db
+      .update(creditWallets)
+      .set({ balance: sql`GREATEST(0, ${creditWallets.balance} - 500)` })
+      .where(eq(creditWallets.userId, buyer.user.id));
+    const error = mock();
+    const referral = spyOn(ReferralRepository, "reverseEarningsForTransaction");
+    const { t } = paymentTranslation.scopedT(defaultLocale);
+    referral.mockResolvedValueOnce(fail({
+      message: t("errors.server.detail", { error: "Fixture referral unavailable" }),
+      errorType: ErrorResponseTypes.INTERNAL_ERROR,
+    }));
+    const reversal = refundOf(paymentIntentId, 1);
+    try {
+      const failed = await PaymentClawbackRepository.reverseCharge(reversal, { ...logger, error });
+      expect(failed.success).toBe(false);
+      expect(error).toHaveBeenCalledWith(
+        "Payment reversal left credits unrecovered and needs manual review",
+        expect.objectContaining({
+          unrecoveredCredits: 500,
+          refusalDetail: expect.objectContaining({ ledgerReceiptId: expect.any(String) }),
+        }),
+      );
+      const replay = await PaymentClawbackRepository.reverseCharge(reversal, { ...logger, error });
+      expect(replay.success && replay.data.revokedCredits).toBe(0);
+      expect(error).toHaveBeenCalledTimes(1);
+    } finally {
+      referral.mockRestore();
+    }
   });
 
   it("a won dispute restores what the dispute revoked, once", async () => {
