@@ -322,6 +322,7 @@ function attributeErrorSource(input: {
     ...input,
     pageOrigin: getCurrentOrigin(),
     pageUrl: getCurrentUrl(),
+    iosBrave: isIosBraveWebKit(getUserAgent(), getMaxTouchPoints()),
   });
 }
 
@@ -2033,24 +2034,27 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       const route = getCurrentPathname();
       const browserLanguage = getLanguage();
       const browserEnvironment = readHydrationClientEnvironment();
-      void locateHydrationMismatch(getCurrentUrl(), (evidence, htmlLang, receipt) => {
-        logger.warn("[client] Hydration mismatch located", {
-          route,
-          errorMessage: error.message.slice(0, 40),
-          serverTextNodes: evidence.serverTextNodes,
-          clientTextNodes: evidence.clientTextNodes,
-          differenceCount: evidence.differenceCount,
-          changedCount: evidence.changedCount,
-          differences: JSON.stringify(evidence.differences),
-          ...browserEnvironment,
-          browserLanguage,
-          browserTransportDetail: {
-            ...navigation,
-            hydrationHtmlLang: htmlLang,
-            hydrationComparison: receipt,
-          },
-        });
-      });
+      void locateHydrationMismatch(
+        getCurrentUrl(),
+        (evidence, htmlLang, receipt) => {
+          logger.warn("[client] Hydration mismatch located", {
+            route,
+            errorMessage: error.message.slice(0, 40),
+            serverTextNodes: evidence.serverTextNodes,
+            clientTextNodes: evidence.clientTextNodes,
+            differenceCount: evidence.differenceCount,
+            changedCount: evidence.changedCount,
+            differences: JSON.stringify(evidence.differences),
+            ...browserEnvironment,
+            browserLanguage,
+            browserTransportDetail: {
+              ...navigation,
+              hydrationHtmlLang: htmlLang,
+              hydrationComparison: receipt,
+            },
+          });
+        },
+      );
     }
     return;
   }

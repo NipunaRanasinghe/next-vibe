@@ -132,6 +132,7 @@ export interface ErrorSourceInput {
   pageOrigin: string;
   /** Full URL of the current page, to recognise inline/document frames. */
   pageUrl?: string | null;
+  iosBrave?: boolean;
 }
 
 export interface ErrorSourceResult {
@@ -250,7 +251,10 @@ export function classifyErrorSource(
       ...base,
       errorSource: "injected-global",
       injectedGlobal: injected.name,
-      injectedBy: injected.injector,
+      injectedBy:
+        injected.name === "__firefox__" && input.iosBrave
+          ? "Brave for iOS reader script"
+          : injected.injector,
     };
   }
 

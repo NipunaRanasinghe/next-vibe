@@ -6,6 +6,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  type ErrorSourceInput,
   classifyErrorSource,
   errorSourceTag,
   isForeignErrorSource,
@@ -38,12 +39,20 @@ it("distinguishes Flight error value shapes without retaining redirect data", ()
 
 function classify(
   message: string,
-  extra: { filename?: string; lineno?: number; stack?: string } = {},
+  extra: Pick<ErrorSourceInput, "filename" | "lineno" | "stack" | "iosBrave"> = {},
 ): ReturnType<typeof classifyErrorSource> {
   return classifyErrorSource({ message, pageOrigin, pageUrl, ...extra });
 }
 
 describe("classifyErrorSource", () => {
+  it("attributes the Firefox-compatible reader global to the observed Brave host", () => {
+    const message = "undefined is not an object (evaluating 'window.__firefox__.reader')";
+    expect(classify(message, { iosBrave: true }).injectedBy).toBe(
+      "Brave for iOS reader script",
+    );
+    expect(classify(message).injectedBy).toContain("Firefox for iOS");
+  });
+
   it("tags iOS Firefox reader-mode scripts as injected-global", () => {
     for (const message of [
       "undefined is not an object (evaluating 'window.__firefox__.reader.checkReadability')",
