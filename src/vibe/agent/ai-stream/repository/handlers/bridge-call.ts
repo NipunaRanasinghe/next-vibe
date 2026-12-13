@@ -432,12 +432,17 @@ async function attemptBridgeModel(params: {
       const output = result.text.trim();
       const refusal = detectVisionRefusal(output, result.finishReason);
       const durationMs = Date.now() - requestStartedAt;
+      const upstreamRequestId = extractLanguageModelRequestId(
+        result.response,
+        result.providerMetadata,
+      );
       if (refusal) {
         attempts.push({
           ...base,
           stage: refusalStage(refusal, result.finishReason),
           durationMs,
           finishReason: result.finishReason,
+          upstreamRequestId,
           error: refusal,
         });
         logger.debug(`[GapFill] ${params.errorLabel} bridge model refused`, {
@@ -455,6 +460,7 @@ async function attemptBridgeModel(params: {
         stage: "ok",
         durationMs,
         finishReason: result.finishReason,
+        upstreamRequestId,
       });
       return {
         kind: "ok",

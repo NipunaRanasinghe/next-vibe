@@ -532,6 +532,12 @@ it("counts a bridge phase spent in the bridge model's request", () => {
         elapsedMs: 25_901,
         providerMs,
         providerMsByVendor: providerMs ? { "nano-gpt": providerMs } : undefined,
+        providerReceipts: providerMs ? [{
+          provider: "nano-gpt",
+          model: "video-model",
+          elapsedMs: providerMs,
+          requestId: "fixture-attachment-receipt",
+        }] : undefined,
         outcome: "described",
       });
       now = 25_911;
@@ -556,6 +562,11 @@ it("counts a bridge phase spent in the bridge model's request", () => {
       slowPhase: "attachmentBridge",
       slowCause: "video",
       upstreamMs: 25_640,
+      slowTurnTiming: expect.objectContaining({
+        attachmentBridgeCalls: [expect.objectContaining({
+          providerReceipts: [expect.objectContaining({ requestId: "fixture-attachment-receipt" })],
+        })],
+      }),
     }),
   );
   // Without a measured model call the phase stays our warning.

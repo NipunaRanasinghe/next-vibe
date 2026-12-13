@@ -126,6 +126,7 @@ export class GapFillExecutor {
           ms: 0,
           attempts: 0,
           byProvider: new Map(),
+          providerReceipts: [],
         };
         const result = await measureBridgeProviderTime(meter, call);
         const bridgeModel =
@@ -152,6 +153,9 @@ export class GapFillExecutor {
             meter.attempts > 0
               ? Object.fromEntries(meter.byProvider)
               : undefined,
+          providerReceipts: meter.providerReceipts.length
+            ? meter.providerReceipts
+            : undefined,
           outcome:
             result === null
               ? "cancelled"

@@ -22,6 +22,7 @@ import {
   retriesSameModel,
   runBridgeChain,
 } from "./bridge-call";
+import { measureBridgeProviderTime, type BridgeProviderTimeMeter } from "./bridge-provider-time";
 
 test("a deadline falls back to the next model, a request error retries once (prod 7BhWFW)", () => {
   expect(retriesSameModel(0, "provider-or-sdk")).toBe(true);
@@ -129,17 +130,29 @@ const base = {
 describe("runBridgeChain", () => {
   test("a first-call success writes no row", async () => {
     const { logger, warn, error } = loggerSpies();
-    const chain = await runBridgeChain({
+    const meter: BridgeProviderTimeMeter = {
+      ms: 0,
+      attempts: 0,
+      byProvider: new Map(),
+      providerReceipts: [],
+    };
+    const chain = await measureBridgeProviderTime(meter, () => runBridgeChain({
       ...base,
       logger,
       model: gemini,
       resolveFallback: () => null,
       attempt: async (m, attempts: BridgeAttemptRecord[]) => {
-        attempts.push({ modelId: m.id, apiProvider: m.apiProvider, attempt: 1, stage: "ok", durationMs: 5, deadlineMs: 150_000 });
+        attempts.push({ modelId: m.id, apiProvider: m.apiProvider, attempt: 1, stage: "ok", durationMs: 5, deadlineMs: 150_000, upstreamRequestId: "fixture-bridge-receipt" });
         return okOutcome();
       },
-    });
+    }));
     expect(chain.kind).toBe("ok");
+    expect(meter.providerReceipts).toEqual([{
+      provider: gemini.apiProvider,
+      model: gemini.id,
+      elapsedMs: 5,
+      requestId: "fixture-bridge-receipt",
+    }]);
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
   });

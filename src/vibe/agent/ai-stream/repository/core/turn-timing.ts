@@ -21,6 +21,7 @@ import {
 } from "../../../fetch-url-content/turn-timing-evidence";
 import { ApiProvider } from "../../../models/models";
 import {
+  type MediaProviderAttempt,
   type MediaToolTiming,
   takeMediaToolTiming,
 } from "../../../shared/media-tool-timing";
@@ -80,6 +81,7 @@ export type AttachmentBridgeCall = {
    */
   providerMs?: number;
   providerMsByVendor?: Record<string, number>;
+  providerReceipts?: readonly MediaProviderAttempt[];
   outcome: "described" | "failed" | "cancelled" | "unchanged";
   failReason?: string;
 };
