@@ -14,6 +14,7 @@ import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { isStreamAbort } from "../../repository/core/constants";
+import { providerErrorTranslationKey } from "../../repository/errors/provider-error-key";
 import {
   indexPromptTools,
   type ParsedToolCall,
@@ -57,6 +58,13 @@ export const streamResponseSchema = z.looseObject({
         .nullish(),
     })
     .nullish(),
+});
+
+const streamedProviderError = z.object({
+  message: z.string().optional(),
+  code: z.union([z.string().regex(/^[a-z0-9_.:-]{1,80}$/i), z.number().int()])
+    .optional()
+    .catch(undefined),
 });
 
 export type OpenAIResponse = z.infer<typeof streamResponseSchema>;
@@ -654,6 +662,8 @@ export async function processStreamingResponseWithToolCalls(
       let sawDoneMarker = false;
       let dataAfterDone = false;
       let upstreamErrorReceived = false;
+      let upstreamErrorCode: string | number | undefined;
+      let upstreamReason: ReturnType<typeof providerErrorTranslationKey> = null;
       let malformedEvents = 0;
       let missingChoiceIndexEvents = 0;
 
@@ -734,6 +744,9 @@ export async function processStreamingResponseWithToolCalls(
                 // Let the SDK surface an explicit upstream failure. A later
                 // finish frame must not turn it into a successful answer.
                 upstreamErrorReceived = true;
+                const error = streamedProviderError.safeParse(data.error).data;
+                upstreamErrorCode = error?.code;
+                upstreamReason = providerErrorTranslationKey(error?.message ?? null);
                 controller.enqueue(encoder.encode(`data: ${jsonStr}\n\n`));
                 continue;
               }
@@ -946,6 +959,8 @@ export async function processStreamingResponseWithToolCalls(
                 upstreamFailureKind: upstreamErrorReceived
                   ? "wire-error"
                   : "missing-finish",
+                upstreamErrorCode,
+                upstreamReason,
                 recovered: recoveredTextOnly,
                 accumulatedChars: accumulatedContent.length,
                 forwardedChars: forwardedUpTo,

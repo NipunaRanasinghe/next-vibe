@@ -5,12 +5,47 @@
 
 import { APICallError, type JSONValue } from "ai";
 import type { ErrorResponseType } from "next-vibe/core/route/response.schema";
+import { z } from "zod";
+
+import { extractHeaderRequestId } from "../../../shared/provider-job-id";
 
 /**
  * Serialize ErrorResponseType to JSON string for storage/transmission
  */
 export function serializeError(error: ErrorResponseType): string {
   return JSON.stringify(error);
+}
+
+const upstreamCode = z.union([
+  z.string().regex(/^[a-z0-9_.:-]{1,80}$/i),
+  z.number().int(),
+]);
+const upstreamFailureBody = z.object({
+  code: upstreamCode.optional().catch(undefined),
+  error: z.object({ code: upstreamCode }).optional().catch(undefined),
+});
+
+/** Supplier receipts for HTTP rejections, including before any SSE output. */
+export function upstreamHttpAttempt(error: APICallError): {
+  status: number | null;
+  providerRequestId: string | null;
+  code: string | number | null;
+} {
+  let failureBody = upstreamFailureBody.safeParse(error.data).data;
+  if (!failureBody?.error?.code && !failureBody?.code && error.responseBody) {
+    try {
+      failureBody = upstreamFailureBody.safeParse(JSON.parse(error.responseBody)).data;
+    } catch {
+      failureBody = undefined;
+    }
+  }
+  return {
+    status: error.statusCode ?? null,
+    providerRequestId:
+      extractHeaderRequestId(error.responseHeaders)?.match(/^[a-z0-9_.:-]{1,128}$/i)?.[0] ??
+      null,
+    code: failureBody?.error?.code ?? failureBody?.code ?? null,
+  };
 }
 
 const UPSTREAM_CONNECTION_CODES = new Set([

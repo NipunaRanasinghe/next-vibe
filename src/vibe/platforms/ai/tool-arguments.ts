@@ -278,7 +278,9 @@ export function unknownToolFields(
             : `Omit ${key} from ${path}`,
         );
       } else if (properties && Object.hasOwn(properties, "aspectRatio")) {
-        if (key === "aspect_ratio" || key === "ratio") {
+        if (key === "inputMediaUrls" && Object.hasOwn(properties, "inputMediaUrl")) {
+          hints.push("Use inputMediaUrl with one image URL as a string");
+        } else if (key === "aspect_ratio" || key === "ratio") {
           hints.push(
             Object.hasOwn(value, "aspectRatio")
               ? `Keep aspectRatio and remove ${key}`

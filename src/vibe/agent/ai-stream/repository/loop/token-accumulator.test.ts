@@ -568,6 +568,41 @@ describe("TokenAccumulator actual upstream cost billing", () => {
     });
   });
 
+  it("names the interrupted UncensoredAI step and records null cost as absent", () => {
+    const model = getChatModelById(ChatModelId.UNCENSORED_LM_V1_2);
+    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    try {
+      TokenAccumulator.recordUpstreamCost(
+        freshCounters(),
+        model,
+        FIRST_STEP,
+        readStepUpstreamCost({
+          [ApiProvider.UNCENSORED_AI]: {
+            usage: {
+              cost: null,
+              costBasis: "stream-error-flat-estimate",
+              estimatedCost: 0.05,
+              estimatedOutput: true,
+              finishReason: "error",
+            },
+          },
+        }),
+        logger,
+      );
+      expect(warn).toHaveBeenCalledWith(
+        "[AI Stream] UncensoredAI interrupted stream did not report cost - billing flat estimate",
+        expect.objectContaining({
+          fallbackRateEvidence: expect.objectContaining({
+            basis: "flat",
+            reportedCostPresent: false,
+          }),
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("uses the buffered OpenRouter price when no step reported a cost", () => {
     const warn = spyOn(logger, "warn");
     const ctx = freshCounters();

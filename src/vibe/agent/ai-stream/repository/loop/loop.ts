@@ -110,7 +110,7 @@ import {
 import { estimateInputTokens } from "../core/token-estimator";
 import { abortInterruptionMessage } from "../errors/abort-message";
 import { readOpenRouterGenerationId } from "../errors/cut-off-cost";
-import { upstreamConnectionCodes } from "../errors/error-utils";
+import { upstreamConnectionCodes, upstreamHttpAttempt } from "../errors/error-utils";
 import {
   explicitUpstreamHttpStatus,
   providerErrorTranslationKey,
@@ -2086,6 +2086,11 @@ export class StreamLoop implements StreamLoopState {
         errorText,
         upstreamError?.statusCode ?? explicitUpstreamHttpStatus(errorText),
       );
+      const lastHttpAttempt = upstreamError ? upstreamHttpAttempt(upstreamError) : null;
+      const failedHttpAttempts = retryError?.errors
+        .slice(-5)
+        .filter((attempt) => APICallError.isInstance(attempt))
+        .map(upstreamHttpAttempt);
       const promptImages = summarizePromptImages(this.lastPromptMessages);
       // Mid-stream error parts are NOT retried (the AI SDK's maxRetries only
       // covers the initial request) - the turn ends with an error bubble.
@@ -2107,6 +2112,7 @@ export class StreamLoop implements StreamLoopState {
           sawVisibleText: this.p.ctx.stepHasAnswerText,
           waitingToolResults: this.p.ctx.pendingToolMessages.size,
           providerRequestCount: this.p.ctx.providerJobIds.length,
+          failedHttpAttempts,
           upstreamConnectionCodes: upstreamConnectionCodes(upstreamError),
           upstreamFailureStage: !upstreamError
             ? "stream-part"
@@ -2138,6 +2144,7 @@ export class StreamLoop implements StreamLoopState {
             ? summarizePromptToolHistory(this.p.messages)
             : undefined,
         upstreamStatus: upstreamError?.statusCode,
+        upstreamErrorCode: lastHttpAttempt?.code,
         upstreamCauseName:
           upstreamError?.cause instanceof Error
             ? upstreamError.cause.name
@@ -2145,7 +2152,8 @@ export class StreamLoop implements StreamLoopState {
         upstreamContentType: upstreamError?.responseHeaders?.["content-type"],
         upstreamResponseBytes: upstreamError?.responseBody?.length,
         completedTokenSteps: this.p.ctx.tokenStepCount,
-        providerRequestId: this.p.ctx.activeProviderRequestId,
+        providerRequestId:
+          this.p.ctx.activeProviderRequestId ?? lastHttpAttempt?.providerRequestId ?? null,
         errorPartPhase: this.p.ctx.stepHasAnswerText
           ? "after-answer-text"
           : this.p.ctx.currentAssistantContent.length > 0

@@ -555,11 +555,16 @@ export class TokenAccumulator {
     const isOpenUncensoredEstimate =
       upstream.metadataProvider === ApiProvider.OPENUNCENSORED &&
       providerEstimate !== undefined;
+    const isUncensoredAiInterruptedEstimate =
+      upstream.metadataProvider === ApiProvider.UNCENSORED_AI &&
+      usage?.costBasis === "stream-error-flat-estimate";
     const billingWarning = isOpenUncensoredEstimate
       ? usage?.usageComplete === false
         ? "[AI Stream] OpenUncensored token usage incomplete - billing estimated usage"
         : "[AI Stream] OpenUncensored host tariff unavailable - billing listed route"
-      : "[AI Stream] Upstream cost missing for step - billing fallback price";
+      : isUncensoredAiInterruptedEstimate
+        ? "[AI Stream] UncensoredAI interrupted stream did not report cost - billing flat estimate"
+        : "[AI Stream] Upstream cost missing for step - billing fallback price";
     // NanoGPT reported the step's token usage but no dollar cost (prod
     // 2026-12-05/06: pricing.cost null, or no pricing object, with prompt and
     // completion tokens present). The charge is those reported tokens at the
@@ -604,7 +609,10 @@ export class TokenAccumulator {
                 ? "listed"
                 : "provider-estimate",
         baseUsd: listedUsd,
-        reportedCostPresent: usage !== undefined && "cost" in usage,
+        reportedCostPresent:
+          typeof usage?.cost === "number" &&
+          Number.isFinite(usage.cost) &&
+          usage.cost >= 0,
       },
       // No tokens at all = the step failed upstream before any usage (its
       // error part is logged separately). Flat pricing may omit usage.

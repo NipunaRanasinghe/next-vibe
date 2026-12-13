@@ -346,6 +346,31 @@ describe("processStreamingResponseWithToolCalls", () => {
     );
   });
 
+  it("keeps the upstream access refusal and receipt on an unfinished stream", async () => {
+    const error = mock(() => undefined);
+    const result = await run(
+      new Response(
+        'data: {"error":{"message":"The selected model provider denied access.","code":"access_denied"}}\n\n',
+        { headers: { "sb-request-id": "fixture-proxy-receipt" } },
+      ),
+      true,
+      { ...logger, error },
+    );
+    expect(result.finishReason).toBeUndefined();
+    expect(error).toHaveBeenCalledWith(
+      "[test] Upstream stream ended before the completion event",
+      expect.objectContaining({
+        upstreamFailureKind: "wire-error",
+        upstreamReason: "errors.modelUnavailable",
+        upstreamErrorCode: "access_denied",
+        recovered: false,
+        streamFailureEvidence: expect.objectContaining({
+          proxyRequestId: "fixture-proxy-receipt",
+        }),
+      }),
+    );
+  });
+
   it("does not execute held tool markup when DONE omits the finish reason", async () => {
     const content =
       '<tool_calls>[{"name":"lookup","arguments":{}}]</tool_calls>';

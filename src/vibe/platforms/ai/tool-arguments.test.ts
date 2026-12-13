@@ -572,11 +572,15 @@ describe("model tool arguments", () => {
     const result = validator.safeParse({
       prompt: "An alpine lake",
       aspect_ratio: "16:9",
+      inputMediaUrls: ["https://example.test/seed.png"],
       resolution: "1920x1080",
       style: "watercolor",
       outputFormat: "png",
     });
     expect(result.error?.message).toContain("Use aspectRatio.");
+    expect(result.error?.message).toContain(
+      "Use inputMediaUrl with one image URL as a string",
+    );
     expect(result.error?.message).toContain("Omit resolution.");
     expect(result.error?.message).toContain("Describe the style in prompt");
     expect(result.error?.message).toContain(

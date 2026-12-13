@@ -1,7 +1,11 @@
 import { APICallError } from "ai";
 import { describe, expect, it } from "bun:test";
 
-import { upstreamConnectionCodes, upstreamDisconnectCode } from "./error-utils";
+import {
+  upstreamConnectionCodes,
+  upstreamDisconnectCode,
+  upstreamHttpAttempt,
+} from "./error-utils";
 
 function responseError(statusCode: number, cause: Error): APICallError {
   return new APICallError({
@@ -12,6 +16,22 @@ function responseError(statusCode: number, cause: Error): APICallError {
     cause,
   });
 }
+
+it("keeps the HTTP receipt and machine code of a failed pre-stream attempt", () => {
+  const error = new APICallError({
+    message: "Empty response.",
+    url: "https://provider.invalid/chat/completions",
+    requestBodyValues: {},
+    responseHeaders: { "X-Request-Id": "fixture-attempt" },
+    responseBody: '{"error":{"code":"empty_response","message":"Empty response."}}',
+    statusCode: 502,
+  });
+  expect(upstreamHttpAttempt(error)).toEqual({
+    status: 502,
+    providerRequestId: "fixture-attempt",
+    code: "empty_response",
+  });
+});
 
 it("extracts bounded codes from a retry's aggregate connection failure", () => {
   const cause = new AggregateError([
