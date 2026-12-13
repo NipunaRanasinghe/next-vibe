@@ -53,39 +53,15 @@ const nowPaymentsErrorSchema = z.object({
   message: z.string().optional(),
 });
 
-// One-time payment invoice
+// Only validate the fields checkout returns to callers.
 const nowPaymentsInvoiceResponseSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
-  token_id: z.string().optional(),
-  order_id: z.string().optional(),
-  order_description: z.string().optional(),
-  price_amount: z.union([z.string(), z.number()]).transform(String).optional(),
-  price_currency: z.string().optional(),
-  pay_currency: z.string().optional(),
-  ipn_callback_url: z.string().optional(),
   invoice_url: z.string(),
-  success_url: z.string().optional(),
-  cancel_url: z.string().optional(),
-  partially_paid_url: z.string().optional(),
-  created_at: z.string().optional(),
-  updated_at: z.string().optional(),
-  is_fixed_rate: z.boolean().optional(),
-  is_fee_paid_by_user: z.boolean().optional(),
+  price_amount: z.union([z.string(), z.number()]).transform(String).nullish(),
 });
 
-// Subscription plan
 const nowPaymentsSubscriptionPlanSchema = z.object({
-  id: z.number(),
-  title: z.string(),
-  interval_day: z.number(), // Billing interval in days
-  amount: z.number(),
-  currency: z.string(),
-  ipn_callback_url: z.string().optional(),
-  success_url: z.string().optional(),
-  cancel_url: z.string().optional(),
-  partially_paid_url: z.string().optional(),
-  created_at: z.string(),
-  updated_at: z.string(),
+  interval_day: z.coerce.number<string | number>().int().positive(),
 });
 
 // Email subscription (recurring payment)
@@ -102,33 +78,11 @@ const nowPaymentsSubscriptionSchema = z.object({
 
 type NOWPaymentsSubscription = z.infer<typeof nowPaymentsSubscriptionSchema>;
 
+// Keep the full provider payload for accounting evidence. Reconciliation
+// validates the fields it consumes with the same schema as signed webhooks.
 const nowPaymentsPaymentStatusSchema = z.looseObject({
   payment_id: z.union([z.string(), z.number()]),
-  payment_status: z.enum([
-    "waiting",
-    "confirming",
-    "confirmed",
-    "sending",
-    "partially_paid",
-    "finished",
-    "failed",
-    "refunded",
-    "expired",
-  ]),
-  pay_address: z.string().optional(),
-  price_amount: z.number().optional(),
-  price_currency: z.string().optional(),
-  pay_amount: z.number().optional(),
-  pay_currency: z.string().optional(),
-  order_id: z.string().optional(),
-  order_description: z.string().optional(),
-  ipn_callback_url: z.string().optional(),
-  created_at: z.string().optional(),
-  updated_at: z.string().optional(),
-  purchase_id: z.string().optional(),
-  invoice_id: z.union([z.string(), z.number()]).nullish(),
-  outcome_amount: z.number().optional(),
-  outcome_currency: z.string().optional(),
+  payment_status: z.string().min(1),
 });
 
 type NOWPaymentsPaymentStatus = z.infer<typeof nowPaymentsPaymentStatusSchema>;
@@ -480,7 +434,9 @@ export class NOWPaymentsProvider implements PaymentProvider {
     return success<CheckoutSessionResult>({
       sessionId: invoice.id,
       checkoutUrl: invoice.invoice_url,
-      providerPriceId: invoice.price_amount,
+      ...(typeof invoice.price_amount === "string" && {
+        providerPriceId: invoice.price_amount,
+      }),
       providerProductId: params.productId,
     });
   }

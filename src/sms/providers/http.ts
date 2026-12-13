@@ -22,31 +22,12 @@ interface HttpRequestBody {
   [key: string]: string | number | boolean;
 }
 
-interface HttpResponseData {
-  [key: string]: string | number | boolean | null | HttpResponseData;
-}
-
 const customHeadersSchema = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.boolean()]).catch(false),
 );
 
-const smsResponseValueSchema: z.ZodType<
-  string | number | boolean | null | SmsResponseData
-> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    smsResponseDataSchema,
-  ]),
-);
-
-const smsResponseDataSchema: z.ZodType<SmsResponseData> = z.record(
-  z.string(),
-  smsResponseValueSchema.catch(null),
-);
+const smsResponseDataSchema = z.json();
 
 /**
  * HTTP Generic SMS Provider
@@ -303,49 +284,27 @@ export function getHttpProvider(): SmsProvider {
           data = { [nonParseableKey]: nonParseableValue };
         }
 
-        // Extract message ID from response based on configuration
-        let messageId: string;
-        const extractNestedValue = (
-          obj: HttpResponseData,
-          path: string[],
-        ): string | undefined => {
-          // Start with the object and handle type narrowing
-          let current: string | number | boolean | null | HttpResponseData =
-            obj;
-
-          for (const segment of path) {
-            // Safety check for type
-            if (current === null || typeof current !== "object") {
-              return undefined;
-            }
-
-            // Check if the current object has the property
-            const typedCurrent: HttpResponseData = current;
-            if (!(segment in typedCurrent)) {
-              return undefined;
-            }
-
-            // Move to the nested property
-            current = typedCurrent[segment];
+        // Follow the configured response path through objects and arrays.
+        let current: SmsResponseData | undefined = data;
+        for (const segment of messageIdField.split(".")) {
+          if (current === null || typeof current !== "object") {
+            current = undefined;
+            break;
           }
-
-          // Return the value if it's a string
-          return typeof current === "string" ? current : undefined;
-        };
-
-        // Extract message ID using helper function
-        // eslint-disable-next-line i18next/no-literal-string
-        const httpPrefixStr = "http-";
-        const httpPrefix = httpPrefixStr;
-        const timestamp = Date.now();
-        const fallbackId = `${httpPrefix}${timestamp}`;
-        if (typeof data === "object" && data !== null) {
-          const fieldPath = messageIdField.split(".");
-          const extractedId = extractNestedValue(data, fieldPath);
-          messageId = extractedId ?? fallbackId;
-        } else {
-          messageId = fallbackId;
+          if (Array.isArray(current)) {
+            current = /^(0|[1-9]\d*)$/u.test(segment)
+              ? current[Number(segment)]
+              : undefined;
+          } else {
+            current = Object.hasOwn(current, segment)
+              ? current[segment]
+              : undefined;
+          }
         }
+        // eslint-disable-next-line i18next/no-literal-string
+        const httpPrefix = "http-";
+        const messageId =
+          typeof current === "string" ? current : `${httpPrefix}${Date.now()}`;
 
         // Build a properly typed metadata object
         const metadata: SmsResultMetadata = {

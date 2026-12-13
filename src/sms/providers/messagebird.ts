@@ -35,14 +35,18 @@ const messageBirdSuccessResponseSchema = z.object({
       currency: z.string().optional(),
     })
     .optional(),
-  reference: z.string().optional(),
+  reference: z.string().nullish(),
   createdDatetime: z.string().optional(),
   recipients: z
     .object({
-      items: z.array(z.object({ recipient: z.string().optional() })).optional(),
+      items: z
+        .array(
+          z.object({ recipient: z.union([z.string(), z.number()]).optional() }),
+        )
+        .optional(),
     })
     .optional(),
-  gateway: z.string().optional(),
+  gateway: z.union([z.string(), z.number()]).nullish(),
 });
 
 type MessageBirdErrorResponse = z.infer<typeof messageBirdErrorResponseSchema>;

@@ -315,3 +315,103 @@ it("keeps a missing payment at error level with payment and invoice context", as
     fetchMock.mockRestore();
   }
 });
+
+it("records a checkout when NOWPayments omits optional invoice details", async () => {
+  const { NOWPaymentsProvider } = await import("./repository");
+  const fetchInvoice = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      id: "invoice-fixture",
+      invoice_url: "https://example.test/checkout",
+      price_amount: 5,
+      token_id: null,
+      pay_currency: null,
+      partially_paid_url: null,
+    }),
+  );
+  try {
+    const result = await new NOWPaymentsProvider().createCheckoutSession(
+      {
+        userId: "user-fixture",
+        productId: ProductIds.CREDIT_PACK,
+        interval: "one_time",
+        metadata: {},
+        country: "GB",
+        locale: "en-GB",
+        successUrl: "https://example.test/success",
+        cancelUrl: "https://example.test/cancel",
+      },
+      "user-fixture",
+      logger,
+      "",
+      "en-GB",
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: { providerPriceId: "5" },
+    });
+    expect(recordCheckout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ providerSessionId: "invoice-fixture" }),
+    );
+  } finally {
+    fetchInvoice.mockRestore();
+  }
+});
+
+it("reconciles payments with string amounts and preserves the raw accounting fields", async () => {
+  const { NOWPaymentsProvider } = await import("./repository");
+  const paid = {
+    ...apiPayment,
+    pay_amount: "0.0002",
+    outcome_amount: "8.00",
+    outcome_currency: "usd",
+  };
+  const fetchPayment = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(paid),
+  );
+  try {
+    const result = await new NOWPaymentsProvider().fetchPaymentEvent(
+      "99",
+      "4242",
+      logger,
+      locale,
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: { event: { type: "checkout.session.completed" } },
+    });
+    if (result.success) {
+      expect(result.data.body).toContain('"pay_amount":"0.0002"');
+      expect(result.data.body).toContain('"outcome_amount":"8.00"');
+    }
+  } finally {
+    fetchPayment.mockRestore();
+  }
+});
+
+it("uses the provider plan interval when its unrelated fields are absent", async () => {
+  const { NOWPaymentsProvider } = await import("./repository");
+  const createdAt = "2026-01-01T00:00:00.000Z";
+  const fetchSubscription = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({
+        id: 21,
+        subscription_plan_id: 7,
+        email: "customer@example.test",
+        status: "ACTIVE",
+        is_active: true,
+        created_at: createdAt,
+        updated_at: createdAt,
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ interval_day: 7 }));
+  try {
+    expect(
+      await new NOWPaymentsProvider().retrieveSubscription("21", logger, locale),
+    ).toMatchObject({
+      success: true,
+      data: { currentPeriodEnd: Date.parse("2026-01-08T00:00:00.000Z") },
+    });
+  } finally {
+    fetchSubscription.mockRestore();
+  }
+});

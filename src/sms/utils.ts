@@ -74,7 +74,7 @@ export interface SmsResultMetadata {
   accountSid?: string;
   reference?: string;
   createdDatetime?: string;
-  recipient?: string;
+  recipient?: string | number;
   gateway?: string | number;
   requestId?: string;
   region?: string;
@@ -82,12 +82,8 @@ export interface SmsResultMetadata {
   responseData?: SmsResponseData;
 }
 
-/**
- * Type for response data that can be nested
- */
-export interface SmsResponseData {
-  [key: string]: string | number | boolean | null | SmsResponseData;
-}
+/** JSON returned by a generic SMS provider. */
+export type SmsResponseData = z.infer<ReturnType<typeof z.json>>;
 
 /**
  * Result information from sending an SMS

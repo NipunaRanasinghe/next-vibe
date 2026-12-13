@@ -507,7 +507,20 @@ function escapeRegex(str: string): string {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const pgCellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+// Both node-postgres and PGlite can decode jsonb and timestamps before the
+// declared function return types (serialized JSON and timestamps) are applied.
+const pgCellSchema = z.preprocess(
+  (value) => {
+    if (value instanceof Date) {
+      return value.toISOString();
+    }
+    if (typeof value === "object" && value !== null) {
+      return JSON.stringify(value);
+    }
+    return value;
+  },
+  z.union([z.string(), z.number(), z.boolean(), z.null()]),
+);
 const pgRowSchema = z.record(z.string(), pgCellSchema);
 
 const compiledParamSchema = z.union([
