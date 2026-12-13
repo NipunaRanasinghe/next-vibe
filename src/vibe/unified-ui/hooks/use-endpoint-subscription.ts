@@ -77,6 +77,7 @@ import {
   enqueueCacheWrite,
   flushCacheWrites,
 } from "./coalesced-cache-writes";
+import type { EndpointSubscriptionSource } from "./endpoint-types";
 import { toCacheKeyParams } from "./query-key-builder";
 import { requireServerRefetch } from "./server-refetch";
 import { queryClient } from "./store";
@@ -283,6 +284,7 @@ export function useEndpointSubscription(
   user: JwtPayloadType | undefined,
   locale: CountryLanguage,
   readEnabled = true,
+  subscriptionSource: EndpointSubscriptionSource = "endpoint-hook",
 ): void {
   // Use a ref so onEvent always reads the latest requestData without causing
   // re-subscription on every render (requestData object identity may change).
@@ -348,6 +350,12 @@ export function useEndpointSubscription(
         endpoint: endpoint.path.join("/"),
         method: endpoint.method,
         missingParams,
+        subscriptionSource,
+        pathParamKeys: Object.keys(resolvedParams),
+        missingParamsInForm: missingParams.filter((key) =>
+          Object.hasOwn(requestDataRef.current, key),
+        ),
+        readEnabled: readEnabledRef.current,
         cacheKey: cacheKey ?? null,
         requestDataKeys: Object.keys(requestDataRef.current),
       });
@@ -857,5 +865,6 @@ export function useEndpointSubscription(
     userId,
     isGuest,
     locale,
+    subscriptionSource,
   ]);
 }

@@ -968,6 +968,9 @@ function EndpointsPageInternal<
 
     const baseOptions: UseEndpointOptionsBase<T> = {
       ...endpointOptions,
+      subscriptionSource: _disableNavigationStack
+        ? "navigation-stack"
+        : "endpoint-page",
       ...(providedEndpointInstance
         ? { subscribeToEvents: false }
         : hasEvents && endpointOptions?.subscribeToEvents === undefined
@@ -1043,6 +1046,7 @@ function EndpointsPageInternal<
     mutationOptionsWithNav,
     patchMutationOptionsWithNav,
     deleteMutationOptionsWithNav,
+    _disableNavigationStack,
   ]);
 
   const parsedFinalOptions = z

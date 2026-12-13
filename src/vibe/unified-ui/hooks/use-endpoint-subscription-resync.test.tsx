@@ -86,7 +86,7 @@ const logger: EndpointLogger = {
   isDebugEnabled: false,
   debug: () => undefined,
   info: () => undefined,
-  warn: () => undefined,
+  warn: mock<EndpointLogger["warn"]>(),
   vibe: () => undefined,
   error: () => undefined,
 };
@@ -120,12 +120,13 @@ async function mountSubscription(
       messagesDefinition.GET,
       true,
       { threadId },
-      { rootFolderId: "private" },
+      { rootFolderId: "private", ...(threadId ? {} : { threadId: THREAD_ID }) },
       logger,
       CACHE_KEY,
       user,
       "en-US",
       readEnabled,
+      "navigation-stack",
     );
     return null;
   }
@@ -185,6 +186,15 @@ describe("useEndpointSubscription resync replays missed side effects", () => {
     const subscription = await mountSubscription(true, "");
     try {
       expect(resyncHandlers).toHaveLength(handlerCount);
+      expect(logger.warn).toHaveBeenCalledWith(
+        "[WS] Subscription skipped: path parameter missing",
+        expect.objectContaining({
+          subscriptionSource: "navigation-stack",
+          pathParamKeys: ["threadId"],
+          missingParamsInForm: ["threadId"],
+          readEnabled: true,
+        }),
+      );
       await subscription.setThreadId(THREAD_ID);
       expect(resyncHandlers.length).toBeGreaterThan(handlerCount);
       await resync();

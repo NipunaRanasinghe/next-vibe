@@ -241,6 +241,7 @@ export function useEndpoint<
     user,
     locale,
     readQueryEnabled,
+    options?.subscriptionSource,
   );
 
   // Use the appropriate operation based on endpoint type

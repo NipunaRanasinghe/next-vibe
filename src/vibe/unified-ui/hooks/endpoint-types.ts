@@ -208,7 +208,14 @@ export interface UseEndpointOptionsBase<T> {
   autoPrefill?: boolean;
   /** Subscribe to definition-driven WS events for the GET endpoint. */
   subscribeToEvents?: boolean;
+  /** Component boundary for reporting a missing subscription binding. */
+  subscriptionSource?: EndpointSubscriptionSource;
 }
+
+export type EndpointSubscriptionSource =
+  | "endpoint-hook"
+  | "endpoint-page"
+  | "navigation-stack";
 
 // The exported type adds call-site enforcement: when a section has required fields,
 // its key becomes required in the object. When nothing is required, the whole options
