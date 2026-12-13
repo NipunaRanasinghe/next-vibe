@@ -79,6 +79,28 @@ describe("Card payment risk", () => {
     });
   });
 
+  it("weights different names only when the evidence covers multiple cards", () => {
+    expect(
+      scorePaymentRisk({ ...missingEvidence, differentCardholderNames: true }),
+    ).toEqual(scorePaymentRisk(missingEvidence));
+    expect(
+      scorePaymentRisk({
+        ...missingEvidence,
+        recentCardCount: 2,
+        recentWhopAccountCount: 2,
+        differentCardholderNames: true,
+      }).signals,
+    ).toContainEqual({
+      code: PaymentRiskSignalCode.PAYMENT_IDENTITIES,
+      points: 25,
+      evidence: {
+        cardCount: 2,
+        providerAccountCount: 2,
+        differentCardholderNames: true,
+      },
+    });
+  });
+
   it("requires ID review for the fast two-plan ladder with multiple independent mismatches", () => {
     const result = scorePaymentRisk(risingPlans);
     expect(result.level).toBe(PaymentRiskLevel.HIGH_UNCLEAR);

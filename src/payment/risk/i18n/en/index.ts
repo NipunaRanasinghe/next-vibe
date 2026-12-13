@@ -7,6 +7,21 @@ export const translations = {
   rapidLadder: "Rising checkout amounts after signup",
   lowUsage: "Low usage before upgrade ({{credits}} credits)",
   assessmentScore: "Payment risk {{score}}/100",
+  attemptActivity: {
+    attemptWindow: "Blocks and declines in the prior {{minutes}} min",
+    identityWindow: "Payment identities over {{days}} days",
+    processorBlockedAttempts: "Processor blocks",
+    hardFraudDeclines: "Hard fraud declines",
+    softDeclines: "Soft declines",
+    cardProblemDeclines: "Card problem declines",
+    otherDeclines: "Other declines",
+    recentCardCount: "Distinct cards",
+    recentWhopAccountCount: "Related Whop profiles",
+    differentCardholderNames:
+      "Different cardholder names observed across cards",
+    yes: "Yes",
+    no: "No",
+  },
   level: {
     low: "Low risk",
     highUnclear: "High risk, unclear",

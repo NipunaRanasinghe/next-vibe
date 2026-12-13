@@ -2,6 +2,11 @@ import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { toIntlLocale } from "next-vibe/core/i18n/core/language-utils";
 import { z } from "zod";
 
+import {
+  ATTEMPT_REVIEW_WINDOW_MINUTES,
+  CARD_IDENTITY_WINDOW_DAYS,
+  type PaymentAttemptActivity,
+} from "./attempt-rules";
 import { PaymentRiskLevelDB } from "./enum";
 import { scopedTranslation } from "./i18n";
 
@@ -39,14 +44,72 @@ export function riskAssessmentLabel(
 export function strongSignalCount(
   card: CardRisk | undefined,
   purchases: PurchaseRisk | undefined,
+  attempts?: PaymentAttemptActivity,
 ): number {
-  // 3DS, country differences and low usage provide context. A high score,
-  // an inconsistent address and an early escalation can each flag the mail.
   return [
     typeof card?.whopScore === "number" && card.whopScore >= 50,
     card?.addressMismatch,
     purchases?.rapidLadder,
+    attempts && attempts.processorBlockedAttempts >= 2,
+    attempts &&
+      (attempts.recentCardCount >= 2 || attempts.recentWhopAccountCount >= 2),
   ].filter(Boolean).length;
+}
+
+export function describePaymentAttemptActivity(
+  activity: PaymentAttemptActivity | null | undefined,
+  locale: CountryLanguage,
+): Array<{
+  title: string;
+  fields: Array<{ label: string; value: string }>;
+}> {
+  if (!activity) {
+    return [];
+  }
+  const { t } = scopedTranslation.scopedT(locale);
+  const number = new Intl.NumberFormat(toIntlLocale(locale));
+  const counts = [
+    "processorBlockedAttempts",
+    "hardFraudDeclines",
+    "softDeclines",
+    "cardProblemDeclines",
+    "otherDeclines",
+  ] as const;
+
+  return [
+    {
+      title: t("attemptActivity.attemptWindow", {
+        minutes: number.format(ATTEMPT_REVIEW_WINDOW_MINUTES),
+      }),
+      fields: counts.map((key) => ({
+        label: t(`attemptActivity.${key}`),
+        value: number.format(activity[key]),
+      })),
+    },
+    {
+      title: t("attemptActivity.identityWindow", {
+        days: number.format(CARD_IDENTITY_WINDOW_DAYS),
+      }),
+      fields: [
+        {
+          label: t("attemptActivity.recentCardCount"),
+          value: number.format(activity.recentCardCount),
+        },
+        {
+          label: t("attemptActivity.recentWhopAccountCount"),
+          value: number.format(activity.recentWhopAccountCount),
+        },
+        {
+          label: t("attemptActivity.differentCardholderNames"),
+          value: t(
+            activity.differentCardholderNames
+              ? "attemptActivity.yes"
+              : "attemptActivity.no",
+          ),
+        },
+      ],
+    },
+  ];
 }
 
 export function cardRiskLabels(

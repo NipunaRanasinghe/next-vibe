@@ -10,7 +10,10 @@ import { createEndpointLogger } from "next-vibe/logger/server";
 import { formatMoney } from "next-vibe/unified-ui/_shared/format-money";
 import { describe, expect, it, vi } from "vitest";
 
-import { ProductIds, productsRepository } from "../../../products/repository-client";
+import {
+  ProductIds,
+  productsRepository,
+} from "../../../products/repository-client";
 import { decimalToMinor, minorToDecimal } from "../../money";
 import { whopMoneyToMinor } from "./api";
 import {
@@ -22,7 +25,12 @@ import {
   whopVariantSpec,
 } from "./catalog";
 import * as whopConfig from "./config";
-import { PROVIDER_SUBSCRIPTION_STATE_EVENT, mapWhopWebhook, whopEnvelopeSchema, whopRelatedLookups } from "./events";
+import {
+  mapWhopWebhook,
+  PROVIDER_SUBSCRIPTION_STATE_EVENT,
+  whopEnvelopeSchema,
+  whopRelatedLookups,
+} from "./events";
 import { whopRedirectUrl } from "./repository";
 import {
   decodeWhopSignatureHeaders,
@@ -35,7 +43,17 @@ const SECRET = "ws_fixture_secret_0123456789";
 const VECTOR_BODY =
   '{"id":"msg_2Lh9fYqFx1example","type":"payment.succeeded","data":{"id":"pay_fixture"}}';
 
-function envelope(type: string, data: Record<string, string | number | boolean | null | Record<string, string | number | boolean | null>>): ReturnType<typeof whopEnvelopeSchema.parse> {
+function envelope(
+  type: string,
+  data: Record<
+    string,
+    | string
+    | number
+    | boolean
+    | null
+    | Record<string, string | number | boolean | null>
+  >,
+): ReturnType<typeof whopEnvelopeSchema.parse> {
   return whopEnvelopeSchema.parse({
     id: `msg_${type.replace(".", "_")}_1`,
     type,
@@ -267,9 +285,10 @@ describe("Whop webhook mapping", () => {
       noRelated,
     );
     const start = Date.parse(paidAt) / 1000;
-    expect(
-      result.kind === "event" && result.event.data.billingPeriod,
-    ).toEqual({ start, end: start + 365 * 86400 });
+    expect(result.kind === "event" && result.event.data.billingPeriod).toEqual({
+      start,
+      end: start + 365 * 86400,
+    });
   });
 
   it("maps failed payments: renewal -> past due, first payment -> payment only", () => {
@@ -313,6 +332,41 @@ describe("Whop webhook mapping", () => {
       checkoutSessionId: "ch_declined",
       failureCode: "insufficient_funds",
       failureMessage: "Your card has insufficient funds.",
+    });
+  });
+
+  it("ignores an ordinary cancel and records a blocked cancel under its pay id", () => {
+    expect(
+      mapWhopWebhook(
+        envelope("payment.canceled", {
+          id: "pay_canceled",
+          status: "void",
+          substatus: "canceled",
+        }),
+        noRelated,
+      ).kind,
+    ).toBe("ignored");
+    const result = mapWhopWebhook(
+      envelope("payment.canceled", {
+        id: "pay_blocked",
+        status: "open",
+        substatus: "failed",
+        checkout_configuration_id: "ch_original",
+        failure_message:
+          "This transaction was blocked because it is high risk.",
+      }),
+      noRelated,
+    );
+    expect(result).toMatchObject({
+      kind: "event",
+      event: {
+        type: "payment_intent.payment_failed",
+        data: {
+          id: "pay_blocked",
+          checkoutSessionId: "ch_original",
+          failureCode: "high_risk",
+        },
+      },
     });
   });
 
@@ -399,7 +453,9 @@ describe("Whop webhook mapping", () => {
         currency: "usd",
       },
     });
-    expect(protectedRefund.kind === "event" && protectedRefund.event).toMatchObject({
+    expect(
+      protectedRefund.kind === "event" && protectedRefund.event,
+    ).toMatchObject({
       type: "charge.refunded",
       data: {
         payment_intent: "pay_sub",
@@ -483,26 +539,29 @@ describe("Whop helpers", () => {
     ["45.00", "eur", 4500, "€45.00"],
     ["0.29", "usd", 29, "$0.29"],
     ["12.37", "eur", 1237, "€12.37"],
-  ])("preserves %s %s from the webhook through display", (amount, currency, cents, formatted) => {
-    const result = mapWhopWebhook(
-      envelope("payment.succeeded", {
-        id: "pay_exact",
-        billing_reason: "one_time",
-        subtotal: money(amount, currency),
-        currency,
-        metadata: { userId: "user_fixture", type: "credit_pack" },
-      }),
-      noRelated,
-    );
-    expect(result.kind).toBe("event");
-    if (result.kind === "event") {
-      expect(result.event.data.amount_total).toBe(cents);
-      expect(result.event.data.currency).toBe(currency);
-    }
-    const stored = minorToDecimal(cents);
-    expect(stored).toBe(amount);
-    expect(formatMoney(stored, currency, "en-US")).toBe(formatted);
-  });
+  ])(
+    "preserves %s %s from the webhook through display",
+    (amount, currency, cents, formatted) => {
+      const result = mapWhopWebhook(
+        envelope("payment.succeeded", {
+          id: "pay_exact",
+          billing_reason: "one_time",
+          subtotal: money(amount, currency),
+          currency,
+          metadata: { userId: "user_fixture", type: "credit_pack" },
+        }),
+        noRelated,
+      );
+      expect(result.kind).toBe("event");
+      if (result.kind === "event") {
+        expect(result.event.data.amount_total).toBe(cents);
+        expect(result.event.data.currency).toBe(currency);
+      }
+      const stored = minorToDecimal(cents);
+      expect(stored).toBe(amount);
+      expect(formatMoney(stored, currency, "en-US")).toBe(formatted);
+    },
+  );
 
   it("uses the signed merchant amount for existing adaptive checkouts", () => {
     const result = mapWhopWebhook(
@@ -514,7 +573,11 @@ describe("Whop helpers", () => {
         total: money("20.01"),
         presentment_total: money("18.84", "eur"),
         usd_total: money("20.00"),
-        metadata: { userId: "user_fixture", type: "credit_pack", totalAmount: "20" },
+        metadata: {
+          userId: "user_fixture",
+          type: "credit_pack",
+          totalAmount: "20",
+        },
       }),
       noRelated,
     );
@@ -617,59 +680,84 @@ describe("Whop helpers", () => {
       adaptive_pricing_enabled: true,
       metadata: { ubKey: pack.key },
     };
-    const writes: { method: string; path: string; body: BodyInit | null | undefined }[] = [];
-    const credentials = vi.spyOn(whopConfig, "getWhopCredentials").mockReturnValue({
-      environment: "sandbox",
-      baseUrl: "https://whop.example.test/api/v1",
-      apiKey: "fixture",
-      accountId: "biz_fixture",
-      webhookSecret: undefined,
-    });
-    const mockedFetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const { pathname } = new URL(String(input));
-      const method = init?.method ?? "GET";
-      if (method !== "GET") {
-        writes.push({ method, path: pathname, body: init?.body });
-      }
-      if (pathname === "/api/v1/products") {
+    const writes: {
+      method: string;
+      path: string;
+      body: BodyInit | null | undefined;
+    }[] = [];
+    const credentials = vi
+      .spyOn(whopConfig, "getWhopCredentials")
+      .mockReturnValue({
+        environment: "sandbox",
+        baseUrl: "https://whop.example.test/api/v1",
+        apiKey: "fixture",
+        accountId: "biz_fixture",
+        webhookSecret: undefined,
+      });
+    const mockedFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        const { pathname } = new URL(
+          input instanceof Request ? input.url : input,
+        );
+        const method = init?.method ?? "GET";
+        if (method !== "GET") {
+          writes.push({ method, path: pathname, body: init?.body });
+        }
+        if (pathname === "/api/v1/products") {
+          return Response.json({
+            data: [ProductIds.CREDIT_PACK, ProductIds.SUBSCRIPTION].map(
+              (id) => ({
+                id: `prod_${id}`,
+                title: id,
+                // The pack already carries the current copy; Starter is stale.
+                ...(id === ProductIds.CREDIT_PACK ? whopProductCopy(id) : {}),
+                metadata: { ubProductId: id },
+              }),
+            ),
+          });
+        }
+        if (method === "GET") {
+          return Response.json({ data: [packVariant] });
+        }
+        if (method === "PATCH" && pathname.startsWith("/api/v1/products/")) {
+          return Response.json({
+            id: `prod_${ProductIds.SUBSCRIPTION}`,
+            title: ProductIds.SUBSCRIPTION,
+            ...whopProductCopy(ProductIds.SUBSCRIPTION),
+            metadata: { ubProductId: ProductIds.SUBSCRIPTION },
+          });
+        }
+        if (method === "PATCH") {
+          return Response.json({
+            ...packVariant,
+            adaptive_pricing_enabled: false,
+          });
+        }
         return Response.json({
-          data: [ProductIds.CREDIT_PACK, ProductIds.SUBSCRIPTION].map((id) => ({
-            id: `prod_${id}`,
-            title: id,
-            // The pack already carries the current copy; Starter is stale.
-            ...(id === ProductIds.CREDIT_PACK ? whopProductCopy(id) : {}),
-            metadata: { ubProductId: id },
-          })),
+          id: "plan_fixture_starter",
+          adaptive_pricing_enabled: false,
         });
-      }
-      if (method === "GET") {
-        return Response.json({ data: [packVariant] });
-      }
-      if (method === "PATCH" && pathname.startsWith("/api/v1/products/")) {
-        return Response.json({
-          id: `prod_${ProductIds.SUBSCRIPTION}`,
-          title: ProductIds.SUBSCRIPTION,
-          ...whopProductCopy(ProductIds.SUBSCRIPTION),
-          metadata: { ubProductId: ProductIds.SUBSCRIPTION },
-        });
-      }
-      if (method === "PATCH") {
-        return Response.json({ ...packVariant, adaptive_pricing_enabled: false });
-      }
-      return Response.json({ id: "plan_fixture_starter", adaptive_pricing_enabled: false });
-    });
+      });
     resetWhopCatalogCache();
     try {
-      expect(await ensureWhopVariant(pack, logger, { create: false })).toMatchObject({
+      expect(
+        await ensureWhopVariant(pack, logger, { create: false }),
+      ).toMatchObject({
         ok: true,
         data: { status: "existing" },
       });
       expect(writes).toEqual([]);
       expect(await ensureWhopVariant(pack, logger)).toMatchObject({ ok: true });
       expect(await ensureWhopVariant(pack, logger)).toMatchObject({ ok: true });
-      expect(await ensureWhopVariant(starter, logger)).toMatchObject({ ok: true });
-      expect(await ensureWhopVariant(starter, logger)).toMatchObject({ ok: true });
-      expect(writes).toEqual([
+      expect(await ensureWhopVariant(starter, logger)).toMatchObject({
+        ok: true,
+      });
+      expect(await ensureWhopVariant(starter, logger)).toMatchObject({
+        ok: true,
+      });
+      expect(writes).toHaveLength(3);
+      expect(writes.slice(0, 2)).toEqual([
         {
           method: "PATCH",
           path: "/api/v1/variants/plan_fixture_pack",
@@ -680,13 +768,17 @@ describe("Whop helpers", () => {
           path: `/api/v1/products/prod_${ProductIds.SUBSCRIPTION}`,
           body: JSON.stringify(whopProductCopy(ProductIds.SUBSCRIPTION)),
         },
-        {
-          method: "POST",
-          path: "/api/v1/variants",
-          body: expect.stringContaining('"initial_price":0,"renewal_price":8,"currency":"eur","adaptive_pricing_enabled":false'),
-        },
       ]);
-      expect(whopProductCopy(ProductIds.SUBSCRIPTION).description).toContain("https://unbottled.ai");
+      expect(writes[2]).toMatchObject({
+        method: "POST",
+        path: "/api/v1/variants",
+      });
+      expect(writes[2]?.body).toContain(
+        '"initial_price":0,"renewal_price":8,"currency":"eur","adaptive_pricing_enabled":false',
+      );
+      expect(whopProductCopy(ProductIds.SUBSCRIPTION).description).toContain(
+        "https://unbottled.ai",
+      );
     } finally {
       resetWhopCatalogCache();
       mockedFetch.mockRestore();

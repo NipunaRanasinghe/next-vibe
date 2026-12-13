@@ -382,7 +382,15 @@ export class WhopProvider implements PaymentProvider {
       }
     }
 
-    const mapped = mapWhopWebhook(envelope.data, related);
+    const mapped = mapWhopWebhook(
+      {
+        ...envelope.data,
+        timestamp:
+          envelope.data.timestamp ??
+          new Date(Number.parseInt(headers.timestamp, 10) * 1000).toISOString(),
+      },
+      related,
+    );
     if (mapped.kind === "ignored") {
       const manualPayment =
         envelope.data.type === "payment.succeeded" &&

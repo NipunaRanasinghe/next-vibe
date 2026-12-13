@@ -33,6 +33,7 @@ export const paymentRiskFactsSchema = z.object({
   usageCredits: z.number().nullable(),
   paymentDelayMinutes: z.number().nonnegative().optional(),
   recentCardCount: z.number().nonnegative().optional(),
+  differentCardholderNames: z.boolean().optional(),
   recentWhopAccountCount: z.number().nonnegative().optional(),
   recentPaidCount: z.number().nonnegative().optional(),
   processorBlockedAttempts: z.number().nonnegative().optional(),
@@ -62,7 +63,7 @@ export interface PaymentRiskAssessment {
 }
 
 export const LOW_USAGE_CREDITS = 25;
-export const PAYMENT_RISK_RULES_VERSION = 3;
+export const PAYMENT_RISK_RULES_VERSION = 4;
 
 /** A lead's locale region is a preference. Prefer its recorded IP geography. */
 export function knownCountry(value: string | null | undefined): string | null {
@@ -192,6 +193,7 @@ export function scorePaymentRisk(
     recentWhopAccountCount = 0,
     recentPaidCount = 0,
     processorBlockedAttempts = 0,
+    differentCardholderNames = false,
     observedUsageCredits,
   } = facts;
   const lowObservedUsage =
@@ -216,9 +218,10 @@ export function scorePaymentRisk(
   if (identityChanges) {
     signals.push({
       code: PaymentRiskSignalCode.PAYMENT_IDENTITIES,
-      points: 15,
+      points: differentCardholderNames && recentCardCount >= 2 ? 25 : 15,
       evidence: {
         cardCount: recentCardCount,
+        differentCardholderNames,
         providerAccountCount: recentWhopAccountCount,
       },
     });

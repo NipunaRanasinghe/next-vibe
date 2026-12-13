@@ -10,6 +10,20 @@ export const translations: typeof enTranslations = {
   lowUsage:
     "Pochi crediti usati prima del passaggio a un piano superiore ({{credits}})",
   assessmentScore: "Rischio di pagamento {{score}}/100",
+  attemptActivity: {
+    attemptWindow: "Blocchi e rifiuti nei {{minutes}} min precedenti",
+    identityWindow: "Carte e account negli ultimi {{days}} giorni",
+    processorBlockedAttempts: "Blocchi del gestore dei pagamenti",
+    hardFraudDeclines: "Rifiuti definitivi per sospetta frode",
+    softDeclines: "Rifiuti temporanei",
+    cardProblemDeclines: "Rifiuti per problemi con la carta",
+    otherDeclines: "Altri rifiuti",
+    recentCardCount: "Carte distinte",
+    recentWhopAccountCount: "Profili Whop collegati",
+    differentCardholderNames: "Nomi dei titolari diversi su carte distinte",
+    yes: "Sì",
+    no: "No",
+  },
   level: {
     low: "Rischio basso",
     highUnclear: "Rischio alto, caso incerto",

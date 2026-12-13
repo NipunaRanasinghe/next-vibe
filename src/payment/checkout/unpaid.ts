@@ -7,7 +7,18 @@
 
 import "server-only";
 
-import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "next-vibe/database";
 import { z } from "zod";
 
@@ -20,6 +31,7 @@ import {
 import { paymentTransactions } from "../db";
 import {
   CheckoutMode,
+  PaymentProvider,
   type PaymentProviderValue,
   PaymentStatus,
 } from "../enum";
@@ -99,6 +111,25 @@ export async function findUnpaidCheckout(
   now: Date = new Date(),
 ): Promise<UnpaidCheckout | null> {
   const since = new Date(now.getTime() - UNPAID_CHECKOUT_WINDOW_MS);
+  const settled = alias(paymentTransactions, "settled_checkout");
+  // Whop attempts keep their own ledger rows. Once their checkout succeeds,
+  // the retained failed attempts no longer offer a retry for the same link.
+  const settledCheckout = db
+    .select({ id: settled.id })
+    .from(settled)
+    .where(
+      and(
+        eq(settled.userId, userId),
+        eq(settled.provider, PaymentProvider.WHOP),
+        inArray(settled.status, [
+          PaymentStatus.SUCCEEDED,
+          PaymentStatus.REFUNDED,
+        ]),
+        sql`coalesce(${settled.metadata}->>'checkoutSessionId', ${settled.providerSessionId}) = ${paymentTransactions.metadata}->>'checkoutSessionId'`,
+        eq(paymentTransactions.provider, PaymentProvider.WHOP),
+        eq(paymentTransactions.status, PaymentStatus.FAILED),
+      ),
+    );
   // Latest checkout the buyer opened (renewals are created paid, setup
   // sessions take no money); a paid one after it means nothing to retry.
   const [latest] = await db
@@ -116,6 +147,7 @@ export async function findUnpaidCheckout(
         isNotNull(paymentTransactions.providerSessionId),
         ne(paymentTransactions.mode, CheckoutMode.SETUP),
         gt(paymentTransactions.createdAt, since),
+        notExists(settledCheckout),
         inArray(sql`${paymentTransactions.metadata}->>'type'`, [
           "subscription",
           "credit_pack",

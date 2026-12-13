@@ -19,9 +19,11 @@ import {
   ApiVerificationStatus,
 } from "@/api-keys/unlock/enum";
 import { paymentTransactions } from "@/payment/db";
+import { PaymentProvider } from "@/payment/enum";
 
 import { paymentRiskAppeals } from "../appeal/db";
 import { RefundAppealStatus } from "../appeal/enum";
+import { paymentAttemptActivitySchema } from "../attempt-rules";
 import { paymentRiskAssessments } from "../db";
 import {
   oversightDisputeSchema,
@@ -63,6 +65,7 @@ export class PaymentRiskOversightRepository {
               level: risk.level,
               action: risk.action,
               signals: risk.signals,
+              attemptActivity: risk.attemptActivity,
               assessedAt: risk.assessedAt,
               provider: payment.provider,
               amount: payment.amount,
@@ -77,6 +80,11 @@ export class PaymentRiskOversightRepository {
           response.payments = rows.slice(0, limit).map((row) => ({
             ...row,
             amount: Number(row.amount),
+            attemptActivity:
+              row.provider === PaymentProvider.WHOP
+                ? (paymentAttemptActivitySchema.safeParse(row.attemptActivity)
+                    .data ?? null)
+                : null,
             signals: row.signals.map((signal) =>
               describeOversightSignal(signal, locale),
             ),

@@ -52,6 +52,7 @@ const metadataSchema = z
 
 export const whopPaymentSchema = z.object({
   id: z.string(),
+  account_id: z.string().nullish(),
   status: z.string().nullable().optional(),
   substatus: z.string().nullable().optional(),
   billing_reason: z.string().nullable().optional(),
@@ -63,6 +64,7 @@ export const whopPaymentSchema = z.object({
   refunded_amount: whopMoneySchema.nullable().optional(),
   paid_at: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
+  last_payment_attempt_at: z.string().nullish(),
   membership_id: z.string().nullable().optional(),
   variant_id: z.string().nullable().optional(),
   product_id: z.string().nullable().optional(),
@@ -71,8 +73,7 @@ export const whopPaymentSchema = z.object({
   // "bank_declined", ...) and Whop's plain-words reason.
   decline_code: z.string().nullable().optional(),
   failure_message: z.string().nullable().optional(),
-  // Card holder details, read for the manual ID check that unlocks the API
-  // for card buyers (src/api-keys/unlock). Never stored on our side.
+  // Cardholder details for ID checks and hashed comparison evidence.
   billing_address: z
     .object({
       name: z.string().nullable().optional(),
@@ -85,6 +86,7 @@ export const whopPaymentSchema = z.object({
       card: z
         .object({
           brand: z.string().nullable().optional(),
+          issuer_identification_number: z.string().nullish(),
           last4: z.string().nullable().optional(),
           issuing_country: z.string().nullable().optional(),
         })
@@ -99,6 +101,7 @@ export const whopPaymentSchema = z.object({
     .nullable()
     .optional(),
   dispute_alerted_at: z.string().nullable().optional(),
+  user: z.object({ id: z.string().nullish() }).nullish(),
   metadata: metadataSchema,
 });
 export type WhopPayment = z.infer<typeof whopPaymentSchema>;
@@ -307,6 +310,35 @@ export function getWhopPayment(
     method: "GET",
     path: `/payments/${encodeURIComponent(paymentId)}`,
     schema: whopPaymentSchema,
+  });
+}
+
+const whopPaymentPageSchema = z.object({
+  data: z.array(whopPaymentSchema),
+  page_info: z.object({
+    end_cursor: z.string().nullable(),
+    has_next_page: z.boolean(),
+  }),
+});
+export type WhopPaymentPage = z.infer<typeof whopPaymentPageSchema>;
+
+export function listWhopPayments(params: {
+  accountId: string;
+  since: string;
+  before: string;
+  cursor?: string;
+}): Promise<WhopResult<WhopPaymentPage>> {
+  return whopRequest({
+    method: "GET",
+    path: "/payments",
+    schema: whopPaymentPageSchema,
+    query: {
+      account_id: params.accountId,
+      created_after: params.since,
+      created_before: params.before,
+      first: "100",
+      ...(params.cursor && { after: params.cursor }),
+    },
   });
 }
 

@@ -9,6 +9,21 @@ export const translations: typeof enTranslations = {
   rapidLadder: "Nominal checkout naik tak lama setelah mendaftar",
   lowUsage: "Sedikit kredit terpakai sebelum naik paket ({{credits}} kredit)",
   assessmentScore: "Risiko pembayaran {{score}}/100",
+  attemptActivity: {
+    attemptWindow:
+      "Pemblokiran dan penolakan dalam {{minutes}} menit sebelumnya",
+    identityWindow: "Kartu dan akun dalam {{days}} hari",
+    processorBlockedAttempts: "Diblokir pemroses pembayaran",
+    hardFraudDeclines: "Penolakan permanen karena dugaan penipuan",
+    softDeclines: "Penolakan sementara",
+    cardProblemDeclines: "Penolakan karena masalah kartu",
+    otherDeclines: "Penolakan lain",
+    recentCardCount: "Kartu berbeda",
+    recentWhopAccountCount: "Profil Whop terkait",
+    differentCardholderNames: "Nama pemegang berbeda pada kartu yang berbeda",
+    yes: "Ya",
+    no: "Tidak",
+  },
   level: {
     low: "Risiko rendah",
     highUnclear: "Risiko tinggi, belum jelas",

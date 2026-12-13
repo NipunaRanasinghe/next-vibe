@@ -16,11 +16,18 @@ import {
   formatCountryDisplayName,
   formatLocaleAndCountryDisplayName,
 } from "next-vibe/core/i18n/core/display-names";
-import type { CSSProperties, ReactElement, ReactNode } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { z } from "zod";
 
 import { EmailTemplate } from "@/messenger/providers/email/smtp-client/components/template.email";
 import type { TrackingContext } from "@/messenger/providers/email/smtp-client/components/tracking_context.email";
+import { paymentAttemptActivitySchema } from "@/payment/risk/attempt-rules";
+import { describePaymentAttemptActivity } from "@/payment/risk/signals";
 
 import { hostOf } from "../attribution";
 import { missingReferrerLabel } from "../referrer-label";
@@ -92,6 +99,7 @@ export const conversionMailPropsSchema = z.object({
   topModel: z.string(),
   /** Abuse signals joined with "; " ("" = none) */
   abuse: z.string(),
+  attemptActivity: paymentAttemptActivitySchema.optional(),
   highPaymentRisk: z.boolean().optional(),
   adminUserUrl: z.string(),
   adminBillingUrl: z.string(),
@@ -317,6 +325,18 @@ export function ConversionAdminMail({
                 </span>
               ) : null}
             </Row>
+            {describePaymentAttemptActivity(props.attemptActivity, locale).map(
+              ({ title, fields }) => (
+                <Fragment key={title}>
+                  <Heading label={title} />
+                  {fields.map(({ label, value }) => (
+                    <Row key={label} label={label}>
+                      {value}
+                    </Row>
+                  ))}
+                </Fragment>
+              ),
+            )}
           </tbody>
         </table>
       </Section>

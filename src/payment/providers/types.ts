@@ -13,6 +13,7 @@ import type Stripe from "stripe";
 
 import type { ProductIds } from "../../products/repository-client";
 import type { PaymentProviderValue } from "../enum";
+import type { WhopAttemptEvidence } from "./whop/attempt-evidence";
 
 export type PaymentInterval = "month" | "year" | "one_time";
 
@@ -127,10 +128,14 @@ export interface WebhookData {
   invoice?: string;
   /**
    * Failed payment: the checkout session it was attempted on, when the
-   * provider reports it (Whop `checkout_configuration_id`). Our checkout row
-   * is keyed by the session, the payment id is only known once paid.
+   * provider reports it (Whop `checkout_configuration_id`). Whop failures
+   * use the payment id in `id`; this only links the attempt to the checkout.
    */
   checkoutSessionId?: string;
+  /** Minimal comparison evidence from a Whop payment attempt. */
+  whopAttempt?: WhopAttemptEvidence;
+  /** Whop's message supplied a reason when the decline code was absent. */
+  whopFailureCodeInferred?: boolean;
   /** Failed payment: normalized decline code, e.g. "insufficient_funds". */
   failureCode?: string;
   /** Failed payment: the provider's plain-words failure reason. */

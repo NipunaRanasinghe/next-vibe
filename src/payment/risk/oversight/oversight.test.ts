@@ -22,6 +22,7 @@ import {
   PaymentRiskLevel,
   PaymentRiskSignalCode,
 } from "../enum";
+import { describePaymentAttemptActivity, strongSignalCount } from "../signals";
 import { OversightView } from "./enum";
 import { describeOversightSignal } from "./evidence";
 import { scopedTranslation } from "./i18n";
@@ -37,6 +38,7 @@ const logger = createEndpointLogger(false, defaultLocale);
 const { t } = scopedTranslation.scopedT(defaultLocale);
 const stripeId = crypto.randomUUID();
 const whopId = crypto.randomUUID();
+const oldWhopId = crypto.randomUUID();
 const unrelatedId = crypto.randomUUID();
 const idAppealId = crypto.randomUUID();
 const refundAppealId = crypto.randomUUID();
@@ -44,6 +46,16 @@ const userId = crypto.randomUUID();
 const stripe = PaymentProvider.STRIPE;
 const whop = PaymentProvider.WHOP;
 const succeeded = PaymentStatus.SUCCEEDED;
+const attemptActivity = {
+  processorBlockedAttempts: 0,
+  hardFraudDeclines: 0,
+  softDeclines: 1,
+  cardProblemDeclines: 0,
+  otherDeclines: 0,
+  recentCardCount: 1,
+  recentWhopAccountCount: 1,
+  differentCardholderNames: false,
+};
 
 beforeAll(async () => {
   await pg.exec(`
@@ -72,7 +84,8 @@ beforeAll(async () => {
     );
     create table payment_risk_assessments (
       payment_transaction_id uuid primary key, score integer not null, level text not null,
-      signals jsonb not null, action text not null, assessed_at timestamp not null
+      signals jsonb not null, attempt_activity jsonb, action text not null,
+      assessed_at timestamp not null
     );
     create table api_unlock_verifications (
       id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null,
@@ -86,6 +99,7 @@ beforeAll(async () => {
     insert into payment_transactions values
       ('${stripeId}', '${stripe}', 'pi_synthetic', 'EUR', '${succeeded}', 20),
       ('${whopId}', '${whop}', 'pay_synthetic', 'USD', '${succeeded}', 18),
+      ('${oldWhopId}', '${whop}', 'pay_old_synthetic', 'USD', '${succeeded}', 18),
       ('${unrelatedId}', '${stripe}', 'pay_synthetic', 'USD', '${succeeded}', 18),
       (gen_random_uuid(), '${whop}', 'ambiguous_synthetic', 'EUR', '${succeeded}', 2),
       (gen_random_uuid(), '${whop}', 'ambiguous_synthetic', 'USD', '${succeeded}', 2);
@@ -108,7 +122,10 @@ beforeAll(async () => {
         '{"data":{"object":{"id":"unprocessed_synthetic","status":"needs_response","payment_intent":"pi_synthetic"}}}', '2026-01-08'),
       ('evt_invalid_synthetic', 'charge.dispute.created', true, to_jsonb('invalid payload'::text), '2026-01-08');
     insert into payment_risk_assessments values
-      ('${whopId}', 8, '${PaymentRiskLevel.LOW}', '[{"code":"${PaymentRiskSignalCode.THREE_DS}","points":8,"evidence":{"verified":false}}]', '${PaymentRiskAction.NONE}', '2026-01-02');
+      ('${whopId}', 8, '${PaymentRiskLevel.LOW}', '[{"code":"${PaymentRiskSignalCode.THREE_DS}","points":8,"evidence":{"verified":false}}]',
+        '${JSON.stringify({ ...attemptActivity, cardholderKey: "cardholder_fixture_only" })}', '${PaymentRiskAction.NONE}', '2026-01-02'),
+      ('${stripeId}', 0, '${PaymentRiskLevel.LOW}', '[]', '${JSON.stringify(attemptActivity)}', '${PaymentRiskAction.NONE}', '2026-01-01'),
+      ('${oldWhopId}', 0, '${PaymentRiskLevel.LOW}', '[]', null, '${PaymentRiskAction.NONE}', '2025-12-01');
     insert into api_unlock_verifications values
       ('${idAppealId}', '${userId}', '${ApiVerificationStatus.REJECTED}', '${ApiVerificationKind.APPEAL}', '2026-01-01', '2026-01-02'),
       (gen_random_uuid(), '${userId}', '${ApiVerificationStatus.PENDING}', '${ApiVerificationKind.ID_CHECK}', '2026-01-03', null);
@@ -205,10 +222,21 @@ it("lists scored payments and both appeal types without returning ID checks", as
           score: 8,
           level: PaymentRiskLevel.LOW,
           action: PaymentRiskAction.NONE,
+          attemptActivity,
+          signals: [{ code: PaymentRiskSignalCode.THREE_DS }],
+        },
+        {
+          paymentTransactionId: stripeId,
+          attemptActivity: null,
+        },
+        {
+          paymentTransactionId: oldWhopId,
+          attemptActivity: null,
         },
       ],
     },
   });
+  expect(JSON.stringify(scores)).not.toContain("cardholder_fixture_only");
   expect(idAppeals).toMatchObject({
     success: true,
     data: {
@@ -230,6 +258,68 @@ it("lists scored payments and both appeal types without returning ID checks", as
       ],
     },
   });
+});
+
+it("localizes available activity and omits the activity section for older assessments", () => {
+  const sections = describePaymentAttemptActivity(
+    { ...attemptActivity, recentCardCount: 1234 },
+    "de-DE",
+  );
+  expect(sections).toEqual([
+    {
+      title: "Sperren und Ablehnungen in den letzten 15 Min.",
+      fields: [
+        { label: "Vom Zahlungsdienstleister blockiert", value: "0" },
+        { label: "Endgültige Ablehnungen wegen Betrugsverdachts", value: "0" },
+        { label: "Vorläufige Ablehnungen", value: "1" },
+        { label: "Ablehnungen wegen Kartenproblemen", value: "0" },
+        { label: "Sonstige Ablehnungen", value: "0" },
+      ],
+    },
+    {
+      title: "Karten und Konten im Zeitraum von 30 Tagen",
+      fields: [
+        { label: "Verschiedene Karten", value: "1.234" },
+        { label: "Zugehörige Whop-Profile", value: "1" },
+        {
+          label: "Unterschiedliche Karteninhabernamen auf verschiedenen Karten",
+          value: "Nein",
+        },
+      ],
+    },
+  ]);
+  expect(describePaymentAttemptActivity(null, "de-DE")).toEqual([]);
+});
+
+it("counts repeated blocks and payment identities independently for the mail subject", () => {
+  expect(strongSignalCount(undefined, undefined, attemptActivity)).toBe(0);
+  const repeatedBlocks = {
+    ...attemptActivity,
+    processorBlockedAttempts: 2,
+  };
+  expect(strongSignalCount(undefined, undefined, repeatedBlocks)).toBe(1);
+  for (const identities of [
+    { recentCardCount: 2 },
+    { recentWhopAccountCount: 2 },
+    { recentCardCount: 2, recentWhopAccountCount: 2 },
+  ]) {
+    const activity = { ...repeatedBlocks, ...identities };
+    expect(strongSignalCount(undefined, undefined, activity)).toBe(2);
+    expect(
+      strongSignalCount(
+        undefined,
+        { rapidLadder: true, lowUsageCredits: null },
+        activity,
+      ),
+    ).toBe(3);
+  }
+  expect(
+    strongSignalCount(undefined, undefined, {
+      ...repeatedBlocks,
+      processorBlockedAttempts: 1,
+      recentCardCount: 2,
+    }),
+  ).toBe(1);
 });
 
 it("localizes evidence values and excludes fields outside the safe evidence list", () => {
@@ -290,12 +380,21 @@ it("denies the same oversight endpoint to a signed-in non-admin", async () => {
   const adminResult = await runEndpoint({
     handler: tools.GET,
     definition: endpoints.GET,
-    input: { view: OversightView.DISPUTES, page: 1, limit: 20 },
+    input: { view: OversightView.PAYMENTS, page: 1, limit: 20 },
     user: { ...caller, roles: [UserRole.ADMIN] },
-    platform: Platform.CLI,
+    platform: Platform.MCP,
     locale: defaultLocale,
     logger,
     toolExecutionContext: makeHeadlessContext(undefined, undefined, "UTC"),
   });
-  expect(adminResult).toMatchObject({ success: true });
+  expect(adminResult).toMatchObject({
+    success: true,
+    data: {
+      payments: [
+        { paymentTransactionId: whopId, attemptActivity },
+        { paymentTransactionId: stripeId, attemptActivity: null },
+        { paymentTransactionId: oldWhopId, attemptActivity: null },
+      ],
+    },
+  });
 });

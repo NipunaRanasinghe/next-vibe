@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   ErrorResponseTypes,
   fail,
@@ -545,6 +545,29 @@ export class PaymentRepository {
           await import("./providers/nowpayments/checkout-policy")
         ).withholdNowPaymentsEvent(event, logger));
 
+      const whopAttempt =
+        provider === PaymentProvider.WHOP &&
+        (event.type === "payment_intent.payment_failed" ||
+          event.type === "invoice.payment_failed")
+          ? event.data.whopAttempt
+          : undefined;
+      // The signed Whop failure body contains card and billing details.
+      // Keep just the normalized attempt evidence and provider references.
+      const storedBody = whopAttempt
+        ? JSON.stringify({
+            id: event.id,
+            type: event.type,
+            data: {
+              id: event.data.id,
+              checkout_configuration_id: event.data.checkoutSessionId,
+              membership_id: event.data.subscription,
+              billing_reason: event.data.billing_reason,
+              decline_code: event.data.failureCode,
+              whopAttempt,
+            },
+          })
+        : body;
+
       logger.debug("Webhook verified", {
         eventType: event.type,
         eventId: event.id,
@@ -562,11 +585,11 @@ export class PaymentRepository {
           providerEventId: event.id,
           eventType: event.type,
           processed: false,
-          data: body,
+          data: storedBody,
         })
         .onConflictDoUpdate({
           target: paymentWebhooks.providerEventId,
-          set: { data: body },
+          set: { data: storedBody },
           where: eq(paymentWebhooks.processed, false),
         })
         .returning({ id: paymentWebhooks.id });
@@ -576,14 +599,16 @@ export class PaymentRepository {
         logger.debug("Webhook already recorded, skipping", {
           eventId: event.id,
         });
-        await this.captureAndPostAccounting(
-          provider,
-          body,
-          event,
-          withheld,
-          logger,
-          locale,
-        );
+        if (!whopAttempt) {
+          await this.captureAndPostAccounting(
+            provider,
+            body,
+            event,
+            withheld,
+            logger,
+            locale,
+          );
+        }
         await this.assessCardRisk(provider, event, logger);
         return success({ received: true });
       }
@@ -592,7 +617,31 @@ export class PaymentRepository {
       // Provider already extracted the data object (e.g., Stripe's event.data.object)
       const eventData = event.data;
 
-      switch (withheld ? "nowpayments.withheld" : event.type) {
+      switch (
+        whopAttempt
+          ? "whop.attempt_failed"
+          : withheld
+            ? "nowpayments.withheld"
+            : event.type
+      ) {
+        case "whop.attempt_failed": {
+          if (whopAttempt) {
+            if (event.type === "invoice.payment_failed") {
+              await this.handleInvoicePaymentFailed(eventData, logger, locale);
+            }
+            const { recordWhopFailure } =
+              await import("./providers/whop/attempt-repository");
+            const outcome = await recordWhopFailure(
+              { ...eventData, whopAttempt },
+              { signed: true },
+            );
+            logger.info("Whop payment attempt recorded", {
+              paymentId: eventData.id,
+              outcome,
+            });
+          }
+          break;
+        }
         case "nowpayments.withheld":
           break;
         case "checkout.session.completed":
@@ -706,6 +755,7 @@ export class PaymentRepository {
             event.type,
             eventData,
             provider,
+            locale,
             logger,
           );
           if (!reversal.success) {
@@ -743,14 +793,16 @@ export class PaymentRepository {
         .set({ processed: true, processedAt: new Date() })
         .where(eq(paymentWebhooks.providerEventId, event.id));
 
-      await this.captureAndPostAccounting(
-        provider,
-        body,
-        event,
-        withheld,
-        logger,
-        locale,
-      );
+      if (!whopAttempt) {
+        await this.captureAndPostAccounting(
+          provider,
+          body,
+          event,
+          withheld,
+          logger,
+          locale,
+        );
+      }
       return success({ received: true });
     } catch (error) {
       const parsedError = parseError(error);
@@ -778,6 +830,7 @@ export class PaymentRepository {
         "checkout.session.async_payment_succeeded",
         "payment_intent.succeeded",
         "payment_intent.payment_failed",
+        "invoice.payment_failed",
         "charge.succeeded",
         "charge.updated",
         "invoice.payment_succeeded",
@@ -857,8 +910,40 @@ export class PaymentRepository {
     eventType: string,
     data: WebhookData,
     provider: typeof PaymentProviderValue,
+    locale: CountryLanguage,
     logger: EndpointLogger,
   ): Promise<ResponseType<void>> {
+    if (provider === PaymentProvider.WHOP && data.payment_intent) {
+      const [unsettled] = await db
+        .select({ id: paymentTransactions.id })
+        .from(paymentTransactions)
+        .where(
+          and(
+            eq(paymentTransactions.provider, provider),
+            eq(
+              paymentTransactions.providerPaymentIntentId,
+              data.payment_intent,
+            ),
+            inArray(paymentTransactions.status, [
+              PaymentStatus.FAILED,
+              PaymentStatus.PROCESSING,
+            ]),
+            sql`${paymentTransactions.metadata} ? 'whopAttempt'`,
+          ),
+        )
+        .limit(1);
+      if (unsettled) {
+        // The reversal must wait for the payment that actually earned the
+        // credits. A failed subscription attempt has no grant to reverse.
+        const { t } = scopedTranslation.scopedT(locale);
+        return fail({
+          message: t("errors.server.detail", {
+            error: `Whop payment ${data.payment_intent} has not settled`,
+          }),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+    }
     const { PaymentClawbackRepository } = await import("./refund/clawback");
     const isNowPayments = provider === PaymentProvider.NOWPAYMENTS;
     const base = {
@@ -1125,6 +1210,11 @@ export class PaymentRepository {
     if (data.status !== "paid") {
       return success();
     }
+    const whopAttempts =
+      provider === PaymentProvider.WHOP
+        ? await import("./providers/whop/attempt-repository")
+        : undefined;
+    await whopAttempts?.reserveWhopRenewalAttempt(data.id);
     const { PaymentRenewalRepository } = await import("./renewal/renewal");
     const recorded = await PaymentRenewalRepository.recordPaidRenewal(
       {
@@ -1157,6 +1247,11 @@ export class PaymentRepository {
     if (!recorded.success || !recorded.data.transactionId) {
       return recorded.success ? success() : recorded;
     }
+    await whopAttempts?.settleWhopRenewalAttempt(
+      recorded.data.transactionId,
+      data,
+      subscriptionId,
+    );
     const { SubscriptionRepository } =
       await import("../subscription/repository");
     return SubscriptionRepository.handleInvoicePaymentSucceeded(
@@ -1441,7 +1536,13 @@ export class PaymentRepository {
         Number.isSafeInteger(data.amount_total)
           ? { amountMinor: data.amount_total, currency: settledCurrency }
           : undefined;
-      if (!transaction && data.customer && paid) {
+      const ownerlessWhopAttempt =
+        provider === PaymentProvider.WHOP &&
+        sessionId === data.payment_intent &&
+        transaction?.status === PaymentStatus.FAILED &&
+        !transaction.userId &&
+        !transaction.deletedUserRef;
+      if ((!transaction || ownerlessWhopAttempt) && data.customer && paid) {
         const [owner] = await db
           .select({ id: users.id })
           .from(users)
@@ -1452,19 +1553,34 @@ export class PaymentRepository {
           )
           .limit(1);
         if (owner && (!metadata?.userId || owner.id === metadata.userId)) {
-          transaction = await ensureCheckoutTransaction({
-            userId: owner.id,
-            provider,
-            providerSessionId: sessionId,
-            amount: minorToDecimal(paid.amountMinor),
-            currency: paid.currency,
-            mode:
-              provider !== PaymentProvider.NOWPAYMENTS &&
-              (data.subscription || type === "subscription")
-                ? CheckoutMode.SUBSCRIPTION
-                : CheckoutMode.PAYMENT,
-            metadata: metadata ?? null,
-          });
+          if (transaction && ownerlessWhopAttempt) {
+            [transaction] = await db
+              .update(paymentTransactions)
+              .set({ userId: owner.id })
+              .where(
+                and(
+                  eq(paymentTransactions.id, transaction.id),
+                  eq(paymentTransactions.status, PaymentStatus.FAILED),
+                  isNull(paymentTransactions.userId),
+                  isNull(paymentTransactions.deletedUserRef),
+                ),
+              )
+              .returning();
+          } else {
+            transaction = await ensureCheckoutTransaction({
+              userId: owner.id,
+              provider,
+              providerSessionId: sessionId,
+              amount: minorToDecimal(paid.amountMinor),
+              currency: paid.currency,
+              mode:
+                provider !== PaymentProvider.NOWPAYMENTS &&
+                (data.subscription || type === "subscription")
+                  ? CheckoutMode.SUBSCRIPTION
+                  : CheckoutMode.PAYMENT,
+              metadata: metadata ?? null,
+            });
+          }
         }
       }
       if (!transaction) {
@@ -1519,13 +1635,20 @@ export class PaymentRepository {
         const { claimWhopCheckoutPayment } =
           await import("./providers/whop/checkout-payment");
         const claim = await claimWhopCheckoutPayment({
-          transaction,
           checkoutId: sessionId,
           paymentId: data.payment_intent,
           amount: paid ? minorToDecimal(paid.amountMinor) : transaction.amount,
           currency: paid?.currency ?? transaction.currency,
           metadata: definedMetadata(metadata),
         });
+        if (!claim) {
+          return fail({
+            message: t("errors.server.detail", {
+              error: `Missing Whop checkout owner for ${sessionId}`,
+            }),
+            errorType: ErrorResponseTypes.INTERNAL_ERROR,
+          });
+        }
         transaction = claim.transaction;
         if (claim.secondPayment) {
           secondCheckoutPayment = {

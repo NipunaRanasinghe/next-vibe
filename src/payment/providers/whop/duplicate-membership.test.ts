@@ -47,13 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | Json[]
-  | { [key: string]: Json };
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
 
 const eur = (amount: string): JsonObject => ({
@@ -251,7 +245,9 @@ async function ledgerPaid(
 ): Promise<{ totalPaid: string | null; currency: string | null }[]> {
   return db
     .select({
-      totalPaid: sql<string | null>`${creditTransactions.metadata}->>'totalPaid'`,
+      totalPaid: sql<
+        string | null
+      >`${creditTransactions.metadata}->>'totalPaid'`,
       currency: sql<string | null>`${creditTransactions.metadata}->>'currency'`,
     })
     .from(creditTransactions)
@@ -349,10 +345,8 @@ it.skipIf(!secret)(
         refundedPayments: new Map([[secondPayment, secondStart]]),
       });
 
-      const declined = await deliver(
-        "payment.failed",
-        recordedDecline(checkoutId, metadata),
-      );
+      const declinePayload = recordedDecline(checkoutId, metadata);
+      const declined = await deliver("payment.failed", declinePayload);
       expect(declined.success, JSON.stringify(declined)).toBe(true);
 
       const first = await deliver(
@@ -414,7 +408,17 @@ it.skipIf(!secret)(
       const extraRow = rows.find(
         (candidate) => candidate.providerSessionId === secondPayment,
       );
-      expect(rows).toHaveLength(2);
+      expect(rows).toHaveLength(3);
+      expect(
+        rows.find(
+          ({ providerPaymentIntentId }) =>
+            providerPaymentIntentId === declinePayload.id,
+        ),
+      ).toMatchObject({
+        status: PaymentStatus.FAILED,
+        failureCode: "invalid_account",
+        metadata: { checkoutSessionId: checkoutId },
+      });
       expect(checkoutRow).toMatchObject({
         status: PaymentStatus.SUCCEEDED,
         providerPaymentIntentId: firstPayment,
@@ -666,9 +670,7 @@ it.skipIf(!secret)(
         .from(subscriptions)
         .where(eq(subscriptions.userId, userId));
       expect(row?.providerSubscriptionId).toBe(newMembership);
-      expect(calls.filter((call) => call.path.endsWith("/cancel"))).toEqual(
-        [],
-      );
+      expect(calls.filter((call) => call.path.endsWith("/cancel"))).toEqual([]);
     } finally {
       await cleanup(userId);
     }

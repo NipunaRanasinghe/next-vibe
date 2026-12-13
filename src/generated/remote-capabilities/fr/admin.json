@@ -499197,6 +499197,192 @@
                         "type": "object"
                       }
                     },
+                    "attemptActivity": {
+                      "def": {
+                        "type": "nullable",
+                        "innerType": {
+                          "def": {
+                            "type": "object",
+                            "shape": {
+                              "observedAt": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "number",
+                                      "checks": [
+                                        {
+                                          "def": {
+                                            "type": "number",
+                                            "check": "number_format",
+                                            "abort": false,
+                                            "format": "safeint"
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        {}
+                                      ]
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "processorBlockedAttempts": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "hardFraudDeclines": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "softDeclines": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "cardProblemDeclines": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "otherDeclines": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "recentCardCount": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "recentWhopAccountCount": {
+                                "def": {
+                                  "type": "number",
+                                  "checks": [
+                                    {
+                                      "def": {
+                                        "type": "number",
+                                        "check": "number_format",
+                                        "abort": false,
+                                        "format": "safeint"
+                                      },
+                                      "type": "number",
+                                      "isFinite": true
+                                    },
+                                    {}
+                                  ]
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              "differentCardholderNames": {
+                                "def": {
+                                  "type": "boolean"
+                                },
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "type": "nullable"
+                    },
                     "assessedAt": {
                       "def": {
                         "type": "pipe",
@@ -499943,6 +500129,192 @@
                       },
                       "type": "object"
                     }
+                  },
+                  "attemptActivity": {
+                    "def": {
+                      "type": "nullable",
+                      "innerType": {
+                        "def": {
+                          "type": "object",
+                          "shape": {
+                            "observedAt": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "number",
+                                    "checks": [
+                                      {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint"
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      {}
+                                    ]
+                                  },
+                                  "type": "number",
+                                  "isFinite": true
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "processorBlockedAttempts": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "hardFraudDeclines": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "softDeclines": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "cardProblemDeclines": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "otherDeclines": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "recentCardCount": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "recentWhopAccountCount": {
+                              "def": {
+                                "type": "number",
+                                "checks": [
+                                  {
+                                    "def": {
+                                      "type": "number",
+                                      "check": "number_format",
+                                      "abort": false,
+                                      "format": "safeint"
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  },
+                                  {}
+                                ]
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            "differentCardholderNames": {
+                              "def": {
+                                "type": "boolean"
+                              },
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "nullable"
                   },
                   "assessedAt": {
                     "def": {

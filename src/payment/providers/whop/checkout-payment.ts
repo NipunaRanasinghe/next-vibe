@@ -16,13 +16,14 @@
 
 import "server-only";
 
-import { and, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { paymentTransactions } from "../../db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "../../enum";
 import { deleteWhopCheckoutConfiguration } from "./api";
+import { lockWhopPayment, whopPaymentMatches } from "./attempt-repository";
 
 type PaymentRow = typeof paymentTransactions.$inferSelect;
 
@@ -42,79 +43,142 @@ export interface WhopCheckoutPaymentClaim {
  * row when another payment already claimed it. Safe on webhook retries.
  */
 export async function claimWhopCheckoutPayment(params: {
-  transaction: PaymentRow;
   checkoutId: string;
   paymentId: string;
   amount: string;
   currency: PaymentRow["currency"];
   metadata: Record<string, string>;
-}): Promise<WhopCheckoutPaymentClaim> {
-  const { transaction, paymentId } = params;
-  const [claimed] = await db
-    .update(paymentTransactions)
-    .set({ providerPaymentIntentId: paymentId, updatedAt: new Date() })
-    .where(
-      and(
-        eq(paymentTransactions.id, transaction.id),
-        or(
-          isNull(paymentTransactions.providerPaymentIntentId),
-          eq(paymentTransactions.providerPaymentIntentId, paymentId),
-        ),
-      ),
-    )
-    .returning();
-  if (claimed) {
-    return {
-      transaction: claimed,
-      secondPayment: false,
-      recordedNow: false,
-      firstPaymentId: null,
-    };
-  }
-
-  // Serialize on the checkout row: concurrent deliveries of one payment
-  // create its extra row once.
+}): Promise<WhopCheckoutPaymentClaim | null> {
+  const { checkoutId, paymentId } = params;
   return db.transaction(async (tx) => {
-    const [current] = await tx
-      .select({ firstPaymentId: paymentTransactions.providerPaymentIntentId })
-      .from(paymentTransactions)
-      .where(eq(paymentTransactions.id, transaction.id))
-      .for("update")
-      .limit(1);
-    const firstPaymentId = current?.firstPaymentId ?? null;
-    const [existing] = await tx
+    await lockWhopPayment(tx, paymentId);
+    // The first paid attempt can take over the checkout session id. Serialize
+    // on that key before looking up its current transaction.
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`whop-checkout:${checkoutId}`}, 0))`,
+    );
+    const [checkout] = await tx
       .select()
       .from(paymentTransactions)
       .where(
         and(
           eq(paymentTransactions.provider, PaymentProvider.WHOP),
-          eq(paymentTransactions.providerSessionId, paymentId),
+          eq(paymentTransactions.providerSessionId, checkoutId),
         ),
       )
-      .limit(1);
-    if (existing) {
+      .limit(1)
+      .for("update");
+    if (!checkout?.userId || checkout.deletedUserRef) {
+      return null;
+    }
+
+    const firstPaymentId = checkout.providerPaymentIntentId;
+    const secondPayment =
+      firstPaymentId !== null && firstPaymentId !== paymentId;
+    const [existing] = await tx
+      .select()
+      .from(paymentTransactions)
+      .where(whopPaymentMatches(paymentId))
+      .limit(1)
+      .for("update");
+    if (existing?.id === checkout.id) {
       return {
-        transaction: existing,
-        secondPayment: true,
+        transaction: checkout,
+        secondPayment: false,
         recordedNow: false,
+        firstPaymentId: null,
+      };
+    }
+    if (existing) {
+      if (existing.status !== PaymentStatus.FAILED || existing.deletedUserRef) {
+        return {
+          transaction: existing,
+          secondPayment,
+          recordedNow: false,
+          firstPaymentId,
+        };
+      }
+      if (!secondPayment) {
+        // Keep the attempt's transaction id (risk evidence may already refer
+        // to it) and move the checkout session key onto the settled payment.
+        await tx
+          .update(paymentTransactions)
+          .set({
+            providerSessionId: null,
+            status: PaymentStatus.EXPIRED,
+            updatedAt: new Date(),
+          })
+          .where(eq(paymentTransactions.id, checkout.id));
+      }
+      const [claimed] = await tx
+        .update(paymentTransactions)
+        .set({
+          userId: checkout.userId,
+          providerSessionId: secondPayment ? paymentId : checkoutId,
+          mode: checkout.mode,
+          status: PaymentStatus.PROCESSING,
+          amount: params.amount,
+          currency: params.currency,
+          ...(!secondPayment && { createdAt: checkout.createdAt }),
+          metadata: sql`COALESCE(${JSON.stringify(checkout.metadata)}::jsonb, '{}'::jsonb) ||
+            COALESCE(${paymentTransactions.metadata}, '{}'::jsonb) ||
+            ${JSON.stringify({
+              ...params.metadata,
+              ...(secondPayment && {
+                checkoutSessionId: checkoutId,
+                secondPaymentOfTransactionId: checkout.id,
+                firstPaymentId,
+              }),
+            })}::jsonb`,
+          updatedAt: new Date(),
+        })
+        .where(eq(paymentTransactions.id, existing.id))
+        .returning();
+      return {
+        transaction: claimed,
+        secondPayment,
+        recordedNow: secondPayment,
         firstPaymentId,
+      };
+    }
+    if (!secondPayment) {
+      // Older checkout rows could hold a decline from an unknown pay id.
+      // Keep that evidence only on rows already tied to the exact payment.
+      const [claimed] = await tx
+        .update(paymentTransactions)
+        .set({
+          providerPaymentIntentId: paymentId,
+          failureCode: null,
+          failureMessage: null,
+          status: PaymentStatus.PROCESSING,
+          amount: params.amount,
+          currency: params.currency,
+          updatedAt: new Date(),
+        })
+        .where(eq(paymentTransactions.id, checkout.id))
+        .returning();
+      return {
+        transaction: claimed,
+        secondPayment: false,
+        recordedNow: false,
+        firstPaymentId: null,
       };
     }
     const [inserted] = await tx
       .insert(paymentTransactions)
       .values({
-        userId: transaction.userId,
+        userId: checkout.userId,
         provider: PaymentProvider.WHOP,
         providerSessionId: paymentId,
         providerPaymentIntentId: paymentId,
         amount: params.amount,
         currency: params.currency,
-        mode: transaction.mode,
+        mode: checkout.mode,
         status: PaymentStatus.PENDING,
         metadata: {
           ...params.metadata,
-          checkoutSessionId: params.checkoutId,
-          secondPaymentOfTransactionId: transaction.id,
+          checkoutSessionId: checkoutId,
+          secondPaymentOfTransactionId: checkout.id,
           ...(firstPaymentId && { firstPaymentId }),
         },
       })

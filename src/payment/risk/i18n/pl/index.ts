@@ -10,6 +10,21 @@ export const translations: typeof enTranslations = {
   lowUsage:
     "Niewielkie zużycie przed podniesieniem planu ({{credits}} kredytów)",
   assessmentScore: "Ryzyko płatności {{score}}/100",
+  attemptActivity: {
+    attemptWindow: "Blokady i odmowy w ostatnich {{minutes}} min",
+    identityWindow: "Karty i konta z ostatnich {{days}} dni",
+    processorBlockedAttempts: "Blokady operatora płatności",
+    hardFraudDeclines: "Definitywne odmowy z powodu podejrzenia oszustwa",
+    softDeclines: "Tymczasowe odmowy",
+    cardProblemDeclines: "Odmowy z powodu problemów z kartą",
+    otherDeclines: "Pozostałe odmowy",
+    recentCardCount: "Różne karty",
+    recentWhopAccountCount: "Powiązane profile Whop",
+    differentCardholderNames:
+      "Dane imienne posiadaczy różnią się między kartami",
+    yes: "Tak",
+    no: "Nie",
+  },
   level: {
     low: "Niskie ryzyko",
     highUnclear: "Wysokie ryzyko, sprawa niejasna",

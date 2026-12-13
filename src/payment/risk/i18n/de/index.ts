@@ -9,6 +9,21 @@ export const translations: typeof enTranslations = {
   rapidLadder: "Steigende Zahlungsbeträge kurz nach Anmeldung",
   lowUsage: "Kaum Nutzung vor Tarifwechsel ({{credits}} Credits)",
   assessmentScore: "Zahlungsrisiko {{score}}/100",
+  attemptActivity: {
+    attemptWindow: "Sperren und Ablehnungen in den letzten {{minutes}} Min.",
+    identityWindow: "Karten und Konten im Zeitraum von {{days}} Tagen",
+    processorBlockedAttempts: "Vom Zahlungsdienstleister blockiert",
+    hardFraudDeclines: "Endgültige Ablehnungen wegen Betrugsverdachts",
+    softDeclines: "Vorläufige Ablehnungen",
+    cardProblemDeclines: "Ablehnungen wegen Kartenproblemen",
+    otherDeclines: "Sonstige Ablehnungen",
+    recentCardCount: "Verschiedene Karten",
+    recentWhopAccountCount: "Zugehörige Whop-Profile",
+    differentCardholderNames:
+      "Unterschiedliche Karteninhabernamen auf verschiedenen Karten",
+    yes: "Ja",
+    no: "Nein",
+  },
   level: {
     low: "Geringes Risiko",
     highUnclear: "Hohes Risiko, unklar",

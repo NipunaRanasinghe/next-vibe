@@ -43,6 +43,7 @@ import { scopedTranslation as appealTranslation } from "../appeal/i18n";
 import { PaymentRiskLevel } from "../enum";
 import { scopedTranslation as riskTranslation } from "../i18n";
 import { scopedTranslation as idCheckTranslation } from "../id-check/i18n";
+import { describePaymentAttemptActivity } from "../signals";
 import type definition from "./definition";
 import {
   OversightView,
@@ -244,6 +245,18 @@ export function PaymentRiskOversightWidget(): JSX.Element {
                 ))}
               </Div>
             )}
+            {describePaymentAttemptActivity(
+              payment.attemptActivity,
+              locale,
+            ).map(({ title, fields }) => (
+              <SectionGroup key={title} title={title} className="mt-3">
+                <DetailGrid columns={3}>
+                  {fields.map(({ label, value }) => (
+                    <DetailField key={label} label={label} value={value} />
+                  ))}
+                </DetailGrid>
+              </SectionGroup>
+            ))}
           </SectionGroup>
         );
       })}

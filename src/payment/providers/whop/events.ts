@@ -12,7 +12,7 @@
  * | payment.succeeded (subscription_cycle) | invoice.paid                  |
  * | payment.failed (subscription_cycle)    | invoice.payment_failed        |
  * | payment.failed (first / one-time)      | payment_intent.payment_failed |
- * |   (keyed by checkout session, carries decline_code + failure_message)  |
+ * |   (keyed by payment id, carries decline_code + failure_message)        |
  * | membership.updated / activated /       | provider.subscription.state   |
  * |   deactivated / cancel_at_period_end_changed                           |
  * | refund.created / refund.updated        | charge.refunded               |
@@ -41,6 +41,7 @@ import {
   type WhopRefund,
   whopRefundSchema,
 } from "./api";
+import { whopAttemptEvidence } from "./attempt-evidence";
 
 /** Internal event for a provider-side subscription state change. */
 export const PROVIDER_SUBSCRIPTION_STATE_EVENT = "provider.subscription.state";
@@ -151,6 +152,61 @@ function paymentSubtotalMinor(payment: WhopPayment): number | null {
   return subtotalMinor >= 0 ? subtotalMinor : null;
 }
 
+const highRiskMessage = /\bhigh[\s\p{Pd}]+risk\b/iu;
+export type WhopFailureData = WebhookData & {
+  whopAttempt: NonNullable<WebhookData["whopAttempt"]>;
+};
+
+/** One normalized event payload for signed delivery and the payments list. */
+export function whopFailureData(
+  payment: WhopPayment,
+  signedEvent?: { type: string; occurredAt?: string },
+): WhopFailureData | null {
+  if (
+    !/^pay_[a-z\d_-]+$/iu.test(payment.id) ||
+    payment.status === "paid" ||
+    payment.substatus === "succeeded" ||
+    payment.paid_at
+  ) {
+    return null;
+  }
+  const failureMessage = payment.failure_message?.trim() || undefined;
+  const declineCode = payment.decline_code?.trim() || undefined;
+  const highRisk = highRiskMessage.test(failureMessage ?? "");
+  const unpaid =
+    payment.status === "open" ||
+    payment.status === "uncollectible" ||
+    payment.status === "unresolved";
+  const failed =
+    signedEvent?.type === "payment.failed" ||
+    payment.status === "failed" ||
+    payment.status === "blocked" ||
+    payment.substatus === "failed" ||
+    payment.substatus === "blocked" ||
+    highRisk ||
+    (unpaid &&
+      payment.substatus !== "canceled" &&
+      Boolean(declineCode ?? failureMessage)) ||
+    ((payment.status === "void" || signedEvent?.type === "payment.canceled") &&
+      Boolean(declineCode));
+  if (!failed) {
+    return null;
+  }
+  return {
+    id: payment.id,
+    checkoutSessionId: payment.checkout_configuration_id ?? undefined,
+    subscription: payment.membership_id ?? undefined,
+    billing_reason: payment.billing_reason ?? undefined,
+    amount_total: paymentSubtotalMinor(payment),
+    currency: payment.currency ?? undefined,
+    metadata: stringMetadata(payment.metadata),
+    failureCode: declineCode ?? (highRisk ? "high_risk" : undefined),
+    whopFailureCodeInferred: !declineCode && highRisk ? true : undefined,
+    failureMessage,
+    whopAttempt: whopAttemptEvidence(payment, signedEvent?.occurredAt),
+  };
+}
+
 export function whopRelatedLookups(envelope: WhopEnvelope): WhopRelatedLookups {
   if (envelope.type.startsWith("payment.")) {
     const payment = whopPaymentSchema.safeParse(envelope.data);
@@ -213,37 +269,32 @@ function mapPayment(
   const metadata = stringMetadata(payment.metadata);
   const membershipId = payment.membership_id ?? undefined;
 
-  if (envelope.type === "payment.failed") {
-    const failure = {
-      failureCode: payment.decline_code ?? undefined,
-      failureMessage: payment.failure_message ?? undefined,
-    };
-    if (isRenewal(payment) && membershipId) {
+  const failure =
+    envelope.type === "payment.succeeded"
+      ? null
+      : whopFailureData(payment, {
+          type: envelope.type,
+          occurredAt: envelope.timestamp,
+        });
+  if (failure) {
+    const accountId = envelope.account_id ?? envelope.company_id;
+    if (accountId && payment.account_id && accountId !== payment.account_id) {
       return {
-        kind: "event",
-        event: {
-          id: `whop_${envelope.id}`,
-          type: "invoice.payment_failed",
-          data: {
-            id: payment.id,
-            subscription: membershipId,
-            metadata,
-            ...failure,
-          },
-        },
+        kind: "ignored",
+        reason: "payment account differs from webhook account",
       };
     }
     return {
       kind: "event",
       event: {
         id: `whop_${envelope.id}`,
-        type: "payment_intent.payment_failed",
-        data: {
-          id: payment.id,
-          checkoutSessionId: payment.checkout_configuration_id ?? undefined,
-          metadata,
-          ...failure,
-        },
+        type:
+          envelope.type === "payment.failed" &&
+          isRenewal(payment) &&
+          membershipId
+            ? "invoice.payment_failed"
+            : "payment_intent.payment_failed",
+        data: failure,
       },
     };
   }

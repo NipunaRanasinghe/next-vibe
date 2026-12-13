@@ -20,6 +20,7 @@ import { creditTransactions, creditWallets } from "@/credits/db";
 import { CreditTransactionType } from "@/credits/enum";
 import { scopedTranslation as creditsTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
+import { createTrackingContext } from "@/messenger/providers/email/smtp-client/components/tracking_context.email";
 import { EmailSendingRepository } from "@/messenger/providers/email/smtp-client/email-sending/repository";
 import { paymentTransactions, paymentWebhooks } from "@/payment/db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "@/payment/enum";
@@ -38,6 +39,8 @@ import { SwitchCarryOver } from "@/subscription/provider-switch/enum";
 import { scopedTranslation as viewTranslation } from "@/users/view/i18n";
 
 import { growthJourneys } from "../db";
+import { loadConversionContext } from "./context";
+import { ConversionAdminMail, ConversionKind } from "./conversion.email";
 import { scopedTranslation } from "./i18n";
 
 const MINUTE = 60_000;
@@ -50,6 +53,9 @@ async function deliverPaidCheckout(params: {
   paidAt: Date;
   amount: string;
   score: number;
+  last4: string;
+  cardholder: string;
+  profile: string;
   metadata: Record<string, string>;
 }): Promise<void> {
   const envelope: WhopEnvelope = {
@@ -63,12 +69,20 @@ async function deliverPaidCheckout(params: {
       risk_score: params.score,
       three_ds_verified: false,
       billing_address: {
+        name: params.cardholder,
         city: "Los Angeles",
         state: "WA",
         postal_code: "90027",
         country: "US",
       },
-      payment_instrument: { card: { issuing_country: "US" } },
+      payment_instrument: {
+        card: {
+          issuing_country: "US",
+          issuer_identification_number: "424242",
+          last4: params.last4,
+        },
+      },
+      user: { id: params.profile },
       currency: "eur",
       total: {
         currency: "eur",
@@ -96,6 +110,13 @@ async function deliverPaidCheckout(params: {
     PaymentProvider.WHOP,
   );
   expect(result.success).toBe(true);
+}
+
+function expectAttemptCount(body: string, label: string, value: string): void {
+  const row = body
+    .match(/<tr[^>]*>[^]*?<\/tr>/g)
+    ?.find((candidate) => candidate.includes(`>${label}</td>`));
+  expect(row).toContain(`>${value}</td>`);
 }
 
 describe("Conversion and billing risk", () => {
@@ -157,6 +178,16 @@ describe("Conversion and billing risk", () => {
       const token = crypto.randomUUID().replaceAll("-", "");
       const starterId = `pay_fixture_starter_${token}`;
       const plusId = `pay_fixture_plus_${token}`;
+      const declineCodes = [
+        "bank_declined",
+        "suspected_fraud",
+        "high_risk",
+        "insufficient_funds",
+        "uncategorized_fixture",
+      ];
+      const declineIds = declineCodes.map(
+        (code) => `pay_fixture_${code}_${token}`,
+      );
       fixtures.cleanup(async () => {
         await db
           .delete(paymentWebhooks)
@@ -166,6 +197,11 @@ describe("Conversion and billing risk", () => {
               `whop_payment_${plusId}`,
             ]),
           );
+        await db
+          .delete(paymentTransactions)
+          .where(
+            inArray(paymentTransactions.providerPaymentIntentId, declineIds),
+          );
         await deleteTestUser(user.id);
       });
 
@@ -173,6 +209,27 @@ describe("Conversion and billing risk", () => {
       const signup = new Date(now.getTime() - 20 * MINUTE);
       const afterSignup = (minutes: number): Date =>
         new Date(signup.getTime() + minutes * MINUTE);
+      await db.insert(paymentTransactions).values(
+        declineCodes.map<typeof paymentTransactions.$inferInsert>(
+          (failureCode, index) => {
+            const attemptedAt = afterSignup(index === 0 ? 4 : 9 + index * 0.5);
+            return {
+              userId: user.id,
+              provider: PaymentProvider.WHOP,
+              providerPaymentIntentId: declineIds[index],
+              status: PaymentStatus.FAILED,
+              failureCode,
+              amount: "0.00",
+              currency: "EUR",
+              createdAt: attemptedAt,
+              updatedAt: attemptedAt,
+              metadata: {
+                whopAttempt: { attemptedAt: attemptedAt.toISOString() },
+              },
+            };
+          },
+        ),
+      );
       await db
         .update(users)
         .set({ createdAt: signup })
@@ -196,7 +253,10 @@ describe("Conversion and billing risk", () => {
         membership: `mem_fixture_starter_${token}`,
         paidAt: afterSignup(6),
         amount: "7.60",
-        score: 56,
+        score: 13,
+        last4: "4242",
+        cardholder: "Fixture Cardholder Alice",
+        profile: `user_fixture_a_${token}`,
         metadata: {
           userId: user.id,
           type: "subscription",
@@ -217,6 +277,19 @@ describe("Conversion and billing risk", () => {
         metadata: starter.metadata,
       });
       await deliverPaidCheckout(starter);
+      const { t } = riskTranslation.scopedT(defaultLocale);
+      const starterMail = mail.mock.calls
+        .map(([params]) => params)
+        .find((params) => /^(?:\[risk\] )?New sub:/u.test(params.subject));
+      expect(starterMail?.jsx).toBeDefined();
+      expect(starterMail?.subject).not.toContain("[risk]");
+      if (starterMail?.jsx) {
+        expectAttemptCount(
+          await render(starterMail.jsx),
+          t("attemptActivity.softDeclines"),
+          "1",
+        );
+      }
 
       const [guestWallet] = await db
         .select({ id: creditWallets.id })
@@ -252,6 +325,9 @@ describe("Conversion and billing risk", () => {
         membership: `mem_fixture_plus_${token}`,
         amount: "19.20",
         score: 71,
+        last4: "5556",
+        cardholder: "Fixture Cardholder Bob",
+        profile: `user_fixture_b_${token}`,
         metadata: {
           ...starter.metadata,
           planId: SubscriptionPlan.PLUS,
@@ -279,7 +355,6 @@ describe("Conversion and billing risk", () => {
         return;
       }
       const body = await render(message.jsx);
-      const { t } = riskTranslation.scopedT(defaultLocale);
       const { t: tMail } = scopedTranslation.scopedT(defaultLocale);
       const signalLabels = [
         t("whopScore", { score: 71 }),
@@ -292,6 +367,65 @@ describe("Conversion and billing risk", () => {
       for (const label of signalLabels) {
         expect(body).toContain(label);
       }
+      const de = "de-DE";
+      const { t: tRiskDe } = riskTranslation.scopedT(de);
+      const { t: tMailDe } = scopedTranslation.scopedT(de);
+      const input = {
+        kind: ConversionKind.SUBSCRIPTION_CHANGE,
+        userId: user.id,
+        providerSessionId: plus.session,
+      };
+      const localized = await loadConversionContext(
+        { ...input, whopPaymentId: plus.id },
+        logger,
+        de,
+      );
+      expect(localized?.attemptActivity).toMatchObject({
+        processorBlockedAttempts: 2,
+        hardFraudDeclines: 2,
+        softDeclines: 1,
+        cardProblemDeclines: 1,
+        otherDeclines: 1,
+        recentCardCount: 2,
+        recentWhopAccountCount: 2,
+        differentCardholderNames: true,
+      });
+      if (localized) {
+        const localizedBody = await render(
+          ConversionAdminMail({
+            props: localized,
+            t: tMailDe,
+            locale: de,
+            recipientEmail: fixtures.uniqueEmail("ops"),
+            tracking: createTrackingContext(de),
+          }),
+        );
+        const fields = [
+          ["processorBlockedAttempts", "2"],
+          ["hardFraudDeclines", "2"],
+          ["softDeclines", "1"],
+          ["cardProblemDeclines", "1"],
+          ["otherDeclines", "1"],
+          ["recentCardCount", "2"],
+          ["recentWhopAccountCount", "2"],
+          ["differentCardholderNames", tRiskDe("attemptActivity.yes")],
+        ] as const;
+        for (const [key, value] of fields) {
+          expectAttemptCount(
+            localizedBody,
+            tRiskDe(`attemptActivity.${key}`),
+            value,
+          );
+        }
+        expect(localizedBody).not.toContain(starter.cardholder);
+        expect(localizedBody).not.toContain(plus.profile);
+      }
+      const noWhopEvidence = await loadConversionContext(
+        { ...input, providerSessionId: "unrelated_checkout_fixture" },
+        logger,
+      );
+      expect(noWhopEvidence).not.toBeNull();
+      expect(noWhopEvidence?.attemptActivity).toBeUndefined();
       const balance = await CreditRepository.getBalance(
         user,
         logger,
@@ -377,7 +511,10 @@ describe("Conversion and billing risk", () => {
       await page
         .getByRole("option", { name: new RegExp(`^${tView("tabs.billing")}`) })
         .click();
-      for (const label of [...signalLabels, t("whopScore", { score: 56 })]) {
+      for (const label of [
+        ...signalLabels,
+        t("whopScore", { score: starter.score }),
+      ]) {
         await page.getByText(label, { exact: true }).first().waitFor();
       }
 
@@ -387,7 +524,9 @@ describe("Conversion and billing risk", () => {
           "/en-US/tools/payment-risk-oversight",
           fixtures.baseUrl,
         ).toString(),
-        { waitUntil: "domcontentloaded" },
+        {
+          waitUntil: "domcontentloaded",
+        },
       );
       await page.getByText(t("level.clear"), { exact: true }).first().waitFor();
       const disputes = page.getByRole("button", {

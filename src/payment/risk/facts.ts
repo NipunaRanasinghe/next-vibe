@@ -39,6 +39,8 @@ import {
 } from "../enum";
 import { decimalToMinor } from "../money";
 import type { WebhookEvent } from "../providers/types";
+import { attemptActivityDate, loadPaymentAttemptActivity } from "./activity";
+import { ATTEMPT_REVIEW_WINDOW_MINUTES } from "./attempt-rules";
 import { paymentRiskAssessments } from "./db";
 import { PaymentRiskAction, PaymentRiskLevel } from "./enum";
 import {
@@ -67,13 +69,7 @@ type CardProvider = typeof PaymentProvider.WHOP | typeof PaymentProvider.STRIPE;
 
 const PAID_STATUSES = [PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED];
 const DAY_MS = 86400_000;
-const REVIEW_WINDOW_MS = 15 * 60_000;
-const PROCESSOR_BLOCK_CODES = [
-  "suspected_fraud",
-  "high_risk",
-  "card_velocity_exceeded",
-  "merchant_blacklist",
-];
+const REVIEW_WINDOW_MS = ATTEMPT_REVIEW_WINDOW_MINUTES * 60_000;
 
 const paymentOfferSchema = z.object({
   type: z.string().nullish(),
@@ -225,107 +221,6 @@ async function firstSeenEmailDomainDays(
     : null;
 }
 
-/** Counts only, with no card identifiers or provider user IDs in stored evidence. */
-async function loadProcessorActivity(
-  payment: Payment,
-  currentEvidence: CardPaymentEvidence,
-  userId: string,
-  paidAt: Date,
-  observedAt: Date,
-): Promise<{
-  recentCardCount: number;
-  recentWhopAccountCount: number;
-  recentPaidCount: number;
-  processorBlockedAttempts: number;
-}> {
-  const since = new Date(paidAt.getTime() - 30 * DAY_MS);
-  const recent = new Date(observedAt.getTime() - REVIEW_WINDOW_MS);
-  const [settled, [blocks]] = await Promise.all([
-    db
-      .select({
-        id: paymentTransactions.id,
-        intent: paymentTransactions.providerPaymentIntentId,
-        recordedAt: paymentTransactions.updatedAt,
-      })
-      .from(paymentTransactions)
-      .where(
-        and(
-          eq(paymentTransactions.userId, userId),
-          eq(paymentTransactions.provider, payment.provider),
-          inArray(paymentTransactions.status, PAID_STATUSES),
-          or(
-            eq(paymentTransactions.id, payment.id),
-            and(
-              gte(paymentTransactions.createdAt, since),
-              lte(paymentTransactions.createdAt, observedAt),
-            ),
-          ),
-        ),
-      )
-      .orderBy(desc(paymentTransactions.createdAt))
-      .limit(50),
-    db
-      .select({ count: countDistinct(paymentTransactions.id) })
-      .from(paymentTransactions)
-      .where(
-        and(
-          eq(paymentTransactions.userId, userId),
-          eq(paymentTransactions.provider, payment.provider),
-          inArray(paymentTransactions.failureCode, PROCESSOR_BLOCK_CODES),
-          gte(paymentTransactions.updatedAt, recent),
-          lte(paymentTransactions.updatedAt, observedAt),
-        ),
-      ),
-  ]);
-  const intents = settled.flatMap((row) => (row.intent ? [row.intent] : []));
-  const evidence =
-    payment.provider === PaymentProvider.WHOP
-      ? await loadWhopEvidence(intents)
-      : new Map(
-          await Promise.all(
-            intents.map(
-              async (id) => [id, await loadStripeEvidence(id)] as const,
-            ),
-          ),
-        );
-  const cards = new Set<string>();
-  const profiles = new Set<string>();
-  let recentPaidCount = 0;
-  for (const row of settled) {
-    const source =
-      row.id === payment.id
-        ? currentEvidence
-        : row.intent
-          ? evidence.get(row.intent)
-          : undefined;
-    if (source?.method && !isCardPaymentMethod(source.method)) {
-      continue;
-    }
-    const at =
-      row.id === payment.id
-        ? paidAt
-        : (paymentEvidenceDate(source?.paidAt) ?? row.recordedAt);
-    if (at > observedAt || at < since) {
-      continue;
-    }
-    if (at >= recent && source) {
-      recentPaidCount++;
-    }
-    if (source?.cardIdentity) {
-      cards.add(source.cardIdentity);
-    }
-    if (source?.providerAccount) {
-      profiles.add(source.providerAccount);
-    }
-  }
-  return {
-    recentCardCount: cards.size,
-    recentWhopAccountCount: profiles.size,
-    recentPaidCount,
-    processorBlockedAttempts: blocks?.count ?? 0,
-  };
-}
-
 async function assessPayment(
   payment: Payment,
   evidence: CardPaymentEvidence,
@@ -341,15 +236,27 @@ async function assessPayment(
       email: users.email,
       locale: users.locale,
       createdAt: users.createdAt,
+      priorObservation: paymentRiskAssessments.attemptActivity,
     })
     .from(users)
+    .leftJoin(
+      paymentRiskAssessments,
+      eq(paymentRiskAssessments.paymentTransactionId, payment.id),
+    )
     .where(eq(users.id, userId))
     .limit(1);
   if (!user) {
     return;
   }
   const paidAt = paymentEvidenceDate(evidence.paidAt) ?? payment.updatedAt;
-  const observedAt = reassessedAt ?? paidAt;
+  // A redelivery or a delayed failure can add evidence to an existing review.
+  // Use its latest observation window so an older event cannot erase counts.
+  const observedAt = new Date(
+    Math.max(
+      (reassessedAt ?? paidAt).getTime(),
+      user.priorObservation?.observedAt ?? 0,
+    ),
+  );
   const domain = emailDomain(user.email);
   const amountMinor = decimalToMinor(payment.amount);
   const [
@@ -380,8 +287,18 @@ async function assessPayment(
     loadCreditUsageBefore(userId, paidAt),
     loadRelatedAccounts(userId, paidAt),
     loadHistory(userId, paidAt),
-    loadProcessorActivity(payment, evidence, userId, paidAt, observedAt),
+    loadPaymentAttemptActivity({
+      userId,
+      provider:
+        payment.provider === PaymentProvider.WHOP
+          ? PaymentProvider.WHOP
+          : PaymentProvider.STRIPE,
+      observedAt,
+      currentEvidence: evidence,
+      currentPaymentId: payment.id,
+    }),
   ]);
+  const { recentPaidCount, ...attemptActivity } = activity;
   const billingCountry = knownCountry(evidence.country);
   const addressStates =
     billingCountry === "US" ? usAddressStates(evidence) : undefined;
@@ -409,10 +326,12 @@ async function assessPayment(
     ),
     relatedAccounts,
     ...history,
-    ...activity,
+    ...attemptActivity,
+    recentPaidCount,
   });
   const values = {
     ...assessment,
+    attemptActivity,
     rulesVersion: PAYMENT_RISK_RULES_VERSION,
     assessedAt: new Date(),
   };
@@ -423,6 +342,7 @@ async function assessPayment(
       target: paymentRiskAssessments.paymentTransactionId,
       set: values,
       setWhere: and(
+        sql`coalesce((${paymentRiskAssessments.attemptActivity}->>'observedAt')::float8, 0) <= ${observedAt.getTime()}`,
         sql`${paymentRiskAssessments.action} not in (${PaymentRiskAction.REFUNDED}, ${PaymentRiskAction.REFUND_FAILED})`,
         assessment.level === PaymentRiskLevel.CLEAR
           ? undefined
@@ -464,14 +384,12 @@ export async function assessCardPaymentEvent(
 ): Promise<void> {
   try {
     const data = event.data;
-    if (event.type === "payment_intent.payment_failed") {
-      if (
-        provider === PaymentProvider.WHOP &&
-        data.checkoutSessionId &&
-        data.failureCode &&
-        PROCESSOR_BLOCK_CODES.includes(data.failureCode)
-      ) {
-        await reassessAfterWhopBlock(data.checkoutSessionId, logger);
+    if (
+      event.type === "payment_intent.payment_failed" ||
+      event.type === "invoice.payment_failed"
+    ) {
+      if (provider === PaymentProvider.WHOP) {
+        await reassessAfterWhopAttempt(data.id, logger);
       }
       return;
     }
@@ -530,54 +448,61 @@ export async function assessCardPaymentEvent(
   }
 }
 
-async function reassessAfterWhopBlock(
-  checkoutSessionId: string,
+async function reassessAfterWhopAttempt(
+  attemptId: string,
   logger: EndpointLogger,
 ): Promise<void> {
-  const [blocked] = await db
+  const [attempt] = await db
     .select({
       userId: paymentTransactions.userId,
-      at: paymentTransactions.updatedAt,
+      createdAt: paymentTransactions.createdAt,
+      metadata: paymentTransactions.metadata,
     })
     .from(paymentTransactions)
     .where(
       and(
         eq(paymentTransactions.provider, PaymentProvider.WHOP),
-        eq(paymentTransactions.providerSessionId, checkoutSessionId),
-        inArray(paymentTransactions.failureCode, PROCESSOR_BLOCK_CODES),
+        eq(paymentTransactions.providerPaymentIntentId, attemptId),
       ),
     )
     .limit(1);
-  if (!blocked?.userId) {
+  if (!attempt?.userId) {
     return;
   }
-  const [recent] = await db
+  const observedAt = attemptActivityDate(attempt.metadata) ?? attempt.createdAt;
+  const since = new Date(observedAt.getTime() - REVIEW_WINDOW_MS);
+  const candidates = await db
     .select()
     .from(paymentTransactions)
     .where(
       and(
-        eq(paymentTransactions.userId, blocked.userId),
+        eq(paymentTransactions.userId, attempt.userId),
         eq(paymentTransactions.provider, PaymentProvider.WHOP),
         inArray(paymentTransactions.status, PAID_STATUSES),
-        gte(
-          paymentTransactions.createdAt,
-          new Date(blocked.at.getTime() - REVIEW_WINDOW_MS),
-        ),
-        lte(paymentTransactions.createdAt, blocked.at),
+        lte(paymentTransactions.createdAt, observedAt),
+        gte(paymentTransactions.updatedAt, since),
       ),
-    )
-    .orderBy(desc(paymentTransactions.createdAt))
-    .limit(1);
-  if (recent?.providerPaymentIntentId) {
-    const evidence = (
-      await loadWhopEvidence([recent.providerPaymentIntentId])
-    ).get(recent.providerPaymentIntentId);
-    if (
-      evidence &&
-      (isCardPaymentMethod(evidence.method) ||
-        (evidence.method ?? null) === null)
-    ) {
-      await assessPayment(recent, evidence, logger, blocked.at);
-    }
+    );
+  const evidence = await loadWhopEvidence(
+    candidates.flatMap(({ providerPaymentIntentId }) =>
+      providerPaymentIntentId ? [providerPaymentIntentId] : [],
+    ),
+  );
+  const [recent] = candidates
+    .flatMap((payment) => {
+      const source = payment.providerPaymentIntentId
+        ? evidence.get(payment.providerPaymentIntentId)
+        : undefined;
+      if (!source || (source.method && !isCardPaymentMethod(source.method))) {
+        return [];
+      }
+      const paidAt = paymentEvidenceDate(source.paidAt) ?? payment.updatedAt;
+      return paidAt >= since && paidAt <= observedAt
+        ? [{ payment, source, paidAt }]
+        : [];
+    })
+    .toSorted((left, right) => right.paidAt.getTime() - left.paidAt.getTime());
+  if (recent) {
+    await assessPayment(recent.payment, recent.source, logger, observedAt);
   }
 }

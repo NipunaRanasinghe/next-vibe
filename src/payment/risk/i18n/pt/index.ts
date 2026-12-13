@@ -9,6 +9,21 @@ export const translations: typeof enTranslations = {
   rapidLadder: "Valores crescentes logo após o cadastro",
   lowUsage: "Pouco uso antes de subir de plano ({{credits}} créditos)",
   assessmentScore: "Risco do pagamento {{score}}/100",
+  attemptActivity: {
+    attemptWindow: "Bloqueios e recusas nos {{minutes}} min anteriores",
+    identityWindow: "Cartões e contas em {{days}} dias",
+    processorBlockedAttempts: "Bloqueios do processador de pagamentos",
+    hardFraudDeclines: "Recusas definitivas por suspeita de fraude",
+    softDeclines: "Recusas temporárias",
+    cardProblemDeclines: "Recusas por problemas no cartão",
+    otherDeclines: "Outras recusas",
+    recentCardCount: "Cartões distintos",
+    recentWhopAccountCount: "Perfis da Whop vinculados",
+    differentCardholderNames:
+      "Nomes de titulares diferentes em cartões distintos",
+    yes: "Sim",
+    no: "Não",
+  },
   level: {
     low: "Risco baixo",
     highUnclear: "Risco alto, caso incerto",

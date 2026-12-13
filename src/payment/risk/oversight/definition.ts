@@ -24,6 +24,7 @@ import {
 } from "@/payment/enum";
 
 import { RefundAppealStatusDB } from "../appeal/enum";
+import { paymentAttemptActivitySchema } from "../attempt-rules";
 import { PaymentRiskActionDB, PaymentRiskLevelDB } from "../enum";
 import { PAYMENT_RISK_OVERSIGHT_ALIAS } from "./constants";
 import { OversightView, OversightViewDB, OversightViewOptions } from "./enum";
@@ -45,6 +46,7 @@ const scoredPaymentSchema = z.object({
   level: z.enum(PaymentRiskLevelDB),
   action: z.enum(PaymentRiskActionDB),
   signals: z.array(oversightSignalSchema),
+  attemptActivity: paymentAttemptActivitySchema.nullable(),
   assessedAt: dateSchema,
 });
 

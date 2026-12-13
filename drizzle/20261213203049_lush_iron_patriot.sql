@@ -1,0 +1,1 @@
+ALTER TABLE "payment_risk_assessments" ADD COLUMN "attempt_activity" jsonb;

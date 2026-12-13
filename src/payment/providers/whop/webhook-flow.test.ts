@@ -9,7 +9,7 @@
  * dev machines). The only Whop API call (GET /memberships/{id}) is stubbed.
  */
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 import { pgliteReady } from "next-vibe/database/client";
 import { createEndpointLogger } from "next-vibe/logger/server";
@@ -27,7 +27,8 @@ import {
   SubscriptionStatus,
 } from "../../../subscription/enum";
 import { subscriptionRenewalSessionKey } from "../../../subscription/renewal-key";
-import { paymentRefunds, paymentTransactions } from "../../db";
+import { findUnpaidCheckout } from "../../checkout/unpaid";
+import { paymentRefunds, paymentTransactions, paymentWebhooks } from "../../db";
 import {
   CheckoutMode,
   PaymentProvider,
@@ -35,6 +36,7 @@ import {
   RefundStatus,
 } from "../../enum";
 import { PaymentRepository } from "../../repository";
+import { cardholderComparisonKey, whopCardIdentity } from "./attempt-evidence";
 import { getWhopCredentials } from "./config";
 import { encodeWhopSignatureHeaders, signWhopPayload } from "./signature";
 
@@ -45,13 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | Json[]
-  | { [key: string]: Json };
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 function deliver(
   type: string,
@@ -112,24 +108,25 @@ const money = (amount: string): { [key: string]: Json } => ({
   display_decimals: 2,
 });
 
-it.skipIf(!secret)(
-  "rejects a forged Whop webhook",
-  async () => {
-    const body = JSON.stringify({ id: "msg_x", type: "payment.succeeded", data: { id: "pay_x" } });
-    const result = await PaymentRepository.handleWebhook(
-      body,
-      encodeWhopSignatureHeaders({
-        id: "msg_x",
-        timestamp: String(Math.floor(Date.now() / 1000)),
-        signature: "v1,Zm9yZ2Vk",
-      }),
-      "en-US",
-      logger,
-      PaymentProvider.WHOP,
-    );
-    expect(result.success).toBe(false);
-  },
-);
+it.skipIf(!secret)("rejects a forged Whop webhook", async () => {
+  const body = JSON.stringify({
+    id: "msg_x",
+    type: "payment.succeeded",
+    data: { id: "pay_x" },
+  });
+  const result = await PaymentRepository.handleWebhook(
+    body,
+    encodeWhopSignatureHeaders({
+      id: "msg_x",
+      timestamp: String(Math.floor(Date.now() / 1000)),
+      signature: "v1,Zm9yZ2Vk",
+    }),
+    "en-US",
+    logger,
+    PaymentProvider.WHOP,
+  );
+  expect(result.success).toBe(false);
+});
 
 it.skipIf(!secret)(
   "grants a Whop credit pack once, however often the payment arrives",
@@ -199,7 +196,7 @@ it.skipIf(!secret)(
 );
 
 it.skipIf(!secret)(
-  "stores the decline reason on the checkout row, a later retry still pays it",
+  "keeps same-checkout failures separate and promotes the exact paid retry once",
   async () => {
     await pgliteReady;
     const created = await createTestUser(
@@ -211,6 +208,11 @@ it.skipIf(!secret)(
     }
     const userId = created.data.user.id;
     const checkoutId = `ch_${crypto.randomUUID().replaceAll("-", "")}`;
+    const declinedId = `pay_${crypto.randomUUID().replaceAll("-", "")}`;
+    const retryId = `pay_${crypto.randomUUID().replaceAll("-", "")}`;
+    const now = Date.now();
+    const checkoutCreatedAt = new Date(now - 5 * 60 * 1000);
+    const attemptedAt = new Date(now - 1000).toISOString();
     const metadata = {
       userId,
       type: "credit_pack",
@@ -234,7 +236,20 @@ it.skipIf(!secret)(
         );
       return row;
     };
+    const attempts = (): Promise<(typeof paymentTransactions.$inferSelect)[]> =>
+      db
+        .select()
+        .from(paymentTransactions)
+        .where(
+          inArray(paymentTransactions.providerPaymentIntentId, [
+            declinedId,
+            retryId,
+          ]),
+        );
     try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+        Response.json({ id: checkoutId, deleted: true }),
+      );
       await db.insert(paymentTransactions).values({
         userId,
         providerSessionId: checkoutId,
@@ -243,29 +258,99 @@ it.skipIf(!secret)(
         provider: PaymentProvider.WHOP,
         mode: CheckoutMode.PAYMENT,
         metadata,
+        createdAt: checkoutCreatedAt,
       });
-      const declined = await deliver("payment.failed", {
-        id: `pay_${crypto.randomUUID().replaceAll("-", "")}`,
+      const declinedPayload = {
+        id: declinedId,
         status: "open",
+        substatus: "blocked",
         billing_reason: "one_time",
         currency: "usd",
         total: money("5.00"),
         checkout_configuration_id: checkoutId,
         decline_code: "bank_declined",
-        failure_message: "Your bank has declined this transaction.",
-        metadata,
-      });
-      expect(declined.success, JSON.stringify(declined)).toBe(true);
+        failure_message: "Whop blocked this high-risk payment.",
+        last_payment_attempt_at: new Date(now - 2000).toISOString(),
+        user: { id: "user_declined_fixture" },
+        billing_address: {
+          name: "  Ａda   Test ",
+          line1: "A private fixture address",
+        },
+        payment_instrument: {
+          card: { issuer_identification_number: "42424299", last4: "3456" },
+        },
+      };
+      for (const result of await Promise.all([
+        deliver("payment.failed", declinedPayload),
+        deliver("payment.created", declinedPayload),
+      ])) {
+        expect(result.success, JSON.stringify(result)).toBe(true);
+      }
+      const blockedPayload = {
+        ...declinedPayload,
+        id: retryId,
+        substatus: "failed",
+        decline_code: null,
+        last_payment_attempt_at: attemptedAt,
+        user: { id: "user_retry_fixture" },
+      };
+      expect((await deliver("payment.canceled", blockedPayload)).success).toBe(
+        true,
+      );
       expect(await rowFor()).toMatchObject({
-        status: PaymentStatus.FAILED,
-        failureCode: "bank_declined",
-        failureMessage: "Your bank has declined this transaction.",
+        status: PaymentStatus.PENDING,
+        failureCode: null,
       });
+      expect(await findUnpaidCheckout(userId)).toMatchObject({
+        status: "failed",
+        kind: "credits",
+        failureCode: "high_risk",
+        createdAt: attemptedAt,
+      });
+      expect(await packsFor(checkoutId)).toEqual([]);
+      const failedRows = await attempts();
+      expect(failedRows).toHaveLength(2);
+      expect(failedRows).toContainEqual(
+        expect.objectContaining({
+          userId,
+          providerPaymentIntentId: declinedId,
+          status: PaymentStatus.FAILED,
+          failureCode: "bank_declined",
+        }),
+      );
+      const blockedRow = failedRows.find(
+        (row) => row.providerPaymentIntentId === retryId,
+      );
+      const whopAttempt = {
+        providerAccount: "user_retry_fixture",
+        attemptedAt,
+        cardIdentity: whopCardIdentity("424242", "3456"),
+        cardholderKey: cardholderComparisonKey("ada test"),
+      };
+      expect(blockedRow).toMatchObject({
+        userId,
+        status: PaymentStatus.FAILED,
+        failureCode: "high_risk",
+        metadata: {
+          checkoutSessionId: checkoutId,
+          type: "credit_pack",
+          whopAttempt,
+        },
+      });
+      const storedEvidence = await db
+        .select({ data: paymentWebhooks.data })
+        .from(paymentWebhooks)
+        .where(
+          sql`(${paymentWebhooks.data} #>> '{}')::jsonb->'data'->>'id' = ${retryId}`,
+        );
+      expect(storedEvidence).toHaveLength(1);
+      expect(JSON.stringify(storedEvidence)).not.toContain(
+        "A private fixture address",
+      );
+      expect(JSON.stringify(blockedRow?.metadata)).not.toContain("424242");
 
-      // The buyer tried another card on the same Whop checkout.
-      const paymentId = `pay_${crypto.randomUUID().replaceAll("-", "")}`;
-      const paid = await deliver("payment.succeeded", {
-        id: paymentId,
+      const paidPayload = {
+        id: retryId,
         status: "paid",
         substatus: "succeeded",
         billing_reason: "one_time",
@@ -276,15 +361,35 @@ it.skipIf(!secret)(
         membership_id: null,
         checkout_configuration_id: checkoutId,
         metadata,
-      });
+      };
+      const paid = await deliver("payment.succeeded", paidPayload);
       expect(paid.success, JSON.stringify(paid)).toBe(true);
+      expect((await deliver("payment.succeeded", paidPayload)).success).toBe(
+        true,
+      );
+      expect((await deliver("payment.failed", blockedPayload)).success).toBe(
+        true,
+      );
       expect(await rowFor()).toMatchObject({
+        id: blockedRow?.id,
         status: PaymentStatus.SUCCEEDED,
-        providerPaymentIntentId: paymentId,
-        failureCode: "bank_declined",
+        providerPaymentIntentId: retryId,
+        failureCode: "high_risk",
+        createdAt: checkoutCreatedAt,
+        metadata: { whopAttempt },
       });
+      expect(await attempts()).toHaveLength(2);
       expect(await packsFor(checkoutId)).toEqual([500]);
+      expect(await findUnpaidCheckout(userId)).toBeNull();
     } finally {
+      await db
+        .delete(paymentWebhooks)
+        .where(
+          sql`(${paymentWebhooks.data} #>> '{}')::jsonb->'data'->>'id' in (${declinedId}, ${retryId})`,
+        );
+      await db
+        .delete(paymentTransactions)
+        .where(eq(paymentTransactions.userId, userId));
       await deleteTestUser(userId);
     }
   },
@@ -397,6 +502,35 @@ it.skipIf(!secret)(
         current_period_end: nextEnd.toISOString(),
       });
       const renewalId = `pay_cycle_${membershipId}`;
+      const renewalAttemptAt = end.toISOString();
+      const declinedRenewal = await deliver("payment.failed", {
+        id: renewalId,
+        status: "open",
+        substatus: "failed",
+        billing_reason: "subscription_cycle",
+        currency: "usd",
+        total: money("8.00"),
+        decline_code: "bank_declined",
+        last_payment_attempt_at: renewalAttemptAt,
+        membership_id: membershipId,
+      });
+      expect(declinedRenewal.success, JSON.stringify(declinedRenewal)).toBe(
+        true,
+      );
+      const [attemptedRenewal] = await db
+        .select()
+        .from(paymentTransactions)
+        .where(eq(paymentTransactions.providerPaymentIntentId, renewalId));
+      expect(attemptedRenewal).toMatchObject({
+        userId,
+        status: PaymentStatus.FAILED,
+        failureCode: "bank_declined",
+      });
+      expect(
+        await packsFor(
+          subscriptionRenewalSessionKey(membershipId, nextEnd.getTime()),
+        ),
+      ).toEqual([]);
       const renewal = await deliver("payment.succeeded", {
         id: renewalId,
         status: "paid",
@@ -419,16 +553,25 @@ it.skipIf(!secret)(
           subscriptionRenewalSessionKey(membershipId, nextEnd.getTime()),
         ),
       ).toHaveLength(1);
-      const [renewalTx] = await db
+      const renewalRows = await db
         .select()
         .from(paymentTransactions)
-        .where(eq(paymentTransactions.providerInvoiceId, renewalId));
-      expect(renewalTx).toMatchObject({
+        .where(eq(paymentTransactions.providerPaymentIntentId, renewalId));
+      expect(renewalRows).toHaveLength(1);
+      expect(renewalRows[0]).toMatchObject({
+        id: attemptedRenewal?.id,
         provider: PaymentProvider.WHOP,
         amount: "8.00",
+        status: PaymentStatus.SUCCEEDED,
+        failureCode: "bank_declined",
+        providerInvoiceId: renewalId,
         providerPaymentIntentId: renewalId,
         metadata: {
-          creditGrantPeriod: { startMs: end.getTime(), endMs: nextEnd.getTime() },
+          creditGrantPeriod: {
+            startMs: end.getTime(),
+            endMs: nextEnd.getTime(),
+          },
+          whopAttempt: { attemptedAt: renewalAttemptAt },
         },
       });
 
@@ -470,9 +613,7 @@ it.skipIf(!secret)(
       const refundRows = await db
         .select()
         .from(paymentRefunds)
-        .where(
-          eq(paymentRefunds.providerRefundId, `rf_first_${membershipId}`),
-        );
+        .where(eq(paymentRefunds.providerRefundId, `rf_first_${membershipId}`));
       expect(refundRows).toHaveLength(1);
       expect(refundRows[0]).toMatchObject({
         userId,
@@ -505,11 +646,9 @@ it.skipIf(!secret)(
           transactionId: paymentRefunds.transactionId,
         })
         .from(paymentRefunds)
-        .where(
-          eq(paymentRefunds.providerRefundId, `rf_cycle_${membershipId}`),
-        );
+        .where(eq(paymentRefunds.providerRefundId, `rf_cycle_${membershipId}`));
       expect(cycleRefunds).toEqual([
-        { amount: "8.00", transactionId: renewalTx?.id ?? "" },
+        { amount: "8.00", transactionId: renewalRows[0]?.id ?? "" },
       ]);
 
       const ended = await deliver("membership.updated", {

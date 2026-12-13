@@ -10,6 +10,21 @@ export const translations: typeof enTranslations = {
   lowUsage:
     "Nízka spotreba pred prechodom na vyšší plán ({{credits}} kreditov)",
   assessmentScore: "Riziko platby {{score}}/100",
+  attemptActivity: {
+    attemptWindow:
+      "Blokovania a zamietnutia za predchádzajúcich {{minutes}} min",
+    identityWindow: "Karty a účty za {{days}} dní",
+    processorBlockedAttempts: "Transakcie zablokované spracovateľom platieb",
+    hardFraudDeclines: "Definitívne zamietnutia pre podozrenie z podvodu",
+    softDeclines: "Dočasné zamietnutia",
+    cardProblemDeclines: "Zamietnutia pre problémy s kartou",
+    otherDeclines: "Ostatné zamietnutia",
+    recentCardCount: "Rôzne karty",
+    recentWhopAccountCount: "Súvisiace profily na Whop",
+    differentCardholderNames: "Odlišné mená držiteľov na rôznych kartách",
+    yes: "Áno",
+    no: "Nie",
+  },
   level: {
     low: "Nízke riziko",
     highUnclear: "Vysoké riziko, nejasný prípad",

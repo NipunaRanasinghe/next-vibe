@@ -10,6 +10,7 @@ import {
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 import { paymentTransactions } from "../db";
+import type { PaymentAttemptActivity } from "./attempt-rules";
 import { PaymentRiskActionDB, PaymentRiskLevelDB } from "./enum";
 import type { PaymentRiskSignal } from "./rules";
 
@@ -22,6 +23,7 @@ export const paymentRiskAssessments = pgTable(
     score: integer("score").notNull(),
     level: text("level", { enum: PaymentRiskLevelDB }).notNull(),
     signals: jsonb("signals").$type<PaymentRiskSignal[]>().notNull(),
+    attemptActivity: jsonb("attempt_activity").$type<PaymentAttemptActivity>(),
     action: text("action", { enum: PaymentRiskActionDB }).notNull(),
     rulesVersion: integer("rules_version").notNull(),
     assessedAt: timestamp("assessed_at").defaultNow().notNull(),

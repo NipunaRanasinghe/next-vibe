@@ -6,6 +6,10 @@ import type Stripe from "stripe";
 import { z } from "zod";
 
 import { paymentWebhooks } from "../db";
+import {
+  cardholderComparisonKey,
+  whopCardIdentity,
+} from "../providers/whop/attempt-evidence";
 import { stripeChargeIntent, webhookPayload } from "./provider-payload";
 
 export const WHOP_PAYMENT_PREFIX = "whop_payment_";
@@ -33,6 +37,7 @@ const whopEvidenceSchema = z.object({
   paidAt: textField,
   method: textField,
   cardIdentity: textField,
+  cardholderKey: textField,
   providerAccount: textField,
   riskLevel: riskLevelSchema,
 });
@@ -58,9 +63,12 @@ export async function loadWhopEvidence(
       paidAt: sql`${whopPaymentData}->>'paid_at'`,
       method: sql`${whopPaymentData}->>'payment_method_type'`,
       // Only used to count distinct instruments and profiles for this account.
-      cardIdentity: sql`case when ${whopIin} ~ '^[0-9]{6,8}$' and ${whopLastFour} ~ '^[0-9]{4}$'
-        then left(${whopIin}, 6) || ':' || ${whopLastFour} end`,
+      iin: sql<string | null>`${whopIin}`,
+      last4: sql<string | null>`${whopLastFour}`,
       providerAccount: sql`${whopPaymentData}->'user'->>'id'`,
+      cardholderName: sql<
+        string | null
+      >`${whopPaymentData}->'billing_address'->>'name'`,
     })
     .from(paymentWebhooks)
     .where(
@@ -79,7 +87,11 @@ export async function loadWhopEvidence(
   for (const row of rows) {
     const parsed = whopEvidenceSchema.safeParse(row);
     if (parsed.success) {
-      evidence.set(row.id.slice(WHOP_PAYMENT_PREFIX.length), parsed.data);
+      evidence.set(row.id.slice(WHOP_PAYMENT_PREFIX.length), {
+        ...parsed.data,
+        cardIdentity: whopCardIdentity(row.iin, row.last4),
+        cardholderKey: cardholderComparisonKey(row.cardholderName),
+      });
     }
   }
   return evidence;
@@ -100,6 +112,7 @@ const stripeChargeSchema = z.object({
   }),
   billing_details: z
     .object({
+      name: textField,
       address: z
         .object({
           country: textField,
@@ -134,6 +147,7 @@ export function stripeCardEvidence(
     threeDsVerified: card ? threeDs === "authenticated" : null,
     cardCountry: card?.country,
     cardIdentity: card?.fingerprint,
+    cardholderKey: cardholderComparisonKey(billing_details?.name),
     country: billing_details?.address?.country,
     city: billing_details?.address?.city,
     state: billing_details?.address?.state,

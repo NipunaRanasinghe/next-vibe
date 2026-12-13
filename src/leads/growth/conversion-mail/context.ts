@@ -27,8 +27,9 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import type { QueryResultRow } from "pg";
 
 import { paymentTransactions } from "@/payment/db";
-import { PaymentStatus } from "@/payment/enum";
+import { PaymentProvider, PaymentStatus } from "@/payment/enum";
 import { decimalToMinor } from "@/payment/money";
+import { loadPaymentAttemptActivity } from "@/payment/risk/activity";
 import { paymentEvidenceDate } from "@/payment/risk/provider-evidence";
 import {
   cardRisk,
@@ -573,42 +574,59 @@ export async function loadConversionContext(
   const signedUpAt = journey?.signedUpAt ?? user.createdAt;
   const providerSessionId = input.providerSessionId;
   const now = new Date();
-  const evidence = providerSessionId
-    ? await safe(
-        "Whop payment risk",
-        () =>
-          loadConversionWhopEvidence({
-            userId: input.userId,
-            providerSessionId,
-            whopPaymentId: input.whopPaymentId,
-          }),
-        undefined,
-        logger,
-      )
-    : undefined;
+  const evidence =
+    paid && providerSessionId
+      ? await safe(
+          "Whop payment risk",
+          () =>
+            loadConversionWhopEvidence({
+              userId: input.userId,
+              providerSessionId,
+              whopPaymentId: input.whopPaymentId,
+            }),
+          undefined,
+          logger,
+        )
+      : undefined;
   const paidAt = paid ? (paymentEvidenceDate(evidence?.paidAt) ?? now) : null;
-  const purchasesRisk = paidAt
-    ? await safe(
-        "purchase risk",
-        () =>
-          loadPurchaseRisk({
-            userId: input.userId,
-            signedUpAt,
-            asOf: paidAt,
-            upgradeAt: input.isUpgrade ? paidAt : null,
-            conversion:
-              providerSessionId && input.amountMinor && input.currency
-                ? {
-                    sessionId: providerSessionId,
-                    amountMinor: input.amountMinor,
-                    currency: input.currency.toUpperCase(),
-                  }
-                : undefined,
-          }),
-        undefined,
-        logger,
-      )
-    : undefined;
+  const [purchasesRisk, attemptActivity] = paidAt
+    ? await Promise.all([
+        safe(
+          "purchase risk",
+          () =>
+            loadPurchaseRisk({
+              userId: input.userId,
+              signedUpAt,
+              asOf: paidAt,
+              upgradeAt: input.isUpgrade ? paidAt : null,
+              conversion:
+                providerSessionId && input.amountMinor && input.currency
+                  ? {
+                      sessionId: providerSessionId,
+                      amountMinor: input.amountMinor,
+                      currency: input.currency.toUpperCase(),
+                    }
+                  : undefined,
+            }),
+          undefined,
+          logger,
+        ),
+        evidence || input.whopPaymentId
+          ? safe(
+              "Whop attempt activity",
+              () =>
+                loadPaymentAttemptActivity({
+                  userId: input.userId,
+                  provider: PaymentProvider.WHOP,
+                  observedAt: paidAt,
+                  currentEvidence: evidence,
+                }),
+              undefined,
+              logger,
+            )
+          : undefined,
+      ])
+    : [];
   const paymentRisk = cardRisk(evidence, [
     journey?.firstGeoCountry ?? null,
     lead?.geoCountry ?? null,
@@ -704,7 +722,9 @@ export async function loadConversionContext(
         })
       : "",
     abuse: abuse.join("; "),
-    highPaymentRisk: strongSignalCount(paymentRisk, purchasesRisk) >= 2,
+    attemptActivity,
+    highPaymentRisk:
+      strongSignalCount(paymentRisk, purchasesRisk, attemptActivity) >= 2,
     adminUserUrl: adminUserUrl(input.userId, appUrl),
     adminBillingUrl: paid ? adminUserUrl(input.userId, appUrl, "billing") : "",
   };
