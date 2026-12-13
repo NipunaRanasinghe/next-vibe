@@ -57,6 +57,7 @@ import { rendererStallsBetween } from "../../../platforms/web/renderer-stalls";
 import {
   GUEST_LEAD_DB_BUDGET_MS,
   LEAD_CONGESTION_DELAY_MS,
+  LEAD_DATABASE_PHASE_HEADER,
   leadFailureTimingHeader,
   readEdgeRequestId,
 } from "../../../realtime/core/proxy-timing";
@@ -250,6 +251,8 @@ export function leadFailureResponse(
   const databaseDeadline =
     error instanceof GuestLeadDatabaseDeadlineError ? error : undefined;
   const budgetOverrunMs = Math.round(performance.now() - deadlineMs);
+  const elapsedMs = budgetOverrunMs + GUEST_LEAD_DB_BUDGET_MS;
+  const overlappingStalls = rendererStallsBetween(Date.now() - elapsedMs);
   logger.error(
     operation === "create"
       ? "Anonymous lead creation failed in middleware"
@@ -266,7 +269,7 @@ export function leadFailureResponse(
           : (creationStage ?? operation),
       requestId,
       requestAborted: request.signal.aborted,
-      elapsedMs: budgetOverrunMs + GUEST_LEAD_DB_BUDGET_MS,
+      elapsedMs,
       budgetOverrunMs: Math.max(0, budgetOverrunMs),
       databaseDeadlinePhase: databaseDeadline?.phase,
       databaseDeadlinePhaseElapsedMs: databaseDeadline?.phaseElapsedMs,
@@ -286,9 +289,7 @@ export function leadFailureResponse(
       // late, idle-in-transaction kill, renderer stalled while the first AI
       // stream POST after go-live ran). Stalls overlapping this request:
       rendererStalls:
-        rendererStallsBetween(
-          Date.now() - (budgetOverrunMs + GUEST_LEAD_DB_BUDGET_MS),
-        )
+        overlappingStalls
           .map(
             (stall) =>
               `${String(stall.stallMs)}ms at ${new Date(stall.startedAt).toISOString()} in-flight: ${stall.inFlight}`,
@@ -306,11 +307,18 @@ export function leadFailureResponse(
   if (renderPublic) {
     return leadlessPublicDocument();
   }
+  const longestStallMs = Math.max(0, ...overlappingStalls.map((stall) => stall.stallMs));
+  const leadDatabasePhase = databaseDeadline?.phase ?? "driver";
   const responseInit = {
     status,
     headers: {
       "Cache-Control": "no-store",
       "Server-Timing": leadFailureTimingHeader(creationStage ?? "lookup"),
+      ...(details.driverFailure && {
+        [LEAD_DATABASE_PHASE_HEADER]: longestStallMs > 0
+          ? `${leadDatabasePhase};${Math.round(longestStallMs)}`
+          : leadDatabasePhase,
+      }),
       ...(requestId ? { [REQUEST_ID_HEADER_NAME]: requestId } : {}),
       ...(status === 503 ? { "Retry-After": "5" } : {}),
     },

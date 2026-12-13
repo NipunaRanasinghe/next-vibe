@@ -26,6 +26,7 @@ import {
   HANDLED_OUTCOME_EXTERNAL_SERVICE_ERROR,
   HANDLED_OUTCOME_HEADER,
   HANDLED_OUTCOME_PROVIDER_ACCOUNT_HOLD,
+  LEAD_DATABASE_PHASE_HEADER,
   readProxyTimingHeader,
 } from "../core/proxy-timing";
 import {
@@ -105,6 +106,7 @@ beforeAll(() => {
           headers: {
             "Retry-After": "5",
             "Server-Timing": 'vibe-lead;desc="provision"',
+            [LEAD_DATABASE_PHASE_HEADER]: "checkout;2178",
           },
         });
       }
@@ -433,6 +435,7 @@ it("records a serving upstream's retry interval on a 503", async () => {
   );
   expect(response.status).toBe(503);
   expect(response.headers.get("retry-after")).toBe("5");
+  expect(response.headers.has(LEAD_DATABASE_PHASE_HEADER)).toBe(false);
   expect(await response.text()).toBe("Service Unavailable");
   expect(error).toHaveBeenCalledWith(
     "[Proxy] Upstream returned an HTTP failure",
@@ -440,6 +443,8 @@ it("records a serving upstream's retry interval on a 503", async () => {
       status: 503,
       retryAfterSeconds: 5,
       leadFailurePhase: "provision",
+      leadDatabasePhase: "checkout",
+      leadRendererStallMs: 2178,
       upstreamFailureBoundary: "lead-middleware",
       previousUpstreamResponseAgeMs: expect.any(Number),
     }),

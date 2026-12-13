@@ -21,6 +21,32 @@ export const LEAD_CONGESTION_DELAY_MS = GUEST_LEAD_DB_BUDGET_MS / 4;
  * anonymous render admission and strips it before the response leaves.
  */
 export const LEAD_CHECKOUT_DELAY_HEADER = "x-vibe-lead-checkout-delay";
+/** Internal renderer diagnosis, stripped by the proxy. */
+export const LEAD_DATABASE_PHASE_HEADER = "x-vibe-lead-database-phase";
+
+const leadDatabasePhases = new Set([
+  "pool-unavailable",
+  "before-checkout",
+  "checkout",
+  "lookup",
+  "begin",
+  "provision",
+  "find-reusable-guest",
+  "insert-guest",
+  "link-guest-pool",
+  "commit",
+  "driver",
+]);
+
+export function readLeadDatabasePhaseHeader(value: string | null): {
+  phase: string;
+  rendererStallMs?: number;
+} | null {
+  const [phase, stall] = value?.split(";", 2) ?? [];
+  return phase && leadDatabasePhases.has(phase)
+    ? { phase, rendererStallMs: readLeadCheckoutDelayHeader(stall ?? null) ?? undefined }
+    : null;
+}
 
 /**
  * Internal response header from the app to the Bun proxy: this 5xx is an

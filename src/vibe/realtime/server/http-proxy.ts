@@ -51,8 +51,10 @@ import {
   HANDLED_OUTCOME_HEADER,
   HANDLED_OUTCOME_PROVIDER_ACCOUNT_HOLD,
   LEAD_CHECKOUT_DELAY_HEADER,
+  LEAD_DATABASE_PHASE_HEADER,
   proxyTimingHeader,
   readLeadCheckoutDelayHeader,
+  readLeadDatabasePhaseHeader,
   readLeadFailureTimingHeader,
   readProxyTimingHeader,
 } from "../core/proxy-timing";
@@ -515,6 +517,10 @@ function finishUpstreamHeaders(r: UpstreamHeadersReport): void {
     headers.get(LEAD_CHECKOUT_DELAY_HEADER),
   );
   headers.delete(LEAD_CHECKOUT_DELAY_HEADER);
+  const leadDatabaseFailure = readLeadDatabasePhaseHeader(
+    headers.get(LEAD_DATABASE_PHASE_HEADER),
+  );
+  headers.delete(LEAD_DATABASE_PHASE_HEADER);
   if (leadCheckoutDelayMs !== null) {
     reportAnonymousRenderLeadDelay(leadCheckoutDelayMs);
   }
@@ -601,6 +607,8 @@ function finishUpstreamHeaders(r: UpstreamHeadersReport): void {
               : "other",
       contentType: responseContentType,
       leadFailurePhase,
+      leadDatabasePhase: leadFailurePhase ? leadDatabaseFailure?.phase : undefined,
+      leadRendererStallMs: leadFailurePhase ? leadDatabaseFailure?.rendererStallMs : undefined,
       upstreamFailureBoundary: leadFailurePhase
         ? "lead-middleware"
         : upstreamRequestIdMatched
