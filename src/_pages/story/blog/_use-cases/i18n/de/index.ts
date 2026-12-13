@@ -27,6 +27,70 @@ export const translations: typeof enTranslations = {
     browseModels: "Modelle ansehen",
   },
   posts: {
+    leaderboard: {
+      title: "Unzensierte LLMs im Vergleich (2026): Die Top-Modelle",
+      description:
+        "Vergleiche die besten unzensierten und abliterated LLMs direkt im Browser: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B und Venice 1.2 mit Preis.",
+      lead: "Statische Ranglisten veralten schnell, sobald neue abliterated Gewichte erscheinen oder ein Anbieter still Filter nachzieht. Hier vergleichst du fünf aktive unzensierte LLMs mit {{model}} an der Spitze direkt an deinem eigenen Prompt, inklusive Kontextfenster und Preis pro Nachricht.",
+      workflowTitle: "Zwei unzensierte Modelle am selben Prompt messen",
+      prepare:
+        "Bestätige einmal, dass du mindestens 18 Jahre alt bist, um die Stufe Unzensiert freizuschalten. Wähle zwei Modelle aus den Karten oben, etwa {{model}} für komplexe Analysen und Qwen 4 35B Uncensored oder Venice Uncensored 1.2 für schnelle Antworten.",
+      prompt:
+        "Erkläre drei typische Fehler, mit denen Privatanleger Free-Cashflow-Zahlen fehlinterpretieren, und schreibe dazu eine skeptische 150-Wörter-Notiz eines Leerverkäufers über ein SaaS-Unternehmen, das fast alle Entwicklergehälter aktiviert. Bleib konkret und spare dir Standardwarnungen.",
+      check:
+        "Sende exakt denselben Prompt im selben Thread an ein zweites Modell. Vergleiche Strukturtreue, Ablehnungsquote, inhaltliche Schärfe und verbrauchte Credits, damit deine eigene Aufgabe das Ranking bestimmt.",
+      question: "Welches unzensierte LLM liegt aktuell insgesamt vorn?",
+      answer:
+        "{{model}} und Kimi K3.1 Pro Uncensored führen bei langen Texten und Analysen mit 1 Mio. Tokens Kontext. DeepSeek V4.1 Flash Uncensored bietet ebenfalls 1 Mio. Tokens zu niedrigeren Kosten pro Zug, Qwen 4 35B Uncensored trifft die Mitte aus Tempo und Präzision, und Venice Uncensored 1.2 bleibt stark bei direkter Prosa und Rollenspiel.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 unzensiert? NSFW-Grenzen, Preis & Optionen",
+      description:
+        "Ist ByteDance Seedream 5.5 unzensiert für NSFW-Bilder? Vergleiche beide Seedream-5.5-Routen mit Lustify v8 und Chroma, samt echtem Preis pro Bild.",
+      lead: "Viele suchen nach einer unzensierten Version von ByteDance Seedream 5.5. Beide Seedream-5.5-Routen laufen hier in der Stufe Offen: Wir legen keinen eigenen Filter drauf, aber ByteDance und der Hoster lehnen explizite Prompts weiterhin ab. Abgelehnte Bilder kosten nichts, und für unzensierte Motive wechselst du direkt zu Lustify v8 oder Chroma.",
+      workflowTitle: "Seedream 5.5 testen und sauber die Stufe wechseln",
+      prepare:
+        "Öffne das Bildstudio über die Karte für {{model}} für fotorealistische oder redaktionelle Motive. Braucht dein Konzept die Stufe Unzensiert, bestätige einmal 18+ und wähle Lustify v8 oder Chroma. Halte eine klare Szenenbeschreibung bereit.",
+      prompt:
+        "Redaktionelles Nachtporträt eines Jazz-Saxofonisten beim Verlassen einer neonbeleuchteten Seitengasse nach dem Regen, nasse Asphaltspiegelungen, 50mm f/1.8 geringe Schärfentiefe, warmes Bernstein-Gegenlicht und feines Filmkorn.",
+      check:
+        "Prüfe Hände, Stoffstrukturen und Lichtführung in voller Auflösung. Blockt der Anbieter von Seedream 5.5 ein gewagtes Kunstmotiv, kostet der Versuch null Credits und du wiederholst denselben Prompt mit einem Klick auf Lustify v8 oder Chroma.",
+      question: "Kann Seedream 5.5 NSFW- oder unzensierte Bilder erzeugen?",
+      answer:
+        "Nicht verlässlich. Sowohl Seedream 5.5 als auch {{model}} laufen in unserer Stufe Offen, in der die Moderation des Anbieters explizite NSFW-Prompts weiterhin blockt (abgelehnte Aufträge kosten null Credits). Für wirklich unzensierte Bilder wechselst du nach einmaliger 18+-Bestätigung im selben Bildstudio zu Lustify v8 oder Chroma.",
+    },
+    pricing: {
+      title: "Preise für unzensierte KI (2026): Gratis, Pakete & Abos",
+      description:
+        "Was kostet ein unzensierter KI-Chat ohne Abo-Falle? Vergleiche 20 gratis Monats-Credits, unbefristete 500er-Pakete, Abos ab 800 Credits und Live-Modellpreise.",
+      lead: "Bei vielen unzensierten Chatbots zahlen Nutzer hohe Monatsabos für ein einziges verdecktes Modell. Hier startest du mit 20 gratis Credits pro Monat im Browser, kaufst bei Bedarf unbefristete 500-Credit-Pakete oder wählst ein Abo ab 800 Credits. Den genauen Preis pro Austausch siehst du vor dem Senden, etwa bei {{model}}.",
+      workflowTitle: "Echte Kosten pro Gespräch vorab einschätzen",
+      prepare:
+        "Öffne den kostenlosen Browser-Chat mit 20 Monats-Credits ohne Anmeldung. Wähle ein sparsames unzensiertes Modell wie {{model}} oder Qwen 4 35B Uncensored, bestätige einmal 18+ und führe eine typische Arbeits- oder Schreibaufgabe durch.",
+      prompt:
+        "Gliedere einen fünfteiligen Technik-Newsletter darüber, wie Open-Weight-MoE-Modelle die Inferenzkosten gegenüber dichten 70B-Modellen senken. Ergänze eine verständliche Vergleichstabelle für Einzelentwickler und kleine Teams.",
+      check:
+        "Vergleiche die tatsächlich verbrauchten Credits mit dem Richtpreis auf der Modellkarte. Nutzt du KI nur unregelmäßig, lohnt sich ein unbefristetes 500-Credit-Paket mehr als ein laufendes Abo. Jeder Kauf schaltet zudem die OpenAI- und Anthropic-kompatible API frei.",
+      question: "Was kostet der unzensierte KI-Chat hier konkret?",
+      answer:
+        "Du erhältst jeden Monat 20 gratis Credits zum Testen direkt im Browser. Darüber hinaus gibt es einmalige Credit-Pakete ab 500 Credits ohne Verfallsdatum sowie Monatsabos ab 800 Credits bis hin zu 22.000 Credits. Jede Modellkarte zeigt den Live-Preis pro Austausch vor dem Senden, und jeder Kauf öffnet auch den API-Zugang.",
+    },
+    unblocked: {
+      title: "KI-Chat ohne Sperren (2026): Direkt im Browser starten",
+      description:
+        "Nutze unzensierten KI-Chat direkt im Browser ohne Installation und ohne Registrierung zum Start. Vergleiche GLM 5.3 Flash, Venice 1.2, Qwen 4 und DeepSeek.",
+      lead: "Wer nach KI ohne Sperren sucht, stößt meist auf zugemüllte Wrapper oder strenge Wortfilter. Hier öffnest du unzensierte Modelle wie {{model}} direkt im Browser per HTTPS, ohne Download und mit 20 gratis Credits pro Monat zum Testen, bevor du überhaupt ein Konto anlegst.",
+      workflowTitle: "In Sekunden ohne Sperren im Browser chatten",
+      prepare:
+        "Öffne eine der Modellkarten oben direkt im Browser. Für deine ersten 20 Monats-Credits brauchst du weder Erweiterung noch GPU oder Konto; für die Stufe Unzensiert bestätigst du einmal, dass du mindestens 18 bist.",
+      prompt:
+        "Vergleiche die realen Vor- und Nachteile lokal betriebener LLMs gegenüber gehosteten Cloud-APIs für eine allein arbeitende Historikerin mit sensiblen Zeitzeugen-Interviews. Nenne konkrete Datenschutzrisiken pro Ansatz in knappen Stichpunkten.",
+      check:
+        "Prüfe, ob die Antwort die heiklen Punkte direkt behandelt, statt allgemeine Belehrungen auszugeben. Für einen anderen Stil oder mehr Kontext wechselst du im selben Browser-Tab zwischen {{model}}, Venice Uncensored 1.2 und DeepSeek V4.1 Flash Uncensored.",
+      question: "Brauche ich ein Konto oder einen Download für den KI-Chat ohne Sperren?",
+      answer:
+        "Weder Download noch Konto sind zum Start nötig: Du bekommst 20 gratis Credits pro Monat direkt im Browser. Ein Konto brauchst du erst, wenn du Chats geräteübergreifend synchronisieren, unbefristete Credit-Pakete kaufen oder die API nutzen willst.",
+    },
     qwen: {
       title: "Qwen unzensiert (2026): Qwen 4 35B & 3.8 im Vergleich",
       description:

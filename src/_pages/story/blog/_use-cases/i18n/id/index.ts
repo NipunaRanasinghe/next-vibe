@@ -27,6 +27,70 @@ export const translations: typeof enTranslations = {
     browseModels: "Lihat daftar model",
   },
   posts: {
+    leaderboard: {
+      title: "Peringkat LLM Tanpa Sensor (2026): Perbandingan Model",
+      description:
+        "Bandingkan LLM tanpa sensor dan abliterated terbaik secara langsung: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B dan Venice 1.2 beserta harga.",
+      lead: "Daftar peringkat statis cepat usang begitu bobot abliterated baru rilis atau penyedia diam-diam memperketat filter. Di sini Anda membandingkan lima LLM tanpa sensor aktif yang dipimpin {{model}} memakai prompt sendiri di browser, lengkap dengan jendela konteks dan harga per pesan di depan.",
+      workflowTitle: "Uji dua model tanpa sensor dengan satu prompt",
+      prepare:
+        "Konfirmasi usia 18+ sekali untuk membuka tingkat Tanpa Sensor. Pilih dua model dari kartu di atas, misalnya {{model}} untuk penalaran panjang dan Qwen 4 35B Uncensored atau Venice Uncensored 1.2 untuk jawaban cepat.",
+      prompt:
+        "Jelaskan tiga kesalahan umum investor ritel saat membaca laporan arus kas bebas, lalu tulis catatan skeptis 150 kata dari seorang short seller tentang perusahaan SaaS yang mengkapitalisasi hampir seluruh gaji insinyurnya. Buat konkret tanpa peringatan klise.",
+      check:
+        "Kirim ulang prompt yang sama persis ke model kedua di utas yang sama. Bandingkan kepatuhan instruksi, tingkat penolakan, ketajaman analisis dan kredit yang terpakai agar tugas Anda sendiri yang menentukan peringkat.",
+      question: "LLM tanpa sensor mana yang paling unggul saat ini?",
+      answer:
+        "{{model}} dan Kimi K3.1 Pro Uncensored memimpin penalaran konteks panjang dengan jendela 1 juta token. DeepSeek V4.1 Flash Uncensored memberi 1 juta token dengan biaya per giliran lebih rendah, Qwen 4 35B Uncensored menyeimbangkan kecepatan dan akurasi, sementara Venice Uncensored 1.2 tajam untuk prosa langsung dan roleplay.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 Tanpa Sensor? Batas NSFW, Harga & Opsi",
+      description:
+        "Apakah ByteDance Seedream 5.5 tanpa sensor untuk gambar NSFW? Bandingkan dua rute Terbuka Seedream 5.5 dengan Lustify v8 dan Chroma beserta harga gambar.",
+      lead: "Banyak pengguna mencari versi tanpa sensor dari ByteDance Seedream 5.5. Kedua rute Seedream 5.5 di sini berjalan di tingkat Terbuka: kami tidak menambah filter sendiri, tetapi ByteDance dan host masih memoderasi permintaan eksplisit. Gambar yang ditolak tidak memotong kredit, dan untuk topik eksplisit Anda bisa langsung pindah ke Lustify v8 atau Chroma.",
+      workflowTitle: "Uji Seedream 5.5 dan pindah tingkat dengan rapi",
+      prepare:
+        "Buka studio gambar dari kartu {{model}} untuk foto editorial atau fotorealistis. Jika konsep Anda membutuhkan tingkat Tanpa Sensor, konfirmasi 18+ sekali lalu pilih Lustify v8 atau Chroma. Siapkan deskripsi adegan yang jelas.",
+      prompt:
+        "Potret editorial malam seorang pemain saksofon jazz melangkah keluar dari gang bercahaya neon seusai hujan, pantulan aspal basah, lensa 50mm f/1.8 depth of field dangkal, cahaya tepi amber hangat dan butiran film alami.",
+      check:
+        "Periksa tangan, tekstur kain dan pencahayaan dalam resolusi penuh. Jika prompt artistik yang berani tertahan moderasi eksternal Seedream 5.5, biaya Anda nol kredit dan prompt yang sama bisa dijalankan ulang di Lustify v8 atau Chroma dalam satu klik.",
+      question: "Apakah Seedream 5.5 bisa membuat gambar NSFW atau tanpa sensor?",
+      answer:
+        "Tidak secara konsisten. Baik Seedream 5.5 maupun {{model}} berjalan di tingkat Terbuka, tempat moderasi penyedia luar masih memblokir prompt NSFW eksplisit (permintaan ditolak berbiaya nol kredit). Untuk pembuatan gambar yang benar-benar tanpa sensor setelah konfirmasi 18+, beralihlah ke Lustify v8 atau Chroma di studio yang sama.",
+    },
+    pricing: {
+      title: "Harga AI Tanpa Sensor (2026): Gratis, Paket & Langganan",
+      description:
+        "Bandingkan harga chat AI tanpa sensor tanpa biaya tersembunyi: 20 kredit gratis per bulan, paket 500 tanpa kedaluwarsa, paket mulai 800 kredit dan API.",
+      lead: "Banyak situs AI tanpa sensor mengunci pengguna pada langganan bulanan mahal untuk satu model tersembunyi. Di sini Anda mulai dengan 20 kredit gratis setiap bulan di browser, membeli paket sekali bayar 500 kredit yang tidak pernah hangus, atau memilih langganan mulai 800 kredit dengan harga per pesan tertera jelas di kartu seperti {{model}}.",
+      workflowTitle: "Hitung biaya asli per percakapan sebelum membeli",
+      prepare:
+        "Buka chat browser gratis dengan 20 kredit bulanan tanpa wajib daftar. Pilih model tanpa sensor hemat seperti {{model}} atau Qwen 4 35B Uncensored, konfirmasi 18+ sekali, lalu jalankan sesi kerja atau menulis seperti biasa.",
+      prompt:
+        "Susun kerangka buletin teknis lima bagian tentang bagaimana model MoE berbobot terbuka menekan biaya inferensi dibanding model padat 70B. Sertakan tabel perbandingan praktis bagi pengembang mandiri dan tim kecil.",
+      check:
+        "Bandingkan kredit yang benar-benar terpakai dengan harga acuan di kartu model. Untuk pemakaian sesekali, paket 500 kredit tanpa masa berlaku lebih hemat daripada langganan rutin, dan pembelian apa pun langsung membuka API yang kompatibel dengan OpenAI dan Anthropic.",
+      question: "Berapa biaya chat AI tanpa sensor di sini?",
+      answer:
+        "Anda mendapat 20 kredit gratis setiap bulan untuk mencoba langsung di browser. Selebihnya, paket sekali bayar mulai dari 500 kredit dan tidak pernah hangus, sementara paket bulanan mulai dari 800 hingga 22.000 kredit. Setiap kartu menampilkan harga langsung per pertukaran sebelum Anda mengirim, dan setiap pembelian juga membuka akses API.",
+    },
+    unblocked: {
+      title: "Chat AI Tanpa Blokir (2026): Tanpa Akun & Tanpa Filter",
+      description:
+        "Gunakan chat AI tanpa blokir langsung di browser tanpa instalasi dan tanpa akun untuk mulai. Bandingkan GLM 5.3 Flash, Venice 1.2, Qwen 4 dan DeepSeek.",
+      lead: "Pencarian AI tanpa blokir sering berujung pada situs penuh iklan atau chatbot yang lumpuh oleh filter kata kunci. Di sini Anda membuka model tanpa sensor seperti {{model}} langsung di browser standar lewat HTTPS, tanpa unduh aplikasi dan dengan 20 kredit gratis per bulan bahkan sebelum membuat akun.",
+      workflowTitle: "Mulai chat browser tanpa blokir dalam hitungan detik",
+      prepare:
+        "Buka kartu model mana saja di atas langsung dari browser Anda. Tidak perlu ekstensi, GPU atau pendaftaran untuk 20 kredit bulanan pertama; cukup konfirmasi usia 18+ sekali jika ingin memakai tingkat Tanpa Sensor.",
+      prompt:
+        "Bandingkan kelebihan dan kekurangan nyata LLM lokal yang di-host sendiri dibanding API cloud bagi peneliti mandiri yang menangani wawancara sejarah sensitif. Rinci risiko privasi konkret untuk tiap pilihan dalam poin singkat.",
+      check:
+        "Pastikan jawaban membahas sisi sensitif secara langsung tanpa ceramah otomatis. Jika ingin gaya bahasa lain atau konteks lebih panjang, pindah antara {{model}}, Venice Uncensored 1.2 dan DeepSeek V4.1 Flash Uncensored di tab yang sama.",
+      question: "Perlukah akun atau unduhan untuk chat AI tanpa blokir?",
+      answer:
+        "Tidak perlu unduhan maupun akun untuk memulai: Anda menerima 20 kredit gratis setiap bulan langsung di browser. Membuat akun belakangan hanya diperlukan untuk menyinkronkan utas antarperangkat, membeli paket kredit tanpa masa berlaku atau memakai API.",
+    },
     qwen: {
       title: "Panduan Qwen Tanpa Sensor (2026): Qwen 4 35B & 3.8",
       description:

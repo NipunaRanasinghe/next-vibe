@@ -22,6 +22,10 @@ export type BlogTopic = (typeof BLOG_TOPICS)[number];
 
 /** Section of each post on the blog index. Exhaustive: a new post needs one. */
 export const POST_TOPICS: Record<BlogPostSlug, BlogTopic> = {
+  "uncensored-llm-leaderboard": "uncensored",
+  "seedream-5-5-uncensored": "media",
+  "uncensored-ai-pricing-guide": "uncensored",
+  "unblocked-ai-chat": "uncensored",
   "qwen-uncensored-model-guide": "uncensored",
   "kimi-k3-uncensored-guide": "uncensored",
   "uncensored-ai-video-generator": "media",
@@ -127,6 +131,9 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
   uncensored: [
     "best-uncensored-ai",
     "best-uncensored-llm",
+    "uncensored-llm-leaderboard",
+    "unblocked-ai-chat",
+    "uncensored-ai-pricing-guide",
     "ai-with-no-restrictions",
     "ask-uncensored-ai",
     "uncensored-models-what-each-is-good-at",
@@ -138,6 +145,7 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
     "uncensored-ai-text-generator",
     "uncensored-ai-video-generator",
     "seedance-2-5-uncensored",
+    "seedream-5-5-uncensored",
     "z-image-turbo-uncensored",
     "uncensored-models-for-claude-code",
     "lustify-v8-image-guide",
@@ -184,8 +192,10 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
   abliterated: [
     "abliterated-vs-uncensored-models",
     "best-uncensored-llm",
+    "uncensored-llm-leaderboard",
     "qwen-uncensored-model-guide",
     "kimi-k3-uncensored-guide",
+    "uncensored-ai-pricing-guide",
     "deepseek-uncensored",
     "glm-uncensored-model-guide",
     "glm-flash-vs-deepseek-flash",
@@ -211,6 +221,38 @@ interface RelatedGuideSet {
 
 /** Curated hub + siblings. Posts not listed fall back to their topic. */
 const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
+  "uncensored-llm-leaderboard": {
+    hub: "abliterated",
+    related: [
+      "best-uncensored-llm",
+      "qwen-uncensored-model-guide",
+      "kimi-k3-uncensored-guide",
+    ],
+  },
+  "seedream-5-5-uncensored": {
+    hub: "uncensored",
+    related: [
+      "seedream-uncensored-guide",
+      "uncensored-ai-image-generator",
+      "lustify-v8-image-guide",
+    ],
+  },
+  "uncensored-ai-pricing-guide": {
+    hub: "uncensored",
+    related: [
+      "free-uncensored-ai",
+      "openrouter-alternatives",
+      "uncensored-llm-api",
+    ],
+  },
+  "unblocked-ai-chat": {
+    hub: "uncensored",
+    related: [
+      "ai-with-no-restrictions",
+      "ai-chat-no-sign-up",
+      "free-uncensored-ai",
+    ],
+  },
   "qwen-uncensored-model-guide": {
     hub: "abliterated",
     related: [
@@ -257,34 +299,42 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   },
   "z-image-turbo-uncensored": {
     hub: "uncensored",
-    related: ["uncensored-ai-image-generator", "lustify-v8-image-guide"],
+    related: [
+      "uncensored-ai-image-generator",
+      "seedream-5-5-uncensored",
+      "lustify-v8-image-guide",
+    ],
   },
   "seedance-2-5-uncensored": {
     hub: "uncensored",
-    related: ["ai-video-generators-compared", "seedance-vs-wan"],
+    related: [
+      "uncensored-ai-video-generator",
+      "ai-video-generators-compared",
+      "seedance-vs-wan",
+    ],
   },
   "ai-with-no-restrictions": {
     hub: "uncensored",
     related: [
+      "unblocked-ai-chat",
       "chatgpt-alternative-without-filters",
       "free-uncensored-ai",
-      "best-uncensored-ai",
     ],
   },
   "best-uncensored-ai": {
     hub: "uncensored",
     related: [
+      "uncensored-llm-leaderboard",
       "best-uncensored-llm",
-      "deepseek-uncensored",
       "ai-with-no-restrictions",
     ],
   },
   "ask-uncensored-ai": {
     hub: "uncensored",
     related: [
+      "unblocked-ai-chat",
       "uncensored-models-what-each-is-good-at",
       "free-uncensored-ai",
-      "abliterated-vs-uncensored-models",
     ],
   },
   "glm-flash-vs-deepseek-flash": {
@@ -306,9 +356,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "seedream-uncensored-guide": {
     hub: "uncensored",
     related: [
+      "seedream-5-5-uncensored",
       "lustify-v8-image-guide",
       "uncensored-ai-image-generator",
-      "seedance-vs-wan",
     ],
   },
   "deepseek-r1-guide": {
@@ -330,32 +380,32 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "glm-uncensored-model-guide": {
     hub: "abliterated",
     related: [
+      "qwen-uncensored-model-guide",
       "glm-flash-heretic-guide",
       "glm-flash-vs-deepseek-flash",
-      "deepseek-uncensored-api-quickstart",
     ],
   },
   "gemma-uncensored-model-guide": {
     hub: "abliterated",
     related: [
+      "qwen-uncensored-model-guide",
       "abliterated-model-gguf-guide",
       "uncensored-models-in-ollama",
-      "glm-uncensored-model-guide",
     ],
   },
   "lustify-v8-image-guide": {
     hub: "uncensored",
     related: [
+      "seedream-5-5-uncensored",
       "uncensored-ai-image-generator",
-      "wan-video-model-guide",
       "seedream-uncensored-guide",
     ],
   },
   "wan-video-model-guide": {
     hub: "uncensored",
     related: [
+      "uncensored-ai-video-generator",
       "seedance-vs-wan",
-      "grok-video-alternatives",
       "ai-video-generators-compared",
     ],
   },
@@ -434,8 +484,8 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "grok-video-alternatives": {
     hub: "uncensored",
     related: [
+      "uncensored-ai-video-generator",
       "wan-video-model-guide",
-      "seedance-vs-wan",
       "ai-video-generators-compared",
     ],
   },
@@ -490,8 +540,8 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "chub-ai-alternatives": {
     hub: "uncensored",
     related: [
+      "spicychat-alternatives",
       "janitor-ai-alternatives",
-      "chub-ai-vs-character-ai",
       "ai-roleplay-without-filter",
     ],
   },
@@ -546,9 +596,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "free-uncensored-ai": {
     hub: "uncensored",
     related: [
+      "uncensored-ai-pricing-guide",
       "ai-chat-no-sign-up",
-      "uncensored-llm-without-gpu",
-      "ask-uncensored-ai",
+      "unblocked-ai-chat",
     ],
   },
   "freedomgpt-alternatives": {
@@ -578,9 +628,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "deepseek-uncensored": {
     hub: "abliterated",
     related: [
+      "kimi-k3-uncensored-guide",
       "abliterated-vs-uncensored-models",
       "deepseek-r1-guide",
-      "deepseek-uncensored-api-quickstart",
     ],
   },
   "grok-alternative": {
@@ -602,17 +652,17 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "openrouter-alternatives": {
     hub: null,
     related: [
+      "uncensored-ai-pricing-guide",
       "uncensored-llm-api",
       "openai-anthropic-compatible-api",
-      "venice-ai-alternatives",
     ],
   },
   "best-uncensored-llm": {
     hub: "uncensored",
     related: [
-      "abliterated-vs-uncensored-models",
-      "glm-uncensored-model-guide",
-      "uncensored-models-in-ollama",
+      "uncensored-llm-leaderboard",
+      "qwen-uncensored-model-guide",
+      "kimi-k3-uncensored-guide",
     ],
   },
   "uncensored-ai-writer": {
@@ -634,9 +684,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "ai-chat-no-sign-up": {
     hub: "uncensored",
     related: [
+      "unblocked-ai-chat",
       "free-uncensored-ai",
-      "uncensored-llm-api",
-      "uncensored-ai-image-generator",
+      "uncensored-ai-pricing-guide",
     ],
   },
   "uncensored-llm-without-gpu": {
@@ -650,9 +700,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "uncensored-llm-api": {
     hub: "uncensored",
     related: [
+      "uncensored-ai-pricing-guide",
       "openai-anthropic-compatible-api",
       "deepseek-uncensored-api-quickstart",
-      "unbottled-api-in-coding-tools",
     ],
   },
   "chatgpt-jailbreak-alternative": {
@@ -666,7 +716,7 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "venice-ai-alternatives": {
     hub: "uncensored",
     related: [
-      "freedomgpt-alternatives",
+      "uncensored-ai-pricing-guide",
       "venice-vs-nanogpt",
       "venice-uncensored-1-2-guide",
     ],
@@ -674,49 +724,49 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "janitor-ai-alternatives": {
     hub: "uncensored",
     related: [
+      "spicychat-alternatives",
       "character-ai-alternatives",
       "ai-roleplay-without-filter",
-      "janitor-ai-vs-sillytavern",
     ],
   },
   "character-ai-alternatives": {
     hub: "uncensored",
     related: [
+      "spicychat-alternatives",
       "ai-roleplay-without-filter",
       "venice-ai-alternatives",
-      "uncensored-ai-writer",
     ],
   },
   "abliterated-vs-uncensored-models": {
     hub: "abliterated",
     related: [
+      "uncensored-llm-leaderboard",
+      "qwen-uncensored-model-guide",
       "best-uncensored-llm",
-      "deepseek-uncensored",
-      "deepseek-r1-guide",
     ],
   },
   "uncensored-models-what-each-is-good-at": {
     hub: "uncensored",
     related: [
+      "uncensored-llm-leaderboard",
+      "kimi-k3-uncensored-guide",
       "best-uncensored-llm",
-      "best-uncensored-ai",
-      "abliterated-vs-uncensored-models",
     ],
   },
   "chatgpt-alternative-without-filters": {
     hub: "uncensored",
     related: [
+      "unblocked-ai-chat",
       "chatgpt-jailbreak-alternative",
       "nofiltergpt-alternatives",
-      "gemini-4-vs-gpt-6-2",
     ],
   },
   "ai-roleplay-without-filter": {
     hub: "uncensored",
     related: [
+      "spicychat-alternatives",
       "character-ai-alternatives",
       "uncensored-ai-writer",
-      "best-uncensored-llm",
     ],
   },
   "model-refresh-uncensored-providers": {
@@ -730,7 +780,7 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "uncensored-ai-image-generator": {
     hub: "uncensored",
     related: [
-      "ai-video-generators-compared",
+      "seedream-5-5-uncensored",
       "lustify-v8-image-guide",
       "seedream-uncensored-guide",
     ],
@@ -738,7 +788,7 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "ai-video-generators-compared": {
     hub: "uncensored",
     related: [
-      "uncensored-ai-image-generator",
+      "uncensored-ai-video-generator",
       "seedance-vs-wan",
       "grok-video-alternatives",
     ],

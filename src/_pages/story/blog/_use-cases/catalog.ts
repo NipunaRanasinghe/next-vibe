@@ -12,6 +12,10 @@ import {
 } from "next-vibe/agent/video-generation/models";
 
 export const USE_CASE_SUBJECTS = [
+  "leaderboard",
+  "seedream55",
+  "pricing",
+  "unblocked",
   "qwen",
   "kimi",
   "videoGen",
@@ -25,6 +29,10 @@ export const USE_CASE_SUBJECTS = [
 export type UseCase = (typeof USE_CASE_SUBJECTS)[number];
 
 export const USE_CASE_SLUGS = {
+  leaderboard: "uncensored-llm-leaderboard",
+  seedream55: "seedream-5-5-uncensored",
+  pricing: "uncensored-ai-pricing-guide",
+  unblocked: "unblocked-ai-chat",
   qwen: "qwen-uncensored-model-guide",
   kimi: "kimi-k3-uncensored-guide",
   videoGen: "uncensored-ai-video-generator",
@@ -37,6 +45,29 @@ export const USE_CASE_SLUGS = {
 } as const;
 
 export const CHAT_PICKS = {
+  leaderboard: [
+    ChatModelId.GLM_5_3_UNCENSORED,
+    ChatModelId.KIMI_K3_1_PRO_UNCENSORED,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+    ChatModelId.QWEN_4_35B_UNCENSORED,
+    ChatModelId.VENICE_UNCENSORED,
+  ],
+  seedream55: [
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.GLM_5_3_UNCENSORED,
+  ],
+  pricing: [
+    ChatModelId.QWEN4_DEALIGNAI,
+    ChatModelId.QWEN_4_35B_UNCENSORED,
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+  ],
+  unblocked: [
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.VENICE_UNCENSORED,
+    ChatModelId.QWEN_4_35B_UNCENSORED,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+  ],
   qwen: [
     ChatModelId.QWEN_4_35B_UNCENSORED,
     ChatModelId.QWEN_3_6_PLUS_UNCENSORED,
@@ -78,6 +109,12 @@ export const CHAT_PICKS = {
 } as const;
 
 export const MEDIA_PICKS = {
+  seedream55: [
+    ImageGenModelId.SEEDREAM_5_5_UNCENSORED,
+    ImageGenModelId.SEEDREAM_5_5,
+    ImageGenModelId.LUSTIFY_V8,
+    ImageGenModelId.CHROMA,
+  ],
   image: [
     ImageGenModelId.Z_IMAGE_TURBO,
     ImageGenModelId.Z_IMAGE_BASE,
@@ -98,6 +135,8 @@ export const MEDIA_PICKS = {
 /** These names identify the subject even when its model is offline. */
 export function subjectModelName(subject: UseCase): string {
   switch (subject) {
+    case "seedream55":
+      return imageGenModelDefinitions[MEDIA_PICKS.seedream55[0]].name;
     case "image":
       return imageGenModelDefinitions[MEDIA_PICKS.image[0]].name;
     case "video":

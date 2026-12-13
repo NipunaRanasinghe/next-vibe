@@ -27,6 +27,70 @@ export const translations: typeof enTranslations = {
     browseModels: "Prehliadať modely",
   },
   posts: {
+    leaderboard: {
+      title: "Rebríček LLM bez cenzúry (2026): Porovnanie modelov",
+      description:
+        "Porovnajte najlepšie LLM bez cenzúry a abliterated naživo: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B a Venice 1.2 s cenami.",
+      lead: "Statické rebríčky zastarajú, len čo vyjdú nové abliterated váhy alebo poskytovateľ potichu sprísni filtre. Tu porovnáte päť aktívnych LLM bez cenzúry na čele s {{model}} na vlastnom prompte v prehliadači, s kontextovým oknom a cenou za výmenu viditeľnou vopred.",
+      workflowTitle: "Porovnajte dva modely bez cenzúry na jednom prompte",
+      prepare:
+        "Raz potvrďte, že máte aspoň 18 rokov, aby sa otvorila úroveň Bez cenzúry. Vyberte dva modely z kariet vyššie, napríklad {{model}} na náročné uvažovanie a Qwen 4 35B Uncensored alebo Venice Uncensored 1.2 na rýchle odpovede.",
+      prompt:
+        "Vysvetlite tri časté chyby, pri ktorých drobní investori nesprávne čítajú voľný peňažný tok, a napíšte skeptickú 150-slovnú poznámku short-sellera o SaaS firme, ktorá kapitalizuje väčšinu vývojárskych miezd. Buďte vecní a vynechajte všeobecné upozornenia.",
+      check:
+        "Odošlite presne ten istý prompt druhému modelu v tom istom vlákne. Zhodnoťte dodržanie zadania, počet odmietnutí, presnosť a minuté kredity, nech poradie určí vaša reálna úloha.",
+      question: "Ktorý necenzurovaný LLM je dnes celkovo na vrchole?",
+      answer:
+        "{{model}} a Kimi K3.1 Pro Uncensored vedú pri dlhom kontexte s oknami pre 1 milión tokenov. DeepSeek V4.1 Flash Uncensored prináša 1 milión tokenov za nižšiu cenu na správu, Qwen 4 35B Uncensored spája rýchlosť s presnosťou a Venice Uncensored 1.2 vyniká v priamej próze a roleplayi.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 bez cenzúry? NSFW limity, cena a možnosti",
+      description:
+        "Je ByteDance Seedream 5.5 bez cenzúry na NSFW obrázky? Porovnajte obe otvorené trasy Seedream 5.5 s Lustify v8 a Chroma vrátane ceny za obrázok.",
+      lead: "Mnohí hľadajú necenzurovanú verziu ByteDance Seedream 5.5. Obe trasy Seedream 5.5 tu bežia v úrovni Otvorená: nepridávame vlastný filter, no ByteDance aj prevádzkovateľ naďalej moderujú explicitné požiadavky. Odmietnuté obrázky nestoja žiadne kredity a pre explicitné témy prepnete rovno na Lustify v8 alebo Chroma.",
+      workflowTitle: "Vyskúšajte Seedream 5.5 a prepnite úroveň jedným kliknutím",
+      prepare:
+        "Otvorte obrázkové štúdio z karty {{model}} pre redakčné alebo fotorealistické scény. Ak zámer vyžaduje úroveň Bez cenzúry, raz potvrďte 18+ a vyberte Lustify v8 alebo Chroma. Pripravte si jasný popis scény.",
+      prompt:
+        "Redakčný nočný portrét jazzového saxofonistu vychádzajúceho z neónmi osvetlenej uličky po daždi, odrazy na mokrom asfalte, objektív 50mm f/1.8 s malou hĺbkou ostrosti, teplé jantárové protisvetlo a jemné filmové zrno.",
+      check:
+        "Skontrolujte ruky, textúry látok a svetlo v plnom rozlíšení. Ak odvážnejší umelecký prompt narazí na moderáciu Seedream 5.5, zaplatíte nula kreditov a ten istý prompt zopakujete na Lustify v8 alebo Chroma jedným kliknutím.",
+      question: "Dokáže Seedream 5.5 vytvárať NSFW alebo necenzurované obrázky?",
+      answer:
+        "Nie spoľahlivo. Seedream 5.5 aj {{model}} bežia v našej úrovni Otvorená, kde moderácia poskytovateľa stále blokuje explicitné NSFW prompty (odmietnuté úlohy stoja nula kreditov). Pre naozaj necenzurované obrázky po jednorazovom potvrdení 18+ prepnite na Lustify v8 alebo Chroma v tom istom štúdiu.",
+    },
+    pricing: {
+      title: "Ceny AI bez cenzúry (2026): Zadarmo, balíky a plány",
+      description:
+        "Porovnajte ceny necenzurovaných AI chatov bez skrytých prirážok: 20 kreditov mesačne zadarmo, balíky 500 bez expirácie, plány od 800 kreditov a API.",
+      lead: "Mnohé weby s AI bez cenzúry viažu používateľov drahým predplatným na jediný skrytý model. Tu začínate s 20 kreditmi mesačne zadarmo v prehliadači, môžete kúpiť jednorazové balíky 500 kreditov bez expirácie alebo zvoliť plán od 800 kreditov, pričom cenu za výmenu vidíte vopred napríklad pri {{model}}.",
+      workflowTitle: "Spočítajte si reálnu cenu konverzácie vopred",
+      prepare:
+        "Otvorte bezplatný chat v prehliadači s 20 mesačnými kreditmi bez registrácie. Vyberte úsporný necenzurovaný model ako {{model}} alebo Qwen 4 35B Uncensored, raz potvrďte 18+ a otestujte bežnú pracovnú úlohu.",
+      prompt:
+        "Navrhnite päťdielny technický newsletter o tom, ako open-weight MoE modely znižujú náklady na inferenciu oproti hustým 70B modelom. Pridajte prehľadnú tabuľku kompromisov pre samostatných vývojárov a malé tímy.",
+      check:
+        "Porovnajte reálne minuté kredity s orientačnou cenou na karte modelu. Pri občasnom používaní sa jednorazový balík 500 kreditov bez časového obmedzenia oplatí viac než mesačný paušál a každý nákup sprístupní API kompatibilné s OpenAI aj Anthropic.",
+      question: "Koľko tu stojí AI chat bez cenzúry?",
+      answer:
+        "Každý mesiac máte 20 kreditov zadarmo na vyskúšanie v prehliadači. Ďalej jednorazové balíky začínajú na 500 kreditoch a nikdy nevypršia, kým mesačné plány začínajú na 800 a siahajú po 22 000 kreditov. Každá karta ukazuje aktuálnu cenu pred odoslaním a každý nákup otvorí aj API prístup.",
+    },
+    unblocked: {
+      title: "AI chat bez blokovania (2026): V prehliadači bez účtu",
+      description:
+        "Používajte AI chat bez blokovania priamo v prehliadači bez inštalácie a bez účtu na štart. Porovnajte GLM 5.3 Flash, Venice 1.2, Qwen 4 a DeepSeek.",
+      lead: "Hľadanie neblokovanej AI často vedie na stránky plné reklám alebo chaty brzdené prísnymi filtrami slov. Tu otvoríte modely bez cenzúry ako {{model}} priamo v bežnom prehliadači cez HTTPS, bez sťahovania aplikácie a s 20 bezplatnými kreditmi mesačne ešte pred založením účtu.",
+      workflowTitle: "Spustite chat bez blokovania za pár sekúnd",
+      prepare:
+        "Otvorte ľubovoľnú kartu modelu vyššie priamo v prehliadači. Na prvých 20 mesačných kreditov nepotrebujete rozšírenie, GPU ani registráciu; pre úroveň Bez cenzúry stačí raz potvrdiť 18+.",
+      prompt:
+        "Porovnajte reálne výhody a limity lokálnych LLM oproti cloudovým API pre samostatnú výskumníčku spracúvajúcu citlivé historické rozhovory. Uveďte konkrétne riziká pre súkromie v stručných bodoch.",
+      check:
+        "Skontrolujte, či odpoveď rieši citlivú stránku veci priamo a bez šablónových kázní. Ak chcete iný štýl alebo dlhší kontext, prepnite medzi {{model}}, Venice Uncensored 1.2 a DeepSeek V4.1 Flash Uncensored na tej istej karte.",
+      question: "Potrebujem účet alebo sťahovanie na AI chat bez blokovania?",
+      answer:
+        "Na začiatok netreba nič sťahovať ani zakladať účet: dostávate 20 bezplatných kreditov mesačne priamo v prehliadači. Účet si vytvorte až vtedy, keď chcete synchronizovať vlákna medzi zariadeniami, kúpiť neexpirujúce balíky kreditov alebo volať API.",
+    },
     qwen: {
       title: "Qwen bez cenzúry (2026): Qwen 4 35B a 3.8 v praxi",
       description:

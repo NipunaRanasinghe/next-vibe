@@ -85,7 +85,7 @@ export const translations: typeof enTranslations = {
       link: "Wan 3.0: Filter und Preis pro Clip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash unzensiert? Filter & Video-Stufe",
+      title: "Seedance 2.5 Flash unzensiert? Filter und Grenzen im Test",
       description:
         "Seedance 2.5 Flash erstellt Videos mit Ton bis 30 Sekunden. Vergleiche die Stufe Offen mit Seedance 2.5 Uncensored und Flash Uncensored bei {{appName}}.",
       heading: "Ist Seedance 2.5 Flash unzensiert?",

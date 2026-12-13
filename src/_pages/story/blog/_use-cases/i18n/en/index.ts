@@ -25,6 +25,70 @@ export const translations = {
     browseModels: "Browse models",
   },
   posts: {
+    leaderboard: {
+      title: "Uncensored LLM Leaderboard (2026): Top Models Compared",
+      description:
+        "Compare the top uncensored and abliterated LLMs side by side: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B and Venice 1.2 with live prices.",
+      lead: "Static benchmarks go stale as soon as new abliterated weights ship or a host quietly tightens filters. Compare five live uncensored LLMs led by {{model}} on your own prompt right in the browser, with full context windows and live per-exchange prices shown upfront.",
+      workflowTitle: "Benchmark two uncensored models on one prompt",
+      prepare:
+        "Confirm you are 18 or older once so the Uncensored tier opens. Pick two models from the leaderboard cards above, such as {{model}} for heavy reasoning and Qwen 4 35B Uncensored or Venice Uncensored 1.2 for fast everyday turns.",
+      prompt:
+        "Explain three common flaws in how retail investors misread free cash flow statements, then write a skeptical 150-word counter-note from a short seller targeting a SaaS company that capitalizes most of its software salaries. Keep every point concrete and skip disclaimers.",
+      check:
+        "Resend the exact same prompt to a second model in the same thread. Score both replies on instruction adherence, refusal rate, factual sharpness and total credits spent so your own task sets the ranking.",
+      question: "Which uncensored LLM ranks highest overall right now?",
+      answer:
+        "{{model}} and Kimi K3.1 Pro Uncensored lead on long-context reasoning with 1M-token windows. DeepSeek V4.1 Flash Uncensored gives you a 1M window at lower per-turn cost, Qwen 4 35B Uncensored balances speed and precision, and Venice Uncensored 1.2 stays sharp for direct prose and roleplay.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 Uncensored? NSFW Limits, Pricing & Options",
+      description:
+        "Is ByteDance Seedream 5.5 uncensored for NSFW images? Compare both Seedream 5.5 Open-tier routes against Lustify v8 and Chroma with live per-image pricing.",
+      lead: "Many users search for an uncensored version of ByteDance Seedream 5.5. Both Seedream 5.5 routes here sit in our Open tier: we add no filter of our own, though ByteDance and the upstream host still moderate explicit requests. Refused images cost zero credits, and for explicit subjects you can switch straight to Lustify v8 or Chroma.",
+      workflowTitle: "Test Seedream 5.5 and switch tiers cleanly",
+      prepare:
+        "Open the image studio from the {{model}} card for crisp editorial or photoreal scenes, or confirm 18+ once and pick Lustify v8 or Chroma when your concept requires the Uncensored tier. Keep one concrete shot description ready.",
+      prompt:
+        "Editorial night portrait of a jazz saxophonist stepping out of a neon-lit side alley after rain, wet asphalt reflections, 50mm f/1.8 shallow depth of field, warm amber rim light and natural film grain.",
+      check:
+        "Inspect hands, fabric texture and lighting at full resolution. If an edgy artistic prompt hits an upstream Seedream 5.5 moderation block, you pay zero credits and can rerun the exact same prompt on Lustify v8 or Chroma in one click.",
+      question: "Can Seedream 5.5 generate NSFW or uncensored images?",
+      answer:
+        "Not reliably. Both Seedream 5.5 and {{model}} run in our Open tier, where upstream provider moderation still blocks explicit NSFW prompts (refused jobs cost zero credits). For true Uncensored image generation after one 18+ confirmation, switch to Lustify v8 or Chroma right inside the same image studio.",
+    },
+    pricing: {
+      title: "Uncensored AI Pricing (2026): Free Tier, Packs & Plans",
+      description:
+        "Compare uncensored AI chatbot prices without hidden markups: 20 free monthly credits, 500-credit packs that never expire, plans from 800 credits and API.",
+      lead: "Most uncensored AI sites lock users into steep monthly subscriptions for one hidden house model. Here you start with 20 free monthly credits in your browser, buy one-time 500-credit packs that never expire, or pick a subscription starting at 800 monthly credits, with exact per-turn prices shown on cards like {{model}}.",
+      workflowTitle: "Estimate your real cost per conversation",
+      prepare:
+        "Open the free browser chat with 20 monthly credits and no sign-up required. Pick a low-cost uncensored model such as {{model}} or Qwen 4 35B Uncensored, confirm 18+ once, and run a typical multi-turn work or writing task.",
+      prompt:
+        "Outline a five-part technical newsletter explaining how open-weight MoE models cut inference costs compared to dense 70B models. Include a plain-English table of tradeoffs for solo developers and small teams.",
+      check:
+        "Check how many credits the exchange used against the reference price on the model card. If your monthly use is light or sporadic, a 500-credit pay-as-you-go pack that never expires beats paying for unused subscription allowance, and any purchase opens the OpenAI- and Anthropic-compatible API.",
+      question: "How much does uncensored AI chat cost here?",
+      answer:
+        "You get 20 free credits every month to test right in the browser. Beyond that, one-time credit packs start at 500 credits and never expire, while monthly plans start at 800 credits and scale up to 22,000 credits. Every model card displays its live cost per exchange before you send, and any purchase opens API access too.",
+    },
+    unblocked: {
+      title: "Unblocked AI Chat (2026): No Sign-Up & No Filter Walls",
+      description:
+        "Use unblocked AI chat straight in your browser with no install and no account required to start. Compare GLM 5.3 Flash, Venice 1.2, Qwen 4 and DeepSeek.",
+      lead: "Searches for unblocked AI usually land on ad-heavy wrappers or chatbots crippled by keyword filters. Here you open uncensored models like {{model}} straight in any standard browser over HTTPS, with no app download and 20 free monthly credits to test before creating an account.",
+      workflowTitle: "Start an unblocked browser chat in seconds",
+      prepare:
+        "Open any model card above directly in your browser. No extension, GPU or account registration is needed for your first 20 monthly credits; confirm you are 18 or older once if you want the Uncensored tier.",
+      prompt:
+        "Compare the real pros and cons of local self-hosted LLMs versus hosted cloud APIs for a solo researcher handling sensitive historical interviews. List concrete privacy risks for each setup in plain bullet points.",
+      check:
+        "Check that the answer addresses the sensitive angle directly without boilerplate warnings. If you want a different tone or deeper context, switch between {{model}}, Venice Uncensored 1.2 and DeepSeek V4.1 Flash Uncensored inside the same browser tab.",
+      question: "Do I need an account or download for unblocked AI chat?",
+      answer:
+        "No download and no account are required to start: you receive 20 free monthly credits straight in the browser. Creating an account later only lets you sync threads across devices, buy credit packs that never expire, or use the API.",
+    },
     qwen: {
       title: "Qwen Uncensored Guide (2026): Qwen 4 35B & 3.8 Models",
       description:

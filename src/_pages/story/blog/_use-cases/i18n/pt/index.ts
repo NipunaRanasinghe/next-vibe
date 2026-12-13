@@ -27,6 +27,70 @@ export const translations: typeof enTranslations = {
     browseModels: "Ver modelos",
   },
   posts: {
+    leaderboard: {
+      title: "Ranking de LLMs sem censura (2026): Melhores modelos",
+      description:
+        "Compare os melhores LLMs sem censura e abliterated ao vivo: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B e Venice 1.2 com preços reais.",
+      lead: "Rankings estáticos envelhecem assim que saem novos pesos abliterated ou um provedor aperta filtros em silêncio. Aqui você testa cinco LLMs sem censura ativos, liderados por {{model}}, no seu próprio prompt no navegador, vendo janela de contexto e preço por mensagem de cara.",
+      workflowTitle: "Compare dois modelos sem censura no mesmo prompt",
+      prepare:
+        "Confirme uma única vez ter 18 anos ou mais para abrir o nível Sem censura. Escolha dois modelos nos cartões acima, como {{model}} para análises densas e Qwen 4 35B Uncensored ou Venice Uncensored 1.2 para respostas rápidas.",
+      prompt:
+        "Explique três erros comuns de investidores pessoa física ao ler fluxo de caixa livre e escreva uma nota cética de 150 palavras de um vendedor a descoberto sobre uma empresa SaaS que capitaliza quase todos os salários de engenharia. Seja direto e pule avisos genéricos.",
+      check:
+        "Reenvie exatamente o mesmo prompt para um segundo modelo na mesma conversa. Avalie obediência às instruções, recusas, precisão e créditos gastos para que a sua tarefa real defina o ranking.",
+      question: "Qual LLM sem censura está no topo hoje?",
+      answer:
+        "{{model}} e Kimi K3.1 Pro Uncensored lideram em raciocínio de contexto longo com janelas de 1 milhão de tokens. DeepSeek V4.1 Flash Uncensored entrega 1 milhão de tokens por um custo menor por turno, Qwen 4 35B Uncensored equilibra rapidez e precisão, e Venice Uncensored 1.2 se destaca em prosa direta e roleplay.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 sem censura? Limites NSFW, preço e opções",
+      description:
+        "O ByteDance Seedream 5.5 é sem censura para imagens NSFW? Compare as duas rotas Abertas do Seedream 5.5 com Lustify v8 e Chroma e preço por imagem.",
+      lead: "Muita gente procura uma versão sem censura do ByteDance Seedream 5.5. As duas rotas do Seedream 5.5 rodam aqui no nível Aberto: não colocamos filtro próprio, mas a ByteDance e o provedor seguem moderando pedidos explícitos. Imagens recusadas custam zero créditos e, para temas explícitos, basta trocar para Lustify v8 ou Chroma.",
+      workflowTitle: "Teste o Seedream 5.5 e troque de nível sem atrito",
+      prepare:
+        "Abra o estúdio de imagem pelo cartão de {{model}} para retratos editoriais ou fotorrealismo. Se a sua cena pede o nível Sem censura, confirme 18+ uma vez e escolha Lustify v8 ou Chroma. Tenha uma descrição objetiva da cena.",
+      prompt:
+        "Retrato editorial noturno de um saxofonista de jazz saindo de um beco iluminado por neon após a chuva, reflexos no asfalto molhado, lente 50mm f/1.8 com pouca profundidade de campo, contraluz âmbar quente e grão natural de filme.",
+      check:
+        "Examine mãos, tecidos e iluminação em resolução total. Se um prompt artístico ousado esbarrar na moderação externa do Seedream 5.5, você paga zero créditos e roda o mesmo prompt no Lustify v8 ou Chroma em um clique.",
+      question: "O Seedream 5.5 gera imagens NSFW ou sem censura?",
+      answer:
+        "Não com consistência. Tanto o Seedream 5.5 quanto o {{model}} operam no nível Aberto, onde a moderação externa ainda bloqueia prompts NSFW explícitos (gerações recusadas custam zero créditos). Para imagens realmente sem censura após confirmar 18+, mude para Lustify v8 ou Chroma no mesmo estúdio.",
+    },
+    pricing: {
+      title: "Preços de IA sem censura (2026): Grátis, pacotes e planos",
+      description:
+        "Compare preços de chat de IA sem censura sem taxas ocultas: 20 créditos grátis por mês, pacotes de 500 que nunca expiram, planos desde 800 créditos e API.",
+      lead: "Muitos sites de IA sem censura prendem o usuário em assinaturas caras para um único modelo escondido. Aqui você começa com 20 créditos grátis por mês no navegador, compra pacotes avulsos de 500 créditos que nunca expiram ou escolhe um plano a partir de 800 créditos, com o valor por turno visível em cartões como {{model}}.",
+      workflowTitle: "Calcule seu custo real por conversa antes de assinar",
+      prepare:
+        "Abra o chat gratuito no navegador com 20 créditos mensais e sem cadastro obrigatório. Escolha um modelo sem censura econômico como {{model}} ou Qwen 4 35B Uncensored, confirme 18+ uma vez e faça uma tarefa típica de vários turnos.",
+      prompt:
+        "Monte o roteiro de uma newsletter técnica em cinco edições explicando como modelos MoE de pesos abertos reduzem o custo de inferência frente a modelos densos de 70B. Inclua uma tabela prática de vantagens e limites para devs solo e times pequenos.",
+      check:
+        "Compare os créditos consumidos com o preço de referência no cartão do modelo. Para uso pontual, um pacote de 500 créditos sem validade rende mais que mensalidade fixa, e qualquer compra libera a API compatível com OpenAI e Anthropic.",
+      question: "Quanto custa o chat de IA sem censura por aqui?",
+      answer:
+        "Você recebe 20 créditos grátis todo mês para testar no navegador. Acima disso, pacotes avulsos começam em 500 créditos e nunca expiram, enquanto planos mensais vão de 800 até 22.000 créditos. Cada cartão mostra o preço ao vivo por troca antes do envio, e qualquer compra abre também o acesso à API.",
+    },
+    unblocked: {
+      title: "Chat de IA sem bloqueios (2026): Sem conta e sem filtros",
+      description:
+        "Use chat de IA sem bloqueios direto no navegador, sem instalar nada e sem criar conta para começar. Compare GLM 5.3 Flash, Venice 1.2, Qwen 4 e DeepSeek.",
+      lead: "Quem busca IA sem bloqueios costuma cair em páginas cheias de anúncios ou chatbots travados por filtros de palavras. Aqui você abre modelos sem censura como {{model}} direto no navegador via HTTPS, sem baixar aplicativo e com 20 créditos grátis por mês antes mesmo de criar conta.",
+      workflowTitle: "Comece um chat sem bloqueios em poucos segundos",
+      prepare:
+        "Abra qualquer cartão de modelo acima direto no navegador. Não precisa de extensão, GPU nem cadastro para usar seus 20 créditos mensais gratuitos; confirme 18+ uma vez se quiser entrar no nível Sem censura.",
+      prompt:
+        "Compare os prós e contras reais de rodar LLMs locais frente a APIs em nuvem para uma pesquisadora independente que lida com entrevistas históricas sensíveis. Liste riscos concretos de privacidade em tópicos diretos.",
+      check:
+        "Confira se a resposta encara o tema sensível diretamente, sem sermões prontos. Se quiser outro estilo ou contexto maior, alterne entre {{model}}, Venice Uncensored 1.2 e DeepSeek V4.1 Flash Uncensored na mesma aba.",
+      question: "Preciso de conta ou download para o chat de IA sem bloqueios?",
+      answer:
+        "Não precisa baixar nada nem criar conta para começar: você ganha 20 créditos grátis por mês direto no navegador. Criar conta depois serve apenas para sincronizar conversas entre aparelhos, comprar pacotes que não expiram ou usar a API.",
+    },
     qwen: {
       title: "Guia Qwen sem censura (2026): Qwen 4 35B e 3.8",
       description:

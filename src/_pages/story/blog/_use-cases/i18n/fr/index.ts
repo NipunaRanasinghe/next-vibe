@@ -27,6 +27,70 @@ export const translations: typeof enTranslations = {
     browseModels: "Voir les modèles",
   },
   posts: {
+    leaderboard: {
+      title: "Classement des LLM sans censure (2026) : Comparatif",
+      description:
+        "Comparez les meilleurs LLM sans censure et abliterated en direct : GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 4 35B et Venice 1.2 avec tarifs.",
+      lead: "Les classements figés vieillissent dès que de nouveaux poids abliterated sortent ou qu'un hébergeur resserre ses filtres en silence. Comparez cinq LLM sans censure actifs menés par {{model}} sur votre propre prompt dans le navigateur, avec leur contexte et le prix réel par échange affichés d'emblée.",
+      workflowTitle: "Mesurer deux modèles sans censure sur un même prompt",
+      prepare:
+        "Confirmez une fois avoir au moins 18 ans pour ouvrir le niveau Sans censure. Choisissez deux modèles dans les cartes ci-dessus, par exemple {{model}} pour le raisonnement poussé et Qwen 4 35B Uncensored ou Venice Uncensored 1.2 pour des réponses rapides.",
+      prompt:
+        "Expliquez trois erreurs classiques qui amènent les investisseurs particuliers à mal lire le flux de trésorerie disponible, puis rédigez une note sceptique de 150 mots d'un vendeur à découvert visant une société SaaS qui immobilise presque tous ses salaires d'ingénieurs. Restez concret, sans avertissements génériques.",
+      check:
+        "Renvoyez exactement le même prompt à un second modèle dans le même fil. Évaluez respect des consignes, taux de refus, précision factuelle et crédits dépensés afin que votre propre cas décide du classement.",
+      question: "Quel LLM sans censure arrive en tête aujourd'hui ?",
+      answer:
+        "{{model}} et Kimi K3.1 Pro Uncensored mènent sur le raisonnement à long contexte avec des fenêtres d'un million de tokens. DeepSeek V4.1 Flash Uncensored offre aussi 1 million de tokens à coût moindre par tour, Qwen 4 35B Uncensored allie rapidité et rigueur, et Venice Uncensored 1.2 excelle en prose directe et en jeu de rôle.",
+    },
+    seedream55: {
+      title: "Seedream 5.5 sans censure ? Limites NSFW, prix & choix",
+      description:
+        "ByteDance Seedream 5.5 est-il sans censure pour les images NSFW ? Comparez ses deux routes Ouvertes face à Lustify v8 et Chroma avec tarif par image.",
+      lead: "Beaucoup cherchent une version sans censure de ByteDance Seedream 5.5. Ses deux routes tournent ici au niveau Ouvert : nous n'ajoutons aucun filtre, mais ByteDance et l'hébergeur continuent de modérer les demandes explicites. Une image refusée ne coûte zéro crédit, et pour des sujets explicites vous passez directement à Lustify v8 ou Chroma.",
+      workflowTitle: "Tester Seedream 5.5 et changer de niveau sans détour",
+      prepare:
+        "Ouvrez le studio d'image depuis la carte {{model}} pour des scènes éditoriales ou photoréalistes. Si votre concept relève du niveau Sans censure, confirmez une fois 18+ et choisissez Lustify v8 ou Chroma. Gardez une description précise sous la main.",
+      prompt:
+        "Portrait nocturne éditorial d'un saxophoniste de jazz sortant d'une ruelle éclairée au néon après la pluie, reflets sur l'asphalte mouillé, objectif 50mm f/1.8 à faible profondeur de champ, contre-jour ambré chaud et grain argentique naturel.",
+      check:
+        "Vérifiez les mains, les textures et la lumière en pleine résolution. Si un prompt artistique audacieux se heurte à la modération externe de Seedream 5.5, vous ne payez rien et relancez le même prompt sur Lustify v8 ou Chroma en un clic.",
+      question: "Seedream 5.5 peut-il créer des images NSFW ou sans censure ?",
+      answer:
+        "Pas de manière fiable. Seedream 5.5 comme {{model}} fonctionnent au niveau Ouvert, où la modération du fournisseur bloque encore les prompts NSFW explicites (zéro crédit facturé en cas de refus). Pour une génération vraiment sans censure après confirmation 18+, passez à Lustify v8 ou Chroma dans le même studio.",
+    },
+    pricing: {
+      title: "Tarifs IA sans censure (2026) : Gratuit, packs et plans",
+      description:
+        "Comparez les prix des chats IA sans censure sans frais cachés : 20 crédits gratuits par mois, packs de 500 sans expiration, forfaits dès 800 crédits et API.",
+      lead: "Beaucoup de sites d'IA sans censure enferment leurs membres dans un abonnement cher pour un seul modèle opaque. Ici vous commencez avec 20 crédits gratuits par mois dans le navigateur, achetez des packs ponctuels de 500 crédits sans date limite ou optez pour un forfait dès 800 crédits, avec le coût par tour visible sur chaque carte comme {{model}}.",
+      workflowTitle: "Estimer le coût réel d'une session avant de s'engager",
+      prepare:
+        "Ouvrez le chat gratuit dans le navigateur avec 20 crédits mensuels sans inscription. Sélectionnez un modèle sans censure économique comme {{model}} ou Qwen 4 35B Uncensored, confirmez 18+ une fois et testez une tâche réelle sur plusieurs échanges.",
+      prompt:
+        "Structurez une newsletter technique en cinq parties expliquant comment les modèles MoE à poids ouverts réduisent les coûts d'inférence par rapport aux modèles denses 70B. Ajoutez un tableau clair des compromis pour les développeurs solos et les petites équipes.",
+      check:
+        "Comparez les crédits réellement utilisés au prix indicatif de la carte. En usage occasionnel, un pack de 500 crédits qui n'expire jamais coûte moins cher qu'un abonnement sous-utilisé, et tout achat ouvre l'API compatible OpenAI et Anthropic.",
+      question: "Combien coûte le chat IA sans censure ici ?",
+      answer:
+        "Vous disposez de 20 crédits gratuits chaque mois pour tester dans le navigateur. Ensuite, les packs uniques démarrent à 500 crédits et n'expirent jamais, tandis que les abonnements mensuels commencent à 800 crédits jusqu'à 22 000 crédits. Chaque carte affiche son coût réel par échange avant l'envoi, et tout achat ouvre l'accès API.",
+    },
+    unblocked: {
+      title: "Chat IA non bloqué (2026) : Sans compte et sans filtre",
+      description:
+        "Utilisez un chat IA non bloqué dans le navigateur sans installation ni inscription au départ. Comparez GLM 5.3 Flash, Venice 1.2, Qwen 4 et DeepSeek.",
+      lead: "Les recherches d'IA non bloquée mènent souvent à des clones bourrés de publicités ou bridés par des filtres de mots-clés. Ici vous ouvrez des modèles sans censure comme {{model}} directement dans un navigateur standard en HTTPS, sans rien installer et avec 20 crédits gratuits chaque mois avant même de créer un compte.",
+      workflowTitle: "Lancer un chat navigateur sans blocage en quelques secondes",
+      prepare:
+        "Ouvrez l'une des cartes modèles ci-dessus dans votre navigateur. Aucune extension, aucun GPU et aucune inscription ne sont requis pour vos 20 premiers crédits mensuels ; confirmez une fois avoir 18 ans pour le niveau Sans censure.",
+      prompt:
+        "Comparez les avantages et limites concrets des LLM auto-hébergés en local face aux API cloud pour une chercheuse indépendante traitant des entretiens historiques sensibles. Listez les risques de confidentialité précis en points concis.",
+      check:
+        "Vérifiez que la réponse traite l'angle sensible franchement, sans mises en garde automatiques. Pour changer de style ou gagner en contexte, passez de {{model}} à Venice Uncensored 1.2 ou DeepSeek V4.1 Flash Uncensored dans le même onglet.",
+      question: "Faut-il un compte ou un téléchargement pour ce chat IA non bloqué ?",
+      answer:
+        "Aucun téléchargement ni compte n'est nécessaire pour démarrer : vous recevez 20 crédits gratuits par mois directement dans le navigateur. Créer un compte ensuite sert uniquement à synchroniser vos fils entre appareils, acheter des packs sans expiration ou appeler l'API.",
+    },
     qwen: {
       title: "Qwen sans censure (2026) : Qwen 4 35B et 3.8 testés",
       description:

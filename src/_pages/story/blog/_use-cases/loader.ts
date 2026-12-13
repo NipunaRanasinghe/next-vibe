@@ -48,12 +48,18 @@ export async function loadUseCasePage(
       price: row.messagePrice,
       kind: "chat",
     }));
-  if (subject !== "image" && subject !== "video" && subject !== "videoGen") {
+  if (
+    subject !== "image" &&
+    subject !== "seedream55" &&
+    subject !== "video" &&
+    subject !== "videoGen"
+  ) {
     return { locale, models: chatModels, promptModel: undefined };
   }
 
   const facts = listMediaFacts(await getEnvAvailability());
-  const mediaKind = subject === "image" ? "image" : "video";
+  const mediaKind =
+    subject === "image" || subject === "seedream55" ? "image" : "video";
   const models = MEDIA_PICKS[subject].flatMap((id): UseCaseModel[] => {
     const model = facts.find((fact) => fact.modelId === id && !fact.isLegacy);
     if (
