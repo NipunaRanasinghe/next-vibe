@@ -6,6 +6,7 @@ import { createEndpointLogger } from "next-vibe/logger/server";
 import { ApiProvider } from "../../models/models";
 import { extractLanguageModelRequestId } from "../../shared/provider-job-id";
 import { createNanoGPT } from "./nano-gpt";
+import { GARBLED_REPLACE_HEADER } from "./openrouter/garbled-guard";
 import {
   activeProviderAccountHold,
   clearRouteStalls,
@@ -85,6 +86,77 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
   expect((await result.providerMetadata)?.["nano-gpt"]).toMatchObject({ usage: { cost: 0.001 } });
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it.each([false, true])(
+  "keeps the active NanoGPT receipt when a retried tool call finishes together with usage: %s",
+  async (hasReplacementId) => {
+    const logger = createEndpointLogger(false, "en-US");
+    spyOn(logger, "error").mockImplementation(() => undefined);
+    const originalId = "nano-original-paid";
+    const replacementId = hasReplacementId ? "nano-replacement-paid" : null;
+    const originalCost = 0.09;
+    const replacementCost = 0.013;
+    const sse = (receiptId: string | null, chunks: string[]): Response =>
+      new Response(chunks.join("\n\n") + "\n\n", {
+        headers: {
+          "content-type": "text/event-stream",
+          ...(receiptId ? { "x-request-id": receiptId } : {}),
+        },
+      });
+    const usage = (cost: number) => ({
+      prompt_tokens: 40,
+      completion_tokens: 12,
+      cost,
+    });
+    const original = sse(originalId, [
+      `data: ${JSON.stringify({
+        choices: [{ index: 0, delta: { content: "Discard this" } }],
+        usage: usage(originalCost),
+      })}`,
+      'data: {"error":{"message":"Malformed tool call","code":"malformed_tool_call"}}',
+      "data: [DONE]",
+    ]);
+    const replacement = sse(replacementId, [
+      `data: ${JSON.stringify({
+        choices: [{
+          index: 0,
+          delta: {
+            tool_calls: [{
+              index: 0,
+              id: "call-replacement",
+              type: "function",
+              function: { name: "lookup", arguments: "{}" },
+            }],
+          },
+          finish_reason: "tool_calls",
+        }],
+        usage: usage(replacementCost),
+      })}`,
+      "data: [DONE]",
+    ]);
+    const request = mock(async () => replacement)
+      .mockImplementationOnce(async () => original);
+    const model = createNanoGPT(
+      logger,
+      Object.assign(request, { preconnect: fetch.preconnect }),
+    ).chat("receipt-tool-fixture");
+    const result = streamText({
+      model,
+      prompt: "Tool receipt fixture",
+      headers: { [GARBLED_REPLACE_HEADER]: "1" },
+    });
+
+    expect(await result.finishReason).toBe("tool-calls");
+    expect(request).toHaveBeenCalledTimes(2);
+    const metadata = await result.providerMetadata;
+    expect(metadata?.["nano-gpt"]).toMatchObject({
+      requestId: replacementId,
+      usage: { cost: replacementCost },
+    });
+    expect(extractLanguageModelRequestId(await result.response, metadata))
+      .toBe(replacementId ?? undefined);
+  },
+);
 
 describe("NanoGPT upstream errors", () => {
   it.each([

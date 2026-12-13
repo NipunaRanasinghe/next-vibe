@@ -566,7 +566,6 @@ async function* transformEvents(
   let host: string | null = null;
   let responseHost = opts.responseHost;
   let providerRequestId = opts.providerRequestId;
-  let lastReceiptId: string | undefined;
   let providerEdgeId = opts.providerEdgeId;
   let firstFailure:
     | {
@@ -599,6 +598,16 @@ async function* transformEvents(
     readProgress.bodyBytes += bytes;
   };
   let source = readSseEvents(first, signal, countBytes);
+
+  function* exposeActiveReceipt(): Generator<string> {
+    if (opts.exposeReceiptId) {
+      // Announce the attempt before any text, usage or buffered tool output.
+      yield sseData({
+        choices: [],
+        nano_gpt_receipt_id: providerRequestId ?? null,
+      });
+    }
+  }
 
   function reportFailure(
     message: string,
@@ -904,6 +913,7 @@ async function* transformEvents(
   }
 
   try {
+    yield* exposeActiveReceipt();
     while (true) {
       const next = await source.next().catch((error: Error) => error);
       if (signal.aborted) {
@@ -1104,6 +1114,7 @@ async function* transformEvents(
             },
           });
         }
+        yield* exposeActiveReceipt();
         continue;
       }
       const event = next.done ? null : parseEvent(next.value);
@@ -1177,13 +1188,6 @@ async function* transformEvents(
         yield event.raw;
         continue;
       }
-      const withReceiptId = (): Chunk => {
-        if (!opts.exposeReceiptId || lastReceiptId === providerRequestId) {
-          return chunk;
-        }
-        lastReceiptId = providerRequestId;
-        return { ...chunk, nano_gpt_receipt_id: providerRequestId ?? null };
-      };
       readProgress.parsedEvents++;
       if (chunk.usage !== undefined && chunk.usage !== null) {
         readProgress.usageEvents++;
@@ -1196,13 +1200,13 @@ async function* transformEvents(
         // A proxy can keep sending queued choices after its terminal error.
         // Preserve the receipt, but never let a late stop claim success.
         if (hasReceipt) {
-          yield sseData({ ...withReceiptId(), choices: [] });
+          yield sseData({ ...chunk, choices: [] });
         }
         continue;
       }
       if (hasReceipt && !chunk.choices && !chunk.error) {
         // The SDK expects a choices array even on standalone receipts.
-        yield sseData({ ...withReceiptId(), choices: [] });
+        yield sseData({ ...chunk, choices: [] });
         continue;
       }
       template ??= chunk;
@@ -1428,6 +1432,7 @@ async function* transformEvents(
                 },
               });
             }
+            yield* exposeActiveReceipt();
             continue;
           }
           if (response instanceof Response) {
@@ -1452,7 +1457,7 @@ async function* transformEvents(
         if (hasReceipt) {
           // The SDK handles an error envelope before reading its usage.
           // Deliver the receipt independently and leave the error terminal.
-          yield sseData({ ...withReceiptId(), error: undefined, choices: [] });
+          yield sseData({ ...chunk, error: undefined, choices: [] });
         }
         if (
           ouGatewayCode !== null ||
@@ -1499,8 +1504,7 @@ async function* transformEvents(
         if (nonEmpty(choice?.finish_reason)) {
           yield* flush(finishBoundary(choice?.finish_reason));
         }
-        const forwarded = withReceiptId();
-        yield forwarded === chunk ? event.raw : sseData(forwarded);
+        yield event.raw;
         continue;
       }
       for (const delta of toolDeltas) {

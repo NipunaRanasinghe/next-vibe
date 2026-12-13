@@ -268,7 +268,7 @@ export const nanoGptCostExtractor: MetadataExtractor = {
     return {
       processChunk: (parsedChunk): void => {
         const receiptId = readNanoGptStreamReceiptId(parsedChunk);
-        if (receiptId !== undefined && requestId !== receiptId) {
+        if (receiptId !== undefined) {
           requestId = receiptId;
           costUsd = null;
           sawUsage = false;
