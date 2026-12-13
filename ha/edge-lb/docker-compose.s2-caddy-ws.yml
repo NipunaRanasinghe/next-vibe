@@ -1,6 +1,9 @@
 # Merge with /root/docker-compose.caddy.yml on S2.
 services:
   caddy:
+    # Caddy 2.11.3 handles certificates without an OCSP URL and still reports
+    # failures contacting a responder advertised by a certificate.
+    image: lucaslorentz/caddy-docker-proxy:2.12.1-alpine
     environment:
       # Proxied Firefox WebSockets can omit Origin and Cookie over RFC 8441.
       # Keep HTTP/2 for ordinary requests and use the HTTP/1.1 WebSocket upgrade.

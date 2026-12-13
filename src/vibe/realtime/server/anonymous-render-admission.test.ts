@@ -336,6 +336,9 @@ describe("proxy admission", () => {
     expect(shed.headers.get("x-ha-readiness")).toBe(
       ANONYMOUS_RENDER_SHED_READINESS,
     );
+    expect(shed.headers.get("x-ha-readiness-detail")).toBe(
+      "renderer-capacity-network",
+    );
     expect(shed.headers.get("content-type")).toContain("text/html");
     expect(await shed.text()).toContain("<!DOCTYPE html>");
     expect(renders).toBe(ANONYMOUS_RENDERS_PER_NETWORK);

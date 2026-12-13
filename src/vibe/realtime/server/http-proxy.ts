@@ -371,7 +371,7 @@ export async function handleHttpProxy(
       : undefined;
   if (admission?.admitted === false) {
     recordAnonymousRenderShed(admission, url.pathname, ctx.logger);
-    return anonymousRenderShedResponse(req);
+    return anonymousRenderShedResponse(req, admission.scope);
   }
   const renderSlot = admission?.slot;
   // A client that leaves mid-body frees its slot even if no read is pending.
@@ -417,7 +417,10 @@ export async function handleHttpProxy(
 }
 
 /** Over the anonymous render caps: the auto-retrying page, no render. */
-function anonymousRenderShedResponse(req: Request): Response {
+function anonymousRenderShedResponse(
+  req: Request,
+  scope: "network" | "total",
+): Response {
   return new Response(req.method === "HEAD" ? null : PROXY_LOADING_HTML, {
     status: 503,
     headers: {
@@ -426,6 +429,7 @@ function anonymousRenderShedResponse(req: Request): Response {
       "cache-control": "no-store",
       "server-timing": proxyTimingHeader("anonymous-render-capacity"),
       "x-ha-readiness": ANONYMOUS_RENDER_SHED_READINESS,
+      "x-ha-readiness-detail": `renderer-capacity-${scope}`,
     },
   });
 }
