@@ -5,6 +5,55 @@ import type { NextConfig } from "next";
 import { MAX_REQUEST_BODY_BYTES } from "./src/vibe/core/route/body-limit";
 import { proxyTimingHeader } from "./src/vibe/realtime/core/proxy-timing";
 
+type WebpackExternalItem =
+  | string
+  | RegExp
+  | Record<string, string | string[] | boolean>
+  | ((
+      data: { request?: string },
+      callback: (err?: Error | null, result?: string) => void,
+    ) => void);
+
+interface WebpackRule {
+  test: RegExp;
+  loader: string;
+  enforce?: "pre" | "post";
+  issuerLayer?: string;
+}
+
+interface WebpackSplitChunksConfig {
+  cacheGroups?: Record<
+    string,
+    {
+      test?: RegExp;
+      chunks?: string;
+      minChunks?: number;
+      filename?: string;
+      minSize?: number;
+      priority?: number;
+      reuseExistingChunk?: boolean;
+    }
+  >;
+}
+
+interface WebpackConfigShape {
+  parallelism?: number;
+  cache?: boolean;
+  externals?: WebpackExternalItem | WebpackExternalItem[];
+  module: {
+    parser?: {
+      javascript?: Record<string, string | boolean | number>;
+    };
+    rules: WebpackRule[];
+  };
+  output: {
+    environment?: Record<string, boolean>;
+  };
+  optimization?: {
+    splitChunks?: false | WebpackSplitChunksConfig;
+  };
+}
+
 const nextConfig: NextConfig = {
   typedRoutes: true,
   crossOrigin: "anonymous",
@@ -176,7 +225,10 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
 
-  webpack(config, { buildId, dev, isServer, nextRuntime }) {
+  webpack(
+    config: WebpackConfigShape,
+    { buildId, dev, isServer, nextRuntime },
+  ): WebpackConfigShape {
     if (!dev) {
       config.parallelism = 2;
     }
