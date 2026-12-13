@@ -783,6 +783,15 @@ it("sends an anonymous attachment link navigation to sign-in with a safe return 
   );
   expect(warn).not.toHaveBeenCalled();
 
+  const direct = new NextRequest(incoming);
+  direct.headers.delete("cookie");
+  direct.headers.delete("sec-fetch-user");
+  direct.headers.set("sec-fetch-site", "none");
+  direct.headers.set("accept", "text/html,application/xhtml+xml,*/*;q=0.8");
+  const directResponse = await middleware(direct, options);
+  expect(directResponse.status).toBe(307);
+  expect(directResponse.headers.get("location")).toBe(location.toString());
+
   const image = request(path);
   image.headers.set("sec-fetch-mode", "no-cors");
   image.headers.set("sec-fetch-dest", "image");
@@ -790,17 +799,36 @@ it("sends an anonymous attachment link navigation to sign-in with a safe return 
   range.headers.set("range", "bytes=0-31");
   const withoutActivation = new NextRequest(incoming);
   withoutActivation.headers.delete("sec-fetch-user");
+  const json = new NextRequest(direct);
+  json.headers.set("accept", "application/json");
+  const frame = new NextRequest(direct);
+  frame.headers.set("sec-fetch-dest", "iframe");
+  const withReferer = new NextRequest(direct);
+  withReferer.headers.set("referer", "https://example.net/");
   for (const other of [
     image,
     range,
     withoutActivation,
+    json,
+    frame,
+    withReferer,
     request(path, "HEAD"),
   ]) {
     const refused = await middleware(other, options);
     expect(refused.status).toBe(401);
     expect(refused.headers.has("location")).toBe(false);
   }
-  expect(warn).toHaveBeenCalledTimes(4);
+  expect(warn).toHaveBeenCalledTimes(7);
+  expect(warn).toHaveBeenCalledWith(
+    "API identity rejected in middleware",
+    expect.objectContaining({
+      refusalDetail: expect.objectContaining({
+        attachmentReferenceParsed: true,
+        fetchUserHeaderPresent: false,
+        userActivatedNavigation: false,
+      }),
+    }),
+  );
 });
 
 it("handles attested Google user-triggered fetchers on private thread attachments across extensions", async () => {

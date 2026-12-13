@@ -1087,6 +1087,10 @@ export async function middleware(
         routeSegments.length === 7 &&
         (request.method === "GET" || request.method === "HEAD");
       const attachment = attachmentRequest ? parseStorageFileRef(path) : null;
+      const fetchUser = request.headers.get("sec-fetch-user");
+      const acceptsHtml = /(?:^|,)\s*text\/html\s*(?:[,;]|$)/i.test(
+        request.headers.get("accept") ?? "",
+      );
       if (
         attachment &&
         request.method === "GET" &&
@@ -1095,7 +1099,15 @@ export async function middleware(
         !request.cookies.has(AUTH_TOKEN_COOKIE_NAME) &&
         fetchMode === "navigate" &&
         fetchDestination === "document" &&
-        request.headers.get("sec-fetch-user") === "?1" &&
+        (fetchUser === "?1" ||
+          // A pasted address or bookmark can have no page initiator or
+          // activation header. Let its top-level document reach sign-in.
+          (fetchUser === null &&
+            fetchSite === "none" &&
+            acceptsHtml &&
+            referer === null &&
+            origin === null &&
+            !request.headers.has("cookie"))) &&
         !request.headers.has("range")
       ) {
         const download = sanitizeDownloadName(
@@ -1486,9 +1498,7 @@ export async function middleware(
           acceptsJson: /(?:^|,)\s*application\/json\s*(?:[,;]|$)/i.test(
             request.headers.get("accept") ?? "",
           ),
-          acceptsHtml: /(?:^|,)\s*text\/html\s*(?:[,;]|$)/i.test(
-            request.headers.get("accept") ?? "",
-          ),
+          acceptsHtml,
           requestIdPresent: requestId !== null,
           reportedPageBuildId: caller.reportedPageBuildId,
           originHeaderPresent: request.headers.has("origin"),
@@ -1561,8 +1571,9 @@ export async function middleware(
                 rangeHeaderPresent: request.headers.has("range"),
                 downloadRequested:
                   request.nextUrl.searchParams.has(DOWNLOAD_NAME_PARAM),
-                userActivatedNavigation:
-                  request.headers.get("sec-fetch-user") === "?1",
+                userActivatedNavigation: fetchUser === "?1",
+                fetchUserHeaderPresent: fetchUser !== null,
+                attachmentReferenceParsed: attachment !== null,
                 // Stable across locale, download names and range values.
                 // Keep the storage namespace and filename out of the report.
                 attachmentTargetTag: createHash("sha256")
