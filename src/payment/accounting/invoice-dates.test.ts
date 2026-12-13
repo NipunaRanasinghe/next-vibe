@@ -26,7 +26,7 @@ import {
   deleteTestUser,
   type TestUser,
 } from "next-vibe/tooling/testing/testing-suite/test-users";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   accountingPeriods,
@@ -327,6 +327,60 @@ describe("invoice dates, numbers and checkout drafts", () => {
     }
   }, 60_000);
 
+  it("reports the currencies configured for an unmapped Whop sale without posting it", async () => {
+    const [existingOffer] = await db
+      .select()
+      .from(paymentAccountingOffers)
+      .where(eq(paymentAccountingOffers.companyId, companyId));
+    const whopMerchant = `whop:biz_${key}`;
+    const whopOffer = `plan_currency_${key}`;
+    await db.insert(paymentAccountingOffers).values({
+      ...existingOffer,
+      id: undefined,
+      provider: PaymentProvider.WHOP,
+      merchantId: whopMerchant,
+      offerId: whopOffer,
+      currency: "USD",
+    });
+    const [evidence] = await db
+      .insert(paymentAccountingEvidence)
+      .values({
+        provider: PaymentProvider.WHOP,
+        merchantId: whopMerchant,
+        sourceKind: "sale",
+        externalId: `pay_currency_${key}`,
+        offerId: whopOffer,
+        currency: "EUR",
+        grossMinor: 500,
+        sourceDate: new Date(),
+      })
+      .returning({ id: paymentAccountingEvidence.id });
+    const warn = vi.fn();
+    expect(
+      await SalesAccountingRepository.postConfigured(
+        evidence.id,
+        { ...logger, warn },
+        defaultLocale,
+      ),
+    ).toEqual({ status: "missingMapping" });
+    expect(warn).toHaveBeenCalledWith(
+      "Sale posting needs an active exact merchant offer mapping",
+      {
+        provider: PaymentProvider.WHOP,
+        offerId: whopOffer,
+        currency: "EUR",
+        exactMappingInactive: false,
+        activeCurrencies: ["USD"],
+      },
+    );
+    expect(
+      await db
+        .select({ id: paymentAccountingPostings.id })
+        .from(paymentAccountingPostings)
+        .where(eq(paymentAccountingPostings.merchantId, whopMerchant)),
+    ).toEqual([]);
+  });
+
   it("dates recovered sales on the payment day in the regular range", async () => {
     const firstPaid = new Date(Date.now() - 300 * DAY);
     const secondPaid = new Date(Date.now() - 200 * DAY);
@@ -621,7 +675,12 @@ describe("invoice dates, numbers and checkout drafts", () => {
     const [offer] = await db
       .select()
       .from(paymentAccountingOffers)
-      .where(eq(paymentAccountingOffers.companyId, companyId));
+      .where(
+        and(
+          eq(paymentAccountingOffers.companyId, companyId),
+          eq(paymentAccountingOffers.provider, PaymentProvider.STRIPE),
+        ),
+      );
     if (!entry || !product || !offer) {
       expect.fail("fixture ledger missing");
       return;

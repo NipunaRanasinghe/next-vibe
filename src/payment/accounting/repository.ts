@@ -480,19 +480,40 @@ export class SalesAccountingRepository {
     }
     let companyId: string | undefined;
     if (evidence.sourceKind === "sale") {
-      const [mapping] = await db
-        .select({ companyId: paymentAccountingOffers.companyId })
+      const mappings = await db
+        .select({
+          companyId: paymentAccountingOffers.companyId,
+          currency: paymentAccountingOffers.currency,
+          active: paymentAccountingOffers.active,
+        })
         .from(paymentAccountingOffers)
         .where(
           and(
-            eq(paymentAccountingOffers.active, true),
             eq(paymentAccountingOffers.provider, evidence.provider),
             eq(paymentAccountingOffers.merchantId, evidence.merchantId),
             eq(paymentAccountingOffers.offerId, evidence.offerId ?? ""),
-            eq(paymentAccountingOffers.currency, evidence.currency),
           ),
         );
-      companyId = mapping?.companyId;
+      const exact = mappings.find(
+        ({ currency }) => currency === evidence.currency,
+      );
+      if (!exact?.active) {
+        logger.warn(
+          "Sale posting needs an active exact merchant offer mapping",
+          {
+            provider: evidence.provider,
+            offerId: evidence.offerId,
+            currency: evidence.currency,
+            exactMappingInactive: exact !== undefined,
+            activeCurrencies: mappings
+              .filter(({ active }) => active)
+              .map(({ currency }) => currency)
+              .toSorted(),
+          },
+        );
+        return { status: "missingMapping" };
+      }
+      companyId = exact.companyId;
     } else if (evidence.paymentIntentId) {
       const [original] = await db
         .select({ companyId: paymentAccountingPostings.companyId })
