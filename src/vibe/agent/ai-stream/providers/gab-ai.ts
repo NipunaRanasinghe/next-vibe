@@ -69,7 +69,16 @@ export function createGabAI(
     signal: AbortSignal | null | undefined,
   ) => Promise<Response>;
 } {
-  const promptEngineered = createPromptEngineeredProvider(logger, fetchImpl, {
+  const promptFetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+      withBufferedToolCalls(await fetchImpl(input, init), {
+        provider: "GabAI",
+        providerModel: "arya",
+        logger,
+      }),
+    { preconnect: fetchImpl.preconnect },
+  );
+  const promptEngineered = createPromptEngineeredProvider(logger, promptFetch, {
     label: "GabAI",
     provider: ApiProvider.GAB_AI,
     apiKey: agentEnv.GAB_AI_API_KEY,
@@ -117,6 +126,7 @@ export function createGabAI(
       }
       return withBufferedToolCalls(response, {
         provider: "GabAI",
+        providerModel: requestModel,
         logger,
         // A stalled Gab route passes new turns to the model's next route.
         onUpstreamStall: (evidence) => {

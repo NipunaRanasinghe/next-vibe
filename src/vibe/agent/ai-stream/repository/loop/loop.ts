@@ -1255,7 +1255,13 @@ export class StreamLoop implements StreamLoopState {
             },
           },
         );
-        if (!tools) {
+        if (
+          !tools &&
+          !(
+            this.p.modelConfig.apiProvider === ApiProvider.GAB_AI &&
+            stepResult.finishReason === "content-filter"
+          )
+        ) {
           const { usage } = stepResult;
           this.p.nativeMeter?.observeStepUsage({
             inputTokens: usage.inputTokens ?? 0,

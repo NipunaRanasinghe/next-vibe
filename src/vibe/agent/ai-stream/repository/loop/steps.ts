@@ -856,6 +856,23 @@ export function onStepFinish(
     state.p.ctx.lastStepInputTokens = inputTokens;
   }
 
+  if (
+    modelConfig.apiProvider === ApiProvider.GAB_AI &&
+    stepResult.finishReason === "content-filter"
+  ) {
+    if (TokenAccumulator.recordGabRefusal(ctx, stepResult.usage.raw)) {
+      recordBilledProviderRequestIds(
+        state.p.provider,
+        stepResult.response,
+        ctx.providerJobIds,
+      );
+    } else {
+      ctx.emptyModelSteps += 1;
+    }
+    ctx.stepImageCount = 0;
+    return;
+  }
+
   // Keep empty responses out of the visible-turn token counters.
   // OpenUncensored settles the underlying HTTP attempts regardless of output.
   const billStep = stepProducedOutput({

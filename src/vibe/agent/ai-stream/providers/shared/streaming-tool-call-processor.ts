@@ -358,6 +358,12 @@ export async function processStreamingResponseWithToolCalls(
       return;
     }
     hasSentFinalChunks = true;
+    if (finishReason === "content_filter") {
+      // The refusal terminates the step. Its held-back text and tool markup
+      // must never become executable tool calls.
+      accumulatedContent = accumulatedContent.slice(0, forwardedUpTo);
+      hasDetectedToolCalls = false;
+    }
 
     logger.debug(`[${providerName}] Sending final chunks`, {
       hasContent: !!accumulatedContent,
@@ -845,7 +851,7 @@ export async function processStreamingResponseWithToolCalls(
 
                 // If we already have usage (or don't need to wait), send final chunks immediately
                 // Otherwise, we'll wait for the usage chunk
-                if (!waitForUsage || usage) {
+                if (usage || (!waitForUsage && finishReason !== "content_filter")) {
                   sendFinalChunks(controller);
                 }
               } else if (!hasFinished && !data.usage && hasContentInThisChunk) {

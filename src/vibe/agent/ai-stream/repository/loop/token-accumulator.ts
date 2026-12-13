@@ -15,6 +15,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import type { UsageUpstreamCost } from "@/credits/db";
 import { CREDIT_VALUE_USD } from "@/products/constants";
 
+import { mediaRefusalCredits } from "../../../models/media-refusal";
 import {
   ApiProvider,
   calculateCreditCost,
@@ -40,6 +41,7 @@ export type TokenCounters = Pick<
   | "tokenImageOutput"
   | "tokenLastInput"
   | "tokensBilled"
+  | "gabPaidRefusal"
   | "tokenStepCount"
   | "upstreamCostUsd"
   | "upstreamFallbackCostUsd"
@@ -391,6 +393,19 @@ export type BillableTokens = StepTokens;
 
 /** Accumulates per-step token counts for accurate multi-step credit billing. */
 export class TokenAccumulator {
+  static recordGabRefusal(ctx: TokenCounters, usage: JSONValue | undefined): boolean {
+    const usd = isJsonRecord(usage) ? usage.cost : undefined;
+    if (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0) {
+      return false;
+    }
+    ctx.tokenStepCount += 1;
+    ctx.gabPaidRefusal = {
+      usd: (ctx.gabPaidRefusal?.usd ?? 0) + usd,
+      steps: (ctx.gabPaidRefusal?.steps ?? 0) + 1,
+    };
+    return true;
+  }
+
   static accumulate(ctx: TokenCounters, step: StepTokens): void {
     ctx.tokenStepCount += 1;
     if (step.inputTokens > 0) {
@@ -667,6 +682,26 @@ export class TokenAccumulator {
     modelConfig: UpstreamBilledModel,
     tokens: StepTokens,
   ): TurnCharge {
+    if (ctx.gabPaidRefusal && modelConfig.apiProvider === ApiProvider.GAB_AI) {
+      const { usd, steps } = ctx.gabPaidRefusal;
+      const regularSteps = ctx.tokenStepCount - steps;
+      const regular = regularSteps > 0
+        ? TokenAccumulator.resolveCharge(
+            { ...ctx, tokenStepCount: regularSteps, gabPaidRefusal: undefined },
+            modelConfig,
+            tokens,
+          )
+        : { credits: 0, upstreamCost: undefined };
+      return {
+        credits: regular.credits + mediaRefusalCredits(usd, ApiProvider.GAB_AI),
+        upstreamCost: {
+          upstreamCostUsd: usd,
+          fallbackCostUsd: regular.upstreamCost?.fallbackCostUsd ?? 0,
+          upstreamProvider: null,
+          billingBasis: regularSteps > 0 ? "mixed" : "upstream_cost",
+        },
+      };
+    }
     if (billsUpstreamCost(modelConfig) && ctx.upstreamCostSteps > 0) {
       return {
         credits: upstreamCostToCredits(

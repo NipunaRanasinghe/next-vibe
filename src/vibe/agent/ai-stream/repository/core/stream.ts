@@ -300,6 +300,8 @@ export class ToolExecutionContextImpl {
    *  billed (see stepProducedOutput). Their presence still marks the turn as
    *  step-tracked, so complete() never re-bills them from the SDK aggregate. */
   emptyModelSteps = 0;
+  /** Gab output refusals with an explicit positive USD receipt. */
+  gabPaidRefusal?: { usd: number; steps: number };
   /** Sum of the REAL upstream USD cost the provider reported per finished
    *  step (OpenRouter usage.cost). Billed instead of listed token prices. */
   upstreamCostUsd = 0;

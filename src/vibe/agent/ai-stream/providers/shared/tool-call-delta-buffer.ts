@@ -1265,6 +1265,41 @@ async function* transformEvents(
       model = chunk.model ?? model;
 
       const code = chunk.error?.code;
+      const choice = chunk.choices?.[0];
+      // Gab confirmed that this exact in-band denial after visible output
+      // is an output filter. HTTP auth failures still pass through unchanged.
+      const gabContentRefusal =
+        opts.provider === "GabAI" &&
+        (choice?.finish_reason === "content_filter" ||
+          code === "content_filter" ||
+          code === "content_policy_violation" ||
+          (answerForwarded &&
+            chunk.error?.message ===
+              "The selected model provider denied access. Automatic retries cannot resolve this. Please contact Gab AI support."));
+      if (gabContentRefusal && readProgress.finishBoundary === null) {
+        pending = new Map();
+        lastIndex = null;
+        reportedError = true;
+        readProgress.finishBoundary = finishBoundary("content_filter");
+        opts.logger.error("[GabAI] Provider content filter ended the stream", {
+          model,
+          providerRequestId: providerRequestId ?? null,
+          providerEdgeId: providerEdgeId ?? null,
+          upstreamFailureKind: "content-refusal",
+          recovered: false,
+          partialAnswerChars: readProgress.answerChars,
+          attemptElapsedMs: Math.round(performance.now() - openedAt),
+        });
+        yield sseData({
+          id: chunk.id ?? template?.id,
+          object: chunk.object ?? template?.object,
+          created: chunk.created ?? template?.created,
+          model: chunk.model ?? template?.model,
+          choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }],
+          usage: chunk.usage,
+        });
+        continue;
+      }
       const codedMalformedToolCall = code === "malformed_tool_call";
       const ouGatewayCode =
         opts.provider === "OpenUncensored" &&
@@ -1532,8 +1567,6 @@ async function* transformEvents(
         continue;
       }
 
-      const choices = chunk.choices ?? [];
-      const choice = choices[0];
       readProgress.answerChars += choice?.delta?.content?.length ?? 0;
       readProgress.reasoningChars +=
         (choice?.delta?.reasoning || choice?.delta?.reasoning_content)
@@ -1679,7 +1712,8 @@ function argumentKeys(text: string): string[] {
 function readResponseRequestId(response: Response): string | undefined {
   const id =
     response.headers.get("x-generation-id") ??
-    response.headers.get("x-request-id");
+    response.headers.get("x-request-id") ??
+    response.headers.get("sb-request-id");
   return id && /^[a-z0-9_.:-]{1,128}$/i.test(id) ? id : undefined;
 }
 

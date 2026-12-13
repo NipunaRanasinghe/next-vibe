@@ -1135,6 +1135,22 @@ describe("real upstream cost of NanoGPT / Venice chat", () => {
     );
   });
 
+  it("adds only an explicitly billed Gab refusal to prior successful steps", () => {
+    const gabModel = getChatModelById(ChatModelId.GAB_AI_ARYA);
+    const counters = freshCounters();
+    const emptyTokens = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
+    expect(TokenAccumulator.recordGabRefusal(counters, { completion_tokens: 20 })).toBe(false);
+    expect(TokenAccumulator.recordGabRefusal(counters, { cost: 0 })).toBe(false);
+    expect(counters.tokenStepCount).toBe(0);
+    expect(TokenAccumulator.recordGabRefusal(counters, { cost: 0.002 })).toBe(true);
+    const refused = TokenAccumulator.resolveCharge(counters, gabModel, emptyTokens);
+    expect(refused.credits).toBeGreaterThan(0);
+    expect(refused.credits).toBeLessThan(8.1);
+    expect(refused.upstreamCost?.upstreamCostUsd).toBe(0.002);
+    TokenAccumulator.accumulate(counters, emptyTokens);
+    expect(TokenAccumulator.resolveCharge(counters, gabModel, emptyTokens).credits).toBe(8.1 + refused.credits);
+  });
+
   it("records fallbackCostUsd for direct non-invoice token providers such as NanoGPT", () => {
     const directModel: ChatModelOption = {
       ...pricedModel(),
