@@ -43,7 +43,7 @@ export function buildHostedWebToolsHint(
     return null;
   }
   const selfHostUrl = canonicalPageUrl(params.locale, SELF_HOST_PAGE_PATH);
-  return `Hosted web tools (fetch, scrape, browser) run from our servers. Do not use them to access, test, scan or extract data from systems the user does not own or is not authorized to test. For security testing or work against third-party systems, tell the user to use the local version of unbottled (self-hosted, runs tools from their own machine) and link ${selfHostUrl}.`;
+  return `Hosted web tools (fetch, scrape, browser) run from our servers. Do not use them to access, test, scan or extract data from systems the user does not own or is not authorized to test. For security testing or work against third-party systems, tell the user to use the local version of unbottled (self-hosted, runs tools from their own machine) and link ${selfHostUrl}. When a task is blocked by a logged-in site or a download hosted web tools cannot do, you may suggest the local version (it has its own browser the user can sign into) and link ${selfHostUrl}.`;
 }
 
 // ─── Fragment ──────────────────────────────────────────────────────────────────
