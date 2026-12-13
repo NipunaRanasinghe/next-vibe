@@ -196,6 +196,25 @@ describe("STT logging and client fingerprint ignore keys", () => {
         devicePlatform: "ios",
       }),
     ).toBe(t("hooks.stt.permission-denied-ios"));
+    // Android OEM browser without WebView UA token or Permissions API:
+    // NotReadableError with zero labelled audio inputs points to missing
+    // OS microphone permission rather than another app holding the mic.
+    expect(
+      getMicrophoneErrorMessage("NotReadableError", t, {
+        permissionState: null,
+        devicePlatform: "android",
+        androidWebView: false,
+        labelledAudioInputCount: 0,
+      }),
+    ).toBe(t("hooks.stt.permission-denied-android"));
+    expect(
+      getMicrophoneErrorMessage("NotReadableError", t, {
+        permissionState: null,
+        devicePlatform: "android",
+        androidWebView: false,
+        labelledAudioInputCount: 1,
+      }),
+    ).toBe(t("hooks.stt.microphone-in-use"));
   });
 
   it("recognizes Firefox and Safari one-time prompt dismissals and selects retry guidance", () => {

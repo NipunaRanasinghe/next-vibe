@@ -318,6 +318,7 @@ export function getMicrophoneErrorMessage(
     promptDismissed?: boolean;
     devicePlatform?: MicrophoneDevicePlatform;
     androidWebView?: boolean;
+    labelledAudioInputCount?: number;
   },
 ): string {
   switch (name) {
@@ -358,9 +359,20 @@ export function getMicrophoneErrorMessage(
     case "NotReadableError":
     case "TrackStartError":
       // In an app's WebView this is the host app refusing the microphone.
-      return context.androidWebView
-        ? t("hooks.stt.permission-denied-android-in-app")
-        : t("hooks.stt.microphone-in-use");
+      if (context.androidWebView) {
+        return t("hooks.stt.permission-denied-android-in-app");
+      }
+      // Some Android OEM browsers (without a WebView UA token or Permissions
+      // API) reject getUserMedia with NotReadableError and expose zero
+      // labelled audio inputs when OS microphone permission is missing.
+      if (
+        context.devicePlatform === "android" &&
+        context.permissionState === null &&
+        context.labelledAudioInputCount === 0
+      ) {
+        return t("hooks.stt.permission-denied-android");
+      }
+      return t("hooks.stt.microphone-in-use");
     case "AbortError":
       return t("hooks.stt.microphone-in-use");
     case "TypeError":
@@ -820,6 +832,7 @@ export function useEdenAISpeech({
           promptDismissed,
           devicePlatform,
           androidWebView,
+          labelledAudioInputCount: diagnostics.labelledAudioInputCount,
         });
         setError(errorMsg);
         onError?.(errorMsg, {

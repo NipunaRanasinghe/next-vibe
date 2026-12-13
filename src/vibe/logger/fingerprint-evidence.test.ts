@@ -1367,3 +1367,76 @@ it("groups unrecovered payment reversals by kind, recovery evidence and transact
     fp("refund", "insufficient-pack-balance", false, "rf-e", 800),
   ).not.toBe(a);
 });
+
+it("groups model output loops by provider, model and kind", () => {
+  const message = "[AI Stream] Model output looped - repeated text cut";
+  const fp = (
+    apiProvider: string,
+    providerModel: string,
+    kind: string,
+    messageId: string,
+  ): string | undefined =>
+    fingerprintFromEvidence("warn", null, message, [
+      {
+        messageId,
+        kind,
+        model: "glm-5.3-uncensored",
+        apiProvider,
+        providerModel,
+        unitLength: 221,
+        repeats: 5,
+        keptChars: 14335,
+        cutChars: 1033,
+        providerRequestId: `req-${messageId}`,
+      },
+    ]);
+  const a = fp("nano-gpt", "z-ai/glm-5.3-uncensored", "answer", "msg-1");
+  expect(a).toBeDefined();
+  expect(fp("nano-gpt", "z-ai/glm-5.3-uncensored", "answer", "msg-2")).toBe(a);
+  expect(
+    fp("nano-gpt", "z-ai/glm-5.3-uncensored", "reasoning", "msg-3"),
+  ).not.toBe(a);
+  expect(
+    fp("openuncensored", "glm-5.3-uncensored", "answer", "msg-4"),
+  ).not.toBe(a);
+});
+
+it("groups DescribeImage/Video/Audio remote media failures by disposition, reason/status and ownPathKind", () => {
+  const message = "[DescribeImage] Remote media could not be loaded";
+  const fp = (
+    disposition: string,
+    host: string,
+    elapsedMs: number,
+    policyReason?: string,
+    status?: number,
+    ownPathKind: string | null = null,
+  ): string | undefined =>
+    fingerprintFromEvidence("warn", null, message, [
+      {
+        ownPathKind,
+        ownPathDepth: null,
+        mediaDownload: {
+          host,
+          elapsedMs,
+          disposition,
+          ...(policyReason !== undefined ? { policyReason } : {}),
+          ...(status !== undefined ? { status } : {}),
+          redirectHops: 0,
+        },
+      },
+    ]);
+  const a = fp(
+    "policy-refusal",
+    "storage.example.com",
+    7,
+    "URL host does not resolve",
+  );
+  expect(a).toBeDefined();
+  expect(
+    fp("policy-refusal", "other.example.com", 42, "URL host does not resolve"),
+  ).toBe(a);
+  expect(
+    fp("policy-refusal", "private.invalid", 5, "Private address"),
+  ).not.toBe(a);
+  expect(fp("http-failure", "cdn.invalid", 120, undefined, 502)).not.toBe(a);
+});

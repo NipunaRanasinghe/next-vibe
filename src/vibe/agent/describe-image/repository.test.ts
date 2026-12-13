@@ -16,6 +16,7 @@ import { ModalityResolver } from "../ai-stream/repository/core/modality-resolver
 import { imageVisionModelOptions } from "../ai-stream/vision-models";
 import { buildStorageFilePath } from "../chat/storage/storage-url";
 import { ChatFileRepository } from "../chat/threads/files/[threadId]/[filename]/repository";
+import * as fixtureDownload from "../shared/fixture-download";
 import endpoints from "./definition";
 import { scopedTranslation } from "./i18n";
 import { DescribeImageRepository } from "./repository";
@@ -231,3 +232,67 @@ it.each([
     }
   },
 );
+
+it("policy-refusal on an unresolvable placeholder host keeps the warning and returns actionable image guidance", async () => {
+  const logger = createEndpointLogger(false, "en-US");
+  const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+  const { t } = scopedTranslation.scopedT("en-US");
+  spyOn(inferenceState, "getInstanceInferenceState").mockResolvedValue({
+    hasSystem: false,
+    forceSystem: false,
+  });
+  spyOn(ModalityResolver, "resolveImageVisionModel").mockReturnValue(
+    imageVisionModelOptions[0] ?? null,
+  );
+  spyOn(CreditRepository, "getBalance").mockResolvedValue(
+    success({
+      total: 100,
+      free: 100,
+      expiring: 0,
+      permanent: 0,
+      earned: 0,
+      capacity: 100,
+      expiresAt: null,
+    }),
+  );
+  spyOn(fixtureDownload, "downloadVisionMedia").mockResolvedValue({
+    ok: false,
+    evidence: {
+      host: "storage.example.com",
+      elapsedMs: 5,
+      disposition: "policy-refusal",
+      policyReason: "URL host does not resolve",
+      redirectHops: 0,
+    },
+  });
+  const result = await DescribeImageRepository.describeImage(
+    { fileUrl: "https://storage.example.com/missing.png" },
+    {
+      isPublic: true,
+      leadId: crypto.randomUUID(),
+      roles: [UserPermissionRole.PUBLIC],
+    },
+    "en-US",
+    logger,
+    t,
+    undefined,
+    rootlessToolExecutionContext(),
+  );
+  expect(result).toMatchObject({
+    success: false,
+    errorType: ErrorResponseTypes.VALIDATION_ERROR,
+  });
+  if (!result.success) {
+    expect(result.message).toContain("Upload the image");
+  }
+  expect(warn).toHaveBeenCalledWith(
+    "[DescribeImage] Remote media could not be loaded",
+    expect.objectContaining({
+      placeholderHost: true,
+      mediaDownload: expect.objectContaining({
+        disposition: "policy-refusal",
+        policyReason: "URL host does not resolve",
+      }),
+    }),
+  );
+});

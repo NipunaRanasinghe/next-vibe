@@ -36,6 +36,7 @@ import { TokenAccumulator } from "../ai-stream/repository/loop/token-accumulator
 import { scopedTranslation as aiStreamTranslation } from "../ai-stream/stream/i18n";
 import { mimeFromUrl } from "../chat/storage/url-utils";
 import { getEnvAvailability } from "../env-availability";
+import { scopedTranslation as agentScopedTranslation } from "../i18n";
 import { VISION_MINIMUM_BALANCE } from "../shared/constants";
 import { downloadVisionMedia } from "../shared/fixture-download";
 import {
@@ -177,10 +178,26 @@ export class DescribeImageRepository {
             redirectedAppPage,
           );
         }
+        const unresolvedHost =
+          evidence.disposition === "policy-refusal" &&
+          evidence.policyReason === "URL host does not resolve";
+        const placeholderHost =
+          remoteUrl !== undefined &&
+          /(?:^|\.)example\.(?:com|org|net)$|(?:\.example|\.invalid)$/i.test(
+            remoteUrl.hostname,
+          );
         logger.warn("[DescribeImage] Remote media could not be loaded", {
           mediaDownload: evidence,
           ...ownPath,
+          ...(placeholderHost && { placeholderHost: true }),
         });
+        if (unresolvedHost) {
+          const { t: tAgent } = agentScopedTranslation.scopedT(locale);
+          return fail({
+            message: tAgent("media.remoteImageMissing"),
+            errorType: ErrorResponseTypes.VALIDATION_ERROR,
+          });
+        }
         return evidence.disposition === "policy-refusal"
           ? fail({
               message: t("post.errors.validation_failed.description"),

@@ -152,6 +152,9 @@ const NOWPAYMENTS_SIGNATURE_FAILURE =
   "NOWPayments webhook signature verification failed";
 const PAYMENT_REVERSAL_UNRECOVERED =
   "Payment reversal left credits unrecovered and needs manual review";
+const MODEL_OUTPUT_LOOPED = "[AI Stream] Model output looped - repeated text cut";
+const REMOTE_MEDIA_LOAD_FAILED =
+  /^\[Describe(?:Image|Video|Audio)\] Remote media could not be loaded$/;
 const WS_DROPS = new Set([
   "[client] [WS Client] Connection lost",
   "[client] [WS Client] Connection did not recover by the outage deadline",
@@ -229,6 +232,37 @@ function getEvidence(
       return undefined;
     }
     return [kind, recoveryEvidence, paymentTransactionMatched];
+  }
+
+  if (message === MODEL_OUTPUT_LOOPED) {
+    const apiProvider = field("apiProvider");
+    const providerModel = field("providerModel");
+    const kind = field("kind");
+    if (
+      typeof apiProvider !== "string" ||
+      typeof providerModel !== "string" ||
+      typeof kind !== "string"
+    ) {
+      return undefined;
+    }
+    return [apiProvider, providerModel, kind];
+  }
+
+  if (REMOTE_MEDIA_LOAD_FAILED.test(message)) {
+    const download = fields.get("mediaDownload");
+    if (!isEvidenceRecord(download)) {
+      return undefined;
+    }
+    const downloadFields = fingerprintFields([download]);
+    const disposition = evidenceValue(downloadFields.get("disposition"));
+    if (typeof disposition !== "string") {
+      return undefined;
+    }
+    const detail =
+      evidenceValue(downloadFields.get("policyReason")) ??
+      evidenceValue(downloadFields.get("status")) ??
+      null;
+    return [disposition, detail, field("ownPathKind")];
   }
 
   if (message === PROVIDER_CONTENT_FILTER) {
@@ -1446,6 +1480,8 @@ export function fingerprintFromEvidence(
     !INDEXED_DB_FAILURE.test(message) &&
     message !== NOWPAYMENTS_SIGNATURE_FAILURE &&
     message !== PAYMENT_REVERSAL_UNRECOVERED &&
+    message !== MODEL_OUTPUT_LOOPED &&
+    !REMOTE_MEDIA_LOAD_FAILED.test(message) &&
     !message.startsWith(DOM_GUARD_PREFIX) &&
     message !== CHAT_ERROR_BUBBLE
   ) {
