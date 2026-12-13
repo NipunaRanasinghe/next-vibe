@@ -80,6 +80,25 @@ it("still groups per caller when no shape is given", () => {
   expect(httpRefusalFingerprint([a])).not.toBe(httpRefusalFingerprint([b]));
 });
 
+it("links one asserted lead across refusals without changing the route groups", () => {
+  const lead = "00000000-0000-0000-0000-000000000001";
+  const csrf = httpRefusalMetadata("csrf_header_missing", {
+    ...caller("203.0.113.1"), presentedLeadId: lead,
+  });
+  const validation = httpRefusalMetadata("request-validation", {
+    ...caller("203.0.113.2"), presentedLeadId: lead,
+  });
+  const invalidLead = httpRefusalMetadata("csrf_header_missing", {
+    ...caller("203.0.113.1"), presentedLeadId: "unvalidated-cookie",
+  });
+  expect(csrf.presentedLeadTag).toMatch(/^[a-zA-Z0-9_-]{16}$/u);
+  expect(csrf.presentedLeadTag).toBe(validation.presentedLeadTag);
+  expect(csrf.presentedLeadTag).not.toContain(lead);
+  expect(invalidLead.presentedLeadTag).toBeUndefined();
+  expect(httpRefusalFingerprint([csrf])).toBe(httpRefusalFingerprint([invalidLead]));
+  expect(httpRefusalFingerprint([csrf])).not.toBe(httpRefusalFingerprint([validation]));
+});
+
 it("keeps categorical browser evidence without retaining header values", () => {
   const request = new NextRequest(coreEnv.NEXT_PUBLIC_APP_URL, {
     headers: {
@@ -93,6 +112,8 @@ it("keeps categorical browser evidence without retaining header values", () => {
     },
   });
   const callerEvidence = describeHttpCaller(request);
+  expect(callerEvidence.userAgentPresent).toBe(true);
+  expect(describeHttpCaller(new NextRequest(coreEnv.NEXT_PUBLIC_APP_URL)).userAgentPresent).toBe(false);
   expect(callerEvidence.requestContext).toEqual({
     origin: "extension",
     referer: "app",

@@ -39,6 +39,7 @@ export type HttpCaller = CallerIdentity & {
   ipSource: "ha-edge" | "proxy-peer" | "unavailable" | "forwarded";
   presentedLeadId: string | null;
   userAgentFamily: string;
+  userAgentPresent?: boolean;
   cookieHeaderPresent: boolean;
   sessionCookiePresent: boolean;
   leadCookiePresent: boolean;
@@ -68,6 +69,7 @@ export type HttpRefusalLog = {
   httpRefusalGroup: string;
   httpRefusalClass: string;
   httpCaller: HttpCaller;
+  presentedLeadTag?: string;
 };
 
 /** Browsers that attach Sec-Fetch-* metadata to every HTTPS request they send. */
@@ -253,6 +255,16 @@ function loggableId(value: string | undefined | null): string | null {
   return value && ID.test(value) ? value.toLowerCase() : null;
 }
 
+/** Link refused requests across peer addresses using the asserted cookie. */
+export function presentedLeadDiagnosticTag(
+  caller: HttpCaller | undefined,
+): string | undefined {
+  const leadId = loggableId(caller?.presentedLeadId);
+  return leadId
+    ? hashHttpRefusalGroup("presented-lead-cookie", [leadId])
+    : undefined;
+}
+
 function classifyCallerOrigin(
   value: string | null,
   appOrigin: string | undefined,
@@ -312,6 +324,7 @@ export function describeHttpCaller(
     // A cookie alone is an assertion, even if its format is valid.
     presentedLeadId: loggableId(leadCookie),
     userAgentFamily: userAgentFamily(userAgent),
+    userAgentPresent: Boolean(userAgent?.trim()),
     cookieHeaderPresent: headers.has("cookie"),
     sessionCookiePresent: request.cookies.has(AUTH_TOKEN_COOKIE_NAME),
     leadCookiePresent: request.cookies.has(LEAD_ID_COOKIE_NAME),
@@ -434,6 +447,7 @@ export function httpRefusalMetadata(
     httpRefusalGroup: group,
     httpRefusalClass: refusalClass,
     httpCaller: caller,
+    presentedLeadTag: presentedLeadDiagnosticTag(caller),
   };
 }
 
