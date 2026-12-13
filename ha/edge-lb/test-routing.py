@@ -642,9 +642,10 @@ https://:{h2_ingress} {{
             assert response.status == 503
             tagged_relay = {**relay, "X-HA-Admission-Health": "1"}
             response, _ = request("/_ha/admit?fixture=health", port=peer_ingress, headers=tagged_relay)
-            assert response.status == 503
+            assert response.status == 204
             response, _ = request("/_ha/admit?fixture=selection", port=peer_ingress, headers=relay)
             assert response.status == 503
+            assert response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
             response, _ = request("/payment?fixture=other-path", port=peer_ingress, headers=tagged_relay)
             assert response.status == 503
             response, _ = request("/_ha/admit?fixture=forged", port=peer_ingress, headers={
@@ -652,6 +653,13 @@ https://:{h2_ingress} {{
             })
             assert response.status == 403
             peer_drain.rename(work / "peer-drain-finished")
+            warm.ready = False
+            response, _ = request("/_ha/admit?fixture=readiness-failed", port=peer_ingress, headers=tagged_relay)
+            assert response.status == 503
+            assert response.getheader("X-HA-Readiness") == "v1-db-unavailable"
+            warm.ready = True
+            response, _ = request("/_ha/admit?fixture=readiness-recovered", port=peer_ingress, headers=tagged_relay)
+            assert response.status == 200
             def h2_connect():
                 ctx = ssl.create_default_context()
                 ctx.check_hostname = False
@@ -794,6 +802,8 @@ https://:{h2_ingress} {{
                 "/_ha/admit?fixture=selection": None,
                 "/payment?fixture=other-path": None,
                 "/_ha/admit?fixture=forged": None,
+                "/_ha/admit?fixture=readiness-failed": "ha-admission-health",
+                "/_ha/admit?fixture=readiness-recovered": "ha-admission-health",
             }, classified
             stalled_body_events = [
                 (event.get("status"), event.get("level"), event.get("edge_error_status"))
