@@ -402,23 +402,26 @@ describe("withBufferedToolCalls through the OpenRouter SDK", () => {
   });
 
   it("streams a normal call unchanged and keeps parallel calls apart", async () => {
-    const { inputs, errors } = await openRouterToolInputs(
-      sse([
-        toolDelta(0, '{"toolName": "rena', { id: "a", name: "execute-tool" }),
-        toolDelta(0, 'me-thread", "input": {"title": "A"}}'),
-        toolDelta(1, '{"toolName": "web-search"}', {
-          id: "b",
-          name: "execute-tool",
-        }),
-        finish("tool_calls"),
-      ]),
-    );
+    const upstream = sse([
+      toolDelta(0, '{"toolName": "rena', { id: "a", name: "execute-tool" }),
+      toolDelta(0, 'me-thread", "input": {"title": "A"}}'),
+      toolDelta(1, '{"toolName": "web-search"}', {
+        id: "b",
+        name: "execute-tool",
+      }),
+      finish("tool_calls"),
+    ]);
+    upstream.headers.set("x-generation-id", "fixture-tool-receipt");
+    const { inputs, errors } = await openRouterToolInputs(upstream);
     expect(errors).toBe(0);
     expect(inputs).toEqual([
       JSON.stringify({ toolName: "rename-thread", input: { title: "A" } }),
       JSON.stringify({ toolName: "web-search" }),
     ]);
-    expect(takeToolCallWireEvidence("a")?.repair).toBe("none");
+    expect(takeToolCallWireEvidence("a")).toMatchObject({
+      repair: "none",
+      providerRequestId: "fixture-tool-receipt",
+    });
   });
 
   it("drops a call without a function name instead of failing the turn", async () => {

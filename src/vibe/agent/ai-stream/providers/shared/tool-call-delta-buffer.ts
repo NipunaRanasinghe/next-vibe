@@ -104,8 +104,9 @@ export interface ToolCallWireEvidence {
     | "unterminated-string"
     | "trailing-content"
     | "invalid-syntax";
-  /** Unparsable calls: which upstream response and how far its stream got. */
+  /** Receipt of the upstream response that supplied these arguments. */
   readonly providerRequestId?: string | null;
+  /** Unparsable calls: how far the upstream stream got. */
   readonly streamFailureEvidence?: {
     readonly attempt: number;
     readonly selectedToolIndex: number;
@@ -811,10 +812,10 @@ async function* transformEvents(
         firstParsableChars: call.firstParsableChars,
         finalChars: call.arguments.length,
         repair,
+        providerRequestId,
         ...(repair === "unparsable" && {
           streamBoundary,
           jsonFailure: describeJsonFailure(text, call.firstParsableChars),
-          providerRequestId,
           streamFailureEvidence: {
             attempt: retried ? 2 : 1,
             selectedToolIndex: call.index,

@@ -25,6 +25,7 @@ import {
   probeMedia,
   withFfmpegWorkspace,
 } from "../shared/ffmpeg";
+import { recordMediaToolTiming } from "../shared/media-tool-timing";
 import { loadOwnMediaFile, storeOwnToolMedia } from "../shared/own-media-file";
 import { buildImageAudioArgs, stillFrameSize } from "./args";
 import {
@@ -77,6 +78,7 @@ export class ImageAudioVideoRepository {
     t: ImageAudioVideoT,
     toolExecutionContext: ToolExecutionContext,
   ): Promise<ResponseType<ImageAudioVideoPostResponseOutput>> {
+    const loadStartedAt = performance.now();
     const image = await loadOwnMediaFile({
       url: data.imageUrl,
       position: 1,
@@ -121,7 +123,13 @@ export class ImageAudioVideoRepository {
         errorType: ErrorResponseTypes.VALIDATION_ERROR,
       });
     }
+    const loadMs = Math.round(performance.now() - loadStartedAt);
 
+    const workspaceRequestedAt = performance.now();
+    let workspaceWaitMs = 0;
+    let probeMs = 0;
+    let encodeMs = 0;
+    let outputMs = 0;
     const muxed = await withFfmpegWorkspace(
       logger,
       async (
@@ -134,6 +142,8 @@ export class ImageAudioVideoRepository {
           height: number;
         }>
       > => {
+        const probeStartedAt = performance.now();
+        workspaceWaitMs = Math.round(probeStartedAt - workspaceRequestedAt);
         const imageFile = await workspace.writeInput(
           "image.media",
           image.bytes,
@@ -195,6 +205,8 @@ export class ImageAudioVideoRepository {
         }
 
         const frame = stillFrameSize(picture.width, picture.height);
+        const encodeStartedAt = performance.now();
+        probeMs = Math.round(encodeStartedAt - probeStartedAt);
         const run = await workspace.ffmpeg(
           buildImageAudioArgs({
             image: imageFile,
@@ -205,15 +217,19 @@ export class ImageAudioVideoRepository {
             durationSeconds,
           }),
         );
+        encodeMs = Math.round(performance.now() - encodeStartedAt);
         if (!run.ok) {
           return encodeFailure(run, t, logger, "mux");
         }
+        const outputStartedAt = performance.now();
         const outputProbe = await probeMedia(
           workspace.file("video.mp4"),
           logger,
         );
+        const bytes = await workspace.readOutput("video.mp4");
+        outputMs = Math.round(performance.now() - outputStartedAt);
         return success({
-          bytes: await workspace.readOutput("video.mp4"),
+          bytes,
           durationSeconds:
             outputProbe.probe?.durationSeconds ?? durationSeconds,
           width: frame.width,
@@ -225,6 +241,7 @@ export class ImageAudioVideoRepository {
       return muxed;
     }
 
+    const storeStartedAt = performance.now();
     const videoUrl = await storeOwnToolMedia({
       bytes: muxed.data.bytes,
       filename: `image-audio-video-${Date.now()}.mp4`,
@@ -233,6 +250,18 @@ export class ImageAudioVideoRepository {
       toolExecutionContext,
       logger,
       logTag: LOG_TAG,
+    });
+    recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+      tool: "image_audio_to_video",
+      loadMs,
+      workspaceWaitMs,
+      probeMs,
+      encodeMs,
+      outputMs,
+      storeMs: Math.round(performance.now() - storeStartedAt),
+      width: muxed.data.width,
+      height: muxed.data.height,
+      durationSeconds: muxed.data.durationSeconds,
     });
     if (!videoUrl) {
       return fail({

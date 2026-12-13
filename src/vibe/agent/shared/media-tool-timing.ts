@@ -28,6 +28,18 @@ export type MediaToolTiming =
       attempts: MediaProviderAttempt[];
     }
   | {
+      tool: "image_audio_to_video";
+      loadMs: number;
+      workspaceWaitMs: number;
+      probeMs: number;
+      encodeMs: number;
+      outputMs: number;
+      storeMs: number;
+      width: number;
+      height: number;
+      durationSeconds: number;
+    }
+  | {
       tool: "text-to-speech";
       storeMs: number;
       attempts: MediaProviderAttempt[];
