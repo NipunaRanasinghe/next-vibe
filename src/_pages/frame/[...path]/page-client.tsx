@@ -164,7 +164,7 @@ export function VibeFramePageClient({
   // ResizeObserver for auto-sizing
   useEffect(() => {
     if (!rootRef.current) {
-      return;
+      return undefined;
     }
 
     lastHeightRef.current = 0;

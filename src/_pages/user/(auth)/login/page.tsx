@@ -8,6 +8,7 @@ import {
   metadataGenerator,
   NOINDEX_FOLLOW_ROBOTS,
 } from "next-vibe/core/i18n/core/metadata";
+import { Environment } from "next-vibe/env/env-util";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { identityEnv } from "next-vibe/identity/env";
 import { UserRole } from "next-vibe/identity/roles/enum";
@@ -179,7 +180,8 @@ export async function tanstackLoader({
   // Seeded quick-login only on dev servers that keep it on (an installed copy
   // sets VIBE_DEV_QUICK_LOGIN=false and signs in with its own admin login).
   const quickLogin =
-    coreEnv.NODE_ENV === "development" && identityEnv.VIBE_DEV_QUICK_LOGIN;
+    coreEnv.NODE_ENV === Environment.DEVELOPMENT &&
+    identityEnv.VIBE_DEV_QUICK_LOGIN;
   const devSeedPassword = quickLogin ? DEV_SEED_PASSWORD : null;
   const devSeedUsers = quickLogin ? DEV_SEED_USERS : null;
 

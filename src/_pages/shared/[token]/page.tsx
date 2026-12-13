@@ -101,7 +101,7 @@ export async function tanstackLoader({
     redirect(`/${locale}/user/login?callbackUrl=${returnUrl}`);
   }
 
-  redirect(`/${locale}/threads/shared/${thread.id}`);
+  return redirect(`/${locale}/threads/shared/${thread.id}`);
 }
 
 export function TanstackPage({ state }: SharedTokenPageData): JSX.Element {

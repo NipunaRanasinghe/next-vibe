@@ -38,7 +38,11 @@ import { useWatch } from "react-hook-form";
 
 import { scopedTranslation } from "../i18n";
 import { StudioForm, StudioSelect } from "./studio-form";
-import type { StudioModel } from "./studio-types";
+import {
+  findStudioModel,
+  matchEnumValue,
+  type StudioModel,
+} from "./studio-types";
 
 const dirty = { shouldDirty: true };
 
@@ -56,9 +60,9 @@ export function defaultSttModel(
     return usable[0];
   }
   return (
-    STT_MULTILINGUAL_MODEL_IDS.map((id) =>
-      usable.find((m) => m.id === id),
-    ).find((m) => m !== undefined) ?? usable[0]
+    STT_MULTILINGUAL_MODEL_IDS.map((id) => findStudioModel(usable, id)).find(
+      (m) => m !== undefined,
+    ) ?? usable[0]
   );
 }
 
@@ -73,7 +77,7 @@ export function StudioMusic({
   const result = useWidgetValue<typeof musicDefinitions.POST>();
   const id = useWatch({ control: form?.control, name: "model" });
   const route = id ? getMusicGenModelById(id) : undefined;
-  const model = models.find((m) => m.id === id);
+  const model = findStudioModel(models, id);
   const duration =
     useWatch({ control: form?.control, name: "duration" }) ??
     MusicDuration.SHORT;
@@ -94,7 +98,7 @@ export function StudioMusic({
       cost={model?.rate}
       ready={!!prompt.trim() && prompt.length <= getMusicPromptLimit(id)}
       onModel={(value) => {
-        const next = Object.values(MusicGenModelId).find((v) => v === value);
+        const next = matchEnumValue(Object.values(MusicGenModelId), value);
         if (!next) {
           return;
         }
@@ -164,7 +168,7 @@ export function StudioSpeech({
   const form = useWidgetForm<typeof ttsDefinitions.POST>();
   const result = useWidgetValue<typeof ttsDefinitions.POST>();
   const id = useWatch({ control: form?.control, name: "voiceId" });
-  const model = models.find((m) => m.id === id);
+  const model = findStudioModel(models, id);
   const text = useWatch({ control: form?.control, name: "text" }) ?? "";
   const language = useWatch({ control: form?.control, name: "language" });
   const customVoiceId = useWatch({
@@ -194,7 +198,7 @@ export function StudioSpeech({
       rate={customVoiceId ? calculateVoiceCloneCredits(1000) : undefined}
       ready={!!text.trim()}
       onModel={(value) => {
-        const next = Object.values(TtsModelId).find((v) => v === value);
+        const next = matchEnumValue(Object.values(TtsModelId), value);
         if (next) {
           form?.setValue("voiceId", next, dirty);
         }
@@ -235,7 +239,7 @@ export function StudioTranscribe({
   const form = useWidgetForm<typeof sttDefinitions.POST>();
   const result = useWidgetValue<typeof sttDefinitions.POST>();
   const id = useWatch({ control: form?.control, name: "modelId" });
-  const model = models.find((m) => m.id === id);
+  const model = findStudioModel(models, id);
   const file = useWatch({
     control: form?.control,
     name: "fileUpload.files",
@@ -249,7 +253,7 @@ export function StudioTranscribe({
   const [needsDuration, setNeedsDuration] = useState(false);
   useEffect(() => {
     if (!file || typeof Audio === "undefined") {
-      return;
+      return undefined;
     }
     const url = URL.createObjectURL(file);
     const audio = new Audio();
@@ -297,7 +301,7 @@ export function StudioTranscribe({
       }
       ready={!!file && !!duration}
       onModel={(value) => {
-        const next = Object.values(SttModelId).find((v) => v === value);
+        const next = matchEnumValue(Object.values(SttModelId), value);
         if (next) {
           setModelPicked(true);
           form?.setValue("modelId", next, dirty);

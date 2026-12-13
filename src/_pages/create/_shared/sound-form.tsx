@@ -20,7 +20,7 @@ import type { JSX } from "react";
 import { useWatch } from "react-hook-form";
 
 import { StudioForm } from "./studio-form";
-import type { StudioModel } from "./studio-types";
+import { findStudioModel, type StudioModel } from "./studio-types";
 
 export function StudioSound({
   models,
@@ -36,7 +36,7 @@ export function StudioSound({
   });
   const prompt = useWatch({ control: form?.control, name: "prompt" }) ?? "";
   const route = getSoundEffectModel(id);
-  const model = models.find((m) => m.id === route.id);
+  const model = findStudioModel(models, route.id);
   return (
     <StudioForm
       kind="sound"

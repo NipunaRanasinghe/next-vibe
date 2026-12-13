@@ -44,7 +44,7 @@ export default function ResetPasswordConfirmForm({
     : false;
 
   // If the token is invalid, show error state
-  if (tokenValid === false) {
+  if (!tokenValid) {
     return (
       <MotionDiv
         initial={{ opacity: 0 }}

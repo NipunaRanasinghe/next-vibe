@@ -314,7 +314,7 @@ export function StudioForm({
   const isAsync = kind === "video" || kind === "music" || kind === "sound";
   useEffect(() => {
     if (!submitting || !isAsync) {
-      return;
+      return undefined;
     }
     // Pick up the newly created job. The history polls while it is active.
     const timer = setTimeout(() => {
@@ -555,15 +555,17 @@ export function StudioForm({
         isSaving={consent.isSaving}
         onDismiss={() => setOpen(false)}
         onPickAnother={() => setOpen(false)}
-        onAgree={async () => {
-          const res = await consent.agree();
-          if (res.success) {
-            setOpen(false);
-            setError(null);
-            submitGeneration();
-          } else {
-            setError(res.message);
-          }
+        onAgree={() => {
+          void (async (): Promise<void> => {
+            const res = await consent.agree();
+            if (res.success) {
+              setOpen(false);
+              setError(null);
+              submitGeneration();
+            } else {
+              setError(res.message);
+            }
+          })();
         }}
       />
     </Div>

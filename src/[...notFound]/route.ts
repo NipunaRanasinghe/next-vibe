@@ -5,7 +5,7 @@ import { CountryLanguageValues } from "next-vibe/core/i18n/core/config";
 
 import { scopedTranslation } from "./i18n";
 
-const allLocales = Object.values(CountryLanguageValues) as CountryLanguage[];
+const allLocales = Object.values<CountryLanguage>(CountryLanguageValues);
 
 function getLocaleFromRequest(request: Request): CountryLanguage {
   const acceptLanguage = request.headers.get("accept-language") ?? "";
@@ -25,8 +25,8 @@ function getLocaleFromRequest(request: Request): CountryLanguage {
     if (!langCode) {
       continue;
     }
-    const globalLocale = `${langCode}-GLOBAL` as CountryLanguage;
-    if (allLocales.includes(globalLocale)) {
+    const globalLocale = allLocales.find((l) => l === `${langCode}-GLOBAL`);
+    if (globalLocale) {
       return globalLocale;
     }
     const match = allLocales.find(

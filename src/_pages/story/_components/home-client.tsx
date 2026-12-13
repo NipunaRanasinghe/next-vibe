@@ -27,7 +27,7 @@ const VALID_TABS = ["unbottled", "personal", "nextvibe", "referral"] as const;
 type TabId = (typeof VALID_TABS)[number];
 
 function isValidTab(value: string | null): value is TabId {
-  return VALID_TABS.includes(value as TabId);
+  return VALID_TABS.some((tab) => tab === value);
 }
 
 export function HomeClient({

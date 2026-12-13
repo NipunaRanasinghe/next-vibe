@@ -21,6 +21,7 @@ import { createEndpointLogger } from "next-vibe/logger/server";
 import { Platform } from "next-vibe/platforms/platforms";
 import { notFound } from "next-vibe/ui/lib/not-found";
 import type { JSX } from "react";
+import { z } from "zod";
 
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
@@ -34,6 +35,9 @@ interface FramePageProps {
 export function generateMetadata(): { robots: typeof NOINDEX_FOLLOW_ROBOTS } {
   return { robots: NOINDEX_FOLLOW_ROBOTS };
 }
+
+const themeSchema = z.enum(["light", "dark", "system"]);
+const stringRecordSchema = z.record(z.string(), z.string());
 
 export interface VibeFramePageData {
   locale: CountryLanguage;
@@ -64,10 +68,8 @@ export async function tanstackLoader({
 
   const frameId =
     (typeof search.frameId === "string" ? search.frameId : "") || "";
-  const theme = (typeof search.theme === "string" ? search.theme : "system") as
-    | "light"
-    | "dark"
-    | "system";
+  const parsedTheme = themeSchema.safeParse(search.theme);
+  const theme = parsedTheme.success ? parsedTheme.data : "system";
   const authToken =
     typeof search.authToken === "string" ? search.authToken : undefined;
 
@@ -76,10 +78,12 @@ export async function tanstackLoader({
   let urlPathParams: Record<string, string> = {};
   if (typeof search.urlPathParams === "string") {
     try {
-      urlPathParams = JSON.parse(search.urlPathParams) as Record<
-        string,
-        string
-      >;
+      const parsed = stringRecordSchema.safeParse(
+        JSON.parse(search.urlPathParams),
+      );
+      if (parsed.success) {
+        urlPathParams = parsed.data;
+      }
     } catch (error) {
       // Ignore parse errors - frame renders with no path params
       logger.warn("Frame urlPathParams query param is not valid JSON", {
@@ -94,7 +98,10 @@ export async function tanstackLoader({
   let data: Record<string, string> = {};
   if (typeof search.data === "string") {
     try {
-      data = JSON.parse(search.data) as Record<string, string>;
+      const parsed = stringRecordSchema.safeParse(JSON.parse(search.data));
+      if (parsed.success) {
+        data = parsed.data;
+      }
     } catch (error) {
       // Ignore parse errors - frame renders with no prefilled data
       logger.warn("Frame data query param is not valid JSON", {

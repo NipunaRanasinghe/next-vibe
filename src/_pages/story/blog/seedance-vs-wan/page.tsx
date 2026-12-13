@@ -295,6 +295,10 @@ function pickNames(key: PickKey, models: readonly CompareModel[]): string[] {
       return models
         .filter((m) => m.facts.negativePrompt)
         .map((m) => m.facts.name);
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
   }
 }
 
@@ -377,6 +381,10 @@ export function TanstackPage({
         return num(f.rates[0]?.creditsPerSecond ?? 0);
       case "rateHigh":
         return num(f.rates.at(-1)?.creditsPerSecond ?? 0);
+      default: {
+        const exhaustive: never = key;
+        return exhaustive;
+      }
     }
   };
   const jobLabel = (job: (typeof JOBS)[number]): string =>

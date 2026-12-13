@@ -94,7 +94,9 @@ export function CortexWorkspace({
   const historyInline = width >= HISTORY_INLINE_MIN_WIDTH;
 
   const [folders, setFolders] = useState<Record<string, FolderState>>({});
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Partial<Record<string, boolean>>>(
+    {},
+  );
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("files");
@@ -107,7 +109,7 @@ export function CortexWorkspace({
   const [searchState, setSearchState] = useState<SearchState>({
     status: "idle",
   });
-  const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState<Partial<Record<string, boolean>>>({});
   const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [pendingClose, setPendingClose] = useState<string | null>(null);
 
@@ -323,7 +325,7 @@ export function CortexWorkspace({
   const hasDirty = tabs.some(isTabDirty);
   useEffect(() => {
     if (!hasDirty) {
-      return;
+      return undefined;
     }
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
       event.preventDefault();

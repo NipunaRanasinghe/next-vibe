@@ -34,8 +34,8 @@ export function RemotePageClient({
 
   const navigationOverride = useMemo(
     () => ({
-      push: <TEndpoint extends CreateApiEndpointAny>(
-        endpoint: TEndpoint,
+      push: (
+        endpoint: CreateApiEndpointAny,
         options?: Parameters<UseNavigationStackReturn["push"]>[1],
         nativePush?: UseNavigationStackReturn["push"],
       ): void => {

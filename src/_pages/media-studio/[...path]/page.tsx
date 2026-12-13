@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { permanentRedirect } from "next-vibe/ui/lib/redirect";
+import type { JSX } from "react";
 
 import { isCreateKind } from "../../create/_shared/create-kinds";
 
@@ -26,8 +27,8 @@ export async function tanstackLoader({
   );
 }
 
-export function TanstackPage(): never {
-  return null as never;
+export function TanstackPage(): JSX.Element | null {
+  return null;
 }
 
 export default async function MediaStudioPathPage({

@@ -41,8 +41,8 @@ export async function tanstackLoader({
   redirect(`/${locale}/threads/${folder}/new`);
 }
 
-export function TanstackPage(): JSX.Element {
-  return null as never;
+export function TanstackPage(): JSX.Element | null {
+  return null;
 }
 
 export default async function ThreadsRootPage({

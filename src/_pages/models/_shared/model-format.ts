@@ -534,6 +534,10 @@ export function mediaUnitText(price: MediaPrice, t: ModelsT): string {
       return t("units.tts", { chars: price.amount ?? 0 });
     case "stt":
       return t("units.stt", { seconds: price.amount ?? 0 });
+    default: {
+      const exhaustive: never = price.unit;
+      return exhaustive;
+    }
   }
 }
 

@@ -61,6 +61,7 @@ import {
 import { StudioSound } from "../_shared/sound-form";
 import { refreshStudioHistory, StudioHistory } from "../_shared/studio-history";
 import { StudioShell } from "../_shared/studio-shell";
+import { findStudioModel } from "../_shared/studio-types";
 import { StudioUpscale } from "../_shared/upscale-form";
 import { StudioImage, StudioVideo } from "../_shared/visual-forms";
 import { scopedTranslation } from "../i18n";
@@ -79,11 +80,10 @@ function GenerationForm({
   const logger = useLogger();
   const search = useSearchParams();
   const rawSettings = parseSettingsParam(search.get(CREATE_SETTINGS_PARAM));
+  const rawModelSetting = rawSettings?.[CREATE_MODEL_PARAM[kind]];
   const asked =
     search.get(CREATE_MODEL_PARAM[kind]) ??
-    (typeof rawSettings?.[CREATE_MODEL_PARAM[kind]] === "string"
-      ? String(rawSettings[CREATE_MODEL_PARAM[kind]])
-      : null);
+    (typeof rawModelSetting === "string" ? rawModelSetting : null);
   // A legacy id (old link, "Run again" of an old item) opens its successor
   const requested = asked ? (successors[asked] ?? asked) : null;
   const settings =
@@ -104,10 +104,10 @@ function GenerationForm({
         ? defaults.video.model
         : undefined;
   const model =
-    offered.find((m) => m.id === requested) ??
-    offered.find((m) => m.id === savedModel) ??
+    findStudioModel(offered, requested ?? undefined) ??
+    findStudioModel(offered, savedModel) ??
     (kind === "sound"
-      ? offered.find((m) => m.id === DEFAULT_SOUND_EFFECT_MODEL)
+      ? findStudioModel(offered, DEFAULT_SOUND_EFFECT_MODEL)
       : undefined) ??
     offered.find((m) => !m.requiresImage && !m.requiresConsent) ??
     offered[0];

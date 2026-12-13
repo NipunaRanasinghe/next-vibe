@@ -526,6 +526,10 @@ export function TanstackPage(data: UncensoredFaqPageData): JSX.Element {
         return (
           <ReadMore links={post("uncensored-llm-without-gpu", t("gpu.link"))} />
         );
+      default: {
+        const exhaustive: never = id;
+        return exhaustive;
+      }
     }
   };
 

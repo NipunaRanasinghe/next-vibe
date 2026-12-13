@@ -307,6 +307,10 @@ export function TanstackPage({
       case "params":
       case "inputs":
         return t(`table.rows.${key}.${side}`, stats);
+      default: {
+        const exhaustive: never = key;
+        return exhaustive;
+      }
     }
   };
   const faq = FAQ_KEYS.map((key) => ({

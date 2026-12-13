@@ -158,7 +158,7 @@ export function SplitHero({
   }
 
   const chips: {
-    key: string;
+    key: Parameters<typeof t>[0];
     color: string;
     bg: string;
     border: string;
@@ -239,7 +239,7 @@ export function SplitHero({
                     }}
                     className={`cursor-pointer px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-200 hover:opacity-80 ${chip.color} ${chip.bg} ${chip.border}`}
                   >
-                    {t(chip.key as Parameters<typeof t>[0])}
+                    {t(chip.key)}
                   </Div>
                 ))}
               </Div>

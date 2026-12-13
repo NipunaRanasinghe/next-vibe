@@ -87,6 +87,7 @@ import { scopedTranslation } from "../i18n";
 import type { SetupPageData } from "../page";
 import {
   EXTRA_SECTIONS,
+  SETUP_ENV_KEYS,
   type SetupField,
   type SetupSection,
   STORAGE_S3,
@@ -456,7 +457,8 @@ function ProviderKeyField({
 /** Edits worth sending: non-empty and different from what is stored. */
 function changedEdits(edits: Edits, snapshot: SetupSnapshot): Edits {
   const out: Edits = {};
-  for (const [key, value] of Object.entries(edits) as [EnvKeyName, string][]) {
+  for (const key of SETUP_ENV_KEYS) {
+    const value = edits[key];
     if (value === undefined || value === "") {
       continue;
     }
@@ -991,10 +993,10 @@ function UnbottledCard({
                           ] ?? false
                         }
                         onCheckedChange={(checked: boolean): void =>
-                          setSyncScope(
-                            (prev) =>
-                              ({ ...prev, [p.key]: checked }) as SyncScope,
-                          )
+                          setSyncScope((prev) => ({
+                            ...prev,
+                            [p.key]: checked,
+                          }))
                         }
                         aria-label={p.label}
                       />

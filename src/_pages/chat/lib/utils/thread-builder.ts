@@ -101,8 +101,8 @@ export function buildMessagePath(
       const realChildren = children.filter((c) => !c.metadata?.isOptimistic);
       const child =
         realChildren.length > 0
-          ? realChildren[realChildren.length - 1]!
-          : children[children.length - 1]!;
+          ? realChildren[realChildren.length - 1]
+          : children[children.length - 1];
       if (onPath.has(child.id)) {
         break;
       }
@@ -209,8 +209,8 @@ export function buildMessagePath(
       const realChildren = children.filter((c) => !c.metadata?.isOptimistic);
       currentMessage =
         realChildren.length > 0
-          ? realChildren[realChildren.length - 1]!
-          : children[children.length - 1]!;
+          ? realChildren[realChildren.length - 1]
+          : children[children.length - 1];
     } else {
       currentMessage = children[0];
     }

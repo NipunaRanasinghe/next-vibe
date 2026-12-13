@@ -12,6 +12,7 @@ import { UserRepository } from "next-vibe/identity/user/repository";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { notFound } from "next-vibe/ui/lib/not-found";
 import { permanentRedirect, redirect } from "next-vibe/ui/lib/redirect";
+import type { JSX } from "react";
 
 interface ChatPageProps {
   params: Promise<{
@@ -72,8 +73,8 @@ export async function tanstackLoader({
   permanentRedirect(`/${canonicalSeoLocale(locale)}/story`);
 }
 
-export function TanstackPage(): never {
-  return null as never;
+export function TanstackPage(): JSX.Element | null {
+  return null;
 }
 
 /**

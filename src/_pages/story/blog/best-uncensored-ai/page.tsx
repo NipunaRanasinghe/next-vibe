@@ -165,7 +165,7 @@ function preferredOrder(
   prefer: readonly string[],
 ): MediaModelFacts[] {
   const rank = (facts: MediaModelFacts): number => {
-    const index = prefer.indexOf(String(facts.modelId));
+    const index = prefer.indexOf(facts.modelId);
     return index === -1 ? prefer.length : index;
   };
   return list.toSorted(

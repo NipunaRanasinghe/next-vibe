@@ -898,8 +898,8 @@ function FileViewer({
   files: Record<string, FileEntry>;
 }): JSX.Element {
   const keys = Object.keys(files);
-  const [activeFile, setActiveFile] = useState(keys[0]!);
-  const file = files[activeFile]!;
+  const [activeFile, setActiveFile] = useState(keys[0]);
+  const file = files[activeFile];
 
   return (
     <Div className="overflow-hidden rounded-xl border border-border/50 bg-slate-950">
@@ -918,7 +918,7 @@ function FileViewer({
                 : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/40",
             )}
           >
-            {files[key]!.name}
+            {files[key].name}
           </Button>
         ))}
       </Div>

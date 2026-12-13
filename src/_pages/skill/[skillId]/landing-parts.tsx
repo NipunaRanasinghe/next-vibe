@@ -207,6 +207,10 @@ export function tierHint(view: LandingView): string | null {
         default:
           return t("tier.uncensored", params);
       }
+    default: {
+      const exhaustive: never = active.chatModelContent;
+      return exhaustive;
+    }
   }
 }
 

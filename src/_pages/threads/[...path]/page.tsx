@@ -103,10 +103,9 @@ export async function generateMetadata({
   params,
 }: ThreadsPathPageProps): Promise<Metadata> {
   const { locale, path } = await params;
+  const publicFolderId: string = DefaultFolderId.PUBLIC;
   const canonicalPath =
-    path[0] === DefaultFolderId.PUBLIC
-      ? "threads/public"
-      : "threads/incognito/new";
+    path[0] === publicFolderId ? "threads/public" : "threads/incognito/new";
   return {
     robots: NOINDEX_FOLLOW_ROBOTS,
     alternates: { canonical: canonicalPageUrl(locale, canonicalPath) },
@@ -484,7 +483,9 @@ export async function tanstackLoader({
     // subfolder seeds the expanded FolderRow's child EndpointsPage.
     const folderContentsPromises: [
       ReturnType<typeof FolderContentsRepository.getFolderContents>,
-      ReturnType<typeof FolderContentsRepository.getFolderContents> | null,
+      Promise<Awaited<
+        ReturnType<typeof FolderContentsRepository.getFolderContents>
+      > | null>,
     ] = [
       FolderContentsRepository.getFolderContents(
         { rootFolderId: initialRootFolderId },
@@ -503,7 +504,7 @@ export async function tanstackLoader({
             logger,
             locale,
           )
-        : null,
+        : Promise.resolve(null),
     ];
     const [rootContentsResult, subFolderContentsResult] = await Promise.all(
       folderContentsPromises,

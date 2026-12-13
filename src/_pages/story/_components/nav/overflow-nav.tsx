@@ -252,7 +252,7 @@ export function OverflowNav({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
-      return;
+      return undefined;
     }
     const observer = new ResizeObserver(recalculate);
     observer.observe(container);

@@ -7,9 +7,7 @@ export interface ThreadsLayoutData {
   children?: ReactNode;
 }
 
-export async function tanstackLoader(): Promise<
-  Omit<ThreadsLayoutData, "children">
-> {
+export async function tanstackLoader(): Promise<Record<string, never>> {
   return {};
 }
 

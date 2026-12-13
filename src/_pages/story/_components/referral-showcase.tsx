@@ -2,13 +2,14 @@
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Button } from "next-vibe/ui/components/button";
-import { Div } from "next-vibe/ui/components/div";
+import { Div, type DivRefObject } from "next-vibe/ui/components/div";
 import { ArrowRight } from "next-vibe/ui/components/icons/ArrowRight";
 import { Link } from "next-vibe/ui/components/link";
 import { MotionDiv } from "next-vibe/ui/components/motion";
 import { Span } from "next-vibe/ui/components/span";
 import { H2, H3, P } from "next-vibe/ui/components/typography";
 import type { JSX } from "react";
+import { useCallback } from "react";
 import { useInView } from "react-intersection-observer";
 
 import { scopedTranslation as referralScopedTranslation } from "@/_pages/user/(account)/referral/i18n";
@@ -42,6 +43,17 @@ export function ReferralShowcase({
 
 type Params = ReturnType<typeof getReferralParams>;
 
+function useDivInView(): [(node: DivRefObject | null) => void, boolean] {
+  const [inViewRef, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const ref = useCallback(
+    (node: DivRefObject | null): void => {
+      inViewRef(node instanceof Element ? node : null);
+    },
+    [inViewRef],
+  );
+  return [ref, inView];
+}
+
 function NumbersHero({
   locale,
   params,
@@ -50,13 +62,10 @@ function NumbersHero({
   params: Params;
 }): JSX.Element {
   const { t } = referralScopedTranslation.scopedT(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   return (
-    <Div
-      ref={ref as never}
-      className="py-20 md:py-28 px-6 bg-[#0d0008] text-center"
-    >
+    <Div ref={ref} className="py-20 md:py-28 px-6 bg-[#0d0008] text-center">
       <Div className="max-w-3xl mx-auto">
         <MotionDiv
           initial={{ opacity: 0, y: 20 }}
@@ -118,11 +127,11 @@ function AudienceCallout({
   params: Params;
 }): JSX.Element {
   const { t } = referralScopedTranslation.scopedT(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   return (
     <Div
-      ref={ref as never}
+      ref={ref}
       className="py-16 md:py-24 px-6 bg-background border-t border-border/30"
     >
       <Div className="max-w-4xl mx-auto">
@@ -202,7 +211,7 @@ function HowItWorks({
   params: Params;
 }): JSX.Element {
   const { t } = referralScopedTranslation.scopedT(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   const steps = [
     {
@@ -230,7 +239,7 @@ function HowItWorks({
 
   return (
     <Div
-      ref={ref as never}
+      ref={ref}
       className="py-16 md:py-24 px-6 bg-[#0d0008] border-t border-border/30"
     >
       <Div className="max-w-4xl mx-auto">
@@ -290,11 +299,11 @@ function StoryScenarios({
   const { t } = referralScopedTranslation.scopedT(locale);
   const scenarios = getChainScenarios(locale);
   const total = getChainTotal(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   return (
     <Div
-      ref={ref as never}
+      ref={ref}
       className="py-16 md:py-24 px-6 bg-background border-t border-border/30"
     >
       <Div className="max-w-2xl mx-auto">
@@ -387,11 +396,11 @@ function ChainBreakdown({
   const { t } = referralScopedTranslation.scopedT(locale);
   const rows = buildCommissionRows(locale, t);
   const total = getChainTotal(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   return (
     <Div
-      ref={ref as never}
+      ref={ref}
       className="py-16 md:py-24 px-6 bg-[#0d0008] border-t border-border/30"
     >
       <Div className="max-w-2xl mx-auto">
@@ -490,11 +499,11 @@ function PayoutSection({
   params: Params;
 }): JSX.Element {
   const { t } = referralScopedTranslation.scopedT(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [ref, inView] = useDivInView();
 
   return (
     <Div
-      ref={ref as never}
+      ref={ref}
       className="py-16 md:py-20 px-6 bg-background border-t border-border/30"
     >
       <Div className="max-w-3xl mx-auto">

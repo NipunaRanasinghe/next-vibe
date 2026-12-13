@@ -33,7 +33,7 @@ function Indent({ depth }: { depth: number }): JSX.Element | null {
 interface FileTreeProps {
   locale: CountryLanguage;
   folders: Record<string, FolderState>;
-  expanded: Record<string, boolean>;
+  expanded: Partial<Record<string, boolean>>;
   activePath: string | null;
   dirtyPaths: ReadonlySet<string>;
   /** Lower-cased filename filter; empty = no filter. */

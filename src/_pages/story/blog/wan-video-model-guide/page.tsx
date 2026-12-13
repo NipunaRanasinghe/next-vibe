@@ -261,6 +261,10 @@ function inputStatus(key: InputKey, wan: VideoFacts | null): InputStatus {
       return "generatorOnly";
     case "audio":
       return wan?.audio === true ? "alwaysOn" : "off";
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
   }
 }
 

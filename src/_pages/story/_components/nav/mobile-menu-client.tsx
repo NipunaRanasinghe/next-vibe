@@ -82,7 +82,7 @@ export function MobileMenuClient({
 
   useEffect(() => {
     if (!isMenuOpen) {
-      return;
+      return undefined;
     }
 
     const handleEsc = (e: KeyboardEvent): void => {

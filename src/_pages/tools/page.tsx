@@ -5,6 +5,7 @@ import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { NOINDEX_FOLLOW_ROBOTS } from "next-vibe/core/i18n/core/metadata";
 import { permissionsRegistry } from "next-vibe/core/permissions/registry";
 import { parseError } from "next-vibe/core/utils/parse-error";
+import { Environment } from "next-vibe/env/env-util";
 import type { HelpGetResponseOutput } from "next-vibe/help-tool/definition";
 import type { HelpGetRequestInput } from "next-vibe/help-tool/definition";
 import { resolveToolsRouteName } from "next-vibe/help-tool/route-access";
@@ -65,8 +66,8 @@ async function loadPublicEntries(
         return null;
       }
 
-      const { t } = endpoint.scopedTranslation.scopedT(locale);
-      return { path, title: t(endpoint.titleShort ?? endpoint.title) };
+      const scopedT = endpoint.scopedTranslation.scopedT(locale);
+      return { path, title: scopedT.t(endpoint.titleShort ?? endpoint.title) };
     }),
   );
   return entries.filter((entry) => entry !== null);
@@ -136,7 +137,7 @@ export async function tanstackLoader({
     get: (name: string): string | null => {
       const value = query?.[name];
       const first = Array.isArray(value) ? value[0] : value;
-      return first === undefined ? null : String(first);
+      return first ?? null;
     },
   };
   const logger = createEndpointLogger(false, locale);
@@ -216,7 +217,7 @@ export async function tanstackLoader({
 
   const preferredCompanyId =
     savedCompanyId ??
-    (coreEnv.NODE_ENV === "development"
+    (coreEnv.NODE_ENV === Environment.DEVELOPMENT
       ? workspaceCompanies?.find(({ name }) => name === DEMO_COMPANY_NAME)?.id
       : undefined);
   const workspaceCompanyId = resolveWorkspaceCompany(

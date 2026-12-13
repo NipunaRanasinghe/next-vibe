@@ -113,9 +113,8 @@ type MissingCard = Exclude<
   BlogPostSlug,
   (typeof POST_CARD_KEYS)[number][0] | (typeof USE_CASE_SLUGS)[UseCase]
 >;
-const EVERY_POST_HAS_A_CARD: [MissingCard] extends [never] ? true : never =
-  true;
-void EVERY_POST_HAS_A_CARD;
+type AssertNever<T extends never> = T;
+export type EveryPostHasACardCheck = AssertNever<MissingCard>;
 
 export interface BlogPostCard {
   slug: BlogPostSlug;

@@ -150,18 +150,18 @@ export async function tanstackLoader({
     const linkUnknown =
       tokenValidationResponse.errorType.errorKey ===
       ErrorResponseTypes.NOT_FOUND.errorKey;
-    (linkUnknown ? logger.info : logger.warn).bind(logger)(
-      linkUnknown
-        ? OperationalOutcome.PASSWORD_RESET_LINK_INVALID
-        : "Password reset link rejected",
-      {
-        page: "reset-password/[token]",
-        operation: "verifyResetToken",
-        errorType: tokenValidationResponse.errorType.errorKey,
-        reason: tokenValidationResponse.message,
-        documentRequestContext: requestEvidence.documentRequestContext,
-      },
-    );
+    const logMetadata = {
+      page: "reset-password/[token]",
+      operation: "verifyResetToken",
+      errorType: tokenValidationResponse.errorType.errorKey,
+      reason: tokenValidationResponse.message,
+      documentRequestContext: requestEvidence.documentRequestContext,
+    };
+    if (linkUnknown) {
+      logger.info(OperationalOutcome.PASSWORD_RESET_LINK_INVALID, logMetadata);
+    } else {
+      logger.warn("Password reset link rejected", logMetadata);
+    }
   } else if (!tokenValidationResponse.data?.response?.valid) {
     logger.warn("Password reset link reported invalid", {
       page: "reset-password/[token]",

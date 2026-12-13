@@ -12,6 +12,11 @@ import { useSearchParams } from "next-vibe/ui/hooks/use-navigation";
 import { decodeNavigationParams } from "next-vibe/unified-ui/hooks/navigation-url-state";
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
 import type { JSX } from "react";
+import { z } from "zod";
+
+const sourceFilterSchema = z.object({
+  sourceFilter: z.enum(SkillSourceFilter).optional(),
+});
 
 interface SkillsContentProps {
   locale: CountryLanguage;
@@ -29,10 +34,12 @@ export default function SkillsContent({
   const logger = useLogger();
   // `?sourceFilter=my` (e.g. from the settings page) opens that tab; the
   // server only prerenders the built-in list, so other tabs fetch fresh.
-  const sourceFilter = decodeNavigationParams(
+  const decoded = decodeNavigationParams(
     skillsDefinitions.GET,
     useSearchParams(),
-  ).data?.sourceFilter;
+  );
+  const parsed = sourceFilterSchema.safeParse(decoded.data);
+  const sourceFilter = parsed.success ? parsed.data.sourceFilter : undefined;
   const isDefaultFilter =
     sourceFilter === undefined || sourceFilter === SkillSourceFilter.BUILT_IN;
   return (

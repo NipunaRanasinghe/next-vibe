@@ -59,7 +59,11 @@ import {
 } from "@/v1/shared/media-models";
 
 import type { CreateKind } from "./create-kinds";
-import type { StudioModel, StudioVoice } from "./studio-types";
+import {
+  matchEnumValue,
+  type StudioModel,
+  type StudioVoice,
+} from "./studio-types";
 
 type MediaOption = Pick<
   ModelOptionBase,
@@ -96,7 +100,10 @@ function commercialUseFor(id: string): CommercialUseInfo | undefined {
     ...musicGenModelOptions,
     ...ttsModelOptions,
     ...sttModelOptions,
-  ].find((option) => option.id === id && option.commercialUse)?.commercialUse;
+  ].find((option) => {
+    const optionId: string = option.id;
+    return optionId === id && Boolean(option.commercialUse);
+  })?.commercialUse;
 }
 
 let voiceLanguages: string[] | undefined;
@@ -193,7 +200,7 @@ export async function studioModelLists(
     const isTokenPriced =
       kind === "image" && entry.pricing.credits_per_image === null;
     const id = isTokenPriced
-      ? Object.values(ImageGenModelId).find((value) => value === entry.id)
+      ? matchEnumValue(Object.values(ImageGenModelId), entry.id)
       : undefined;
     const image = id && getImageGenModelById(id);
     const rate =
@@ -321,8 +328,7 @@ export function studioModelSuccessors(
     if (offered.has(id)) {
       continue;
     }
-    const raw: string = id;
-    const chatId = Object.values(ChatModelId).find((value) => value === raw);
+    const chatId = matchEnumValue(Object.values(ChatModelId), id);
     const candidates = [
       resolveImageGenModelSuccessor(id),
       chatId ? resolveChatModelSuccessor(chatId) : undefined,

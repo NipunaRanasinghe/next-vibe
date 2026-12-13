@@ -2,6 +2,7 @@
 
 import { coreClientEnv as envClient } from "next-vibe/core/env-client";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { Environment } from "next-vibe/env/env-util";
 import { broadcastAuthChange } from "next-vibe/identity/auth/tab-sync";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { isDefaultAdminPassword } from "next-vibe/identity/default-admin-password";
@@ -165,15 +166,16 @@ export function LoginForm({
           />
         </LoginPresentationProvider>
       </Section>
-      {envClient.NODE_ENV === "development" && devSeedUsers !== null && (
-        <DevQuickLogin
-          locale={locale}
-          callbackUrl={callbackUrl}
-          devSeedPassword={devSeedPassword}
-          devSeedUsers={devSeedUsers}
-          user={user}
-        />
-      )}
+      {envClient.NODE_ENV === Environment.DEVELOPMENT &&
+        devSeedUsers !== null && (
+          <DevQuickLogin
+            locale={locale}
+            callbackUrl={callbackUrl}
+            devSeedPassword={devSeedPassword}
+            devSeedUsers={devSeedUsers}
+            user={user}
+          />
+        )}
     </>
   );
 }

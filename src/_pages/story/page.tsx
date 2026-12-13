@@ -163,7 +163,7 @@ export function TanstackPage({
 
 export default async function StoryPage({
   params,
-}: HomePageProps): Promise<JSX.Element | never> {
+}: HomePageProps): Promise<JSX.Element> {
   const data = await tanstackLoader({ params });
   return <TanstackPage {...data} />;
 }

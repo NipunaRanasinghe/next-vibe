@@ -147,7 +147,7 @@ export function SourceImageInput({
 
   useEffect(() => {
     if (candidateSrc === debouncedSrc) {
-      return;
+      return undefined;
     }
     const timer = setTimeout(
       () => {

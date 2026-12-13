@@ -54,7 +54,11 @@ import type { ImageMode } from "./create-kinds";
 import { ImageModeSwitch, SourceImageInput } from "./image-modes";
 import { StudioDefaultsControl } from "./studio-defaults";
 import { StudioForm, StudioSelect } from "./studio-form";
-import type { StudioModel } from "./studio-types";
+import {
+  findStudioModel,
+  matchEnumValue,
+  type StudioModel,
+} from "./studio-types";
 
 const dirty = { shouldDirty: true };
 const asOption = <T extends string>(value: T): { value: T; label: string } => ({
@@ -117,7 +121,7 @@ export function StudioImage({
   const { t } = scopedTranslation.scopedT(locale);
   const { t: imageT } = imageTranslation.scopedT(locale);
   const id = useWatch({ control: form?.control, name: "model" });
-  const model = models.find((item) => item.id === id);
+  const model = findStudioModel(models, id);
   const route = id ? getImageGenModelById(id) : undefined;
   const fixed = route?.creditCostPerImage !== undefined ? route : undefined;
   const size =
@@ -166,9 +170,7 @@ export function StudioImage({
       leading={<ImageModeSwitch mode={mode} />}
       submitLabel={mode === "edit" ? t("submitEdit") : undefined}
       onModel={(value) => {
-        const next = Object.values(ImageGenModelId).find(
-          (item) => item === value,
-        );
+        const next = matchEnumValue(Object.values(ImageGenModelId), value);
         if (!next) {
           return;
         }
@@ -317,7 +319,7 @@ export function StudioVideo({
   const locale = useWidgetLocale();
   const { t } = scopedTranslation.scopedT(locale);
   const id = useWatch({ control: form?.control, name: "model" });
-  const model = models.find((m) => m.id === id);
+  const model = findStudioModel(models, id);
   const selectedRoute = id ? getVideoGenModelById(id) : undefined;
   const frames = useWatch({ control: form?.control, name: "frameReferences" });
   const route =
@@ -398,7 +400,7 @@ export function StudioVideo({
         (!model?.requiresImage || !!frames?.some((f) => f.role === "first"))
       }
       onModel={(value) => {
-        const next = Object.values(VideoGenModelId).find((v) => v === value);
+        const next = matchEnumValue(Object.values(VideoGenModelId), value);
         if (!next) {
           return;
         }

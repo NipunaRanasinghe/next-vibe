@@ -43,3 +43,26 @@ export interface StudioVoice {
   /** Model family the voice belongs to, e.g. "ElevenLabs v3" */
   family: string;
 }
+
+export function findStudioModel(
+  models: readonly StudioModel[],
+  id: string | undefined,
+): StudioModel | undefined {
+  if (id === undefined) {
+    return undefined;
+  }
+  return models.find((model) => model.id === id);
+}
+
+export function matchEnumValue<T extends string>(
+  values: readonly T[],
+  candidate: string,
+): T | undefined {
+  for (const value of values) {
+    const raw: string = value;
+    if (raw === candidate) {
+      return value;
+    }
+  }
+  return undefined;
+}

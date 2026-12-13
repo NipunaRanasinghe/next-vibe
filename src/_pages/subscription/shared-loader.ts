@@ -45,10 +45,10 @@ export async function subscriptionLoader({
   }
 
   // Handle NOWPayments success redirect.
-  const getParam = (key: string): string | undefined =>
-    typeof searchParams[key] === "string"
-      ? (searchParams[key] as string)
-      : undefined;
+  const getParam = (key: string): string | undefined => {
+    const value = searchParams[key];
+    return typeof value === "string" ? value : undefined;
+  };
 
   const paymentType = getParam("type");
   const paymentStatus = getParam("payment");

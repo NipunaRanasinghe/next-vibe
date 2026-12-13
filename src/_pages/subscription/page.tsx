@@ -20,8 +20,8 @@ export async function tanstackLoader({
   permanentRedirect(`/${canonicalSeoLocale(locale)}/subscription/overview`);
 }
 
-export function TanstackPage(): JSX.Element {
-  return null as never;
+export function TanstackPage(): JSX.Element | null {
+  return null;
 }
 
 /**

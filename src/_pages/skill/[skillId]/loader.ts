@@ -348,7 +348,8 @@ function builtInRelated(
       match.category !== null && s.category === match.category;
     let sameModel = false;
     // The platform default model runs half the catalogue: not a signal.
-    if (match.chatModelId && match.chatModelId !== DEFAULT_CHAT_MODEL_ID) {
+    const defaultModelId: string = DEFAULT_CHAT_MODEL_ID;
+    if (match.chatModelId && match.chatModelId !== defaultModelId) {
       const v = s.variants.find((x) => x.isDefault) ?? s.variants[0];
       const model = v
         ? getBestChatModel(
@@ -357,7 +358,8 @@ function builtInRelated(
             match.availability,
           )
         : null;
-      sameModel = model?.id === match.chatModelId;
+      const modelId: string | undefined = model?.id;
+      sameModel = modelId === match.chatModelId;
     }
     const nearCategory =
       match.category !== null &&

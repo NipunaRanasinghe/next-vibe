@@ -40,7 +40,7 @@ import { scopedTranslation as modelsScopedTranslation } from "@/_pages/models/i1
 import { ArticleScroll, InlineCode } from "../_shared/article";
 
 export interface UncensoredRow {
-  id: string;
+  id: ChatModelId;
   slug: string;
   name: string;
   /** How an uncensored model was made; null outside the uncensored tier. */
@@ -194,6 +194,10 @@ export function UncensoredModelTable({
             {labels.chatLink?.(row.name) ?? row.name}
           </Link>
         );
+      default: {
+        const exhaustive: never = column;
+        return exhaustive;
+      }
     }
   };
 

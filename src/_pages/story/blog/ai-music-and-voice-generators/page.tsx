@@ -245,9 +245,10 @@ function facts(
   lab: string;
   isLegacy: boolean;
 } | null {
-  const found = listMediaFacts(availability).find(
-    (f) => f.type === type && f.modelId === id,
-  );
+  const found = listMediaFacts(availability).find((f) => {
+    const modelId: string = f.modelId;
+    return f.type === type && modelId === id;
+  });
   return found
     ? { slug: found.slug, lab: found.labName, isLegacy: found.isLegacy }
     : null;

@@ -7,9 +7,7 @@ export interface HelpLayoutData {
   children?: ReactNode;
 }
 
-export async function tanstackLoader(): Promise<
-  Omit<HelpLayoutData, "children">
-> {
+export async function tanstackLoader(): Promise<Record<string, never>> {
   return {};
 }
 

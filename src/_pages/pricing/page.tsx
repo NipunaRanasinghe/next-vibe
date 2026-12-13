@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { canonicalSeoLocale } from "next-vibe/core/i18n/core/seo-locales";
 import { permanentRedirect } from "next-vibe/ui/lib/redirect";
+import type { JSX } from "react";
 
 interface PricingPageProps {
   params: Promise<{ locale: CountryLanguage }>;
@@ -19,8 +20,8 @@ export async function tanstackLoader({
   permanentRedirect(`/${canonicalSeoLocale(locale)}/subscription/overview`);
 }
 
-export function TanstackPage(): never {
-  return null as never;
+export function TanstackPage(): JSX.Element | null {
+  return null;
 }
 
 export default async function PricingPage({

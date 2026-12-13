@@ -2,13 +2,14 @@
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Button } from "next-vibe/ui/components/button";
-import { Div } from "next-vibe/ui/components/div";
+import { Div, type DivRefObject } from "next-vibe/ui/components/div";
 import { ArrowRight } from "next-vibe/ui/components/icons/ArrowRight";
 import { Link } from "next-vibe/ui/components/link";
 import { MotionDiv } from "next-vibe/ui/components/motion";
 import { Section } from "next-vibe/ui/components/section";
 import { H2, P } from "next-vibe/ui/components/typography";
 import type { JSX } from "react";
+import { useCallback } from "react";
 import { useInView } from "react-intersection-observer";
 
 import { GITHUB_REPO_URL } from "@/env/constants";
@@ -38,15 +39,18 @@ export function TabPersonal({
 
 function PersonalCta({ locale }: { locale: CountryLanguage }): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
-  const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const [inViewRef, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
+  const ref = useCallback(
+    (node: DivRefObject | null): void => {
+      inViewRef(node instanceof Element ? node : null);
+    },
+    [inViewRef],
+  );
 
   return (
     <Section className="relative overflow-hidden bg-[#000d0a]">
       <Div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_70%_60%_at_50%_100%,rgba(16,185,129,0.15)_0%,transparent_70%)]" />
-      <Div
-        className="container relative px-4 md:px-6 py-24 md:py-32"
-        ref={ref as never}
-      >
+      <Div className="container relative px-4 md:px-6 py-24 md:py-32" ref={ref}>
         <MotionDiv
           className="max-w-2xl mx-auto text-center"
           initial={{ opacity: 0, y: 24 }}

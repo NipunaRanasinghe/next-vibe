@@ -844,10 +844,7 @@ function FormFieldsSection(): JSX.Element {
               <Label>Enable notifications (switch)</Label>
             </Div>
             <Div className="flex items-center gap-3">
-              <Checkbox
-                checked={boolCheck}
-                onCheckedChange={(v) => setBoolCheck(v === true)}
-              />
+              <Checkbox checked={boolCheck} onCheckedChange={setBoolCheck} />
               <Label>Accept terms (checkbox)</Label>
             </Div>
           </Div>

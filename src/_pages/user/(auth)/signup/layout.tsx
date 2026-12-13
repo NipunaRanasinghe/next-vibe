@@ -5,9 +5,7 @@ export interface SignupLayoutData {
   children?: ReactNode;
 }
 
-export async function tanstackLoader(): Promise<
-  Omit<SignupLayoutData, "children">
-> {
+export async function tanstackLoader(): Promise<Record<string, never>> {
   return {};
 }
 
