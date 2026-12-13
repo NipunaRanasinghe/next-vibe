@@ -1,8 +1,12 @@
 import { expect, it } from "bun:test";
-import { APICallError } from "ai";
+import { APICallError, StreamProviderError } from "ai";
 
 import { scopedTranslation } from "../i18n";
-import { extractUpstreamRateLimit, upstreamRateLimitError } from "./errors";
+import {
+  extractUpstreamRateLimit,
+  upstreamErrorClass,
+  upstreamRateLimitError,
+} from "./errors";
 
 const { t } = scopedTranslation.scopedT("en-GLOBAL");
 
@@ -37,4 +41,16 @@ it("reports our exhausted provider budget as 503 without leaking it", () => {
   expect(error.type).toBe("server_error");
   expect(error.message).not.toContain("30.88");
   expect(error.message).not.toContain("budget");
+});
+
+it("classifies an upstream busy stream even when the vendor omits its status", () => {
+  const message = "The requested service is temporarily unavailable. Please try again later.";
+  expect(upstreamErrorClass(new StreamProviderError({ message }))).toBe(
+    "upstream_stream_busy",
+  );
+  expect(
+    upstreamErrorClass(new StreamProviderError({ message, statusCode: 504 })),
+  ).toBe("upstream_stream_http_504");
+  expect(upstreamErrorClass(new Error(message))).toBe("upstream_Error");
+  expect(upstreamErrorClass(rateLimited("busy"))).toBe("upstream_http_429");
 });

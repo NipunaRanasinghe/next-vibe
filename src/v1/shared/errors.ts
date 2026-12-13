@@ -4,7 +4,11 @@
  * (OpenAI chat/responses, Anthropic messages) renders them in its own shape.
  */
 
-import { APICallError, RetryError } from "ai";
+import { APICallError, RetryError, StreamProviderError } from "ai";
+import {
+  explicitUpstreamHttpStatus,
+  providerErrorTranslationKey,
+} from "next-vibe/agent/ai-stream/repository/errors/provider-error-key";
 import type { StreamingResponse } from "next-vibe/core/route/response.schema";
 import {
   HANDLED_OUTCOME_HEADER,
@@ -142,13 +146,22 @@ export function extractUpstreamRateLimit(
 
 /**
  * Content-free class of an upstream failure for the outcome log:
- * upstream_http_<status> for a provider HTTP error, else upstream_<ErrorName>.
+ * Preserve provider HTTP statuses and busy signals from inside a stream.
  * Never contains the error message.
  */
 export function upstreamErrorClass(error: Error | undefined): string {
   const apiError = findApiCallError(error);
   if (apiError?.statusCode !== undefined) {
     return `upstream_http_${apiError.statusCode}`;
+  }
+  if (StreamProviderError.isInstance(error)) {
+    const status = error.statusCode ?? explicitUpstreamHttpStatus(error.message);
+    if (status !== undefined) {
+      return `upstream_stream_http_${status}`;
+    }
+    if (providerErrorTranslationKey(error.message) === "errors.providerBusy") {
+      return "upstream_stream_busy";
+    }
   }
   const name = (error?.name ?? "Error").replaceAll(/[^A-Za-z0-9]/g, "");
   return `upstream_${name.slice(0, 48) || "Error"}`;
