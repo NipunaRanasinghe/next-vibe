@@ -25,7 +25,10 @@ import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import type { ChatMessage } from "../../../../../db";
 import { ChatMessageRole } from "../../../../../enum";
 import { useChatNavigationStore } from "../../../../../hooks/use-chat-navigation-store";
-import { getVoteStatus } from "../../[messageId]/vote/utils";
+import {
+  canSendMessageVote,
+  getVoteStatus,
+} from "../../[messageId]/vote/utils";
 import type messagesDefinition from "../../definition";
 import { loadMessageAttachments } from "../../hooks/load-message-attachments";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
@@ -540,7 +543,11 @@ function ThreadedMessage({
               voiceId={voiceId}
               userVote={userVote}
               voteScore={voteScore}
-              onVoteMessage={onVoteMessage}
+              onVoteMessage={
+                canSendMessageVote(message, rootFolderId)
+                  ? onVoteMessage
+                  : undefined
+              }
               replyCount={forks.length}
               hasReplies={hasReplies}
               isCollapsed={isCollapsed}

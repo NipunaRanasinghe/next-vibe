@@ -3,11 +3,22 @@
  * Utilities for handling message upvotes/downvotes
  */
 
+import { DefaultFolderId } from "next-vibe/core/execution-context";
+
+import { isClientOnly } from "../../../../../../ai-stream/stream/hooks/send-parent";
 import type { ChatMessage } from "../../../../../db";
 
 export interface VoteStatus {
   userVote: "up" | "down" | null;
   voteScore: number;
+}
+
+export function canSendMessageVote(
+  message: ChatMessage,
+  rootFolderId: DefaultFolderId | null,
+): boolean {
+  // Incognito can persist the message locally when the user votes.
+  return rootFolderId === DefaultFolderId.INCOGNITO || !isClientOnly(message);
 }
 
 /**

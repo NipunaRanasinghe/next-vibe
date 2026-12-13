@@ -28,7 +28,10 @@ import { useSkill } from "../../../../../../skills/[id]/hooks";
 import type { ChatMessage } from "../../../../../db";
 import { ChatMessageRole } from "../../../../../enum";
 import { useChatNavigationStore } from "../../../../../hooks/use-chat-navigation-store";
-import { getVoteStatus } from "../../[messageId]/vote/utils";
+import {
+  canSendMessageVote,
+  getVoteStatus,
+} from "../../[messageId]/vote/utils";
 import { loadMessageAttachments } from "../../hooks/load-message-attachments";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
 import { useMessageEditorStore } from "../../hooks/use-message-editor-store";
@@ -364,7 +367,8 @@ export const FlatMessage = memo(function FlatMessage({
   const canVote =
     onVoteMessage &&
     currentUserId &&
-    rootFolderId !== DefaultFolderId.INCOGNITO;
+    rootFolderId !== DefaultFolderId.INCOGNITO &&
+    canSendMessageVote(message, rootFolderId);
   const { userVote, voteScore } = getVoteStatus(message, currentUserId);
 
   return (

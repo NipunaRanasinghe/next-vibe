@@ -21,7 +21,10 @@ import type { SendMessageParams } from "../../../../../../ai-stream/stream/hooks
 import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import type { ChatMessage } from "../../../../../db";
 import { ChatMessageRole } from "../../../../../enum";
-import { getVoteStatus } from "../../[messageId]/vote/utils";
+import {
+  canSendMessageVote,
+  getVoteStatus,
+} from "../../[messageId]/vote/utils";
 import { BRANCH_INDEX_KEY } from "../../hooks/use-branch-management";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
 import { scopedTranslation } from "../../i18n";
@@ -362,7 +365,11 @@ export const LinearMessageView = React.memo(function LinearMessageView({
                           sendMessage={sendMessage}
                           ttsAutoplay={ttsAutoplay}
                           voiceId={voiceId}
-                          onVote={onVoteMessage}
+                          onVote={
+                            canSendMessageVote(group.primary, rootFolderId)
+                              ? onVoteMessage
+                              : null
+                          }
                           userVote={
                             getVoteStatus(
                               group.primary,

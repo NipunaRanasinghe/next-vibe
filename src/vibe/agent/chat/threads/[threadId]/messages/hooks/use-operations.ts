@@ -50,6 +50,7 @@ import { useChatNavigationStore } from "../../../../hooks/use-chat-navigation-st
 import { persistMessageIfIncognito } from "../../../../incognito/event-persist";
 import messageIdDefinitions from "../[messageId]/definition";
 import voteDefinitions from "../[messageId]/vote/definition";
+import { canSendMessageVote } from "../[messageId]/vote/utils";
 import messagesDefinition from "../definition";
 import { patchMessage, removeMessage } from "./update-messages";
 
@@ -583,7 +584,17 @@ export function useMessageOperations(
         role: message.role,
         isAI: message.isAI,
         ageMs: Date.now() - new Date(message.createdAt).getTime(),
+        isOptimistic: message.metadata?.isOptimistic === true,
+        isLocalOnly: message.metadata?.isLocalOnly === true,
       };
+
+      if (!canSendMessageVote(message, currentRootFolderId)) {
+        logger.error("Message operations: Failed to vote on message", {
+          ...voteContext,
+          voteFailure: "client-only-message",
+        });
+        return;
+      }
 
       try {
         // Incognito votes are stored beside the message in local storage. A
