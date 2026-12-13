@@ -27,11 +27,12 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { loadAllPromptFragments } from "@/generated/prompt-fragments/server";
 
-import type {
+import {
   DefaultFolderId,
-  ToolExecutionContext,
+  type ToolExecutionContext,
 } from "../../../core/execution-context";
 import type { ChatMessage } from "../../chat/db";
+import { ChatMessageRole } from "../../chat/enum";
 import type {
   MediaCapabilitiesParams,
   SystemPromptServerParams,
@@ -162,9 +163,10 @@ export async function buildSystemPrompt(
     voiceTranscription,
   } = params;
 
-  const isIncognito = rootFolderId === "incognito";
+  const isIncognito = rootFolderId === DefaultFolderId.INCOGNITO;
   const isExposedFolder =
-    rootFolderId === "public" || rootFolderId === "shared";
+    rootFolderId === DefaultFolderId.PUBLIC ||
+    rootFolderId === DefaultFolderId.SHARED;
 
   logger.debug("Building system prompt", {
     hasSkillId: !!skillId,
@@ -283,7 +285,7 @@ function createMessageMetadata(
   parts.push(`ID:${shortId}`);
 
   // Model and Skill (for assistant messages)
-  if (message.role === "assistant" && message.model) {
+  if (message.role === ChatMessageRole.ASSISTANT && message.model) {
     parts.push(`Model:${message.model}`);
     if (message.skill) {
       parts.push(`Skill:${message.skill}`);
@@ -292,7 +294,8 @@ function createMessageMetadata(
 
   // Author information (public/shared threads only)
   if (
-    (rootFolderId === "public" || rootFolderId === "shared") &&
+    (rootFolderId === DefaultFolderId.PUBLIC ||
+      rootFolderId === DefaultFolderId.SHARED) &&
     message.authorId
   ) {
     const authorShortId = message.authorId.slice(-8);

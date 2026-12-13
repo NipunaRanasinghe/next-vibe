@@ -464,15 +464,12 @@ export async function buildMessageContext(
   if (params.modelConfig && !params.modelConfig.inputs?.includes("image")) {
     for (const msg of messages) {
       if (msg.role === "assistant" && Array.isArray(msg.content)) {
-        // MessageConverter may inject file parts for generated images.
-        // The AI SDK types don't include "file" in AssistantContent but
-        // the runtime value can have it - cast to access the type field.
-        const parts = msg.content as Array<{ type: string }>;
-        const filtered = parts.filter(
-          (part) => part.type !== "file" && part.type !== "image",
-        );
-        if (filtered.length !== parts.length) {
-          (msg as { content: typeof filtered }).content = filtered;
+        const filtered = msg.content.filter((part) => {
+          const partType: string = part.type;
+          return partType !== "file" && partType !== "image";
+        });
+        if (filtered.length !== msg.content.length) {
+          msg.content = filtered;
         }
       }
     }
@@ -670,7 +667,7 @@ export async function rebuildWithCompactedHistory(
     logger: params.logger,
   });
 
-  const finalMessages = messages.filter(Boolean) as ModelMessage[];
+  const finalMessages = messages.filter(Boolean);
   appendTrailingSystemMessages({
     messages: finalMessages,
     trailingSystemMessage: params.trailingSystemMessage,

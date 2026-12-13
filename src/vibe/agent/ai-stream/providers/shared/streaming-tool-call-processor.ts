@@ -24,7 +24,7 @@ import {
 import type { OpenAITool } from "./tool-calling-prompt-engineering";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
-const streamResponseSchema = z.looseObject({
+export const streamResponseSchema = z.looseObject({
   id: z.string().nullish(),
   object: z.string().nullish(),
   created: z.number().nullish(),

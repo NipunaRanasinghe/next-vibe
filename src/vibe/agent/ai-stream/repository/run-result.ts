@@ -32,8 +32,9 @@ export function logHeadlessMissingAssistant(
   },
 ): boolean {
   const failure = evidence.streamFailureEvidence;
+  const userCancelledCause: string = AbortReason.USER_CANCELLED;
   if (
-    evidence.missingAssistantCause === AbortReason.USER_CANCELLED &&
+    evidence.missingAssistantCause === userCancelledCause &&
     evidence.isIncognito === true &&
     typeof evidence.parentThreadId === "string" &&
     !evidence.providerError &&

@@ -7,6 +7,7 @@
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { largeStorage, storage } from "next-vibe/ui/lib/storage";
+import { z } from "zod";
 
 import type { DefaultFolderId } from "../../../../core/execution-context";
 import { NEW_MESSAGE_ID } from "../../../chat/enum";
@@ -200,19 +201,17 @@ export async function saveDraftAttachments(
           result.reason instanceof Error ? result.reason.name : null;
         // The picked file is gone: the draft keeps the readable ones and the
         // send path tells the user (toast). Counted, not an error.
-        (isBackingFileGone(errorName) ? logger.info : logger.error).bind(
-          logger,
-        )(
-          isBackingFileGone(errorName)
-            ? OperationalOutcome.CHAT_ATTACHMENT_FILE_GONE
-            : "Chat draft attachment is unreadable",
-          {
-            stage,
-            errorName,
-            attachmentIndex,
-            attachmentCount: files.length,
-          },
-        );
+        const logMeta = {
+          stage,
+          errorName,
+          attachmentIndex,
+          attachmentCount: files.length,
+        };
+        if (isBackingFileGone(errorName)) {
+          logger.info(OperationalOutcome.CHAT_ATTACHMENT_FILE_GONE, logMeta);
+        } else {
+          logger.error("Chat draft attachment is unreadable", logMeta);
+        }
       }
     }
     // Keep the last saved snapshot if none of the current handles can be read.
@@ -243,6 +242,14 @@ export async function saveDraftAttachments(
   }
 }
 
+const serializableFileSchema = z.object({
+  name: z.string(),
+  type: z.string(),
+  size: z.number(),
+  lastModified: z.number(),
+  data: z.string(),
+});
+
 /**
  * Load draft attachments (reads + migrates old localStorage values)
  */
@@ -258,8 +265,11 @@ export async function loadDraftAttachments(
       return [];
     }
 
-    const serializableFiles = JSON.parse(saved) as SerializableFile[];
-    const files = serializableFiles.map(base64ToFile);
+    const parsed = z.array(serializableFileSchema).safeParse(JSON.parse(saved));
+    if (!parsed.success) {
+      return [];
+    }
+    const files = parsed.data.map(base64ToFile);
 
     logger.debug("Chat Input Autosave", "Loaded draft attachments", {
       storageKey,

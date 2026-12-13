@@ -39,16 +39,9 @@ export const generator: GeneratorDefinition = {
     const { logger } = ctx;
     const agentDir = join(getSrcDir(), "vibe", "agent");
 
-    const { chatModelDefinitions, ChatModelId } =
-      (await import("../models")) as {
-        chatModelDefinitions: Parameters<
-          typeof generateVisionEnumFileContent
-        >[0];
-        ChatModelId: Record<string, string>;
-      };
-    const chatEnumEntries = Object.entries(ChatModelId) as Array<
-      [string, string]
-    >;
+    const { chatModelDefinitions, ChatModelId } = await import("../models");
+    const chatEnumEntries: Array<[string, string]> =
+      Object.entries(ChatModelId);
 
     // Vision enums → vision-models.generated.ts (only rewrite when changed).
     let visionChanged = false;
@@ -62,7 +55,7 @@ export const generator: GeneratorDefinition = {
     );
     let existingVision = "";
     try {
-      existingVision = readFileSync(visionGenPath, "utf-8").toString();
+      existingVision = readFileSync(visionGenPath, "utf-8");
     } catch {
       existingVision = "";
     }

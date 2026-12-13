@@ -63,8 +63,8 @@ export function toolInstrWithArgs(
     const pairRegex = /(\w+)='([^']*)'/g;
     let match: RegExpExecArray | null;
     while ((match = pairRegex.exec(argsStr)) !== null) {
-      const key = match[1]!;
-      const val = match[2]!;
+      const key = match[1];
+      const val = match[2];
       if (topLevelFields.includes(key)) {
         topLevelParts.push(`${key}='${val}'`);
       } else {

@@ -103,13 +103,14 @@ function useInputHeight(
 
   useEffect(() => {
     if (platform.isReactNative) {
-      return;
+      return undefined;
     }
-    if (!inputContainerRef.current) {
-      return;
+    const target = inputContainerRef.current;
+    if (!(target instanceof Element)) {
+      return undefined;
     }
     if (typeof ResizeObserver === "undefined") {
-      return;
+      return undefined;
     }
 
     // Next frame, not inside the callback: the input height becomes the
@@ -131,7 +132,7 @@ function useInputHeight(
       });
     });
 
-    resizeObserver.observe(inputContainerRef.current as Element);
+    resizeObserver.observe(target);
 
     return (): void => {
       if (pending.frame !== null) {
@@ -647,7 +648,7 @@ function AiRunFormView({ field }: CustomWidgetProps): JSX.Element {
 
   const toolOptions = useMemo((): AutocompleteOption[] => {
     const response = helpState?.read?.response;
-    if (!response || response.success !== true) {
+    if (!response || !response.success) {
       return [];
     }
     return response.data.tools.map((tool) => {

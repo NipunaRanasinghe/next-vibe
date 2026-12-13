@@ -136,7 +136,7 @@ export async function resolveRemoteUrl(): Promise<string | null> {
 function isPidAlive(pidFile: string): boolean {
   try {
     const content = readFileSync(pidFile, "utf-8");
-    const pid = parseInt(content.trim().split("\n")[0]!, 10);
+    const pid = parseInt(content.trim().split("\n")[0], 10);
     if (isNaN(pid)) {
       return false;
     }
@@ -302,7 +302,7 @@ export async function resolveProdUserId(): Promise<string> {
       `resolveProdUserId: admin user ${identityEnv.VIBE_ADMIN_USER_EMAIL} not found in prod DB`,
     );
   }
-  return rows.rows[0]!.id;
+  return rows.rows[0].id;
 }
 
 /** Spendable pack balance of a user in the Hermes DB (sum of unexpired
@@ -591,7 +591,7 @@ export async function connectToHermes(
       sql`UPDATE remote_connections SET sent_capabilities_version = NULL WHERE user_id = ${prodUserId} AND instance_id = ${ATLAS_INSTANCE_ID}`,
     );
     // Trigger another sync so hermes resends capabilities
-    const beforeTs2 = await resolveHermesAtlasLastSyncedAt(prodUserId);
+    await resolveHermesAtlasLastSyncedAt(prodUserId);
     await triggerHermesReconnect();
     // Wait for lastSyncedAt to advance past the first sync's timestamp
     const deadline2 = Date.now() + 60_000;
@@ -612,7 +612,6 @@ export async function connectToHermes(
       }
       await sleep(300);
     }
-    void beforeTs2; // used for ordering but not checked strictly
   }
 }
 

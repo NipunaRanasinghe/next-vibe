@@ -3,6 +3,8 @@
  * Used by providers that don't support native tool calling (Venice.ai, Uncensored.ai, etc.)
  */
 
+import { z } from "zod";
+
 import { EXECUTE_TOOL_ALIAS } from "../../../../execute-tool/constants";
 import { CORTEX_WRITE_ALIAS } from "../../../cortex/constants";
 import { FETCH_URL_ALIAS } from "../../../fetch-url-content/constants";
@@ -10,7 +12,7 @@ import FETCH_URL_DEFINITION from "../../../fetch-url-content/definition";
 import { IMAGE_GEN_ALIAS } from "../../../image-generation/constants";
 import { WEB_SEARCH_ALIAS } from "../../../web-search/constants";
 import SEARCH_DEFINITION from "../../../web-search/definition";
-import type { CacheControl } from "./prompt-cache";
+import { type CacheControl, cacheControlSchema } from "./prompt-cache";
 import { stripEchoedToolResults } from "./prompt-tool-call-parser";
 
 /**
@@ -59,6 +61,57 @@ export interface OpenAITool {
     parameters?: Record<string, JSONValue>;
   };
 }
+
+const openAiContentPartSchema = z
+  .object({
+    type: z.string(),
+    text: z.string().optional(),
+    cache_control: cacheControlSchema.optional(),
+  })
+  .catchall(z.json());
+
+const openAiToolCallSchema = z.object({
+  index: z.number().optional(),
+  id: z.string(),
+  type: z.string(),
+  function: z.object({
+    name: z.string(),
+    arguments: z.string(),
+  }),
+});
+
+const openAiMessageSchema = z
+  .object({
+    role: z.string(),
+    content: z.union([z.string(), z.array(openAiContentPartSchema), z.null()]),
+    tool_calls: z.array(openAiToolCallSchema).optional(),
+    tool_call_id: z.string().optional(),
+    name: z.string().optional(),
+  })
+  .catchall(z.json());
+
+const openAiToolSchema = z
+  .object({
+    type: z.string(),
+    function: z.object({
+      name: z.string(),
+      description: z.string().optional(),
+      parameters: z.record(z.string(), z.json()).optional(),
+    }),
+  })
+  .catchall(z.json());
+
+export const openAiRequestBodySchema = z
+  .object({
+    model: z.string(),
+    messages: z.array(openAiMessageSchema),
+    tools: z.array(openAiToolSchema).optional(),
+    tool_choice: z.json().optional(),
+    temperature: z.number().optional(),
+    max_tokens: z.number().optional(),
+    stream: z.boolean().optional(),
+  })
+  .catchall(z.json());
 
 export {
   normalizePromptToolCalls,
@@ -210,11 +263,16 @@ export function convertToolMessagesToUserMessages(
       msg.tool_calls.length > 0
     ) {
       // Convert OpenAI tool_calls format back to our <tool_calls> prompt format
-      const toolCallsArray = msg.tool_calls.map((tc) => ({
-        id: tc.id,
-        name: tc.function.name,
-        arguments: JSON.parse(tc.function.arguments),
-      }));
+      const toolCallsArray = msg.tool_calls.map((tc) => {
+        const parsedArgs = z
+          .json()
+          .safeParse(JSON.parse(tc.function.arguments));
+        return {
+          id: tc.id,
+          name: tc.function.name,
+          arguments: parsedArgs.success ? parsedArgs.data : {},
+        };
+      });
 
       const toolCallsJson = JSON.stringify(toolCallsArray, null, 2);
       const content = msg.content || "";

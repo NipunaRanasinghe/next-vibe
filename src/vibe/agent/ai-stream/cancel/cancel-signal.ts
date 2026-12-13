@@ -36,7 +36,8 @@ export function deliverStreamCancel(
   threadId: string,
   user: JwtPayloadType,
   logger: EndpointLogger,
-  deliver: typeof StreamControl.deliver = StreamControl.deliver,
+  deliver: typeof StreamControl.deliver = (...args) =>
+    StreamControl.deliver(...args),
   ownerKey?: string,
 ): LocalCancelResult {
   deliver(threadId, "cancel", user, logger);

@@ -539,10 +539,13 @@ export async function runCompactingLLM(params: {
   let reasoningChars = 0;
   const requestStartedAt = Date.now();
   const monotonicStartedAt = performance.now();
+  const openUncensoredHighReasoningModels: ReadonlySet<string> = new Set([
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.GLM_5_3_UNCENSORED,
+  ]);
   const requestedReasoningEffort =
     modelConfig.apiProvider === ApiProvider.OPENUNCENSORED &&
-    (modelConfig.providerModel === ChatModelId.GLM_5_3_FLASH_UNCENSORED ||
-      modelConfig.providerModel === ChatModelId.GLM_5_3_UNCENSORED)
+    openUncensoredHighReasoningModels.has(modelConfig.providerModel)
       ? "high"
       : null;
   const providerTiming: CompactionProviderTiming = {
@@ -656,7 +659,7 @@ export async function runCompactingLLM(params: {
   };
 
   try {
-    const streamResult = await streamText({
+    const streamResult = streamText({
       model: summarizerModel,
       // Do NOT pass system prompt or tools - compacting is a pure summarization
       // task that should not be influenced by skill personas, tool definitions,

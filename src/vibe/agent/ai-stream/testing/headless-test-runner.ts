@@ -499,7 +499,10 @@ export async function waitForThreadSettled(
       user,
     });
     const state = result.success ? result.data?.["streamingState"] : undefined;
-    if (state === "idle" || state === "waiting") {
+    if (
+      state === ThreadStreamingState.IDLE ||
+      state === ThreadStreamingState.WAITING
+    ) {
       return fetchThreadMessages(threadId, user, rootFolderId);
     }
     await new Promise((resolve) => {
@@ -887,18 +890,20 @@ export async function runTestStream(
       // At a branch point, pick the child on THIS turn's branch (reachable set).
       // If none match (no firstNewMessageId, or walk past it), use kids[0].
       const branchChild = kids.find((k) => reachable.has(k.id));
-      const next: SlimMessage = branchChild ?? kids[0]!;
+      const next: SlimMessage = branchChild ?? kids[0];
       cursor = next;
       leaf = next;
     }
   }
   // The answer content/media come from the last ASSISTANT on the walked chain.
   // Walk the chain from the leaf up to find the nearest ASSISTANT.
+  const assistantRole: string = ChatMessageRole.ASSISTANT;
+  const toolRole: string = ChatMessageRole.TOOL;
   let answerAi: SlimMessage | undefined;
   {
     let cursor: SlimMessage | undefined = leaf;
     while (cursor) {
-      if (cursor.role === ChatMessageRole.ASSISTANT) {
+      if (cursor.role === assistantRole) {
         answerAi = cursor;
         break;
       }
@@ -916,7 +921,7 @@ export async function runTestStream(
     let cursor: SlimMessage | undefined = byId.get(anchorId);
     const visited = new Set<string>();
     while (cursor) {
-      if (cursor.role === ChatMessageRole.TOOL) {
+      if (cursor.role === toolRole) {
         const res = toolResultRecord(cursor.toolCall?.result);
         if (res && typeof res["file"] === "string" && res["file"]) {
           lastGeneratedMediaUrl = res["file"];

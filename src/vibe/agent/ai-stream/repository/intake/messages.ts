@@ -183,10 +183,11 @@ export async function processOperation(params: {
           } else {
             // Provider and server failures (5xx) stay errors; other 4xx
             // refusals (e.g. insufficient credits) are logged by STT too.
-            (sttErrorCode >= 500 ? logger.error : logger.warn).bind(logger)(
-              "[Setup] Audio transcription failed",
-              setupMeta,
-            );
+            if (sttErrorCode >= 500) {
+              logger.error("[Setup] Audio transcription failed", setupMeta);
+            } else {
+              logger.warn("[Setup] Audio transcription failed", setupMeta);
+            }
           }
           return transcriptionResult;
         }

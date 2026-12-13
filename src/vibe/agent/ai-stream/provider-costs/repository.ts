@@ -178,6 +178,10 @@ export function applyLookupResult(
         ),
       };
     }
+    default: {
+      const exhaustive: never = result.reason;
+      return exhaustive;
+    }
   }
 }
 

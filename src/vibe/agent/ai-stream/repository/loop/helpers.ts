@@ -7,6 +7,7 @@ import "server-only";
 import type { JSONValue } from "ai";
 import type { WidgetData } from "next-vibe/core/utils/json";
 import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
+import { z } from "zod";
 
 import type { ToolCall } from "../../../chat/db";
 import { THREAD_RENAME_ALIAS } from "../../../chat/threads/rename/constants";
@@ -120,8 +121,11 @@ function sortWalk(obj: JSONValue, restringify: boolean): JSONValue {
         (obj.startsWith("[") && obj.endsWith("]")))
     ) {
       try {
-        const parsed = JSON.parse(obj) as JSONValue;
-        return JSON.stringify(sortWalk(parsed, restringify));
+        const parsed = z.json().safeParse(JSON.parse(obj));
+        if (parsed.success) {
+          return JSON.stringify(sortWalk(parsed.data, restringify));
+        }
+        return obj;
       } catch {
         return obj;
       }

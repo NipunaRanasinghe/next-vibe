@@ -20,8 +20,9 @@ const DEBUG_DIR = join(process.cwd(), ".tmp", "ai-debug-runs");
 const isProductionInstance =
   deriveInstanceRole(coreEnv.NEXT_PUBLIC_APP_URL, coreEnv.IS_PREVIEW_MODE) ===
   "thea";
+const PRODUCTION_ENV: string = Environment.PRODUCTION;
 const isProduction =
-  process.env["NODE_ENV"] === Environment.PRODUCTION ||
+  process.env["NODE_ENV"] === PRODUCTION_ENV ||
   coreEnv.NODE_ENV === Environment.PRODUCTION ||
   isProductionInstance;
 let requestSeq = 0;

@@ -28,7 +28,7 @@ import type { CoreTool } from "next-vibe/platforms/ai/tools-loader";
 
 import type { UsageUpstreamCost } from "@/credits/db";
 
-import type { DefaultFolderId } from "../../../../core/execution-context";
+import { DefaultFolderId } from "../../../../core/execution-context";
 import { chatMessages } from "../../../chat/db";
 import { ChatMessageRole, ThreadStreamingState } from "../../../chat/enum";
 import { createMessagesEmitter } from "../../../chat/threads/[threadId]/messages/emitter";
@@ -297,7 +297,7 @@ export async function emitSetupError(params: {
     });
     return;
   }
-  const isIncognito = data.rootFolderId === "incognito";
+  const isIncognito = data.rootFolderId === DefaultFolderId.INCOGNITO;
   // Credit errors (FORBIDDEN / PAYMENT_REQUIRED) must never be stored in DB —
   // they are transient validation failures, not persistent thread state.
   const isPaymentRequired =
@@ -408,7 +408,7 @@ export class StreamErrorCatchHandler {
         });
       } else {
         await StreamErrorHandler.handleStreamError({
-          error: error instanceof Error ? error : (error as JSONValue),
+          error,
           model,
           modelConfig: params.modelConfig,
           providerErrorText: ctx.lastProviderErrorText,
@@ -1211,7 +1211,13 @@ export class StreamErrorHandler {
       ? ""
       : error instanceof Error
         ? error.message
-        : String(error);
+        : typeof error === "string"
+          ? error
+          : error === null ||
+              typeof error === "number" ||
+              typeof error === "boolean"
+            ? String(error)
+            : JSON.stringify(error);
     // error.name, not constructor.name: the prod build minifies class names
     // (every row read errorType "p").
     const errorName = error instanceof Error ? error.name : typeof error;

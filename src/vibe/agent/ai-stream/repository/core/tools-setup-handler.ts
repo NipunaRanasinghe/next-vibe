@@ -209,13 +209,14 @@ export class ToolsSetupHandler {
       (alias) => activeToolNames === null || activeToolNames.has(alias),
     );
 
+    const incognitoFolderId: string = DefaultFolderId.INCOGNITO;
     const toolsResult = await loadTools({
       requestedTools: visibleToolIds.filter((id) => {
         const name = resolveToolIdToPreferredName(id);
         return (
           !params.deniedToolIds?.has(name) &&
           (name !== THREAD_MEDIA_LIST_ALIAS ||
-            params.rootFolderId !== DefaultFolderId.INCOGNITO)
+            params.rootFolderId !== incognitoFolderId)
         );
       }),
       user: params.user,

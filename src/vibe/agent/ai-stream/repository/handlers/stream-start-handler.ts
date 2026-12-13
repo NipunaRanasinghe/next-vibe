@@ -4,7 +4,7 @@
 
 import "server-only";
 
-import type { ModelMessage, ToolResultPart } from "ai";
+import type { ModelMessage } from "ai";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -250,22 +250,17 @@ export class StreamStartHandler {
           return false;
         }
         return content.some((part) => {
-          if (typeof part !== "object" || part === null) {
+          if (part.type !== "tool-result" || part.output.type !== "json") {
             return false;
           }
-          const p = part as ToolResultPart;
-          if (p.type !== "tool-result") {
-            return false;
-          }
-          const output = p.output;
-          if (!output || typeof output !== "object" || Array.isArray(output)) {
-            return false;
-          }
-          const o = output as { type?: string; value?: { status?: string } };
-          if (o.type !== "json") {
-            return false;
-          }
-          return o.value?.status === "waiting_for_confirmation";
+          const value = part.output.value;
+          return (
+            value !== null &&
+            typeof value === "object" &&
+            !Array.isArray(value) &&
+            "status" in value &&
+            value.status === "waiting_for_confirmation"
+          );
         });
       });
       if (hasHistoryPendingConfirmation) {

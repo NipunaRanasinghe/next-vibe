@@ -54,9 +54,9 @@ declare global {
   var __vibeQuotaRoutes: QuotaState | undefined;
 }
 
-const state = (globalThis.__vibeQuotaRoutes ??= {
-  readings: new Map(),
-  refreshing: new Map(),
+const state: QuotaState = (globalThis.__vibeQuotaRoutes ??= {
+  readings: new Map<string, QuotaReading>(),
+  refreshing: new Map<string, number>(),
 });
 
 /** Store a plan reading (refresh result, tests). */

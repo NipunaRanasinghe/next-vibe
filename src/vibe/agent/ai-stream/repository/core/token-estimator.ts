@@ -2,10 +2,12 @@
 
 import "server-only";
 
-import type { JSONValue, ModelMessage, streamText } from "ai";
+import type { ModelMessage, streamText } from "ai";
 import type { CoreTool } from "next-vibe/platforms/ai/tools-loader";
+import { z } from "zod";
 
 import type { ChatMessage } from "../../../chat/db";
+import { ChatMessageRole } from "../../../chat/enum";
 
 /**
  * Token estimation heuristics - the single home for all char-divisor token
@@ -126,7 +128,7 @@ export function estimateChatMessageTokens(
 
     // Tool messages: content is null - actual data is in metadata.toolCall
     // Count both the args and result as JSON (dense, use char/2.5)
-    if (msg.role === "tool") {
+    if (msg.role === ChatMessageRole.TOOL) {
       const toolCall = msg.metadata?.toolCall;
       if (toolCall) {
         const toolJson = JSON.stringify({
@@ -141,7 +143,7 @@ export function estimateChatMessageTokens(
 
     // Assistant messages may have tool calls in metadata even when content is null
     // (pure tool-call messages with no text)
-    if (msg.role === "assistant" && msg.metadata?.toolCall) {
+    if (msg.role === ChatMessageRole.ASSISTANT && msg.metadata?.toolCall) {
       const toolJson = JSON.stringify(msg.metadata.toolCall);
       return (
         sum +
@@ -180,15 +182,15 @@ export function estimateModelMessageTokens(msgs: ModelMessage[]): number {
       }
       // Binary file parts (audio/video): count as fixed ~300 token overhead,
       // not the raw bytes (Uint8Array JSON.stringify produces massive output)
-      if ("type" in part && part.type === "file") {
+      if (part.type === "file") {
         fixedTokens += 300;
         continue;
       }
-      if ("text" in part) {
-        texts.push((part as { text: string }).text);
+      if (part.type === "text" || part.type === "reasoning") {
+        texts.push(part.text);
         continue;
       }
-      if ("image" in part) {
+      if (part.type === "image") {
         // Images: fixed ~400 token overhead
         fixedTokens += 400;
         continue;
@@ -197,27 +199,18 @@ export function estimateModelMessageTokens(msgs: ModelMessage[]): number {
       // output.value array. JSON.stringify would include the raw base64 string
       // (~1MB+) causing wildly inflated token estimates and aggressive truncation.
       // Count each file-data entry as ~400 tokens (same as images).
-      if ("type" in part && part.type === "tool-result" && "output" in part) {
-        const output = (
-          part as {
-            output?: {
-              type?: string;
-              value?: JSONValue;
-            };
-          }
-        ).output;
-        if (output?.type === "content" && Array.isArray(output.value)) {
-          for (const entry of output.value as Array<{
-            type?: string;
-            text?: string;
-          }>) {
+      if (part.type === "tool-result") {
+        const output = part.output;
+        if (output.type === "content") {
+          for (const entry of output.value) {
+            const entryType: string = entry.type;
             if (
-              entry.type === "file-data" ||
-              entry.type === "media" ||
-              entry.type === "image-data"
+              entryType === "file-data" ||
+              entryType === "media" ||
+              entryType === "image-data"
             ) {
               fixedTokens += 400; // same as image overhead
-            } else if (entry.text) {
+            } else if (entry.type === "text") {
               texts.push(entry.text);
             } else {
               fixedTokens += 12.5; // small overhead for other parts
@@ -226,7 +219,9 @@ export function estimateModelMessageTokens(msgs: ModelMessage[]): number {
           continue;
         }
         // json output: count the serialized value, not the full part wrapper
-        texts.push(JSON.stringify(output?.value ?? null));
+        texts.push(
+          JSON.stringify("value" in output ? (output.value ?? null) : null),
+        );
         continue;
       }
       texts.push(JSON.stringify(part));
@@ -306,50 +301,54 @@ export function estimateInputTokens(
  * Handles text, tool-call, tool-result, and image content parts.
  * ~3.5 skills per token for English text.
  */
+const legacyToolPartSchema = z.looseObject({
+  args: z.json().optional(),
+  result: z.json().optional(),
+});
+
 function flattenMessage(msg: ModelMessage): string {
   const parts: string[] = [];
 
   // role prefix adds a small overhead
-  parts.push(String(msg.role));
+  parts.push(msg.role);
 
   const { content } = msg;
 
   if (typeof content === "string") {
     parts.push(content);
   } else if (Array.isArray(content)) {
-    for (const part of content as Array<
-      Record<string, string | number | boolean | null | undefined>
-    >) {
-      if (part.type === "text" && typeof part.text === "string") {
+    for (const part of content) {
+      if (part.type === "text") {
         parts.push(part.text);
       } else if (part.type === "tool-call") {
         // tool name + serialized args
-        parts.push(String(part.toolName ?? ""));
-        if (part.args !== undefined) {
+        parts.push(part.toolName);
+        const legacy = legacyToolPartSchema.safeParse(part);
+        if (legacy.success && legacy.data.args !== undefined) {
           parts.push(
-            typeof part.args === "string"
-              ? part.args
-              : JSON.stringify(part.args),
+            typeof legacy.data.args === "string"
+              ? legacy.data.args
+              : JSON.stringify(legacy.data.args),
           );
         }
       } else if (part.type === "tool-result") {
-        parts.push(String(part.toolName ?? ""));
-        if (part.result !== undefined) {
+        parts.push(part.toolName);
+        const legacy = legacyToolPartSchema.safeParse(part);
+        if (legacy.success && legacy.data.result !== undefined) {
           parts.push(
-            typeof part.result === "string"
-              ? part.result
-              : JSON.stringify(part.result),
+            typeof legacy.data.result === "string"
+              ? legacy.data.result
+              : JSON.stringify(legacy.data.result),
           );
         }
       } else if (
         part.type === "image" ||
         (part.type === "file" &&
-          typeof part.mediaType === "string" &&
           (part.mediaType === "image" || part.mediaType.startsWith("image/")))
       ) {
         // images count as tokens but we can't measure them well - use a fixed overhead
         parts.push("[image]");
-      } else if (part.type === "reasoning" && typeof part.text === "string") {
+      } else if (part.type === "reasoning") {
         parts.push(part.text);
       }
     }
@@ -367,9 +366,12 @@ function flattenTools(tools: Record<string, CoreTool>): string {
   const parts: string[] = [];
   for (const [name, tool] of Object.entries(tools)) {
     parts.push(name);
-    const t = tool as { description?: string };
-    if (t.description) {
-      parts.push(t.description);
+    if (
+      "description" in tool &&
+      typeof tool.description === "string" &&
+      tool.description
+    ) {
+      parts.push(tool.description);
     }
   }
   return parts.join(" ");

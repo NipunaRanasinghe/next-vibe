@@ -204,7 +204,7 @@ export function assertChainIntegrity(
       (m) =>
         m.id !== expectedLeafId &&
         !knownDeadEndLeaves?.has(m.id) &&
-        m.isCompacting !== true,
+        !m.isCompacting,
     );
     if (unexpectedLeaves.length > 0) {
       const leafList = unexpectedLeaves

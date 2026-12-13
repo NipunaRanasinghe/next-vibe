@@ -9,7 +9,6 @@
 import "server-only";
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
-import type { WidgetData } from "next-vibe/core/utils/json";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-test-request";
@@ -40,7 +39,7 @@ export interface ResolvedVariantFavorite {
   musicGenModelId: MusicGenModelId | null;
 }
 
-const DEFAULT_LOCALE: CountryLanguage = "en-US" as CountryLanguage;
+const DEFAULT_LOCALE: CountryLanguage = "en-US";
 
 /**
  * Resolve (or create) the ONE favorite for a skill VARIANT, then resolve the
@@ -76,13 +75,11 @@ export async function ensureVariantFavorite(
     user,
   });
   const favsList =
-    favsResult.success && Array.isArray(favsResult.data?.["favorites"])
-      ? (favsResult.data["favorites"] as Record<string, WidgetData>[])
+    favsResult.success && Array.isArray(favsResult.data?.favorites)
+      ? favsResult.data.favorites
       : [];
-  const existing = favsList.find(
-    (f) => String(f["skillId"] ?? "") === variantSkillId,
-  );
-  let favoriteId = existing?.["id"] ? String(existing["id"]) : undefined;
+  const existing = favsList.find((f) => f.skillId === variantSkillId);
+  let favoriteId = existing?.id;
 
   if (!favoriteId) {
     const created = await sendTestRequest({
@@ -91,13 +88,13 @@ export async function ensureVariantFavorite(
       data: { skillId: variantSkillId },
       user,
     });
-    if (!created.success || !created.data?.["id"]) {
+    if (!created.success || !created.data?.id) {
       // oxlint-disable-next-line restricted-syntax -- intentional throw in test setup
       throw new Error(
-        `ensureVariantFavorite(${variantSkillId}): create failed — ${created.success ? "id missing" : String((created as { message?: string }).message ?? "")}`,
+        `ensureVariantFavorite(${variantSkillId}): create failed — ${created.success ? "id missing" : created.message}`,
       );
     }
-    favoriteId = String(created.data["id"]);
+    favoriteId = created.data.id;
   }
 
   return resolveVariantFavoriteModels(user, favoriteId);
@@ -181,15 +178,15 @@ export async function createQualityTesterFavorite(
     user,
   });
   const favsList =
-    favsResult.success && Array.isArray(favsResult.data?.["favorites"])
-      ? (favsResult.data["favorites"] as Record<string, WidgetData>[])
+    favsResult.success && Array.isArray(favsResult.data?.favorites)
+      ? favsResult.data.favorites
       : [];
   for (const fav of favsList) {
-    if (String(fav["skillId"] ?? "").startsWith("quality-tester")) {
+    if (fav.skillId.startsWith("quality-tester")) {
       await sendTestRequest({
         toolExecutionContext: rootlessToolExecutionContext(),
         endpoint: favoriteDeleteDef,
-        urlPathParams: { id: String(fav["id"]) },
+        urlPathParams: { id: fav.id },
         user,
       });
     }
@@ -200,11 +197,11 @@ export async function createQualityTesterFavorite(
     data: { skillId: "quality-tester__budget" },
     user,
   });
-  if (!createResult.success || !createResult.data?.["id"]) {
+  if (!createResult.success || !createResult.data?.id) {
     // oxlint-disable-next-line restricted-syntax -- intentional throw in test setup
     throw new Error(
-      `createQualityTesterFavorite: failed — ${createResult.success ? "id missing" : String((createResult as { message?: string }).message ?? "")}`,
+      `createQualityTesterFavorite: failed — ${createResult.success ? "id missing" : createResult.message}`,
     );
   }
-  return String(createResult.data["id"]);
+  return createResult.data.id;
 }

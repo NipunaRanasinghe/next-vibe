@@ -475,6 +475,10 @@ export class CompactingHandler {
           compactedSummary: outcome.compactedSummary,
           compactingMessageId,
         };
+      default: {
+        const exhaustive: never = outcome;
+        return exhaustive;
+      }
     }
   }
 }

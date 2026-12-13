@@ -20,8 +20,9 @@ export function openCancellableStreamReader<Part>(
       return;
     }
     finished = true;
-    const reason = signal.aborted ? signal.reason : undefined;
-    void reader.cancel(reason).catch(onCancelError);
+    void (
+      signal.aborted ? reader.cancel(signal.reason) : reader.cancel()
+    ).catch(onCancelError);
   };
   signal.addEventListener("abort", cancel, { once: true });
   if (signal.aborted) {

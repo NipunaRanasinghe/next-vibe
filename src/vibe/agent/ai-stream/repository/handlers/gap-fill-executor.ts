@@ -15,13 +15,7 @@
 
 import "server-only";
 
-import type {
-  FilePart,
-  ImagePart,
-  ModelMessage,
-  TextPart,
-  ToolResultPart,
-} from "ai";
+import type { FilePart, ImagePart, ModelMessage, TextPart } from "ai";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -35,6 +29,7 @@ import type { Modality } from "../../../models/enum";
 import { AUDIO_GEN_TOOL_NAME } from "../../../music-generation/constants";
 import { VIDEO_GEN_TOOL_NAME } from "../../../video-generation/constants";
 import type { ChatModelOption } from "../../models";
+import { isJsonRecord } from "../../providers/openrouter/routing";
 import { reserveFixtureOrdinals } from "../../testing/fetch-cache";
 import {
   attachmentIdOfPart,
@@ -243,9 +238,7 @@ export class GapFillExecutor {
 
         const parts = msg.content;
         const hasImages = parts.some(
-          (p) =>
-            p.type === "image" &&
-            !activeModel.inputs.includes("image" as Modality),
+          (p) => p.type === "image" && !activeModel.inputs.includes("image"),
         );
         const hasFiles = parts.some((p) => {
           if (p.type !== "file") {
@@ -355,12 +348,11 @@ export class GapFillExecutor {
     //   - active model can't see the produced media modality, AND
     //   - text field is null/empty (shouldn't happen after FilePartHandler fix, but defensive)
     // → call vision bridge to generate a text description and substitute it in
-    const MEDIA_TOOL_NAMES = [
+    const MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
       IMAGE_GEN_ALIAS,
       VIDEO_GEN_TOOL_NAME,
       AUDIO_GEN_TOOL_NAME,
-    ] as const;
-    type MediaToolName = (typeof MEDIA_TOOL_NAMES)[number];
+    ]);
 
     // Build a lookup from toolCallId → ChatMessage.id for event emission
     const toolCallIdToChatMessageId = new Map<string, string>();
@@ -401,31 +393,18 @@ export class GapFillExecutor {
 
         const newContent = await Promise.all(
           msg.content.map(async (part, partIndex): Promise<typeof part> => {
-            const p = part as ToolResultPart;
-            if (p.type !== "tool-result") {
+            if (part.type !== "tool-result") {
               return part;
             }
-            if (!MEDIA_TOOL_NAMES.includes(p.toolName as MediaToolName)) {
+            if (!MEDIA_TOOL_NAMES.has(part.toolName)) {
               return part;
             }
 
-            // output is typed as LanguageModelV2ToolResultContent in AI SDK —
-            // in practice for our media tools it's always { type: "json", value: {...} }
-            interface MediaOutputValue {
-              file?: string;
-              imageUrl?: string;
-              videoUrl?: string;
-              audioUrl?: string;
-              text?: string | null;
-              mediaType?: string;
-              creditCost?: number;
-            }
-            interface MediaOutput {
-              type?: string;
-              value?: MediaOutputValue;
-            }
-            const outputValue = (p.output as MediaOutput | undefined)?.value;
-            if (!outputValue || typeof outputValue !== "object") {
+            const outputValue =
+              part.output.type === "json" || part.output.type === "error-json"
+                ? part.output.value
+                : undefined;
+            if (!isJsonRecord(outputValue)) {
               return part;
             }
 
@@ -454,9 +433,9 @@ export class GapFillExecutor {
 
             // Check if model can see this modality - if it can, it doesn't need text
             const modality: Modality =
-              p.toolName === IMAGE_GEN_ALIAS
+              part.toolName === IMAGE_GEN_ALIAS
                 ? "image"
-                : p.toolName === VIDEO_GEN_TOOL_NAME
+                : part.toolName === VIDEO_GEN_TOOL_NAME
                   ? "video"
                   : "audio";
             if (activeModel.inputs.includes(modality)) {
@@ -465,9 +444,7 @@ export class GapFillExecutor {
 
             // Resolve chatMessageId for event emission
             const chatMessageId =
-              "toolCallId" in p && typeof p.toolCallId === "string"
-                ? (toolCallIdToChatMessageId.get(p.toolCallId) ?? null)
-                : null;
+              toolCallIdToChatMessageId.get(part.toolCallId) ?? null;
 
             logger.debug(
               `[GapFill] Bridging null-text ${modality} tool result via vision`,
@@ -497,7 +474,7 @@ export class GapFillExecutor {
               : description;
 
             return {
-              ...p,
+              ...part,
               output: {
                 type: "json" as const,
                 value: { ...outputValue, text },
@@ -621,7 +598,7 @@ export class GapFillExecutor {
   private static planToolResultKeys(
     messages: ModelMessage[],
     activeModel: ChatModelOption,
-    mediaToolNames: readonly string[],
+    mediaToolNames: ReadonlySet<string>,
   ): string[] {
     const keys: string[] = [];
     messages.forEach((msg, msgIndex) => {
@@ -629,22 +606,14 @@ export class GapFillExecutor {
         return;
       }
       msg.content.forEach((part, partIndex) => {
-        const p = part as ToolResultPart;
-        if (p.type !== "tool-result" || !mediaToolNames.includes(p.toolName)) {
+        if (part.type !== "tool-result" || !mediaToolNames.has(part.toolName)) {
           return;
         }
-        interface MediaOutputValue {
-          file?: string;
-          imageUrl?: string;
-          videoUrl?: string;
-          audioUrl?: string;
-          text?: string | null;
-        }
-        interface MediaOutput {
-          value?: MediaOutputValue;
-        }
-        const v = (p.output as MediaOutput | undefined)?.value;
-        if (!v || typeof v !== "object") {
+        const v =
+          part.output.type === "json" || part.output.type === "error-json"
+            ? part.output.value
+            : undefined;
+        if (!isJsonRecord(v)) {
           return;
         }
         const fileUrl =
@@ -665,9 +634,9 @@ export class GapFillExecutor {
           return;
         }
         const modality: Modality =
-          p.toolName === IMAGE_GEN_ALIAS
+          part.toolName === IMAGE_GEN_ALIAS
             ? "image"
-            : p.toolName === VIDEO_GEN_TOOL_NAME
+            : part.toolName === VIDEO_GEN_TOOL_NAME
               ? "video"
               : "audio";
         if (activeModel.inputs.includes(modality)) {

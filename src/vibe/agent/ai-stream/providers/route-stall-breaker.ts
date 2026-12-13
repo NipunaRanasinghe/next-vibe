@@ -76,7 +76,8 @@ declare global {
   var __vibeRouteStalls: Map<string, RouteStallRecord> | undefined;
 }
 
-const stalls = (globalThis.__vibeRouteStalls ??= new Map());
+const stalls: Map<string, RouteStallRecord> = (globalThis.__vibeRouteStalls ??=
+  new Map<string, RouteStallRecord>());
 
 function routeKey(apiProvider: string, providerModel: string): string {
   return `${apiProvider}\u0000${providerModel}`;
@@ -147,7 +148,11 @@ declare global {
   var __vibeProviderAccountHolds: Map<string, ProviderAccountHold> | undefined;
 }
 
-const accountHolds = (globalThis.__vibeProviderAccountHolds ??= new Map());
+const accountHolds: Map<string, ProviderAccountHold> =
+  (globalThis.__vibeProviderAccountHolds ??= new Map<
+    string,
+    ProviderAccountHold
+  >());
 
 /**
  * Record a provider account refusal. `opened` is true when no episode of the
@@ -230,7 +235,11 @@ declare global {
   var __vibeProviderFamilyHolds: Map<string, ProviderFamilyHold> | undefined;
 }
 
-const familyHolds = (globalThis.__vibeProviderFamilyHolds ??= new Map());
+const familyHolds: Map<string, ProviderFamilyHold> =
+  (globalThis.__vibeProviderFamilyHolds ??= new Map<
+    string,
+    ProviderFamilyHold
+  >());
 
 /**
  * The model family of a provider model id: its vendor prefix

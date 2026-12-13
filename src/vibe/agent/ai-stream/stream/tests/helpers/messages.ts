@@ -16,6 +16,23 @@ import type { SlimMessage } from "../../../testing/headless-test-runner";
 import { toolResultRecord } from "../../../testing/headless-test-runner";
 import type { ModeConfig } from "./config";
 
+function widgetDataText(value: WidgetData | undefined, fallback = ""): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null
+  ) {
+    return String(value);
+  }
+  if (value === undefined) {
+    return fallback;
+  }
+  return JSON.stringify(value);
+}
+
 /** A tool message that carries an actual result (settled successfully). */
 function isSettledWithResult(m: SlimMessage): boolean {
   return m.toolCall?.result !== null && m.toolCall?.result !== undefined;
@@ -53,7 +70,7 @@ export function isToolMsgFor(m: SlimMessage, toolName: string): boolean {
   if (matches(args?.["toolName"])) {
     return true;
   }
-  const rawTop = String(args?.["toolName"] ?? "");
+  const rawTop = widgetDataText(args?.["toolName"]);
   if (rawTop !== "" && rawTop !== "execute-tool") {
     return false;
   }
@@ -97,7 +114,7 @@ export function findToolMsg(
     // wrapped call. Valid ONLY when the top-level toolName does not name a
     // DIFFERENT tool — a tool-help lookup ABOUT generate_video also has
     // input.toolName='generate_video' and must never match as the call.
-    const rawTop = String(args?.["toolName"] ?? "");
+    const rawTop = widgetDataText(args?.["toolName"]);
     if (rawTop !== "" && rawTop !== "execute-tool") {
       return false;
     }
@@ -162,14 +179,11 @@ export function resolveToolResult(
     return null;
   }
   // If this was an execute-tool call, the inner result is nested under "result"
-  if (
-    msg.toolCall?.toolName === "execute-tool" &&
-    "result" in raw &&
-    raw["result"] !== null &&
-    typeof raw["result"] === "object" &&
-    !Array.isArray(raw["result"])
-  ) {
-    return raw["result"] as Record<string, WidgetData>;
+  if (msg.toolCall?.toolName === "execute-tool" && "result" in raw) {
+    const inner = toolResultRecord(raw["result"]);
+    if (inner) {
+      return inner;
+    }
   }
   return raw;
 }
@@ -202,16 +216,16 @@ export function assertRemoteToolCall(
   //   a) explicit instanceId prop:  { toolName: "tool-help", instanceId: "hermes" }
   //   b) prefixed toolName:          { toolName: "hermes__tool-help" }
   // Both are valid - the execute-tool repository handles both (lines 146-152).
-  const rawToolName = String(args!["toolName"] ?? "");
+  const rawToolName = widgetDataText(args?.["toolName"]);
   const prefixedForm = `${cfg.remoteInstanceId}__${expectedToolName}`;
-  const hasExplicitInstanceId = args!["instanceId"] === cfg.remoteInstanceId;
+  const hasExplicitInstanceId = args?.["instanceId"] === cfg.remoteInstanceId;
   const hasPrefixedToolName = rawToolName === prefixedForm;
   const hasPlainToolName = rawToolName === expectedToolName;
 
   expect(
     hasExplicitInstanceId || hasPrefixedToolName,
     `execute-tool must route to '${cfg.remoteInstanceId}' via instanceId prop or prefixed toolName. ` +
-      `Got toolName='${rawToolName}', instanceId='${String(args!["instanceId"] ?? "undefined")}'`,
+      `Got toolName='${rawToolName}', instanceId='${widgetDataText(args?.["instanceId"], "undefined")}'`,
   ).toBe(true);
 
   // Tool name must match (plain or prefixed)
@@ -294,7 +308,7 @@ export function assertToolMessageComplete(
           wrappedName.endsWith(`__${expectedToolName}`));
       expect(
         nameOk,
-        `[${stepName}] execute-tool args.toolName must be '${expectedToolName}' (or instance-prefixed) — got '${String(wrappedName)}'`,
+        `[${stepName}] execute-tool args.toolName must be '${expectedToolName}' (or instance-prefixed) — got '${widgetDataText(wrappedName, "undefined")}'`,
       ).toBe(true);
     } else {
       const directName = msg.toolCall?.toolName;

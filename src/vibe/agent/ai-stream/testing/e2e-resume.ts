@@ -18,6 +18,7 @@ import { createEndpointLogger } from "next-vibe/logger/server";
 import type { E2EFixtures } from "next-vibe/tooling/testing/e2e/harness";
 import type { CDPSession, Locator, Page } from "playwright";
 import { expect } from "vitest";
+import { z } from "zod";
 
 import { STORAGE_KEYS } from "../../chat/constants";
 import { chatMessages, chatThreads } from "../../chat/db";
@@ -220,8 +221,12 @@ export async function backgroundMidAnswerAndReturn(
   await setVisibility(page, true);
   const hiddenAt = Date.now();
   await cdp.send("Page.setWebLifecycleState", { state: "frozen" });
-  const body = response.request().postDataJSON() as { threadId?: string };
-  const threadId = String(body.threadId);
+  const parsedBody = z
+    .object({ threadId: z.string().optional() })
+    .safeParse(response.request().postDataJSON());
+  const threadId = String(
+    parsedBody.success ? parsedBody.data.threadId : undefined,
+  );
 
   await until(
     "answer finished on the server while the phone was away",

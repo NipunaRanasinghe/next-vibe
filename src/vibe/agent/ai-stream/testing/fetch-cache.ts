@@ -62,6 +62,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import type { ToolExecutionContext } from "../../../core/execution-context";
+import { isJsonRecord } from "../providers/openrouter/routing";
 
 export const HTTP_CACHE_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -228,13 +229,12 @@ const compactingBodySchema = z
  * Replayed assistant turns + user prompts still pin the call's position.
  */
 export function normalizeCompactingBodyForHash(bodyStr: string): string {
-  let parsedJson: WidgetData;
+  let parsed: ReturnType<typeof compactingBodySchema.safeParse>;
   try {
-    parsedJson = JSON.parse(bodyStr);
+    parsed = compactingBodySchema.safeParse(JSON.parse(bodyStr));
   } catch {
     return normalizeEmbeddingBodyForHash(bodyStr);
   }
-  const parsed = compactingBodySchema.safeParse(parsedJson);
   if (!parsed.success) {
     return normalizeEmbeddingBodyForHash(bodyStr);
   }
@@ -280,9 +280,11 @@ function isStableWord(p: string): boolean {
 function deriveModelName(url: string, bodyStr: string): string {
   if (bodyStr) {
     try {
-      const parsed = JSON.parse(bodyStr) as { model?: string };
-      if (typeof parsed.model === "string" && parsed.model) {
-        return slugify(parsed.model);
+      const parsed = z
+        .object({ model: z.string().optional() })
+        .safeParse(JSON.parse(bodyStr));
+      if (parsed.success && parsed.data.model) {
+        return slugify(parsed.data.model);
       }
     } catch {
       // not JSON
@@ -549,13 +551,17 @@ function sanitiseRequestHeaders(
   if (!headers) {
     return {};
   }
-  const entries =
+  const entries: Array<[string, string]> =
     headers instanceof Headers
       ? [...headers.entries()]
-      : Object.entries(headers as Record<string, string>);
+      : Array.isArray(headers)
+        ? headers.flatMap((pair): Array<[string, string]> =>
+            pair.length >= 2 ? [[pair[0], pair[1]]] : [],
+          )
+        : Object.entries(headers);
   const out: Record<string, string> = {};
   for (const [k, v] of entries) {
-    out[k] = SECRET_HEADER.test(k) ? "[redacted]" : (v as string);
+    out[k] = SECRET_HEADER.test(k) ? "[redacted]" : v;
   }
   return out;
 }
@@ -569,13 +575,16 @@ export function parseFixtureRequestBody(
     return "";
   }
   try {
-    const body: WidgetData = JSON.parse(bodyStr);
+    const parsed = z.json().safeParse(JSON.parse(bodyStr));
+    if (!parsed.success) {
+      return bodyStr;
+    }
+    const body = parsed.data;
     const hostname = URL.parse(url)?.hostname;
     if (
       hostname &&
       (hostname === "modelslab.com" || hostname.endsWith(".modelslab.com")) &&
-      body &&
-      typeof body === "object" &&
+      isJsonRecord(body) &&
       Object.hasOwn(body, "key")
     ) {
       return { ...body, key: "[redacted]" };
@@ -667,6 +676,37 @@ function sseEventsToTickingStream(
   });
 }
 
+const resFileSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("sse"),
+    url: z.string(),
+    status: z.number(),
+    headers: z.record(z.string(), z.string()),
+    events: z.array(z.string()),
+  }),
+  z.object({
+    type: z.literal("json"),
+    url: z.string(),
+    status: z.number(),
+    headers: z.record(z.string(), z.string()),
+    body: z.json(),
+  }),
+  z.object({
+    type: z.literal("binary"),
+    url: z.string(),
+    status: z.number(),
+    headers: z.record(z.string(), z.string()),
+    body: z.string(),
+  }),
+  z.object({
+    type: z.literal("text"),
+    url: z.string(),
+    status: z.number(),
+    headers: z.record(z.string(), z.string()),
+    body: z.string(),
+  }),
+]);
+
 // ── Cache hit replay ───────────────────────────────────────────────────────────
 
 function replayFromCache(cached: ResFile): Response {
@@ -738,13 +778,17 @@ function buildResFile(
   }
   const text = new TextDecoder().decode(bytes);
   try {
-    return {
-      type: "json",
-      url,
-      status,
-      headers,
-      body: JSON.parse(text) as WidgetData,
-    };
+    const parsed = z.json().safeParse(JSON.parse(text));
+    if (parsed.success) {
+      return {
+        type: "json",
+        url,
+        status,
+        headers,
+        body: parsed.data,
+      };
+    }
+    return { type: "text", url, status, headers, body: text };
   } catch {
     return { type: "text", url, status, headers, body: text };
   }
@@ -951,7 +995,17 @@ async function engineFetch(
         model: modelName,
         stem,
       });
-      const cached = JSON.parse(readFileSync(rp, "utf-8")) as ResFile;
+      const parsedCache = resFileSchema.safeParse(
+        JSON.parse(readFileSync(rp, "utf-8")),
+      );
+      if (!parsedCache.success) {
+        return Promise.reject(
+          new Error(
+            `[FetchCache] Invalid cached response file ${rp}: ${parsedCache.error.message}`,
+          ),
+        );
+      }
+      const cached: ResFile = parsedCache.data;
       // SSE responses use sseEventsToTickingStream (pull-based, one event per
       // macrotask tick) - see replayFromCache. Non-SSE responses still need one
       // yield so the caller's await-fetch itself is truly async.

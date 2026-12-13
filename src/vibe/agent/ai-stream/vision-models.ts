@@ -661,13 +661,15 @@ export const imageVisionModelSelectionSchema: z.ZodType<ImageVisionModelSelectio
     filtersSelectionSchema,
   ]);
 
+const GAB_AI_ARYA_MODEL_ID: string = ChatModelId.GAB_AI_ARYA;
+
 const videoVisionManualModelSelectionSchema = z
   .object({
     selectionType: z.literal(ModelSelectionType.MANUAL),
     // Older skills and favorites can still contain the former Arya option.
     manualModelId: z.preprocess(
       (id: string) =>
-        id === ChatModelId.GAB_AI_ARYA
+        id === GAB_AI_ARYA_MODEL_ID
           ? VideoVisionModelId.GEMINI_3_5_FLASH_LITE
           : id,
       z.enum(VideoVisionModelId),

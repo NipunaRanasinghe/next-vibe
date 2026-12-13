@@ -237,7 +237,6 @@ export class StaleRunReaperRepository {
    * a run that beat (or wrote) in between is never taken over.
    */
   private static stalePredicate(cutoffs: StaleCutoffs): SQL | undefined {
-    const noRecentMessage = StaleRunReaperRepository.noRecentMessage;
     const localStale = and(
       isNull(chatThreads.loopInstanceId),
       or(
@@ -247,7 +246,7 @@ export class StaleRunReaperRepository {
           lt(chatThreads.updatedAt, cutoffs.local),
         ),
       ),
-      noRecentMessage(cutoffs.local),
+      StaleRunReaperRepository.noRecentMessage(cutoffs.local),
     );
     const remoteStale = and(
       isNotNull(chatThreads.loopInstanceId),
@@ -256,7 +255,7 @@ export class StaleRunReaperRepository {
         isNull(chatThreads.streamingHeartbeatAt),
         lt(chatThreads.streamingHeartbeatAt, cutoffs.remote),
       ),
-      noRecentMessage(cutoffs.remote),
+      StaleRunReaperRepository.noRecentMessage(cutoffs.remote),
     );
     return and(
       inArray(chatThreads.streamingState, REAPABLE_STATES),

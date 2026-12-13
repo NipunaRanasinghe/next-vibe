@@ -98,7 +98,7 @@ export async function restorePendingToolMessage(params: {
             },
           );
         }
-        return;
+        return undefined;
       }
 
       // On abort, the preceding assistant/tool row referenced by parentId may
@@ -151,7 +151,7 @@ export async function restorePendingToolMessage(params: {
       });
       if (!interruptedCall) {
         await insert.onConflictDoNothing({ target: chatMessages.id });
-        return;
+        return undefined;
       }
 
       // The persisted row may already have a result, a task dispatch or a
@@ -401,13 +401,14 @@ export async function emitToolResult(
   // deferred message via revival), so there is nothing to clobber. Only skip when
   // non-dispatch successes here are stale/final results owned by resume-stream.
   // A dispatch failure still needs to close the original row.
-  const wakeUpResultRec =
-    toolCall.result && typeof toolCall.result === "object"
-      ? (toolCall.result as Record<string, WidgetData>)
-      : undefined;
   const isWakeUpDispatch =
     toolCall.callbackMode === "wakeUp" &&
-    typeof wakeUpResultRec?.["taskId"] === "string";
+    toolCall.result !== null &&
+    toolCall.result !== undefined &&
+    typeof toolCall.result === "object" &&
+    !Array.isArray(toolCall.result) &&
+    "taskId" in toolCall.result &&
+    typeof toolCall.result.taskId === "string";
   const skipWakeUpClobber =
     toolCall.callbackMode === "wakeUp" &&
     !isWakeUpDispatch &&

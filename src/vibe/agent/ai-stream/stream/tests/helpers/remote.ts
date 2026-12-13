@@ -285,7 +285,7 @@ export async function assertHermesFolderChainHasThread(params: {
       rows.rows.length,
       `${params.rootFolderId}/${walked.join("/")} folder must exist on hermes`,
     ).toBeGreaterThan(0);
-    parentId = rows.rows[0]!.id;
+    parentId = rows.rows[0].id;
   }
 
   expect(
@@ -362,7 +362,7 @@ export async function getOrCreateRemoteFolderChain(params: {
       typeof folderId === "string" && folderId.length > 0,
       `remote folder create returned no folderId for "${name}"`,
     ).toBe(true);
-    parentId = String(folderId);
+    parentId = typeof folderId === "string" ? folderId : "";
   }
   expect(parentId, "remote folder chain must resolve").toBeTruthy();
   return parentId ?? "";

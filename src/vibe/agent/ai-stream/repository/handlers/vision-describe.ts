@@ -226,7 +226,8 @@ export async function describeWithVisionFallback<
             ? error.name
             : undefined,
       };
-      const abort = callerSignal?.reason;
+      const abort =
+        callerSignal?.reason instanceof Error ? callerSignal.reason : undefined;
       const callerAbort =
         cancelled && abort instanceof Error && isStreamAbort(abort)
           ? { abortReason: abort.reason, cancelSource: abort.cancelSource }

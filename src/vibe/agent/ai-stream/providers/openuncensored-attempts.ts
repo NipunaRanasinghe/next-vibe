@@ -16,7 +16,7 @@ import {
   explicitUpstreamHttpStatus,
   providerErrorTranslationKey,
 } from "../repository/errors/provider-error-key";
-import { isJsonRecord } from "./openrouter/routing";
+import { isJsonRecord, parseJsonValue } from "./openrouter/routing";
 import { readOpenUncensoredReceipt } from "./shared/upstream-cost";
 
 function identifier(value: string | null | undefined): string | null {
@@ -115,14 +115,7 @@ function requestInfo(
 }
 
 function decodeJson(text: string): JSONValue | undefined {
-  try {
-    // JSON.parse produces JSON-native values. Check the metering fields
-    // below instead of recursively revalidating every stream delta.
-    const value: JSONValue = JSON.parse(text);
-    return value;
-  } catch {
-    return undefined;
-  }
+  return parseJsonValue(text);
 }
 
 function mergeUsageFields(
@@ -236,15 +229,15 @@ function wireErrorEvidence(error: JSONValue): {
 function readAttemptAbort(
   signal: AbortSignal | null | undefined,
 ): Pick<OpenUncensoredAttempt, "abortReason" | "cancelSource" | "timeout"> {
-  const reason: Error | undefined = signal?.reason;
-  if (reason instanceof Error && isStreamAbort(reason)) {
+  if (signal?.reason instanceof Error && isStreamAbort(signal.reason)) {
     return {
-      abortReason: reason.reason,
-      cancelSource: reason.cancelSource,
-      timeout: reason.detail,
+      abortReason: signal.reason.reason,
+      cancelSource: signal.reason.cancelSource,
+      timeout: signal.reason.detail,
     };
   }
-  return reason instanceof DOMException && reason.name === "TimeoutError"
+  return signal?.reason instanceof DOMException &&
+    signal.reason.name === "TimeoutError"
     ? { abortReason: "signal_timeout" }
     : {};
 }

@@ -154,7 +154,7 @@ export function SetupStep({ locale, onDone }: SetupStepProps): JSX.Element {
   // Look up the skill the visitor arrived with, to show and add it.
   useEffect(() => {
     if (!pendingSkillId) {
-      return;
+      return undefined;
     }
     let cancelled = false;
     void resolveArrivalSkill(pendingSkillId, deps).then((skill) => {

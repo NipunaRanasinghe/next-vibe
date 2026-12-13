@@ -47,7 +47,7 @@ export function findLighterModel({
     if (
       model.id === currentModelId ||
       (model.adminOnly === true && !isAdmin) ||
-      model.outputs?.includes("text") !== true ||
+      !model.outputs.includes("text") ||
       isLegacyChatModel(model.id) ||
       !isModelProviderAvailable(model, availability)
     ) {

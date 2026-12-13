@@ -34,12 +34,14 @@ import { indexPromptTools } from "./shared/prompt-tool-call-parser";
 import {
   type OpenAIResponse as StreamingChunk,
   processStreamingResponseWithToolCalls,
+  streamResponseSchema,
 } from "./shared/streaming-tool-call-processor";
 import {
   convertDeveloperToSystemMessages,
   convertToolMessagesToUserMessages,
   injectToolInstructions,
   type OpenAIMessage,
+  openAiRequestBodySchema,
   type OpenAITool,
   type OpenAIToolCall,
   parseToolCalls,
@@ -706,7 +708,7 @@ export function createUncensoredAI(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
-    if (!init?.body) {
+    if (typeof init?.body !== "string") {
       logger.error("No request body provided to Uncensored AI fetch override");
       return new Response(
         JSON.stringify({ error: "No request body provided" }),
@@ -716,7 +718,18 @@ export function createUncensoredAI(
       );
     }
 
-    const parsedBody = JSON.parse(init.body as string) as OpenAIRequestBody;
+    const parsedRequest = openAiRequestBodySchema.safeParse(
+      JSON.parse(init.body),
+    );
+    if (!parsedRequest.success) {
+      logger.error(
+        "Invalid request body provided to Uncensored AI fetch override",
+      );
+      return new Response(JSON.stringify({ error: "Invalid request body" }), {
+        status: 400,
+      });
+    }
+    const parsedBody = parsedRequest.data;
     parsedBody.max_tokens ??= DEFAULT_MAX_OUTPUT_TOKENS;
     const allowTools =
       parsedBody.tool_choice !== "none" &&
@@ -840,7 +853,18 @@ export function createUncensoredAI(
     }
 
     // Get the complete JSON response (legacy non-streaming API behavior)
-    const jsonResponse = (await response.json()) as OpenAIResponse;
+    const rawText = await response.text();
+    const parsedJson = uncensoredAiResponseSchema.safeParse(
+      JSON.parse(rawText),
+    );
+    if (!parsedJson.success) {
+      return new Response(rawText, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    }
+    const jsonResponse: OpenAIResponse = parsedJson.data;
     if (costCapture) {
       costCapture.costUsd =
         readUncensoredAiCostUsd(jsonResponse) ?? costCapture.costUsd;
@@ -889,18 +913,6 @@ export function createUncensoredAI(
 }
 
 /**
- * OpenAI API Types
- */
-
-type JSONValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JSONValue[]
-  | { [key: string]: JSONValue };
-
-/**
  * The provider requires strings, including for turns with no text parts.
  * Concatenate the text descriptions produced by gap-fill along with text parts.
  */
@@ -916,16 +928,6 @@ function normalizeMessageContent(messages: OpenAIMessage[]): OpenAIMessage[] {
       .join("\n");
     return { ...msg, content: text ?? "" };
   });
-}
-
-interface OpenAIRequestBody {
-  model: string;
-  messages: OpenAIMessage[];
-  tools?: OpenAITool[];
-  tool_choice?: string | JSONValue;
-  temperature?: number;
-  max_tokens?: number;
-  stream?: boolean;
 }
 
 interface OpenAIChoice {
@@ -946,6 +948,41 @@ interface OpenAIResponse {
   choices?: OpenAIChoice[];
   usage?: StreamingChunk["usage"];
 }
+
+const uncensoredAiResponseSchema = z.looseObject({
+  id: z.string().optional(),
+  object: z.string().optional(),
+  created: z.number().optional(),
+  model: z.string().optional(),
+  choices: z
+    .array(
+      z.looseObject({
+        index: z.number(),
+        message: z
+          .looseObject({
+            role: z.string().optional(),
+            content: z.string().optional(),
+            tool_calls: z
+              .array(
+                z.object({
+                  index: z.number().optional(),
+                  id: z.string(),
+                  type: z.string(),
+                  function: z.object({
+                    name: z.string(),
+                    arguments: z.string(),
+                  }),
+                }),
+              )
+              .optional(),
+          })
+          .optional(),
+        finish_reason: z.string().optional(),
+      }),
+    )
+    .optional(),
+  usage: streamResponseSchema.shape.usage,
+});
 
 /**
  * Convert JSON response to Server-Sent Events (SSE) streaming format

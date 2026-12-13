@@ -250,13 +250,17 @@ export function noteThreadGoneWrite(
     },
   };
   if (w.threadGoneWrites === 1) {
-    (reason === "write-targets-other-thread"
-      ? w.deps.logger.error
-      : w.deps.logger.warn
-    ).bind(w.deps.logger)(
-      "[MessageDbWriter] Thread row missing mid-stream, dropping write - stopping stream",
-      evidence,
-    );
+    if (reason === "write-targets-other-thread") {
+      w.deps.logger.error(
+        "[MessageDbWriter] Thread row missing mid-stream, dropping write - stopping stream",
+        evidence,
+      );
+    } else {
+      w.deps.logger.warn(
+        "[MessageDbWriter] Thread row missing mid-stream, dropping write - stopping stream",
+        evidence,
+      );
+    }
     w.onThreadGone?.();
   } else if (w.threadGoneWrites === THREAD_GONE_RUNAWAY_THRESHOLD) {
     w.deps.logger.warn(

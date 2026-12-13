@@ -81,7 +81,7 @@ export async function onTextDelta(
 
     if (ttsHandler) {
       ttsHandler.setMessageId(messageId);
-      void ttsHandler.addDelta(textDelta);
+      ttsHandler.addDelta(textDelta);
     }
 
     return {
@@ -102,7 +102,7 @@ export async function onTextDelta(
   state.p.timing?.emittedText();
 
   if (ttsHandler) {
-    void ttsHandler.addDelta(textDelta);
+    ttsHandler.addDelta(textDelta);
   }
 
   return {

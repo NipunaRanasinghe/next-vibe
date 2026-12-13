@@ -65,8 +65,11 @@ export function parseStreamControl(
       ? null
       : { source: "replacement" };
   }
-  if (payload.source === "watchdog" || payload.source === "cancel-request") {
-    return { source: payload.source };
+  if (payload.source === "watchdog") {
+    return { source: "watchdog" };
+  }
+  if (payload.source === "cancel-request") {
+    return { source: "cancel-request" };
   }
   return { source: "legacy-control" };
 }

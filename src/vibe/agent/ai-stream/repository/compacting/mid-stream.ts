@@ -387,9 +387,10 @@ export class MidStreamCompactingHandler {
         providerErrorTranslationKey(
           lastAttempt instanceof Error ? lastAttempt.message : errorObj.message,
         );
-      const reason = abortSignal.reason;
       const parentAbort =
-        reason instanceof Error && isStreamAbort(reason) ? reason : null;
+        abortSignal.reason instanceof Error && isStreamAbort(abortSignal.reason)
+          ? abortSignal.reason
+          : null;
       logger.error("[MidStreamCompacting] Stream error part", errorObj, {
         model,
         apiProvider: modelConfig.apiProvider,

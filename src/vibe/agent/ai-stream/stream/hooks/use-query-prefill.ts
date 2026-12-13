@@ -142,7 +142,7 @@ export function useQueryPrefill({
           locale,
         }).then((outcome) => {
           if (outcome === "reloading") {
-            return;
+            return undefined;
           }
           // Strip `?model=` only once persistence settled (not during a chunk
           // reload), so a reload triggered by a failed settings chunk keeps

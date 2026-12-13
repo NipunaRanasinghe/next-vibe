@@ -34,7 +34,11 @@ import {
   upstreamCostToCredits,
 } from "../../models/models";
 import { mergeProviderJobIds } from "../../shared/provider-job-id";
-import { isJsonRecord } from "./openrouter/routing";
+import {
+  isJsonArray,
+  isJsonRecord,
+  parseJsonValue,
+} from "./openrouter/routing";
 import { readNanoGptCostUsd } from "./shared/upstream-cost";
 
 /** One charge row for a request the next route served. */
@@ -82,16 +86,11 @@ function tokenCount(value: JSONValue | undefined): number | null {
 }
 
 function parseJson(text: string): JSONValue | undefined {
-  try {
-    const value: JSONValue = JSON.parse(text);
-    return value;
-  } catch {
-    return undefined;
-  }
+  return parseJsonValue(text);
 }
 
 function deltaChars(chunk: JSONValue): number {
-  if (!isJsonRecord(chunk) || !Array.isArray(chunk.choices)) {
+  if (!isJsonRecord(chunk) || !isJsonArray(chunk.choices)) {
     return 0;
   }
   const choice = chunk.choices[0];

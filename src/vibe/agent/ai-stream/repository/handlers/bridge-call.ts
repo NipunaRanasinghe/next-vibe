@@ -149,22 +149,23 @@ function resolveFilePart(
   defaultMimeType: string,
 ): FilePart | null {
   const mimeType =
-    "mediaType" in part && part.mediaType
-      ? String(part.mediaType)
-      : defaultMimeType;
+    "mediaType" in part && part.mediaType ? part.mediaType : defaultMimeType;
 
   if ("data" in part && part.data) {
     return {
       type: "file" as const,
       data: part.data,
-      mediaType: mimeType as `${string}/${string}`,
+      mediaType: mimeType,
     };
   }
-  if ("url" in part && part.url) {
+  if (
+    "url" in part &&
+    (typeof part.url === "string" || part.url instanceof URL)
+  ) {
     return {
       type: "file" as const,
-      data: new URL(String(part.url)),
-      mediaType: mimeType as `${string}/${string}`,
+      data: part.url instanceof URL ? part.url : new URL(part.url),
+      mediaType: mimeType,
     };
   }
   return null;
@@ -747,9 +748,10 @@ export async function runBridgeChain(params: {
       // during the MiniMax fallback. Keep non-user aborts (server shutdown,
       // unknown) and aborts after any other earlier failure at warn.
       const priorAttempts = attempts.slice(0, -1);
+      const userCancelledReason: string = AbortReason.USER_CANCELLED;
       if (
         lastAttempt?.endedBy === "parent-stream" &&
-        abortReason === AbortReason.USER_CANCELLED &&
+        abortReason === userCancelledReason &&
         priorAttempts.every((attempt) =>
           isExplicitContentRefusalStage(attempt.stage),
         )
@@ -956,7 +958,7 @@ async function runBridgeCall(params: {
 
     if (chatMessageId) {
       const variant: MessageVariant = {
-        modality: "text" as Modality,
+        modality: "text",
         content: output,
         modelId: usedModel.id,
         creditCost,
@@ -1061,9 +1063,9 @@ export class BridgeCall {
       });
     }
 
-    if (isImage) {
+    if (part.type === "image") {
       return BridgeCall.bridgeVision({
-        part: part as ImagePart,
+        part,
         chatMessageId,
         bridgeContext,
         dbWriter,
@@ -1081,7 +1083,7 @@ export class BridgeCall {
     if (isVideo) {
       // Video file → video vision bridge
       return BridgeCall.bridgeVideoFilePart({
-        part: part as FilePart,
+        part,
         chatMessageId,
         bridgeContext,
         dbWriter,
@@ -1098,7 +1100,7 @@ export class BridgeCall {
 
     // Audio file → audio-vision bridge
     return BridgeCall.bridgeStt({
-      part: part as FilePart,
+      part,
       chatMessageId,
       bridgeContext,
       dbWriter,

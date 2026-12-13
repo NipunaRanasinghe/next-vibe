@@ -91,7 +91,8 @@ export class PromptFragmentsGenerator {
       );
 
       if (idMatch && placementMatch) {
-        const placement = placementMatch[1] as "leading" | "trailing";
+        const placement: "leading" | "trailing" =
+          placementMatch[1] === "leading" ? "leading" : "trailing";
         results.push({ exportName, id: idMatch[1], placement });
       }
     }

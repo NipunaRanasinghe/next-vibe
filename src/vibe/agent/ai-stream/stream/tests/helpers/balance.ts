@@ -99,7 +99,7 @@ export async function pinBalance(
   });
   expect(
     result.success,
-    `pinBalance: failed to top up credits for ${user.id}: ${result.success ? "" : String((result as { message?: string }).message ?? "")}`,
+    `pinBalance: failed to top up credits for ${user.id}: ${result.success ? "" : result.message}`,
   ).toBe(true);
 }
 

@@ -180,8 +180,9 @@ export function truncateToContextWindow(
 
   const truncated: ModelMessage[] = [];
   for (let i = 0; i < messages.length; i++) {
-    if (!dropped.has(i) && messages[i]) {
-      truncated.push(messages[i] as ModelMessage);
+    const msg = messages[i];
+    if (!dropped.has(i) && msg) {
+      truncated.push(msg);
     }
   }
 
@@ -196,7 +197,16 @@ export function truncateToContextWindow(
   // context management and the turn proceeds with a fitting prompt: a counted
   // outcome. Only a prompt that still overflows after every droppable message
   // is gone stays a warning (the provider decides, or the pre-call refusal).
-  const log = (stillOverLimit ? logger.warn : logger.info).bind(logger);
+  const log = (
+    message: string,
+    meta: Parameters<EndpointLogger["info"]>[1],
+  ): void => {
+    if (stillOverLimit) {
+      logger.warn(message, meta);
+    } else {
+      logger.info(message, meta);
+    }
+  };
   log(
     stillOverLimit
       ? "[Truncation] Protected messages still exceed the context window"

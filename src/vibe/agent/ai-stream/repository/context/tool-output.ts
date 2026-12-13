@@ -6,7 +6,6 @@
 import "server-only";
 
 import type { JSONValue } from "ai";
-import type { ContentBlock } from "next-vibe/core/route/response.schema";
 import type { WidgetData } from "next-vibe/core/utils/json";
 import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -276,6 +275,35 @@ export async function liveExecuteToolOutput(
  * - Model supports the media modality → pass file URL (model can see it natively)
  * - Model does not support it → pass only text description (gap-fill ensures text is populated)
  */
+const contentBlockSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({
+    type: z.literal("image"),
+    data: z.string(),
+    mimeType: z.string(),
+  }),
+  z.object({
+    type: z.literal("image_url"),
+    url: z.string(),
+    mimeType: z.string().optional(),
+  }),
+]);
+
+const storedContentPartSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({
+    type: z.literal("image-data"),
+    data: z.string(),
+    mediaType: z.string(),
+  }),
+]);
+
+const MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
+  IMAGE_GEN_ALIAS,
+  VIDEO_GEN_TOOL_NAME,
+  AUDIO_GEN_TOOL_NAME,
+]);
+
 export async function buildToolResultOutput(
   logger: EndpointLogger,
   result: WidgetData | undefined,
@@ -295,7 +323,10 @@ export async function buildToolResultOutput(
     "content" in result &&
     Array.isArray(result.content)
   ) {
-    const blocks = result.content as ContentBlock[];
+    const blocks = result.content.flatMap((raw) => {
+      const parsed = contentBlockSchema.safeParse(raw);
+      return parsed.success ? [parsed.data] : [];
+    });
     const modelSupportsImages = toolResultCarriesMedia(modelConfig, "image");
     const contentParts: Array<
       | { type: "text"; text: string }
@@ -369,20 +400,17 @@ export async function buildToolResultOutput(
     Array.isArray(result.value)
   ) {
     const modelSupportsImages = toolResultCarriesMedia(modelConfig, "image");
-    const parts = result.value as Array<
-      | { type: "text"; text: string }
-      | { type: "image-data"; data: string; mediaType: string }
-    >;
+    const parts = result.value.flatMap((raw) => {
+      const parsed = storedContentPartSchema.safeParse(raw);
+      return parsed.success ? [parsed.data] : [];
+    });
     const filtered = parts.filter(
       (p) => p.type !== "image-data" || modelSupportsImages,
     );
     if (filtered.length > 0) {
       return {
         type: "content",
-        value: filtered as Array<
-          | { type: "text"; text: string }
-          | { type: "image-data"; data: string; mediaType: string }
-        >,
+        value: filtered,
       };
     }
     return { type: "json", value: { status: "screenshot_taken" } };
@@ -397,12 +425,6 @@ export async function buildToolResultOutput(
   // 1. Direct call: toolName = "generate_image", result = { imageUrl, creditCost }
   // 2. Via execute-tool: toolName = "execute-tool", result = { result: { imageUrl, creditCost } }
   // We detect both by checking shape after optional unwrapping of the execute-tool `result` key.
-  const MEDIA_TOOL_NAMES = [
-    IMAGE_GEN_ALIAS,
-    VIDEO_GEN_TOOL_NAME,
-    AUDIO_GEN_TOOL_NAME,
-  ] as const;
-
   // Unwrap execute-tool wrapper: { result: { imageUrl, ... } } → { imageUrl, ... }
   let effectiveResult = result;
   if (
@@ -420,8 +442,7 @@ export async function buildToolResultOutput(
 
   // Detect media result by shape (imageUrl/videoUrl/audioUrl/file) or by tool name
   const isMediaByName =
-    toolName !== undefined &&
-    MEDIA_TOOL_NAMES.includes(toolName as (typeof MEDIA_TOOL_NAMES)[number]);
+    toolName !== undefined && MEDIA_TOOL_NAMES.has(toolName);
   const isMediaByShape =
     effectiveResult !== null &&
     effectiveResult !== undefined &&
@@ -436,16 +457,39 @@ export async function buildToolResultOutput(
     (isMediaByName || isMediaByShape) &&
     effectiveResult &&
     typeof effectiveResult === "object" &&
-    !Array.isArray(effectiveResult)
+    !Array.isArray(effectiveResult) &&
+    !(effectiveResult instanceof Date)
   ) {
-    const mediaResult = effectiveResult as {
-      file?: string;
-      imageUrl?: string;
-      videoUrl?: string;
-      audioUrl?: string;
-      text?: string | null;
-      mediaType?: string;
-      creditCost?: number;
+    const mediaResult = {
+      file:
+        typeof effectiveResult.file === "string"
+          ? effectiveResult.file
+          : undefined,
+      imageUrl:
+        typeof effectiveResult.imageUrl === "string"
+          ? effectiveResult.imageUrl
+          : undefined,
+      videoUrl:
+        typeof effectiveResult.videoUrl === "string"
+          ? effectiveResult.videoUrl
+          : undefined,
+      audioUrl:
+        typeof effectiveResult.audioUrl === "string"
+          ? effectiveResult.audioUrl
+          : undefined,
+      text:
+        typeof effectiveResult.text === "string" ||
+        effectiveResult.text === null
+          ? effectiveResult.text
+          : undefined,
+      mediaType:
+        typeof effectiveResult.mediaType === "string"
+          ? effectiveResult.mediaType
+          : undefined,
+      creditCost:
+        typeof effectiveResult.creditCost === "number"
+          ? effectiveResult.creditCost
+          : undefined,
     };
 
     // Normalize: generate_image/video/music return { imageUrl / videoUrl / audioUrl }
@@ -461,7 +505,7 @@ export async function buildToolResultOutput(
 
     // If neither format has a media URL, fall through to generic JSON passthrough.
     if (!fileUrl && !mediaResult.text) {
-      return { type: "json", value: (result ?? null) as JSONValue };
+      return { type: "json", value: sanitizeToolResult(result ?? null) };
     }
 
     // Determine which modality this tool produces — detect by tool name first,

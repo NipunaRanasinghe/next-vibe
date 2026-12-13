@@ -41,6 +41,7 @@ import {
 } from "./garbled-detector";
 import {
   isChatCompletionBody,
+  isJsonArray,
   isJsonRecord,
   type JsonRecord,
   withIgnoredProvider,
@@ -194,29 +195,20 @@ export function parseSseEvent(raw: string): ChunkInfo {
 /** All message text of a chat body (system, user, assistant, tool). */
 export function promptTextOf(body: JsonRecord): string {
   const messages = body["messages"];
-  if (!Array.isArray(messages)) {
+  if (!isJsonArray(messages)) {
     return "";
   }
   const out: string[] = [];
   for (const message of messages) {
-    if (
-      typeof message !== "object" ||
-      message === null ||
-      Array.isArray(message)
-    ) {
+    if (!isJsonRecord(message)) {
       continue;
     }
     const content = message["content"];
     if (typeof content === "string") {
       out.push(content);
-    } else if (Array.isArray(content)) {
+    } else if (isJsonArray(content)) {
       for (const part of content) {
-        if (
-          typeof part === "object" &&
-          part !== null &&
-          !Array.isArray(part) &&
-          typeof part["text"] === "string"
-        ) {
+        if (isJsonRecord(part) && typeof part["text"] === "string") {
           out.push(part["text"]);
         }
       }
@@ -423,7 +415,8 @@ async function* guardStream(
       }));
       if ("error" in next) {
         if (attempt.signal.aborted) {
-          return Promise.reject(next.error);
+          await Promise.reject(next.error);
+          return;
         }
         const canRetry =
           allowFallback &&
@@ -465,7 +458,8 @@ async function* guardStream(
           return;
         }
         yield* release(true);
-        return Promise.reject(next.error);
+        await Promise.reject(next.error);
+        return;
       }
       if (next.done) {
         break;

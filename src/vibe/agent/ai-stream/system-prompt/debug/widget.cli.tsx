@@ -64,7 +64,7 @@ export function SystemPromptDebugWidget({
         } else {
           diagLines.push(
             chalk.cyan(
-              `Cortex Embeddings - top ${d.topScores.length} (${passing} pass >${0.2})`,
+              `Cortex Embeddings - top ${d.topScores.length} (${passing} pass >0.2)`,
             ),
           );
           for (const s of d.topScores) {

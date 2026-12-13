@@ -11,6 +11,7 @@
 import "server-only";
 
 import type { JSONValue } from "ai";
+import { z } from "zod";
 
 import type { ClientPromptCache } from "../shared/prompt-cache";
 
@@ -22,6 +23,33 @@ export function isJsonRecord(
   value: JSONValue | undefined,
 ): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isJsonArray(
+  value: JSONValue | undefined,
+): value is JSONValue[] {
+  return Array.isArray(value);
+}
+
+const rawJsonValueSchema: z.ZodType<JSONValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.custom<number>((value) => typeof value === "number"),
+    z.boolean(),
+    z.null(),
+    z.array(rawJsonValueSchema),
+    z.record(z.string(), rawJsonValueSchema),
+  ]),
+);
+
+/** Parse a JSON string into a typed JSONValue, preserving non-finite numbers (e.g. 1e999 -> Infinity) just like JSON.parse. */
+export function parseJsonValue(text: string): JSONValue | undefined {
+  try {
+    const parsed = rawJsonValueSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Chat completion bodies carry `messages`; embeddings/images do not. */

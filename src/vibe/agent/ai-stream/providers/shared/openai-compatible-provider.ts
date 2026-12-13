@@ -18,20 +18,23 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { OpenAIChatLanguageModel } from "@ai-sdk/openai/internal";
 import { OpenAICompatibleChatLanguageModel } from "@ai-sdk/openai-compatible";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import type { ApiProvider } from "../../../models/models";
-import { applyClientCache, type JsonRecord } from "../openrouter/routing";
+import { applyClientCache } from "../openrouter/routing";
 import { logProviderRequest } from "./debug-file-logger";
 import type { ClientPromptCache } from "./prompt-cache";
 import {
   type OpenAIResponse,
   processStreamingResponseWithToolCalls,
+  streamResponseSchema,
 } from "./streaming-tool-call-processor";
 import {
   convertDeveloperToSystemMessages,
   convertToolMessagesToUserMessages,
   injectToolInstructions,
   type OpenAIMessage,
+  openAiRequestBodySchema,
   type OpenAITool,
 } from "./tool-calling-prompt-engineering";
 import { readVeniceCostUsd, upstreamCostMetadata } from "./upstream-cost";
@@ -207,7 +210,7 @@ export function createPromptEngineeredProvider(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
-    if (!init?.body) {
+    if (typeof init?.body !== "string") {
       logger.error(`[${config.label}] No request body provided`);
       return new Response(
         JSON.stringify({ error: "No request body provided" }),
@@ -215,12 +218,26 @@ export function createPromptEngineeredProvider(
       );
     }
 
-    const parsedBody: OpenAIRequestBody & JsonRecord = JSON.parse(
-      String(init.body),
-    );
-    if (config.clientCache) {
-      applyClientCache(parsedBody, config.clientCache);
+    const rawJson = z
+      .record(z.string(), z.json())
+      .safeParse(JSON.parse(init.body));
+    if (!rawJson.success) {
+      logger.error(`[${config.label}] Invalid request body`);
+      return new Response(JSON.stringify({ error: "Invalid request body" }), {
+        status: 400,
+      });
     }
+    if (config.clientCache) {
+      applyClientCache(rawJson.data, config.clientCache);
+    }
+    const parsedRequest = openAiRequestBodySchema.safeParse(rawJson.data);
+    if (!parsedRequest.success) {
+      logger.error(`[${config.label}] Invalid request body`);
+      return new Response(JSON.stringify({ error: "Invalid request body" }), {
+        status: 400,
+      });
+    }
+    const parsedBody = parsedRequest.data;
     // Strip tools/tool_choice — these models don't support native tool calling.
     const { tools, tool_choice, messages, ...restBody } = parsedBody;
     const allowTools =
@@ -308,12 +325,23 @@ export function createPromptEngineeredProvider(
 
     if (parsedBody.stream !== true) {
       // Non-streaming: pass the JSON body through unchanged.
-      const jsonResponse = await response.json();
-      if (costCapture) {
-        normalizeVeniceWrites(jsonResponse);
-        costCapture.costUsd = readVeniceCostUsd(jsonResponse);
+      const rawText = await response.text();
+      const parsedResponse = streamResponseSchema.safeParse(
+        JSON.parse(rawText),
+      );
+      if (parsedResponse.success) {
+        const jsonResponse = parsedResponse.data;
+        if (costCapture) {
+          normalizeVeniceWrites(jsonResponse);
+          costCapture.costUsd = readVeniceCostUsd(jsonResponse);
+        }
+        return new Response(JSON.stringify(jsonResponse), {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
       }
-      return new Response(JSON.stringify(jsonResponse), {
+      return new Response(rawText, {
         status: response.status,
         statusText: response.statusText,
         headers: response.headers,

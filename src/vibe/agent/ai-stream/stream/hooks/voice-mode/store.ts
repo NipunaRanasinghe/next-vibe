@@ -5,6 +5,7 @@
 
 "use client";
 
+import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -59,6 +60,20 @@ export interface VoiceRuntimeState {
   /** Current transcription preview (while recording) */
   transcriptionPreview: string | null;
 }
+
+const persistedVoiceModeSchema = z.object({
+  settings: z
+    .object({
+      enabled: z.boolean().optional(),
+      inputMode: z.enum(["transcribe", "talk"]).optional(),
+      autoPlayTTS: z.boolean().optional(),
+      chatModeByConfig: z
+        .record(z.string(), z.enum(["text", "voice", "call"]))
+        .optional(),
+      callModeByConfig: z.record(z.string(), z.boolean()).optional(),
+    })
+    .optional(),
+});
 
 /**
  * Default voice mode settings
@@ -198,16 +213,13 @@ export const useVoiceModeStore = create<VoiceModeState>()(
       partialize: (state) => ({ settings: state.settings }),
       // Migrate old storage format to new format
       merge: (persisted, current) => {
-        const persistedState = persisted as
-          | {
-              settings?: Partial<VoiceMode> & {
-                callModeByConfig?: Record<string, boolean>;
-              };
-            }
-          | undefined;
+        const parsed = persistedVoiceModeSchema.safeParse(persisted);
+        const persistedSettings = parsed.success
+          ? parsed.data.settings
+          : undefined;
 
         // Migrate old boolean callModeByConfig to ChatMode chatModeByConfig
-        const oldCallMode = persistedState?.settings?.callModeByConfig;
+        const oldCallMode = persistedSettings?.callModeByConfig;
         const migratedChatMode: Record<string, ChatMode> = {};
         if (oldCallMode) {
           for (const [key, val] of Object.entries(oldCallMode)) {
@@ -219,10 +231,18 @@ export const useVoiceModeStore = create<VoiceModeState>()(
           ...current,
           settings: {
             ...current.settings,
-            ...persistedState?.settings,
+            ...(persistedSettings?.enabled !== undefined
+              ? { enabled: persistedSettings.enabled }
+              : {}),
+            ...(persistedSettings?.inputMode !== undefined
+              ? { inputMode: persistedSettings.inputMode }
+              : {}),
+            ...(persistedSettings?.autoPlayTTS !== undefined
+              ? { autoPlayTTS: persistedSettings.autoPlayTTS }
+              : {}),
             chatModeByConfig: {
               ...migratedChatMode,
-              ...persistedState?.settings?.chatModeByConfig,
+              ...persistedSettings?.chatModeByConfig,
             },
           },
         };
