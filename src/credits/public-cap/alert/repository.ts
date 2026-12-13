@@ -1,6 +1,6 @@
 import "server-only";
 
-import { lt, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
   ErrorResponseTypes,
@@ -111,9 +111,29 @@ export class PublicCapAlertRepository {
     return this.detailSchema.parse(rows);
   }
 
+  private static toMicrocredits(value: number): bigint {
+    return BigInt(Math.max(0, value).toFixed(6).replace(".", ""));
+  }
+
+  private static formatTimeUntilReset(
+    start: Date,
+    now: Date,
+  ): { label: string; resetAtIso: string } {
+    const nextReset = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const remainingMinutes = Math.max(
+      0,
+      Math.ceil((nextReset.getTime() - now.getTime()) / 60_000),
+    );
+    const hours = Math.floor(remainingMinutes / 60);
+    const minutes = remainingMinutes % 60;
+    const label = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+    return { label, resetAtIso: nextReset.toISOString() };
+  }
+
   private static buildBody(
     spend: number,
     cap: number,
+    start: Date,
     now: Date,
     details: z.infer<typeof PublicCapAlertRepository.detailSchema>,
   ): string {
@@ -125,13 +145,22 @@ export class PublicCapAlertRepository {
     const usdPerCredit = CREDIT_VALUE_USD / (1 + STANDARD_MARKUP_PERCENTAGE);
     const usedUsd =
       (total?.provider_usd ?? 0) + (creditsToPrice - priced) * usdPerCredit;
-    const format = (credits: number): string => this.creditFormat.format(credits);
+    const percent = cap > 0 ? Math.round((spend / cap) * 1000) / 10 : 0;
+    const { label: timeLeft, resetAtIso } = this.formatTimeUntilReset(
+      start,
+      now,
+    );
+    const suggestedCap = Math.ceil(cap * 1.5);
+    const format = (credits: number): string =>
+      this.creditFormat.format(credits);
     const usd = (amount: number): string => this.usdFormat.format(amount);
     const lines = [
       `Checked at ${now.toISOString()} (UTC).`,
-      `${format(spend)} of ${format(cap)} shared daily credits used.`,
+      `${format(spend)} of ${format(cap)} shared daily credits used (${percent}%).`,
+      `Time left until 00:00 UTC reset: ${timeLeft} (${resetAtIso}).`,
       `Estimated provider cost ${usd(usedUsd)} used / ${usd(cap * usdPerCredit)} at the cap.`,
       `The ledger has provider prices for ${format(priced)} of the ${format(creditsToPrice)} credits in the cost estimate. Other credits and the cap use the standard rate before markup.`,
+      `To raise the daily cap, call tool credits_public-cap_POST with capAmount (CLI: vibe credits_public-cap_POST --capAmount=${suggestedCap}).`,
       "",
       "Top consumers by credits, up to five per group.",
     ];
@@ -183,20 +212,25 @@ export class PublicCapAlertRepository {
 
       // The counters have six decimal places. Compare in whole microcredits
       // so an exact crossing of a fractional cap cannot round off the threshold.
-      const spend = Math.round(cap.spend * 1_000_000);
-      const limit = Math.round(cap.amount * 1_000_000);
+      const spend = this.toMicrocredits(cap.spend);
+      const limit = this.toMicrocredits(cap.amount);
       const reached = this.thresholds.filter(
-        (threshold) => spend * 100 >= limit * threshold,
+        (threshold) => spend * BigInt(100) >= limit * BigInt(threshold),
       );
       if (reached.length === 0) {
         return success({ alertsSent: 0 });
       }
 
-      const matchingClaims = await db.select().from(publicCapAlertState);
+      const matchingClaims = await db
+        .select()
+        .from(publicCapAlertState)
+        .where(eq(publicCapAlertState.utcDay, utcDay));
       const unclaimed = reached.filter(
         (threshold) =>
           !matchingClaims.some(
-            (claim) => claim.threshold === threshold && claim.utcDay >= utcDay,
+            (claim) =>
+              claim.threshold === threshold &&
+              this.toMicrocredits(claim.capAmount) === limit,
           ),
       );
       if (unclaimed.length === 0) {
@@ -204,7 +238,8 @@ export class PublicCapAlertRepository {
       }
 
       const details = await this.loadDetails(utcDay, start, now);
-      const body = this.buildBody(cap.spend, cap.amount, now, details);
+      const body = this.buildBody(cap.spend, cap.amount, start, now, details);
+      const capLabel = this.creditFormat.format(cap.amount);
       let alertsSent = 0;
       let failed = false;
       for (const threshold of unclaimed) {
@@ -212,12 +247,8 @@ export class PublicCapAlertRepository {
         // after a restart or by the other production node.
         const [claim] = await db
           .insert(publicCapAlertState)
-          .values({ threshold, utcDay })
-          .onConflictDoUpdate({
-            target: publicCapAlertState.threshold,
-            set: { utcDay },
-            setWhere: lt(publicCapAlertState.utcDay, utcDay),
-          })
+          .values({ threshold, utcDay, capAmount: cap.amount })
+          .onConflictDoNothing()
           .returning({ threshold: publicCapAlertState.threshold });
         if (!claim) {
           continue;
@@ -227,7 +258,7 @@ export class PublicCapAlertRepository {
           {
             to: PLATFORM_SENDER,
             ccEmail: "thea@unbottled.ai",
-            subject: `[unbottled] Daily free-tier cap reached ${threshold}%`,
+            subject: `[unbottled] Daily free-tier cap reached ${threshold}% (${capLabel} credits)`,
             text: body,
           },
           logger,
@@ -240,6 +271,7 @@ export class PublicCapAlertRepository {
           logger.error("Free-tier quota alert mail failed", {
             threshold,
             utcDay,
+            capAmount: cap.amount,
           });
         }
       }

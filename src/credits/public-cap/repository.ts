@@ -3,7 +3,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { and, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import {
+  type CountryLanguage,
+  defaultLocale,
+} from "next-vibe/core/i18n/core/config";
 import type { TranslatedKeyType } from "next-vibe/core/i18n/core/scoped-translation";
 import {
   ErrorResponseTypes,
@@ -23,6 +26,8 @@ import {
 } from "../anti-farming/related-pool";
 import { creditTransactions } from "../db";
 import { CreditTransactionType } from "../enum";
+import { scopedTranslation as alertScopedTranslation } from "./alert/i18n";
+import { PublicCapAlertRepository } from "./alert/repository";
 import {
   publicCapEvents,
   publicCapReservations,
@@ -161,6 +166,10 @@ function roundCredits(value: number): number {
  * Overshoot is bounded to generations already in flight when the cap is crossed.
  */
 export class PublicCapRepository {
+  private static toMicrocredits(value: number): bigint {
+    return BigInt(Math.max(0, value).toFixed(6).replace(".", ""));
+  }
+
   /** Lead/IP identifiers shown in admin; IPs are never stored raw */
   static hashIp(ip: string): string {
     return createHash("sha256").update(ip).digest("hex").slice(0, 16);
@@ -501,26 +510,6 @@ export class PublicCapRepository {
         return;
       }
 
-      const before = row.spendToday - amount;
-      for (const [pct, kind] of [
-        [0.8, "threshold-80"],
-        [1, "threshold-100"],
-      ] as const) {
-        const line = row.capAmount * pct;
-        if (before < line && row.spendToday >= line) {
-          await PublicCapRepository.recordEvent(
-            {
-              kind,
-              leadId: who?.leadId,
-              cost: amount,
-              spendToday: row.spendToday,
-              capAmount: row.capAmount,
-            },
-            logger,
-          );
-        }
-      }
-
       const day = PublicCapRepository.todayString();
       const keys: Array<{ kind: string; key: string }> = [];
       if (who?.leadId) {
@@ -547,6 +536,43 @@ export class PublicCapRepository {
               updatedAt: now,
             },
           });
+      }
+
+      const beforeMicro = PublicCapRepository.toMicrocredits(
+        row.spendToday - amount,
+      );
+      const afterMicro = PublicCapRepository.toMicrocredits(row.spendToday);
+      const capMicro = PublicCapRepository.toMicrocredits(row.capAmount);
+      const zeroMicro = BigInt(0);
+      const hundred = BigInt(100);
+      let crossedThreshold = false;
+      if (capMicro > zeroMicro) {
+        for (const [pct, kind] of [
+          [BigInt(80), "threshold-80"],
+          [BigInt(100), "threshold-100"],
+        ] as const) {
+          if (
+            beforeMicro * hundred < capMicro * pct &&
+            afterMicro * hundred >= capMicro * pct
+          ) {
+            crossedThreshold = true;
+            await PublicCapRepository.recordEvent(
+              {
+                kind,
+                leadId: who?.leadId,
+                cost: amount,
+                spendToday: row.spendToday,
+                capAmount: row.capAmount,
+              },
+              logger,
+            );
+          }
+        }
+      }
+
+      if (crossedThreshold) {
+        const { t: alertT } = alertScopedTranslation.scopedT(defaultLocale);
+        await PublicCapAlertRepository.check(logger, alertT, now);
       }
     } catch (error) {
       logger.error("Failed to increment public cap spend", parseError(error));

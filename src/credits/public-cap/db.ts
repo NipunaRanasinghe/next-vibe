@@ -24,7 +24,7 @@ import {
 /**
  * Use the credit ledger's precision for limits, spend, and events.
  */
-const numericNumber = customType<{
+export const publicCapNumeric = customType<{
   data: number;
   driverData: string;
 }>({
@@ -38,6 +38,8 @@ const numericNumber = customType<{
     return Number(value);
   },
 });
+
+const numericNumber = publicCapNumeric;
 
 /**
  * Public Free-Tier Daily Cap Table
