@@ -14,6 +14,8 @@
  *   drivers). It keeps the last 12 sampled commits.
  * - On #185 the global error listeners attach `readRenderLoopDiagnostics()`
  *   to the error metadata.
+ * - A detached hoisted head element is sampled when React unmounts it, before
+ *   the reconciler can dereference its missing DOM parent.
  *
  * It must be installed before React DOM loads, so it ships as an inline head
  * script (a plain JS string, never a serialized function: bundler helpers such
@@ -27,7 +29,7 @@ export const RENDER_LOOP_SPIKE_COMMITS = 20;
 export const RENDER_LOOP_MONITOR_SCRIPT = `(function(w){try{
 if(w.__vibeRenderLoop)return;
 var RING=64,SPIKE=${RENDER_LOOP_SPIKE_COMMITS},MAX_SAMPLES=12,MAX_NODES=20000,TOP=12;
-var times=[],samples=[],peak=0,lastSpikeAt=0,mode="own";
+var times=[],samples=[],peak=0,lastSpikeAt=0,mode="own",detachedHead=null;
 function nameOf(t,d){if(!t||typeof t!=="object"&&typeof t!=="function")return null;var n=t.displayName||t.name;if(n)return String(n);if(d>2)return null;return nameOf(t.render,d+1)||nameOf(t.type,d+1);}
 function isComp(tag){return tag===0||tag===1||tag===11||tag===14||tag===15;}
 function sample(root){var upd={},ren={},n=0,stack=[root.current];
@@ -40,18 +42,26 @@ samples.push({u:upd,r:ren,n:n});if(samples.length>MAX_SAMPLES)samples.shift();}
 function onCommit(root){var now=Date.now();times.push(now);if(times.length>RING)times.shift();
 var c=0;for(var i=times.length-1;i>=0&&now-times[i]<=1000;i--)c++;if(c>peak)peak=c;
 if(c>=SPIKE&&root&&root.current){lastSpikeAt=now;sample(root);}}
+function onUnmount(f){if(!f||f.tag!==26||f.memoizedState!==null)return;
+var node=f.stateNode;if(!node||node.parentNode!==null)return;
+var tag=node.localName;if(!/^(meta|title|link|style|script)$/.test(tag))return;
+var key=node.getAttribute("rel")||node.getAttribute("name")||node.getAttribute("property")||"";
+if(!/^(description|robots|viewport|keywords|theme-color|canonical|alternate|icon|apple-touch-icon|preload|stylesheet|og:[a-z_]{1,24}|twitter:[a-z_]{1,24})$/.test(key))key=null;
+detachedHead={tag:tag,metadataKey:key,at:Date.now()};}
 function top(key){var sum={};for(var i=0;i<samples.length;i++){var m=samples[i][key];for(var k in m){if(Object.prototype.hasOwnProperty.call(m,k))sum[k]=(sum[k]||0)+m[k];}}
 return Object.keys(sum).sort(function(x,y){return sum[y]-sum[x];}).slice(0,TOP).map(function(k){return k+" x"+sum[k];}).join(", ");}
 w.__vibeRenderLoop={read:function(){var now=Date.now(),c=0;for(var i=times.length-1;i>=0&&now-times[i]<=1000;i--)c++;
-return{commitsLastSecond:c,peakCommitsPerSecond:peak,sampledCommits:samples.length,msSinceSpike:lastSpikeAt?now-lastSpikeAt:-1,updaters:top("u"),rendered:top("r"),hook:mode};}};
+return{commitsLastSecond:c,peakCommitsPerSecond:peak,sampledCommits:samples.length,msSinceSpike:lastSpikeAt?now-lastSpikeAt:-1,updaters:top("u"),rendered:top("r"),hook:mode};},
+readDetachedHead:function(){return detachedHead;}};
 var hook=w.__REACT_DEVTOOLS_GLOBAL_HOOK__;
-if(hook&&typeof hook.onCommitFiberRoot==="function"){var prev=hook.onCommitFiberRoot;mode="wrapped";
-hook.onCommitFiberRoot=function(id,root){try{onCommit(root);}catch(e){}return prev.apply(this,arguments);};}
+if(hook&&typeof hook.onCommitFiberRoot==="function"){var prev=hook.onCommitFiberRoot,prevUnmount=hook.onCommitFiberUnmount;mode="wrapped";
+hook.onCommitFiberRoot=function(id,root){try{onCommit(root);}catch(e){}return prev.apply(this,arguments);};
+hook.onCommitFiberUnmount=function(id,f){try{onUnmount(f);}catch(e){}if(typeof prevUnmount==="function")return prevUnmount.apply(this,arguments);};}
 else if(!hook){var renderers=new Map(),nextId=0;
 w.__REACT_DEVTOOLS_GLOBAL_HOOK__={renderers:renderers,supportsFiber:true,isDisabled:false,
 inject:function(r){nextId++;renderers.set(nextId,r);return nextId;},
 onCommitFiberRoot:function(id,root){try{onCommit(root);}catch(e){}},
-onCommitFiberUnmount:function(){},onPostCommitFiberRoot:function(){},checkDCE:function(){}};}
+onCommitFiberUnmount:function(id,f){try{onUnmount(f);}catch(e){}},onPostCommitFiberRoot:function(){},checkDCE:function(){}};}
 else{mode="none";}
 }catch(e){}})(window);`;
 
@@ -142,11 +152,42 @@ interface RenderLoopReading {
 
 interface RenderLoopMonitorApi {
   read: () => RenderLoopReading;
+  readDetachedHead?: () => DetachedHeadElement | null;
+}
+
+interface DetachedHeadElement {
+  tag: "meta" | "title" | "link" | "style" | "script";
+  metadataKey: string | null;
+  at: number;
 }
 
 declare global {
   // oxlint-disable-next-line no-var -- global augmentation needs var
   var __vibeRenderLoop: RenderLoopMonitorApi | undefined;
+}
+
+export function reactHeadRemovalMetadata(message: string): {
+  reactDetachedHeadElement?: Omit<DetachedHeadElement, "at"> & {
+    ageMs: number;
+  };
+} {
+  if (message !== "Cannot read properties of null (reading 'removeChild')") {
+    return {};
+  }
+  const element = globalThis.__vibeRenderLoop?.readDetachedHead?.();
+  if (!element) {
+    return {};
+  }
+  const ageMs = Date.now() - element.at;
+  return ageMs >= 0 && ageMs <= 1_000
+    ? {
+        reactDetachedHeadElement: {
+          tag: element.tag,
+          metadataKey: element.metadataKey,
+          ageMs,
+        },
+      }
+    : {};
 }
 
 /** React's "Maximum update depth exceeded" (minified in prod as #185). */

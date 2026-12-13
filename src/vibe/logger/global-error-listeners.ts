@@ -86,7 +86,10 @@ import {
   readHydrationClientEnvironment,
 } from "./hydration-mismatch-evidence";
 import { OperationalOutcome } from "./operational-outcomes";
-import { renderLoopMetadata } from "./render-loop-monitor";
+import {
+  reactHeadRemovalMetadata,
+  renderLoopMetadata,
+} from "./render-loop-monitor";
 import {
   describeUrl,
   executingScriptEvidence,
@@ -2005,6 +2008,9 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         exceptionStackShape: readExceptionStackShape(error.stack),
       },
       ...renderLoopMetadata(error.message),
+      ...(attributed.errorSource === "our-bundle"
+        ? reactHeadRemovalMetadata(error.message)
+        : {}),
       ...serverRenderErrorEvidence(error),
       ...(inlineElse ?? {}),
       ...(foreignPage ?? {}),

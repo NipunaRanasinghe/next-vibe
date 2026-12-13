@@ -1,3 +1,5 @@
+/// <reference path="../unified-ui/hooks/jsdom.d.ts" />
+
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { JSX } from "react";
@@ -5,6 +7,7 @@ import type { JSX } from "react";
 import {
   RENDER_LOOP_MONITOR_SCRIPT,
   RENDER_LOOP_SPIKE_COMMITS,
+  reactHeadRemovalMetadata,
   readRenderLoopDiagnostics,
   renderLoopMetadata,
 } from "./render-loop-monitor";
@@ -104,9 +107,18 @@ describe("render-loop monitor", () => {
 
   it("wraps an existing DevTools hook instead of replacing it", () => {
     const calls: number[] = [];
+    const meta = document.createElement("meta");
+    meta.setAttribute("name", "description");
+    meta.setAttribute("content", "exclude contents");
+    const fiber = { tag: 26, memoizedState: null, stateNode: meta };
     const existingHook = {
       onCommitFiberRoot: (id: number): void => {
         calls.push(id);
+      },
+      onCommitFiberUnmount: (id: number, removed: typeof fiber): void => {
+        if (removed === fiber) {
+          calls.push(id);
+        }
       },
     };
     const target: {
@@ -122,5 +134,36 @@ describe("render-loop monitor", () => {
     existingHook.onCommitFiberRoot(7);
     expect(calls).toEqual([7]);
     expect(target.__vibeRenderLoop?.read().hook).toBe("wrapped");
+
+    document.head.append(meta);
+    existingHook.onCommitFiberUnmount(8, fiber);
+    expect(target.__vibeRenderLoop?.readDetachedHead?.()).toBeNull();
+    meta.remove();
+    existingHook.onCommitFiberUnmount(9, fiber);
+    expect(calls).toEqual([7, 8, 9]);
+    expect(target.__vibeRenderLoop?.readDetachedHead?.()).toEqual({
+      tag: "meta",
+      metadataKey: "description",
+      at: expect.any(Number),
+    });
+
+    const installedMonitor = globalThis.__vibeRenderLoop;
+    globalThis.__vibeRenderLoop = target.__vibeRenderLoop;
+    try {
+      expect(reactHeadRemovalMetadata("unrelated error")).toEqual({});
+      expect(
+        reactHeadRemovalMetadata(
+          "Cannot read properties of null (reading 'removeChild')",
+        ),
+      ).toEqual({
+        reactDetachedHeadElement: {
+          tag: "meta",
+          metadataKey: "description",
+          ageMs: expect.any(Number),
+        },
+      });
+    } finally {
+      globalThis.__vibeRenderLoop = installedMonitor;
+    }
   });
 });
