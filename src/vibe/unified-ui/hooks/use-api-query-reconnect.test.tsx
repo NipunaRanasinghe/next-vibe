@@ -1,6 +1,6 @@
 /// <reference path="./jsdom.d.ts" />
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
@@ -315,6 +315,71 @@ describe("useApiQuery read lost offline", () => {
       expect(infoRows).toContain(
         OperationalOutcome.HTTP_READ_RECOVERED_AFTER_LOSS,
       );
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      queryClient.clear();
+    }
+  });
+
+  it("recovers when another response arrives before the lost read's effect", async () => {
+    const { act, useLayoutEffect } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { QueryClientProvider } = await import("@tanstack/react-query");
+    const { useApiQuery } = await import("./use-api-query");
+    const { queryClient } = await import("./store");
+    const { markNetworkReachable } = await import("./network-reachable");
+    const { default: creditsDefinition } = await import(
+      "../../../credits/definition"
+    );
+
+    let sawLoss = false;
+    let latestSuccess: boolean | undefined;
+    function Balance(): JSX.Element | null {
+      const { response } = useApiQuery({
+        endpoint: creditsDefinition.GET,
+        logger,
+        user,
+        options: { queryKey: "loss-before-recovery-effect" },
+      });
+      latestSuccess = response?.success;
+      useLayoutEffect(() => {
+        if (sawLoss || response?.success !== false || !response.noHttpResponse) {
+          return;
+        }
+        sawLoss = true;
+        browserOnline = true;
+        networkUp = true;
+        const replyAt = Date.now() + 1;
+        const clock = spyOn(Date, "now").mockReturnValue(replyAt);
+        try {
+          markNetworkReachable();
+        } finally {
+          clock.mockRestore();
+        }
+      }, [response]);
+      return null;
+    }
+
+    browserOnline = false;
+    networkUp = false;
+    infoRows.length = 0;
+    errorRows.length = 0;
+    const root = createRoot(dom.window.document.createElement("div"));
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <Balance />
+          </QueryClientProvider>,
+        );
+      });
+      await act(settle);
+      expect(sawLoss).toBe(true);
+      expect(latestSuccess).toBe(true);
+      expect(infoRows).toContain(OperationalOutcome.HTTP_READ_LOST_OFFLINE);
+      expect(errorRows).toEqual([]);
     } finally {
       await act(async () => {
         root.unmount();

@@ -424,7 +424,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
       }
       lostReadRetriesRef.current += 1;
       void queryRef.current.refetch();
-    });
+    }, lostReadAt);
   }, [lostRead, lostReadAt, activeClient, queryKey]);
 
   const refetch = useCallback(async () => {

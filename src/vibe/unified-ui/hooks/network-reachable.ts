@@ -13,6 +13,7 @@ type ReachableListener = () => void;
 
 declare global {
   var __vibeNetworkReachableListeners: Set<ReachableListener> | undefined;
+  var __vibeLastNetworkResponseAt: number | undefined;
 }
 
 function listeners(): Set<ReachableListener> {
@@ -20,10 +21,20 @@ function listeners(): Set<ReachableListener> {
   return globalThis.__vibeNetworkReachableListeners;
 }
 
-/** Run `listener` once, on the next HTTP response any request receives. */
+/** Run once when a request has received an HTTP response after the loss. */
 export function onNextNetworkReachable(
   listener: ReachableListener,
+  lostAt?: number,
 ): () => void {
+  if (
+    lostAt !== undefined &&
+    (globalThis.__vibeLastNetworkResponseAt ?? 0) > lostAt
+  ) {
+    // A response can arrive between TanStack publishing the lost read and
+    // React installing its recovery effect. Use that response once as proof.
+    listener();
+    return () => undefined;
+  }
   const set = listeners();
   set.add(listener);
   return () => {
@@ -33,6 +44,7 @@ export function onNextNetworkReachable(
 
 /** Called when a request received an HTTP response (any status). */
 export function markNetworkReachable(): void {
+  globalThis.__vibeLastNetworkResponseAt = Date.now();
   const set = listeners();
   if (set.size === 0) {
     return;
