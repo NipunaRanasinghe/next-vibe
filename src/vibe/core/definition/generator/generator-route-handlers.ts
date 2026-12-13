@@ -60,6 +60,7 @@ function isApiEndpoint(
 
 const OUTPUT_FILE = `${GENERATED_DIR}/routes/handlers.ts`;
 const DEV_OUTPUT_FILE = `${GENERATED_DIR}/routes/handlers-dev.ts`;
+const NEXT_FALLBACK_OUTPUT_FILE = `${GENERATED_DIR}/routes/handlers-next-fallback.ts`;
 
 /**
  * Where GenericHandlerBase actually lives. The emitted import resolves from the
@@ -256,7 +257,7 @@ class RouteHandlersGenerator {
     }
 
     // Generate prod file (no PRODUCTION_OFF; WEB_OFF gets ignore comments).
-    const { content, hotPathsContent, routeCount } =
+    const { content, hotPathsContent, routeCount, loaders } =
       await RouteHandlersGenerator.generateContent(
         prodRouteFiles,
         logger,
@@ -274,6 +275,8 @@ class RouteHandlersGenerator {
       content: devContent,
       hotPathsContent: devHotPathsContent,
       routeCount: devRouteCount,
+      loaders: devLoaders,
+      bundleExcludedPaths: devBundleExcludedPaths,
     } = await RouteHandlersGenerator.generateContent(
       validRouteFiles,
       logger,
@@ -288,6 +291,19 @@ class RouteHandlersGenerator {
     );
     await writeGeneratedFile(devOutputFile, devContent, false);
     await writeGeneratedFile(devHotPathsFile, devHotPathsContent, false);
+
+    // The Next.js resolver uses the production table first, just like the
+    // source runtime. Keep only the dev aliases it could previously fall back
+    // to in a Next.js build. The full dev registry is for source runtimes.
+    const devBundleExcluded = new Set(devBundleExcludedPaths);
+    const nextFallbackLoaders = [...devLoaders]
+      .filter(([path]) => !loaders.has(path) && !devBundleExcluded.has(path))
+      .map(([, loader]) => loader);
+    await writeGeneratedFile(
+      NEXT_FALLBACK_OUTPUT_FILE,
+      RouteHandlersGenerator.generateNextFallback(nextFallbackLoaders),
+      false,
+    );
 
     // Websocket channels and remote-event routes are an optional concern —
     // see generator-ws-channels.ts. It validates the channel guards and emits
@@ -522,7 +538,13 @@ class RouteHandlersGenerator {
     outputFile: string,
     webIgnoredImportPaths?: Set<string>,
     isDev = false,
-  ): Promise<{ content: string; hotPathsContent: string; routeCount: number }> {
+  ): Promise<{
+    content: string;
+    hotPathsContent: string;
+    routeCount: number;
+    loaders: Map<string, string>;
+    bundleExcludedPaths: string[];
+  }> {
     const pathMap: Record<
       string,
       { importPath: string; relPath: string; method: string }
@@ -586,7 +608,7 @@ class RouteHandlersGenerator {
       NFT_IGNORE_PATTERNS.some((re) => re.test(p));
 
     // Generate static-import loaders (bundler-traceable)
-    const loaders: string[] = [];
+    const loaders = new Map<string, string>();
     // Also build the hot-paths map: toolName -> { relPath, method }
     const hotPathEntries: string[] = [];
     // One canonical path per unique module — enough to warm every import.
@@ -614,8 +636,11 @@ class RouteHandlersGenerator {
       }
       // One small loader per path (static import string for bundler tracing).
       // eslint-disable-next-line i18next/no-literal-string
-      loaders.push(`  ${JSON.stringify(path)}: async () =>
-    (await import(${ignoreComment}"${importPath}")).tools.${method} as GenericHandlerBase,`);
+      loaders.set(
+        path,
+        `  ${JSON.stringify(path)}: async () =>
+    (await import(${ignoreComment}"${importPath}")).tools.${method} as GenericHandlerBase,`,
+      );
 
       // eslint-disable-next-line i18next/no-literal-string
       const hotPathNeedsQuotes = /[^a-zA-Z0-9_$]|^[0-9]/.test(path);
@@ -730,10 +755,9 @@ ${
   isDev
     ? "  return null;"
     : `  try {
-    // PRODUCTION_OFF routes live only in handlers-dev.ts. The Next.js server
-    // bundle includes it as well, so execute-tool and MCP reach them in every
-    // build; where the file is missing the import throws and the route is
-    // answered as not found.
+    // Next.js production replaces this import with a table containing only
+    // the fallback paths its server could load. Source runtimes use the
+    // full dev registry.
     return (await import("./handlers-dev")).getRouteHandler(path);
   } catch {
     return null;
@@ -751,7 +775,7 @@ ${
  * on its own first call in well under a millisecond.
  */
 const routeLoaders: Record<string, () => Promise<GenericHandlerBase>> = {
-${loaders.join("\n")}
+${[...loaders.values()].join("\n")}
 };
 
 function importKnownRouteHandler(
@@ -806,6 +830,38 @@ export const routeHotPaths: Record<
 ${hotPathEntries.join("\n")}
 };
 `;
-    return { content, hotPathsContent, routeCount };
+    return {
+      content,
+      hotPathsContent,
+      routeCount,
+      loaders,
+      bundleExcludedPaths,
+    };
+  }
+
+  private static generateNextFallback(loaders: string[]): string {
+    // eslint-disable-next-line i18next/no-literal-string
+    const header = generateFileHeader(
+      "AUTO-GENERATED FILE - DO NOT EDIT",
+      "generators/route-handlers",
+      {},
+    );
+
+    // eslint-disable-next-line i18next/no-literal-string
+    return `${header}
+
+import type { GenericHandlerBase } from "${getRelativeImportPath(HANDLER_MODULE, NEXT_FALLBACK_OUTPUT_FILE)}";
+
+/* eslint-disable prettier/prettier */
+
+const routeLoaders: Record<string, () => Promise<GenericHandlerBase>> = {
+${loaders.join("\n")}
+};
+
+export async function getRouteHandler(path: string): Promise<GenericHandlerBase | null> {
+  const load = Object.hasOwn(routeLoaders, path) ? routeLoaders[path] : undefined;
+  return load ? load() : null;
+}
+`;
   }
 }

@@ -1,18 +1,10 @@
 /**
- * Server production builds only: group the lazy imports of the generated
- * route and definition registries (src/generated/routes/handlers*.ts,
- * src/generated/endpoints/endpoint*.ts) into one webpack chunk group per
- * domain.
+ * Group the generated endpoint definition registries into one webpack chunk
+ * group per domain for server production builds.
  *
- * Every Next.js entry reaches these registries, and webpack lists every
- * chunk an entry can ever load in that entry's trace (Next's
- * entryNameFilesMap). With one async chunk group per route and per
- * definition, each of the ~1,100 entries listed all ~6,700 server chunks,
- * and the build worker's result message grew toward V8's maximum string
- * length. One group per domain keeps every module in the bundle (the
- * registries resolve the same paths) while cutting the chunk count each
- * entry lists by about half. A lookup loads its whole domain group, which is
- * about the size of today's largest single-route group.
+ * Webpack lists every chunk an entry can load in Next's entryNameFilesMap.
+ * Grouping keeps definition lookups from adding one chunk group per definition
+ * to every entry. The separate handler entry resolves routes independently.
  *
  * Imports carrying a magic comment (webpackIgnore) and relative imports are
  * left untouched.
@@ -24,8 +16,7 @@
  */
 "use strict";
 
-const REGISTRY_IMPORT =
-  /import\(\s*"@\/((?:[^"/]+\/)*?)(route|definition)"\s*\)/g;
+const REGISTRY_IMPORT = /import\(\s*"@\/((?:[^"/]+\/)*?)definition"\s*\)/g;
 const ENDPOINT_LOADERS =
   /^(const endpointLoaders: Record<string, \(\) => Promise<CreateApiEndpointAny>> = \{\n)([\s\S]*?)^\};/m;
 const ENDPOINT_ENTRY =
@@ -50,9 +41,9 @@ function domainOf(dir) {
  */
 function groupRegistryImports(source) {
   return source.replace(REGISTRY_IMPORT, (...groups) => {
-    const [, dir, file] = groups;
+    const [, dir] = groups;
     const chunkName = `vibe-registry-${domainOf(dir)}`;
-    return `import(/* webpackChunkName: "${chunkName}" */ "@/${dir}${file}")`;
+    return `import(/* webpackChunkName: "${chunkName}" */ "@/${dir}definition")`;
   });
 }
 

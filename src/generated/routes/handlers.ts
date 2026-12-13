@@ -131,10 +131,9 @@ async function importRouteHandler(
     return handler;
   }
   try {
-    // PRODUCTION_OFF routes live only in handlers-dev.ts. The Next.js server
-    // bundle includes it as well, so execute-tool and MCP reach them in every
-    // build; where the file is missing the import throws and the route is
-    // answered as not found.
+    // Next.js production replaces this import with a table containing only
+    // the fallback paths its server could load. Source runtimes use the
+    // full dev registry.
     return (await import("./handlers-dev")).getRouteHandler(path);
   } catch {
     return null;

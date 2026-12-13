@@ -19,6 +19,7 @@ interface WebpackRule {
   loader: string;
   enforce?: "pre" | "post";
   issuerLayer?: string;
+  resourceQuery?: { not: RegExp[] };
 }
 
 interface WebpackSplitChunksConfig {
@@ -36,10 +37,21 @@ interface WebpackSplitChunksConfig {
   >;
 }
 
+type WebpackEntries = Record<
+  string,
+  | string
+  | string[]
+  | { import: string | string[]; layer?: string; runtime?: string }
+>;
+
 interface WebpackConfigShape {
   parallelism?: number;
   cache?: boolean;
+  entry: () => Promise<WebpackEntries>;
   externals?: WebpackExternalItem | WebpackExternalItem[];
+  resolve: {
+    alias?: Record<string, string | string[] | false>;
+  };
   module: {
     parser?: {
       javascript?: Record<string, string | boolean | number>;
@@ -242,6 +254,36 @@ const nextConfig: NextConfig = {
       config.cache = false;
     }
 
+    if (!dev && nextRuntime === "nodejs") {
+      // Only the handler entry owns these lazy imports. Its runtime and layer
+      // match the App Router server entries so their modules are shared.
+      const entries = config.entry;
+      config.entry = async (): Promise<WebpackEntries> => ({
+        ...(await entries()),
+        "vibe-route-handlers": {
+          import: `${path.join(__dirname, "src/generated/routes/handlers.ts")}?vibe-route-handlers`,
+          layer: "rsc",
+          runtime: "webpack-runtime",
+        },
+      });
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        "./handlers-dev$": path.join(
+          __dirname,
+          "src/generated/routes/handlers-next-fallback.ts",
+        ),
+      };
+      config.module.rules.push({
+        test: /[\\/]src[\\/]generated[\\/]routes[\\/]handlers\.ts$/,
+        resourceQuery: { not: [/^\?vibe-route-handlers$/] },
+        enforce: "pre",
+        loader: path.join(
+          __dirname,
+          "src/vibe/core/route/next-handler-bridge-loader.cjs",
+        ),
+      });
+    }
+
     // Webpack in Next.js 16 doesn't handle node: URI scheme.
     // Register node: builtins as externals so webpack skips bundling them.
     const existingExternals = config.externals ?? [];
@@ -351,11 +393,11 @@ const nextConfig: NextConfig = {
           ),
         },
       );
-      // One lazy chunk group per domain for the route/definition registries,
-      // so each entry's chunk list (build worker message) stays small.
+      // Keep definition imports grouped by domain. Handler imports resolve
+      // independently from the separate Node.js server entry.
       if (!dev) {
         config.module.rules.push({
-          test: /[\\/]src[\\/]generated[\\/](?:routes[\\/]handlers|endpoints[\\/]endpoint)(?:-dev)?\.ts$/,
+          test: /[\\/]src[\\/]generated[\\/]endpoints[\\/]endpoint(?:-dev)?\.ts$/,
           enforce: "pre",
           loader: path.join(
             __dirname,

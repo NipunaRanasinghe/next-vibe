@@ -14,8 +14,6 @@ const { groupRegistryImports, shareEndpointLoaders }: RegistryChunkGroupLoader =
 
 const generatedDir = join(import.meta.dir, "../../../generated");
 const registries = [
-  "routes/handlers.ts",
-  "routes/handlers-dev.ts",
   "endpoints/endpoint.ts",
   "endpoints/endpoint-dev.ts",
 ];
@@ -28,25 +26,26 @@ function specifiers(source: string): string[] {
 }
 
 describe("registry chunk group loader", () => {
-  test("names route and definition imports by domain", () => {
+  test("names definition imports by domain", () => {
     const source = [
-      'await import("@/payment/invoice/create/route")',
+      'await import("@/payment/invoice/create/definition")',
       'await import(\n  "@/vibe/agent/chat/threads/definition"\n)',
-      'await import("@/[...notFound]/route")',
+      'await import("@/[...notFound]/definition")',
     ].join("\n");
     expect(groupRegistryImports(source)).toBe(
       [
-        'await import(/* webpackChunkName: "vibe-registry-payment" */ "@/payment/invoice/create/route")',
+        'await import(/* webpackChunkName: "vibe-registry-payment" */ "@/payment/invoice/create/definition")',
         'await import(/* webpackChunkName: "vibe-registry-vibe-agent" */ "@/vibe/agent/chat/threads/definition")',
-        'await import(/* webpackChunkName: "vibe-registry-_notFound_" */ "@/[...notFound]/route")',
+        'await import(/* webpackChunkName: "vibe-registry-_notFound_" */ "@/[...notFound]/definition")',
       ].join("\n"),
     );
   });
 
-  test("leaves bundle-ignored, relative and other imports alone", () => {
+  test("leaves route, bundle-ignored, relative and other imports alone", () => {
     const source = [
-      'await import(\n  /* webpackIgnore: true */ /* turbopackIgnore: true */ "@/vibe/platforms/web/build/route"\n)',
-      'await import("./handlers-dev")',
+      'await import(\n  /* webpackIgnore: true */ /* turbopackIgnore: true */ "@/vibe/platforms/web/build/definition"\n)',
+      'await import("./endpoint-dev")',
+      'await import("@/payment/invoice/create/route")',
       'await import("@/payment/invoice/create/repository")',
       'await import("@/payment/route-x/widget")',
     ].join("\n");
@@ -94,10 +93,10 @@ describe("registry chunk group loader", () => {
       expect(grouped.replace(CHUNK_NAME, "")).toBe(
         source.replaceAll(/import\(\s*("@\/[^"]+")\s*\)/g, "import($1)"),
       );
-      // Every literal route/definition import got a domain group.
+      // Every literal definition import got a domain group.
       const named = grouped.match(CHUNK_NAME)?.length ?? 0;
       const literal = [
-        ...source.matchAll(/import\(\s*"@\/[^"]+\/(?:route|definition)"\s*\)/g),
+        ...source.matchAll(/import\(\s*"@\/[^"]+\/definition"\s*\)/g),
       ].length;
       expect(named).toBe(literal);
       expect(named).toBeGreaterThan(500);
