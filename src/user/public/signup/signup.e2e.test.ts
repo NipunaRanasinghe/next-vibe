@@ -149,15 +149,13 @@ describe("E2E: signup page", () => {
       acceptTerms: true,
     });
 
-    // Mismatch is checked server-side only (signup/repository.ts)
     const result = await form.submit();
-    expect(result.sent).toBe(true);
-    if (!result.sent) return;
-    expect(result.response.success).toBe(false);
-    await form.alert.waitFor({ state: "visible" });
-    expect(await form.alert.textContent()).toContain(
-      t("fields.confirmPassword.validation.mismatch"),
-    );
+    expect(result.sent).toBe(false);
+    if (result.sent) return;
+    expect(result.blockedBy).toBe("app");
+    expect(result.fieldErrors).toEqual({
+      confirmPassword: t("fields.confirmPassword.validation.mismatch"),
+    });
   });
 
   e2e.it("rejects an email that already has an account", async ({ open }) => {
