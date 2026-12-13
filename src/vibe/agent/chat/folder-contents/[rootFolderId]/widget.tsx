@@ -77,7 +77,7 @@ import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage"
 import { Icon } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icon-component";
 import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icons";
 import { NavigateButtonWidget } from "next-vibe/unified-ui/widgets/interactive/navigate-button/widget";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { chatColors, chatTransitions } from "@/_pages/chat/lib/design-tokens";
 import {
@@ -738,6 +738,17 @@ function ThreadRow({
 // timeAgo helper
 // ---------------------------------------------------------------------------
 
+const noopUnsubscribe = (): void => undefined;
+const subscribeNever = (): (() => void) => noopUnsubscribe;
+
+function useIsHydrating(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => false,
+    () => true,
+  );
+}
+
 /* eslint-disable i18next/no-literal-string */
 function timeAgo(date: Date | string): string {
   const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
@@ -770,6 +781,7 @@ function ThreadRowShared({
   const { t: tFolders } = foldersScopedTranslation.scopedT(locale);
   const { t } = threadsScopedTranslation.scopedT(locale);
   const isTouch = useTouchDevice();
+  const isHydrating = useIsHydrating();
   const [isHovered, setIsHovered] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isTouched, setIsTouched] = useState(false);
@@ -953,7 +965,7 @@ function ThreadRowShared({
           {tFolders("widget.sharedThread.linkCount", {
             count: activeShareCount,
           })}
-          {lastSharedAt ? ` · ${timeAgo(lastSharedAt)}` : ""}
+          {!isHydrating && lastSharedAt ? ` · ${timeAgo(lastSharedAt)}` : ""}
         </Span>
       </Div>
     ) : (
@@ -1891,19 +1903,24 @@ const ITEMS_PER_SECTION = 20;
 
 type TimeGroup = "pinned" | "today" | "lastWeek" | "lastMonth" | "older";
 
-function getTimeGroup(updatedAt: Date | string): Exclude<TimeGroup, "pinned"> {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const weekAgo = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const monthAgo = new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const updated = new Date(updatedAt);
-  if (updated >= todayStart) {
+export function getTimeGroup(
+  updatedAt: Date | string,
+  useUtcBoundaries = false,
+  now: Date = new Date(),
+): Exclude<TimeGroup, "pinned"> {
+  const todayStartMs = useUtcBoundaries
+    ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekAgoMs = todayStartMs - 7 * 24 * 60 * 60 * 1000;
+  const monthAgoMs = todayStartMs - 30 * 24 * 60 * 60 * 1000;
+  const updatedMs = new Date(updatedAt).getTime();
+  if (updatedMs >= todayStartMs) {
     return "today";
   }
-  if (updated >= weekAgo) {
+  if (updatedMs >= weekAgoMs) {
     return "lastWeek";
   }
-  if (updated >= monthAgo) {
+  if (updatedMs >= monthAgoMs) {
     return "lastMonth";
   }
   return "older";
@@ -2039,6 +2056,7 @@ export function FolderContentsWidget({
   const widgetSubFolderId = form.watch("subFolderId");
   const isPublicRootLevel =
     activeRootFolderId === DefaultFolderId.PUBLIC && !widgetSubFolderId;
+  const isHydrating = useIsHydrating();
 
   const grouped = useMemo(() => {
     // Filter out stub items that arrived via partial SSE merge (missing rootFolderId means
@@ -2072,7 +2090,9 @@ export function FolderContentsWidget({
         pinned.push(item);
         continue;
       }
-      const group = getTimeGroup(item.updatedAt);
+      // Match the server's UTC day boundaries during SSR/hydration, then switch
+      // to local midnight once hydrated so visitors outside UTC never hit #418.
+      const group = getTimeGroup(item.updatedAt, isHydrating);
       if (group === "today") {
         today.push(item);
       } else if (group === "lastWeek") {
@@ -2097,7 +2117,7 @@ export function FolderContentsWidget({
       lastMonth: lastMonth.toSorted(byUpdatedAtDesc),
       older: older.toSorted(byUpdatedAtDesc),
     };
-  }, [fieldItems, isPublicRootLevel]);
+  }, [fieldItems, isPublicRootLevel, isHydrating]);
 
   if (!isDefaultFolderId(activeRootFolderId)) {
     return <Div />;

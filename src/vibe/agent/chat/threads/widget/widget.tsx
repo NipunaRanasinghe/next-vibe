@@ -61,7 +61,12 @@ import {
 import { apiClient } from "next-vibe/unified-ui/hooks/store";
 import { useEndpoint } from "next-vibe/unified-ui/hooks/use-endpoint";
 import { Icon } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icon-component";
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { chatColors, chatTransitions } from "@/_pages/chat/lib/design-tokens";
 
@@ -678,19 +683,35 @@ function ThreadRow({
   );
 }
 
+const noopUnsubscribe = (): void => undefined;
+const subscribeNever = (): (() => void) => noopUnsubscribe;
+
+function useIsHydrating(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => false,
+    () => true,
+  );
+}
+
 /**
  * Group threads by time bucket
  */
-function groupByTime(threads: ThreadFromResponse[]): {
+export function groupByTime(
+  threads: ThreadFromResponse[],
+  useUtcBoundaries = false,
+  now: Date = new Date(),
+): {
   today: ThreadFromResponse[];
   lastWeek: ThreadFromResponse[];
   lastMonth: ThreadFromResponse[];
   older: ThreadFromResponse[];
 } {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const weekAgo = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const monthAgo = new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const todayStartMs = useUtcBoundaries
+    ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    : new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekAgoMs = todayStartMs - 7 * 24 * 60 * 60 * 1000;
+  const monthAgoMs = todayStartMs - 30 * 24 * 60 * 60 * 1000;
 
   const today: ThreadFromResponse[] = [];
   const lastWeek: ThreadFromResponse[] = [];
@@ -698,12 +719,12 @@ function groupByTime(threads: ThreadFromResponse[]): {
   const older: ThreadFromResponse[] = [];
 
   for (const thread of threads) {
-    const updated = new Date(thread.updatedAt);
-    if (updated >= todayStart) {
+    const updatedMs = new Date(thread.updatedAt).getTime();
+    if (updatedMs >= todayStartMs) {
       today.push(thread);
-    } else if (updated >= weekAgo) {
+    } else if (updatedMs >= weekAgoMs) {
       lastWeek.push(thread);
-    } else if (updated >= monthAgo) {
+    } else if (updatedMs >= monthAgoMs) {
       lastMonth.push(thread);
     } else {
       older.push(thread);
@@ -805,7 +826,13 @@ export function ThreadsList({
   );
 
   const activeThreadId = useChatNavigationStore((s) => s.activeThreadId);
-  const grouped = useMemo(() => groupByTime(sorted), [sorted]);
+  const isHydrating = useIsHydrating();
+  // Match the server's UTC day boundaries during SSR/hydration, then switch
+  // to local midnight once hydrated so visitors outside UTC never hit #418.
+  const grouped = useMemo(
+    () => groupByTime(sorted, isHydrating),
+    [sorted, isHydrating],
+  );
 
   if (isLoading) {
     return (

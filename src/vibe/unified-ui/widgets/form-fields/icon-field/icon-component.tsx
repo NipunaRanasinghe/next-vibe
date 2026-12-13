@@ -12,7 +12,7 @@
 import { Span } from "next-vibe/ui/components/span";
 import { useLogger } from "next-vibe/ui/hooks/use-logger";
 import type { JSX } from "react";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 
 import { cn } from "../../../_shared/cn";
 import { startLazyIconLoad } from "./icon-load-retry";
@@ -53,6 +53,22 @@ const ErrorIconFallback: IconComponent = ({
  */
 const loadedIconCache = new Map<string, IconComponent>();
 
+const noopUnsubscribe = (): void => undefined;
+const subscribeNever = (): (() => void) => noopUnsubscribe;
+
+/**
+ * True during SSR and while hydrating any Suspense boundary (including deferred
+ * streaming chunks whose icons were already cached by an earlier boundary).
+ * False after hydration commits and on every subsequent client-only mount.
+ */
+function useIsHydrating(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => false,
+    () => true,
+  );
+}
+
 /**
  * THE Icon component - use this everywhere
  * Handles lazy loading automatically
@@ -80,6 +96,7 @@ const LazyIcon: React.FC<{
   // Loaded component tagged with the registry name it was loaded for, so a
   // stale result is never shown after the icon prop changes.
   const registryValue = ICON_REGISTRY[icon];
+  const isHydrating = useIsHydrating();
   // Remounts start from the cache instead of the empty loading placeholder
   const [loaded, setLoaded] = useState<{
     name: string;
@@ -101,8 +118,21 @@ const LazyIcon: React.FC<{
     if (typeof registryValue !== "string") {
       return;
     }
-    if (loadedIconCache.has(registryValue)) {
-      return;
+    const cached = loadedIconCache.get(registryValue);
+    if (cached) {
+      let active = true;
+      queueMicrotask(() => {
+        if (active) {
+          setLoaded((prev) =>
+            prev?.name === registryValue
+              ? prev
+              : { name: registryValue, Component: cached },
+          );
+        }
+      });
+      return (): void => {
+        active = false;
+      };
     }
 
     return startLazyIconLoad({
@@ -126,9 +156,15 @@ const LazyIcon: React.FC<{
     return <IconComponent className={className} />;
   }
 
-  // Handle lazy-loaded icon
+  // Handle lazy-loaded icon. During SSR and while hydrating any Suspense
+  // boundary (including deferred streaming chunks whose icons were already
+  // cached by an earlier boundary), keep the placeholder <span> that SSR
+  // rendered; after hydration and on client remounts, serve the cached icon
+  // immediately.
   const LoadedIcon =
-    loaded !== null && loaded.name === registryValue ? loaded.Component : null;
+    !isHydrating && loaded !== null && loaded.name === registryValue
+      ? loaded.Component
+      : null;
   if (LoadedIcon) {
     return <LoadedIcon className={className} />;
   }
