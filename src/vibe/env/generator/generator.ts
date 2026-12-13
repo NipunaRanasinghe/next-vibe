@@ -737,19 +737,18 @@ export function getEnvClientModuleNames(): (keyof typeof envClientModules)[] {
       comment: z.string().optional(),
       commented: z.boolean().optional(),
     });
-    const moduleExportsSchema = z.record(
-      z.string(),
-      z.array(exampleEntrySchema).optional(),
-    );
+    const exampleListSchema = z.array(exampleEntrySchema).optional();
 
     for (const mod of modules) {
-      const parsedMod = moduleExportsSchema.safeParse(
-        await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            mod.filePath,
-          )
-        ),
-      );
+      const parsedMod = z
+        .object({ [mod.examplesExportName]: exampleListSchema })
+        .safeParse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              mod.filePath,
+            )
+          ),
+        );
       const examples = parsedMod.success
         ? parsedMod.data[mod.examplesExportName]
         : undefined;
@@ -779,13 +778,15 @@ export function getEnvClientModuleNames(): (keyof typeof envClientModules)[] {
     const emittedKeys = new Set<string>();
 
     for (const mod of modules) {
-      const parsedMod = moduleExportsSchema.safeParse(
-        await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            mod.filePath,
-          )
-        ),
-      );
+      const parsedMod = z
+        .object({ [mod.examplesExportName]: exampleListSchema })
+        .safeParse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              mod.filePath,
+            )
+          ),
+        );
       const examples = parsedMod.success
         ? parsedMod.data[mod.examplesExportName]
         : undefined;
@@ -1063,25 +1064,24 @@ async function generateEnvKeys(
   // Import each validated env module's `examples` export straight from SOURCE — not
   // from the just-written @/generated/env/index — so a single run always sees fresh
   // data (no ESM-cache staleness, no second pass).
-  const envExampleRecordSchema = z.record(
-    z.string(),
-    z
-      .array(
-        z.custom<EnvExample>(
-          (val) => typeof val === "object" && val !== null && "key" in val,
-        ),
-      )
-      .optional(),
-  );
+  const envExampleListSchema = z
+    .array(
+      z.custom<EnvExample>(
+        (val) => typeof val === "object" && val !== null && "key" in val,
+      ),
+    )
+    .optional();
   const moduleExamples = await Promise.all(
     modules.map(async (m) => {
-      const parsedMod = envExampleRecordSchema.safeParse(
-        await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            m.filePath,
-          )
-        ),
-      );
+      const parsedMod = z
+        .object({ [m.examplesExportName]: envExampleListSchema })
+        .safeParse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              m.filePath,
+            )
+          ),
+        );
       return {
         moduleName: m.moduleName,
         examples: parsedMod.success

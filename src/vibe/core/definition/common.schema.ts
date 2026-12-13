@@ -108,8 +108,8 @@ export const dateSchema = z
 
 // Runtime: accepts any string (emoji, IconKey), Type: IconKey
 export const iconSchema: z.ZodType<IconKey> = z
-  .string()
-  .refine((val): val is IconKey => typeof val === "string");
+  .custom<z.ZodType<IconKey>>(() => true)
+  .parse(z.string());
 const iconOptionalSchema: z.ZodType<IconKey | undefined> =
   iconSchema.optional();
 export const iconNullishSchema: z.ZodType<IconKey | null> =
@@ -122,8 +122,8 @@ export type IconSchemaGenericType = z.ZodType<IconKey>;
 
 // Runtime: accepts any string, Type: TranslatedKeyType (already-translated value)
 export const translatedValueSchema: z.ZodType<TranslatedKeyType> = z
-  .string()
-  .refine((val): val is TranslatedKeyType => typeof val === "string");
+  .custom<z.ZodType<TranslatedKeyType>>(() => true)
+  .parse(z.string());
 
 export const undefinedSchema = z.undefined();
 export type UndefinedType = z.input<typeof undefinedSchema>;

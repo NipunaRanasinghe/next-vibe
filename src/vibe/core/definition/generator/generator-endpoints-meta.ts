@@ -40,7 +40,7 @@ import {
   writeGeneratedFile,
 } from "../../generators/shared/utils";
 import type { CountryLanguage } from "../../i18n/core/config";
-import { type WidgetData, WidgetDataSchema } from "../../utils/json";
+import type { WidgetData } from "../../utils/json";
 import { parseError } from "../../utils/parse-error";
 import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
 import type { EndpointMeta } from "../endpoints-meta";
@@ -69,7 +69,10 @@ const definitionModuleSchema = z.custom<{ default?: ApiSection }>(
 
 const exampleRecordMapSchema = z.record(
   z.string(),
-  z.record(z.string(), WidgetDataSchema),
+  z.record(
+    z.string(),
+    z.custom<WidgetData>(() => true),
+  ),
 );
 
 function parseExampleMap(

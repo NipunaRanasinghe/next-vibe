@@ -141,9 +141,7 @@ export function createScopedTranslation<
       .custom<DotNotation<TEN>>(() => true)
       .parse(undefined),
     translationKeySchema: () =>
-      z
-        .string()
-        .refine((val): val is DotNotation<TEN> => typeof val === "string"),
+      z.custom<z.ZodType<DotNotation<TEN>>>(() => true).parse(z.string()),
 
     scopedT: function simpleT(locale: CountryLanguage): {
       t: (key: DotNotation<TEN>, params?: TParams) => TranslatedKeyType;

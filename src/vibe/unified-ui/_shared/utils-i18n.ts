@@ -656,19 +656,24 @@ export function backButton<
   getEndpoint: undefined;
   prefillFromGet: false;
 } {
-  return {
-    ...config,
-    schemaType: "widget" as const,
-    type: WidgetType.NAVIGATE_BUTTON,
-    icon: config?.icon ?? ("arrow-left" as const),
-    variant: config?.variant ?? ("outline" as const),
-    targetEndpoint: undefined,
-    extractParams: undefined,
-    prefillFromGet: false as const,
-    getEndpoint: undefined,
-    renderInModal: false,
-    popNavigationOnSuccess: undefined,
-  };
+  return Object.assign(
+    {
+      schemaType: "widget" as const,
+      usage: config.usage,
+      type: WidgetType.NAVIGATE_BUTTON as const,
+    },
+    config,
+    {
+      icon: config?.icon ?? ("arrow-left" as const),
+      variant: config?.variant ?? ("outline" as const),
+      targetEndpoint: undefined,
+      extractParams: undefined,
+      prefillFromGet: false as const,
+      getEndpoint: undefined,
+      renderInModal: false,
+      popNavigationOnSuccess: undefined,
+    },
+  );
 }
 
 /**

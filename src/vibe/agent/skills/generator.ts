@@ -81,13 +81,14 @@ async function extractSkills(
       }
 
       const exportName = exportMatch[1];
-      const modSchema = z.record(
-        z.string(),
-        z.object({
-          id: z.string().optional(),
-          systemPrompt: z.string().optional(),
-        }),
-      );
+      const modSchema = z.object({
+        [exportName]: z
+          .object({
+            id: z.string().optional(),
+            systemPrompt: z.string().optional(),
+          })
+          .optional(),
+      });
       const parsedMod = modSchema.safeParse(
         await import(
           /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
