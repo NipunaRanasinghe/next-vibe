@@ -839,6 +839,31 @@ it("groups the same extension failure across extension IDs and keeps different c
   );
 });
 
+it("keeps proven X iOS CONFIG injection in its own error group", () => {
+  const message = "[client] Uncaught error: Can't find variable: CONFIG";
+  const base = {
+    errorSource: "injected-global",
+    injectedGlobal: "CONFIG",
+    injectedBy: "WebKit user script",
+  };
+  const x = { ...base, injectedBy: "X iOS embedded browser user script" };
+  const fingerprint = fingerprintFromEvidence("error", "ReferenceError", message, [x]);
+
+  expect(fingerprint).toBeDefined();
+  expect(
+    fingerprintFromEvidence("error", "ReferenceError", message, [
+      { ...x, documentNavigationPath: "/es-ES/story" },
+    ]),
+  ).toBe(fingerprint);
+  const generic = fingerprintFromEvidence("error", "ReferenceError", message, [base]);
+  expect(generic).not.toBe(fingerprint);
+  expect(
+    fingerprintFromEvidence("error", "ReferenceError", message, [
+      { ...base, embeddedBrowser: "x-ios" },
+    ]),
+  ).toBe(generic);
+});
+
 it("keeps a later event-loop stall from replacing an early sample", () => {
   const message = "[EventLoop] Elevated lag";
   const evidence = {

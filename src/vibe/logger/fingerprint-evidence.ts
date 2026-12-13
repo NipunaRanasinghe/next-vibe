@@ -9,6 +9,7 @@ import { classifyHubWsFailure } from "../realtime/core/hub-ws-failure";
 import {
   browserExtensionFailureKind,
   isForeignErrorSource,
+  X_IOS_CONFIG_INJECTOR,
 } from "./error-source";
 import {
   type FingerprintField,
@@ -1236,7 +1237,10 @@ function foreignSourceEvidence(
     return failure ? [...identity, failure] : identity;
   }
   if (errorSource === "injected-global") {
-    return ["injected-global", source, field("injectedGlobal")];
+    const global = field("injectedGlobal");
+    return global === "CONFIG" && field("injectedBy") === X_IOS_CONFIG_INJECTOR
+      ? ["injected-global", source, global, X_IOS_CONFIG_INJECTOR]
+      : ["injected-global", source, global];
   }
   // The hint is a small closed set of likely causes; keep it in the key so a
   // missing-CORS script is never merged with a WebView/extension injection.

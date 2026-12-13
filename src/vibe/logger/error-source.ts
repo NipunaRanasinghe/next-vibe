@@ -162,6 +162,7 @@ const SCRIPT_PATH =
   /(?:^\/_next\/|^\/@fs\/|^\/@vite\/|^\/@id\/|^\/node_modules\/|^\/src\/|\.(?:m?js|tsx?|jsx)$)/;
 const MISSING_WEBVIEW_BRIDGE =
   /^(?:WebViewJavascriptBridge is not defined|Can't find variable: WebViewJavascriptBridge)$/;
+export const X_IOS_CONFIG_INJECTOR = "X iOS embedded browser user script";
 const WEBKIT_GAP_FILLER_STACK =
   /^updateGapFiller@(https?:\/\/[^\s]+):\d+:\d+\r?\nupdateFooterPositions@\1:\d+:\d+\r?\n@user-script:\d+:\d+:\d+\s*$/;
 
@@ -253,7 +254,7 @@ export function classifyErrorSource(
           errorSource: "injected-global",
           injectedGlobal: "CONFIG",
           injectedBy: input.xIosEmbeddedBrowser
-            ? "X iOS embedded browser user script"
+            ? X_IOS_CONFIG_INJECTOR
             : "WebKit user script",
         };
       }
@@ -345,8 +346,12 @@ export function serverRenderErrorEvidence(error: Error):
 /** "Uncaught error [injected-global: __firefox__]: ..." style message tag. */
 export function errorSourceTag(result: ErrorSourceResult): string | null {
   switch (result.errorSource) {
-    case "injected-global":
-      return `[injected-global: ${result.injectedGlobal ?? "?"}]`;
+    case "injected-global": {
+      const name = result.injectedGlobal ?? "?";
+      return result.injectedBy === X_IOS_CONFIG_INJECTOR
+        ? `[injected-global: ${name} (X iOS)]`
+        : `[injected-global: ${name}]`;
+    }
     case "browser-extension": {
       const origin = result.extensionOrigin ?? "?";
       return result.extensionName

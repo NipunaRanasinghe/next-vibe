@@ -126,13 +126,13 @@ describe("classifyErrorSource", () => {
     expect(result.errorSource).toBe("injected-global");
     expect(result.injectedBy).toBe("WebKit user script");
     expect(errorSourceTag(result)).toBe("[injected-global: CONFIG]");
-    expect(
-      classify(message, {
-        filename: originalDocument,
-        stack: [...frames, "@user-script:55:464:28"].join("\n"),
-        xIosEmbeddedBrowser: true,
-      }).injectedBy,
-    ).toBe("X iOS embedded browser user script");
+    const xIos = classify(message, {
+      filename: originalDocument,
+      stack: [...frames, "@user-script:55:464:28"].join("\n"),
+      xIosEmbeddedBrowser: true,
+    });
+    expect(xIos.injectedBy).toBe("X iOS embedded browser user script");
+    expect(errorSourceTag(xIos)).toBe("[injected-global: CONFIG (X iOS)]");
 
     expect(classify(message, { stack: frames.join("\n") }).injectedBy).toBeNull();
     expect(
