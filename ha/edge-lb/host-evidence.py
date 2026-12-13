@@ -159,6 +159,7 @@ def drift(env, cfg):
 
 PG_LEVEL = re.compile(
     r"^(?:(?:\d{4}-\d\d-\d\d [^\[]+)?\[\d+\]\s+"
+    r"(?:sqlstate=(?P<sqlstate>[0-9A-Z]{5})\s+)?"
     r"(?:\S+@\S+ app=(?P<app>[^\r\n]*?) )?)?"
     r"(ERROR|WARNING|FATAL|PANIC|LOG|DETAIL|HINT|STATEMENT|CONTEXT|NOTICE|INFO|DEBUG[1-5]?):\s*(.*)"
 )
@@ -413,12 +414,13 @@ def runtime_diagnostic_receipt(role, line, domain):
     if role == "postgres":
         match = PG_LEVEL.match(line)
         if match:
-            app, source, message = match.groups()
+            prefix_sqlstate, app, source, message = match.groups()
             if source not in ("ERROR", "WARNING", "FATAL", "PANIC"):
                 return None
-            sqlstate = PG_SQLSTATE.match(message)
-            if sqlstate:
-                message = message[sqlstate.end():]
+            verbose_sqlstate = PG_SQLSTATE.match(message)
+            if verbose_sqlstate:
+                message = message[verbose_sqlstate.end():]
+            sqlstate = prefix_sqlstate or (verbose_sqlstate[1] if verbose_sqlstate else None)
             cause = next(
                 (
                     name
@@ -430,7 +432,7 @@ def runtime_diagnostic_receipt(role, line, domain):
             app_class = app if app in PG_APPLICATIONS else ("other" if app else "unspecified")
             details = {"postgresApplication": app_class}
             if sqlstate:
-                details["postgresSqlstate"] = sqlstate[1]
+                details["postgresSqlstate"] = sqlstate
             for prefix, diagnostic in PG_DIAGNOSTIC_DETAILS:
                 if message.casefold().startswith(prefix):
                     details["postgresDiagnostic"] = diagnostic

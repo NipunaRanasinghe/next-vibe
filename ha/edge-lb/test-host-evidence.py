@@ -140,6 +140,27 @@ class Evidence(unittest.TestCase):
             "other",
         )
 
+    def test_postgres_log_prefix_records_sqlstate_without_verbose_logging(self):
+        examples = (
+            ("42703", "column private_column does not exist", "undefined column"),
+            ("25P02", "current transaction is aborted", "aborted transaction"),
+        )
+        for state, error, expected in examples:
+            with self.subTest(state=state):
+                line = (
+                    f"2026-12-13 13:06:07.000 UTC [416] sqlstate={state} "
+                    f"account@db/[local] app=psql ERROR: {error}"
+                )
+                self.assertEqual(
+                    host.runtime_diagnostic_receipt("postgres", line, "example.test"),
+                    (
+                        "error",
+                        f"PostgreSQL ERROR: {expected}",
+                        {"postgresApplication": "psql", "postgresSqlstate": state},
+                        None,
+                    ),
+                )
+
     def test_generic_node_warning_receipts_keep_a_bounded_runtime_code(self):
         domain = "example.test"
         sdk = "[05:04:58.912] (node:12) [AISDK_UNSUPPORTED_OPTIONS] Warning: private"
