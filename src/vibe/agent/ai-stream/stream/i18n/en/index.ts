@@ -31,6 +31,9 @@ export const translations = {
         description: "Configure pre-calls and prompt for headless AI execution",
       },
       fields: {
+        sessionName: "Session name",
+        freshSession: "Start a fresh session",
+        taskTitle: "Task title",
         favoriteId: {
           label: "Favorite ID",
           description:

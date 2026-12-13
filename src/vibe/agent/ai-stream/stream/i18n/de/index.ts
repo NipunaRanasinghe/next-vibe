@@ -33,6 +33,9 @@ export const translations: typeof enTranslations = {
           "Vorausrufe und Prompt für headless KI-Ausführung konfigurieren",
       },
       fields: {
+        sessionName: "Sitzungsname",
+        freshSession: "Neue Sitzung beginnen",
+        taskTitle: "Aufgabentitel",
         favoriteId: {
           label: "Favoriten-ID",
           description:

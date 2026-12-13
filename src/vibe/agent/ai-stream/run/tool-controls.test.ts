@@ -27,6 +27,7 @@ import { ChatModelId, getChatModelById } from "../models";
 import { AiStreamRepository } from "../repository";
 import { ProviderFactory } from "../repository/core/infra";
 import { StreamControl } from "../repository/core/stream-control";
+import { TurnTiming } from "../repository/core/turn-timing";
 import { ToolsSetupHandler } from "../repository/core/tools-setup-handler";
 import * as modelCreditPhase from "../repository/setup/model-credit-phase";
 import { setupAiStream } from "../repository/setup/setup";
@@ -379,6 +380,7 @@ describe("ai-run tool loading and execution enforcement", () => {
 
     try {
       const restricted = await setupAiStream({
+        timing: new TurnTiming(performance.now()),
         data: baseStreamData,
         locale: defaultLocale,
         logger,
@@ -405,7 +407,8 @@ describe("ai-run tool loading and execution enforcement", () => {
       });
 
       expect(restricted.success).toBe(true);
-      if (restricted.success) {
+      expect(restricted).not.toHaveProperty("data.confirmationOnly");
+      if (restricted.success && !("confirmationOnly" in restricted.data)) {
         expect(restricted.data.systemPrompt).toMatch(/^fetch-url-content\s/m);
         expect(restricted.data.systemPrompt).not.toMatch(/^web-search\s/m);
         expect(restricted.data.systemPrompt).not.toMatch(/^ai-run\s/m);
@@ -428,6 +431,7 @@ describe("ai-run tool loading and execution enforcement", () => {
       }
 
       const pinnedOnly = await setupAiStream({
+        timing: new TurnTiming(performance.now()),
         data: { ...baseStreamData, skill: NO_SKILL_ID },
         locale: defaultLocale,
         logger,
@@ -452,7 +456,8 @@ describe("ai-run tool loading and execution enforcement", () => {
       });
 
       expect(pinnedOnly.success).toBe(true);
-      if (pinnedOnly.success) {
+      expect(pinnedOnly).not.toHaveProperty("data.confirmationOnly");
+      if (pinnedOnly.success && !("confirmationOnly" in pinnedOnly.data)) {
         expect(pinnedOnly.data.systemPrompt).toMatch(/^web-search\s/m);
         expect(pinnedOnly.data.systemPrompt).not.toMatch(/^ai-run\s/m);
         expect(pinnedOnly.data.activeToolNames).toBeNull();

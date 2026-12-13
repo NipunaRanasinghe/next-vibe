@@ -55,6 +55,7 @@ import { apiClient } from "next-vibe/unified-ui/hooks/store";
 import { useApiMutation } from "next-vibe/unified-ui/hooks/use-api-mutation";
 import { useEndpoint } from "next-vibe/unified-ui/hooks/use-endpoint";
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
+import { BooleanFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/boolean-field/widget";
 import { NumberFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/number-field/widget";
 import { SelectFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/select-field/widget";
 import { TextFieldWidget } from "next-vibe/unified-ui/widgets/form-fields/text-field/widget";
@@ -455,6 +456,7 @@ function AiRunExtraButtons({
   fieldChildren,
 }: AiRunExtraButtonsProps): JSX.Element {
   const form = useWidgetForm<typeof definition.POST>();
+  const isDisabled = useWidgetDisabled();
   const { t } = runScopedTranslation.scopedT(locale);
   const instructionsValue = form.watch("instructions") ?? "";
 
@@ -572,12 +574,25 @@ function AiRunExtraButtons({
           </Tooltip>
         </TooltipProvider>
         <PopoverContent
-          className="w-72 p-3"
+          className="w-72 max-h-[70vh] overflow-y-auto p-3"
           side="top"
           align="start"
           sideOffset={8}
         >
           <Div className="flex flex-col gap-3">
+            {!isDisabled && !user.isPublic && (
+              <>
+                <TextFieldWidget fieldName="name" field={fieldChildren.name} />
+                <TextFieldWidget
+                  fieldName="taskTitle"
+                  field={fieldChildren.taskTitle}
+                />
+                <BooleanFieldWidget
+                  fieldName="fresh"
+                  field={fieldChildren.fresh}
+                />
+              </>
+            )}
             <Div className="grid grid-cols-2 gap-3">
               <NumberFieldWidget
                 fieldName="maxTurns"
@@ -712,7 +727,13 @@ function AiRunFormView({ field }: CustomWidgetProps): JSX.Element {
   const skillValue = form.watch("skill") ?? "";
   const favoriteIdValue = form.watch("favoriteId") ?? "";
 
-  const hasSelection = !!(skillValue || favoriteIdValue);
+  const nameValue = form.watch("name");
+  const hasSelection = !!(
+    skillValue ||
+    favoriteIdValue ||
+    modelValue ||
+    nameValue?.trim()
+  );
   // A refused run that answered "not found" named a skill that does not
   // exist (models invent slugs): show the stored id instead of a lookup that
   // can only 404 again on every render of this card.

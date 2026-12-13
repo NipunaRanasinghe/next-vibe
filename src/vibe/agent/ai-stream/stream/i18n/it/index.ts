@@ -33,6 +33,9 @@ export const translations: typeof enTranslations = {
           "Configurare i pre-call e il prompt per l'esecuzione AI senza testa",
       },
       fields: {
+        sessionName: "Nome della sessione",
+        freshSession: "Avvia una nuova sessione",
+        taskTitle: "Titolo dell’attività",
         favoriteId: {
           label: "ID preferito",
           description:

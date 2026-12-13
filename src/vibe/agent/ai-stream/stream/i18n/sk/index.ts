@@ -33,6 +33,9 @@ export const translations: typeof enTranslations = {
           "Nastaviť predbežné volania a zadanie pre spustenie AI bez používateľského rozhrania",
       },
       fields: {
+        sessionName: "Názov relácie",
+        freshSession: "Začať novú reláciu",
+        taskTitle: "Názov úlohy",
         favoriteId: {
           label: "ID obľúbenej položky",
           description:

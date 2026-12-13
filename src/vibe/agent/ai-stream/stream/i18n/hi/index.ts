@@ -31,6 +31,9 @@ export const translations: typeof enTranslations = {
         description: "हेडलेस AI एक्ज़ीक्यूशन के लिए प्री-कॉल और प्रॉम्प्ट कॉन्फ़िगर करें",
       },
       fields: {
+        sessionName: "सत्र का नाम",
+        freshSession: "नया सत्र शुरू करें",
+        taskTitle: "कार्य का शीर्षक",
         favoriteId: {
           label: "पसंदीदा ID",
           description:

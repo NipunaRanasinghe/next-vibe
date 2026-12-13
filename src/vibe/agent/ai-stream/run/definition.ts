@@ -34,6 +34,7 @@ import {
 import { z } from "zod";
 
 import { DefaultFolderId } from "../../../core/execution-context";
+import { isValidAgentName } from "../../coding-agent/constants";
 import { SKILL_CREATOR_ID } from "../../skills/constants";
 import { ChatModelId, ChatModelIdOptions, getChatModelById } from "../models";
 import { scopedTranslation } from "../stream/i18n";
@@ -300,6 +301,27 @@ const { POST: runPost } = createEndpoint({
       // ── Thread persistence ───────────────────────────────────────────────
       // appendThreadId: continue an existing thread; omit to start a new one
       // rootFolderId: incognito = no persistence, background (default) = persisted
+      name: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.TEXT,
+        label: "run.post.fields.sessionName",
+        columns: 6,
+        schema: z.string().trim().refine(isValidAgentName).optional(),
+      }),
+      fresh: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.BOOLEAN,
+        label: "run.post.fields.freshSession",
+        columns: 6,
+        schema: z.boolean().optional(),
+      }),
+      taskTitle: requestField(scopedTranslation, {
+        type: WidgetType.FORM_FIELD,
+        fieldType: FieldDataType.TEXT,
+        label: "run.post.fields.taskTitle",
+        columns: 12,
+        schema: z.string().trim().min(1).max(100).optional(),
+      }),
       appendThreadId: requestField(scopedTranslation, {
         type: WidgetType.FORM_FIELD,
         fieldType: FieldDataType.TEXT,

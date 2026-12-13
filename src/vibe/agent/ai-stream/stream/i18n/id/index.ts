@@ -33,6 +33,9 @@ export const translations: typeof enTranslations = {
           "Atur panggilan awal dan prompt untuk menjalankan AI tanpa antarmuka",
       },
       fields: {
+        sessionName: "Nama sesi",
+        freshSession: "Mulai sesi baru",
+        taskTitle: "Judul tugas",
         favoriteId: {
           label: "ID favorit",
           description:

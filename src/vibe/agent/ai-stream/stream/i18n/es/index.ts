@@ -32,6 +32,9 @@ export const translations: typeof enTranslations = {
         description: "Configure pre-calls and prompt for headless AI execution",
       },
       fields: {
+        sessionName: "Nombre de la sesión",
+        freshSession: "Iniciar una sesión nueva",
+        taskTitle: "Título de la tarea",
         favoriteId: {
           label: "ID favorito",
           description:

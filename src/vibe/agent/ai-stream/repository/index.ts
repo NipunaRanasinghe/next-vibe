@@ -62,6 +62,7 @@ import {
   emitThreadCreated,
 } from "../../chat/threads/emitter";
 import { ThreadsRepository } from "../../chat/threads/repository";
+import { isValidAgentName } from "../../coding-agent/constants";
 import { agentEnv } from "../../env";
 import { getEnvAvailability } from "../../env-availability";
 import type { ImageGenModelSelection } from "../../image-generation/models";
@@ -84,6 +85,7 @@ import type {
   AiStreamRunPostRequestOutput,
   AiStreamRunPostResponseOutput,
 } from "../run/definition";
+import { openNamedThread, readNamedThread } from "../run/names/repository";
 import type {
   AiStreamPostRequestOutput,
   AiStreamPostResponseOutput,
@@ -523,6 +525,48 @@ export class AiStreamRepository {
     }
 
     try {
+      if (
+        (data.fresh && !data.name) ||
+        (data.name &&
+          (!isValidAgentName(data.name) ||
+            data.appendThreadId ||
+            data.subFolderId ||
+            (data.rootFolderId &&
+              data.rootFolderId !== DefaultFolderId.BACKGROUND)))
+      ) {
+        return fail({
+          message: aiStreamT("errors.invalidRequest"),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        });
+      }
+      if (
+        data.name &&
+        (user.isPublic ||
+          toolExecutionContext.rootFolderId === DefaultFolderId.INCOGNITO ||
+          toolExecutionContext.remoteHttpDispatch ||
+          toolExecutionContext.remoteOriginInstanceId ||
+          toolExecutionContext.relayReceiver)
+      ) {
+        return fail({
+          message: aiStreamT("route.errors.authenticationRequired"),
+          errorType: ErrorResponseTypes.FORBIDDEN,
+        });
+      }
+      const saved =
+        data.name && !user.isPublic
+          ? await readNamedThread(user.id, data.name)
+          : undefined;
+      if (
+        !data.model &&
+        !data.favoriteId?.trim() &&
+        !data.skill?.trim() &&
+        !saved?.defaultModel
+      ) {
+        return fail({
+          message: aiStreamT("headless.errors.missingModelOrSkill"),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        });
+      }
       const placement = headlessPlacement({
         root: data.rootFolderId ?? DefaultFolderId.BACKGROUND,
         subFolderId: data.subFolderId,
@@ -534,14 +578,11 @@ export class AiStreamRepository {
         ),
         scheduled: Boolean(toolExecutionContext.cronTaskId),
       });
-      const rootFolderId = placement.root;
+      const rootFolderId =
+        !data.fresh && saved ? saved.rootFolderId : placement.root;
 
       // incognito rootFolder → no persistence; existing thread → append; else new.
       const isIncognito = rootFolderId === DefaultFolderId.INCOGNITO;
-      const headlessThreadMode: "none" | "new" | "append" = isIncognito
-        ? "none"
-        : "new";
-
       // ── Step 1: Execute pre-calls sequentially ──────────────────────────
       const preCallResults: Array<{
         routeId: string;
@@ -695,10 +736,14 @@ export class AiStreamRepository {
       // ai-run supplies EXACTLY ONE model source, in precedence order:
       // explicit model (source-1, skill as label) → favorite → skill variant.
       // The sub-agent override favoriteConfig rides as downstream context.
-      const runModel = data.model || undefined;
+      const runModel =
+        data.model ??
+        (data.favoriteId || data.skill
+          ? undefined
+          : (saved?.defaultModel ?? undefined));
       const runFavoriteId = runModel ? undefined : effectiveFavoriteId;
       const runSkill = runModel
-        ? data.skill || undefined // source-1 skill label
+        ? data.skill || saved?.defaultSkill || undefined // source-1 skill label
         : runFavoriteId
           ? undefined // favorite carries its own skill
           : data.skill || undefined; // source-3 skill variant
@@ -718,19 +763,43 @@ export class AiStreamRepository {
       }
       // ai-run is a text one-shot: no voice/audio/attachments inputs exist on
       // the request, so those fields are genuinely empty here (not defaulted).
-      const childFolder = placement.createChildFolder
-        ? {
-            id: crypto.randomUUID(),
-            name:
-              prompt.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
-              getChatModelById(resolvedForRun.data.model).name,
-          }
-        : undefined;
+      const named =
+        data.name && !user.isPublic
+          ? await openNamedThread({
+              name: data.name,
+              fresh: data.fresh === true,
+              title: data.taskTitle ?? data.name,
+              model: resolvedForRun.data.model,
+              skill: resolvedForRun.data.skill,
+              parentThreadId: toolExecutionContext.threadId,
+              user,
+              logger,
+              locale,
+            })
+          : undefined;
+      const headlessThreadMode: "none" | "new" | "append" = isIncognito
+        ? "none"
+        : data.appendThreadId || (named && !named.isNew)
+          ? "append"
+          : "new";
+      const childFolder =
+        placement.createChildFolder && !named
+          ? {
+              id: crypto.randomUUID(),
+              name:
+                data.taskTitle ||
+                prompt.trim().split(/\r?\n/, 1)[0]?.slice(0, 100) ||
+                getChatModelById(resolvedForRun.data.model).name,
+              threadTitle: data.taskTitle,
+            }
+          : undefined;
       const syntheticData: AiStreamPostRequestOutput = {
         operation: "send",
-        rootFolderId,
-        subFolderId: childFolder?.id ?? data.subFolderId ?? null,
-        threadId: data.appendThreadId ?? crypto.randomUUID(),
+        rootFolderId: named?.thread.rootFolderId ?? rootFolderId,
+        subFolderId:
+          named?.thread.folderId ?? childFolder?.id ?? data.subFolderId ?? null,
+        threadId:
+          named?.thread.id ?? data.appendThreadId ?? crypto.randomUUID(),
         userMessageId: null,
         parentMessageId: null,
         content: prompt,
