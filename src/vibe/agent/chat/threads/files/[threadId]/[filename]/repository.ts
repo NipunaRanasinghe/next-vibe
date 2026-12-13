@@ -91,6 +91,8 @@ function describeAttachmentRequest(
     /^\/(?:[a-z]{2}-(?:[A-Z]{2}|GLOBAL)\/)?(threads|create|skill|skills)(?:\/|$)/,
   )?.[1];
   const destination = request?.headers.get("sec-fetch-dest");
+  const fetchMode = request?.headers.get("sec-fetch-mode");
+  const fetchUser = request?.headers.get("sec-fetch-user");
   const fetchSite = request?.headers.get("sec-fetch-site");
   const prefetch = [
     request?.headers.get("sec-purpose"),
@@ -102,10 +104,11 @@ function describeAttachmentRequest(
       ? "prefetch"
       : request?.method === "HEAD"
         ? "head"
-        : destination === "document" &&
-            request?.headers.get("sec-fetch-user") === "?1"
+        : destination === "document" && fetchUser === "?1"
           ? "user-activated-navigation"
-          : null,
+          : destination === "document" && fetchMode === "navigate"
+            ? "document-navigation"
+            : null,
     refererPage: referer
       ? referer.origin === requestUrl?.origin
         ? (refererPage ?? "other")
@@ -479,7 +482,6 @@ export class ChatFileRepository {
           !fileMetadata.mimeType.includes("svg");
         if (!isPublicSkillAvatar && !isStorageFileOwner(fileMetadata, user)) {
           logger.error("Chat file owner mismatch without a server thread", {
-            leadId: user.leadId,
             isPublic: user.isPublic,
             hasFileLeadId: !!fileMetadata.leadId,
             hasFileUploadedBy: !!fileMetadata.uploadedBy,
@@ -488,9 +490,18 @@ export class ChatFileRepository {
             isSkillAvatarNamespace,
             fileMimeType: fileMetadata.mimeType,
             storageType: agentEnv.CHAT_STORAGE_TYPE,
-            threadId: data.threadId,
-            filename: data.filename,
-            refusalDetail: describeAttachmentRequest(request),
+            refusalDetail: {
+              ...describeAttachmentRequest(request),
+              attachmentTargetTag: request
+                ? await attachmentTargetTag(request.url, request.url)
+                : null,
+              leadMatchesFile: fileMetadata.leadId
+                ? user.leadId === fileMetadata.leadId
+                : null,
+              accountMatchesFile: user.isPublic || !fileMetadata.uploadedBy
+                ? null
+                : user.id === fileMetadata.uploadedBy,
+            },
           });
           return { source: null, denialCode: "attachment-owner-mismatch" };
         }

@@ -197,13 +197,16 @@ test("an owner mismatch records browser context without the referring URL", asyn
       `http://localhost${storedFileUrl}?download=example`,
       {
         headers: {
-          referer: "http://localhost/en-US/threads/private/redacted-thread?source=private-query",
-          "sec-fetch-dest": "video",
-          "sec-fetch-site": "same-origin",
+          referer: "https://example.test/en-US/threads/private/redacted-thread?source=private-query",
+          cookie: "theme=fixture",
+          "sec-fetch-dest": "document",
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-site": "cross-site",
         },
       },
     );
     setHttpSecurityContext(logger, request.headers, undefined, request);
+    const targetTag = await attachmentTargetTag(request.url, request.url);
     const response = await ChatFileRepository.getFileResponse(
       { threadId, filename: storedFilename },
       {
@@ -223,8 +226,10 @@ test("an owner mismatch records browser context without the referring URL", asyn
         denialCode: "attachment-owner-mismatch",
         evidence: {
           storage: "filesystem",
-          refererPage: "threads",
-          destination: "video",
+          refererPage: "external",
+          destination: "document",
+          requestIntent: "document-navigation",
+          attachmentTargetTag: targetTag,
         },
       });
       expect(JSON.stringify(response)).not.toContain("attachment-owner-mismatch");
@@ -234,19 +239,24 @@ test("an owner mismatch records browser context without the referring URL", asyn
       expect.objectContaining({
         refusalDetail: {
           transport: "http",
-          requestIntent: null,
-          refererPage: "threads",
-          destination: "video",
-          fetchSite: "same-origin",
-          hasCookieHeader: false,
+          requestIntent: "document-navigation",
+          refererPage: "external",
+          destination: "document",
+          fetchSite: "cross-site",
+          hasCookieHeader: true,
           hasAuthorizationHeader: false,
           downloadRequested: true,
           rangeRequested: false,
+          attachmentTargetTag: targetTag,
+          leadMatchesFile: false,
+          accountMatchesFile: null,
         },
       }),
     );
     expect(JSON.stringify(error.mock.calls)).not.toContain("private-query");
     expect(JSON.stringify(error.mock.calls)).not.toContain("redacted-thread");
+    expect(JSON.stringify(error.mock.calls)).not.toContain("other-lead");
+    expect(JSON.stringify(error.mock.calls)).not.toContain(storedFilename);
   } finally {
     error.mockRestore();
   }
