@@ -4,7 +4,9 @@ import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 import type { JWTPublicPayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { z } from "zod";
 
+import { parseMp3 } from "../audio-concat/mp3";
 import { agentEnv } from "../env";
 import type { AgentEnvAvailability } from "../env-availability";
 import { ApiProvider } from "../models/models";
@@ -131,6 +133,61 @@ describe("shared TTS synthesis fallback", () => {
     agentEnv.OPENROUTER_API_KEY = original.openRouter;
     agentEnv.EDEN_AI_API_KEY = original.eden;
   });
+
+  it.each(["mp3", "pcm"] as const)(
+    "splits the OpenRouter Orpheus input and joins %s in order",
+    async (format) => {
+      const input = `${"a".repeat(299)}😀${"b".repeat(49)}`;
+      const received: string[] = [];
+      const requestSchema = z.object({
+        input: z.string().max(300),
+        voice: z.literal("leo"),
+        response_format: z.literal(format),
+      });
+      const result = await run(
+        async (url, init) => {
+          expect(url).toBe(openRouterSpeech);
+          const parsed = requestSchema.parse(JSON.parse(String(init?.body)));
+          received.push(parsed.input);
+          const encoded =
+            format === "pcm"
+              ? new Uint8Array([received.length, 0])
+              : new Uint8Array(417);
+          if (format === "mp3") {
+            encoded.set([0xff, 0xfb, 0x90, 0xc0, received.length]);
+          }
+          return new Response(encoded, {
+            headers: {
+              "content-type": format === "pcm" ? "audio/pcm" : "audio/mpeg",
+              "x-request-id": `tts_fixture_${received.length}`,
+            },
+          });
+        },
+        {
+          text: input,
+          output: { format },
+          availability: { ...availability, openRouter: true },
+        },
+        TtsModelId.ORPHEUS_LEO,
+      );
+
+      expect(received).toEqual(["a".repeat(299), `😀${"b".repeat(49)}`]);
+      expect(result.success).toBe(true);
+      if (!result.success) {
+        return;
+      }
+      expect(result.data.providerJobId).toBe("tts_fixture_1");
+      const encoded = result.data.audioUrl.split(",")[1] ?? "";
+      const bytes = Buffer.from(encoded, "base64");
+      if (format === "pcm") {
+        expect([...bytes]).toEqual([1, 0, 2, 0]);
+      } else {
+        expect(parseMp3(bytes)?.frames.map((frame) => frame[4])).toEqual([
+          1, 2,
+        ]);
+      }
+    },
+  );
 
   it.each([
     [
@@ -308,7 +365,10 @@ describe("shared TTS synthesis fallback", () => {
       }),
     ).toEqual({ primary: null, failureReason: "no-available-model" });
     expect(
-      TtsSynthesis.resolvePrimaryWithReason({ ...request, requestedLanguage: "en" }).primary?.id,
+      TtsSynthesis.resolvePrimaryWithReason({
+        ...request,
+        requestedLanguage: "en",
+      }).primary?.id,
     ).toBe(TtsModelId.KOKORO_BELLA);
   });
 
@@ -609,7 +669,9 @@ describe("shared TTS synthesis fallback", () => {
           }),
         }),
       );
-      expect(JSON.stringify(logError.mock.calls)).not.toContain("fixture-audio");
+      expect(JSON.stringify(logError.mock.calls)).not.toContain(
+        "fixture-audio",
+      );
       expect(JSON.stringify(logError.mock.calls)).not.toContain("fixture-turn");
     } finally {
       logError.mockRestore();

@@ -12,6 +12,7 @@ import { parseError } from "next-vibe/core/utils/parse-error";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { concatMp3, parseMp3 } from "../audio-concat/mp3";
 import { agentEnv } from "../env";
 import {
   type AgentEnvAvailability,
@@ -26,6 +27,7 @@ import {
 } from "../models/eden-ai";
 import { ApiProvider, filterRoleModels } from "../models/models";
 import { isDeliveredMediaUrl } from "../shared/delivered-media";
+import { parseBase64DataUri } from "../shared/media-generation";
 import {
   extractHeaderRequestId,
   normalizeProviderJobId,
@@ -35,6 +37,7 @@ import {
   isPortugueseVariant,
 } from "../shared/speech-language";
 import { ModelSelectionType } from "../skills/enum";
+import { chunkTextForTTS } from "./chunking";
 import {
   DEFAULT_TTS_VOICE_ID,
   TTS_OUTPUT_FORMATS,
@@ -143,6 +146,7 @@ interface SynthesisParams {
 }
 
 const NODE = hostname();
+const ORPHEUS_OPENROUTER_MAX_CHARS = 300;
 
 export class TtsSynthesis {
   static resolvePrimary(
@@ -573,7 +577,6 @@ export class TtsSynthesis {
           params.caller,
         );
       case ApiProvider.NANO_GPT:
-      case ApiProvider.OPENROUTER:
         return TtsSynthesis.callGatewayTTS(
           text,
           model.providerModel,
@@ -582,10 +585,30 @@ export class TtsSynthesis {
           t,
           fetchImpl,
           output,
-          model.apiProvider === ApiProvider.OPENROUTER
-            ? "openRouter"
-            : "nanoGPT",
+          "nanoGPT",
         );
+      case ApiProvider.OPENROUTER: {
+        const synthesize = (
+          input: string,
+        ): Promise<TtsProviderResult<TtsProviderAudio>> =>
+          TtsSynthesis.callGatewayTTS(
+            input,
+            model.providerModel,
+            requestedLanguage,
+            logger,
+            t,
+            fetchImpl,
+            output,
+            "openRouter",
+          );
+        if (
+          model.providerModel.startsWith("canopylabs/orpheus-3b-0.1-ft:") &&
+          text.length > ORPHEUS_OPENROUTER_MAX_CHARS
+        ) {
+          return TtsSynthesis.synthesizeOrpheusChunks(params, synthesize);
+        }
+        return synthesize(text);
+      }
       case ApiProvider.ELEVENLABS:
         return TtsSynthesis.callElevenLabsTTS(
           text,
@@ -606,6 +629,73 @@ export class TtsSynthesis {
           }),
         );
     }
+  }
+
+  private static async synthesizeOrpheusChunks(
+    { text, output, signal, logger, t }: SynthesisParams,
+    synthesize: (input: string) => Promise<TtsProviderResult<TtsProviderAudio>>,
+  ): Promise<TtsProviderResult<TtsProviderAudio>> {
+    const chunks = chunkTextForTTS(text, ORPHEUS_OPENROUTER_MAX_CHARS);
+    const pcm = output.format === "pcm";
+    const clips: Buffer[] = [];
+    let providerJobId: string | undefined;
+    const invalidAudio = (reason: string): ErrorResponseType => {
+      logger.error("[TTS] Could not join Orpheus speech chunks", {
+        provider: ApiProvider.OPENROUTER,
+        model: "canopylabs/orpheus-3b-0.1-ft",
+        reason,
+        format: output.format ?? "mp3",
+        completedChunks: clips.length,
+        chunkCount: chunks.length,
+      });
+      return fail({
+        message: t("post.errors.noAudioUrl"),
+        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+      });
+    };
+
+    for (const chunk of chunks) {
+      if (signal.aborted) {
+        return unavailableTtsProvider(t);
+      }
+      const result = await synthesize(chunk);
+      if (!result.success) {
+        return result;
+      }
+      const audio = parseBase64DataUri(result.data.audioUrl);
+      if (!audio || (pcm && audio.mimeType !== "audio/pcm")) {
+        return invalidAudio("unexpected-content-type");
+      }
+      const bytes = Buffer.from(audio.base64, "base64");
+      if (bytes.length === 0 || (pcm && bytes.length % 2 !== 0)) {
+        return invalidAudio("invalid-audio-bytes");
+      }
+      clips.push(bytes);
+      providerJobId ??= result.data.providerJobId;
+    }
+
+    if (clips.length === 0) {
+      return invalidAudio("no-audio");
+    }
+    let bytes: Buffer;
+    if (pcm) {
+      bytes = Buffer.concat(clips);
+    } else {
+      const parsed = clips.flatMap((clip) => parseMp3(clip) ?? []);
+      if (parsed.length !== clips.length) {
+        return invalidAudio("invalid-mp3");
+      }
+      const joined = concatMp3(parsed);
+      if (!joined.ok) {
+        return invalidAudio(joined.reason);
+      }
+      bytes = Buffer.from(joined.bytes);
+    }
+    return success({
+      // eslint-disable-next-line i18next/no-literal-string
+      audioUrl: `data:${pcm ? "audio/pcm" : "audio/mpeg"};base64,${bytes.toString("base64")}`,
+      providerJobId,
+    });
   }
 
   /**

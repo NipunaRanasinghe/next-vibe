@@ -18,7 +18,10 @@ const SENTENCE_ENDINGS = /[.!?]+\s+/g;
  * @param text - The full text to chunk
  * @returns Array of text chunks
  */
-export function chunkTextForTTS(text: string): string[] {
+export function chunkTextForTTS(
+  text: string,
+  maxChunkSize = MAX_CHUNK_SIZE,
+): string[] {
   if (!text || text.trim().length === 0) {
     return [];
   }
@@ -30,7 +33,7 @@ export function chunkTextForTTS(text: string): string[] {
 
   for (const paragraph of paragraphs) {
     // If paragraph is small enough, add it as a single chunk
-    if (paragraph.length <= MAX_CHUNK_SIZE) {
+    if (paragraph.length <= maxChunkSize) {
       chunks.push(paragraph.trim());
       continue;
     }
@@ -64,7 +67,7 @@ export function chunkTextForTTS(text: string): string[] {
       const trimmedSentence = sentence.trim();
 
       // If single sentence exceeds max size, split it by words
-      if (trimmedSentence.length > MAX_CHUNK_SIZE) {
+      if (trimmedSentence.length > maxChunkSize) {
         // Save current chunk if it has content
         if (currentChunk.trim().length > 0) {
           chunks.push(currentChunk.trim());
@@ -76,11 +79,18 @@ export function chunkTextForTTS(text: string): string[] {
         let wordChunk = "";
 
         for (const word of words) {
-          if (`${wordChunk} ${word}`.length > MAX_CHUNK_SIZE) {
-            if (wordChunk.trim().length > 0) {
-              chunks.push(wordChunk.trim());
+          if (wordChunk && wordChunk.length + 1 + word.length > maxChunkSize) {
+            chunks.push(wordChunk);
+            wordChunk = "";
+          }
+          if (word.length > maxChunkSize) {
+            for (const character of word) {
+              if (wordChunk.length + character.length > maxChunkSize) {
+                chunks.push(wordChunk);
+                wordChunk = "";
+              }
+              wordChunk += character;
             }
-            wordChunk = word;
           } else {
             wordChunk = wordChunk ? `${wordChunk} ${word}` : word;
           }
@@ -97,7 +107,7 @@ export function chunkTextForTTS(text: string): string[] {
         ? `${currentChunk} ${trimmedSentence}`
         : trimmedSentence;
 
-      if (potentialChunk.length > MAX_CHUNK_SIZE) {
+      if (potentialChunk.length > maxChunkSize) {
         // Save current chunk and start new one
         if (currentChunk.trim().length > 0) {
           chunks.push(currentChunk.trim());
@@ -125,7 +135,7 @@ export function chunkTextForTTS(text: string): string[] {
     if (
       currentChunk.length < MIN_CHUNK_SIZE &&
       i + 1 < chunks.length &&
-      currentChunk.length + chunks[i + 1]!.length <= MAX_CHUNK_SIZE
+      currentChunk.length + 1 + chunks[i + 1]!.length <= maxChunkSize
     ) {
       // Combine with next chunk
       combinedChunks.push(`${currentChunk}\n${chunks[i + 1]!}`);
