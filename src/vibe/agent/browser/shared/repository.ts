@@ -12,7 +12,6 @@ import {
   fail,
   isContentResponse,
 } from "next-vibe/core/route/response.schema";
-import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 
@@ -78,7 +77,6 @@ export class BrowserSharedRepository {
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-    user?: JwtPayloadType,
   ): Promise<ResponseType<BrowserToolResponse> | ContentResponse> {
     try {
       const requestData: {
@@ -97,7 +95,6 @@ export class BrowserSharedRepository {
         logger,
         platform,
         threadId,
-        user,
       );
 
       if (isContentResponse(result)) {

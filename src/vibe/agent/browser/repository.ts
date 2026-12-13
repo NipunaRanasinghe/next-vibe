@@ -23,7 +23,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { getStorageAdapter } from "next-vibe/agent/chat/storage/index";
-import { coreEnv } from "next-vibe/core/env";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import {
   type ContentBlock,
@@ -34,18 +33,13 @@ import {
   success,
 } from "next-vibe/core/route/response.schema";
 import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
-import { checkPublicHttpUrl } from "next-vibe/core/utils/ssrf-guard";
-import { Environment } from "next-vibe/env/env-util";
-import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { loggerEnv } from "next-vibe/logger/env";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 import { isCliPlatform } from "next-vibe/platforms/platforms";
 import { z } from "zod";
 
-import { createWebToolObserver } from "../shared/web-tool-abuse";
 import { CHROME_REMOTE_DEBUG_PORT, getChromeMCPConfig } from "./config";
-import { startBrowserEgressProxy } from "./egress-proxy";
 import { BrowserTool, BrowserToolStatus } from "./enum";
 import { browserEnv } from "./env";
 import type { BrowserT } from "./i18n";
@@ -205,8 +199,6 @@ interface LegacySessionState {
 // ---------------------------------------------------------------------------
 
 declare global {
-  var __vibeBrowserEgressPort: Promise<number | null> | undefined;
-  var __vibeProtectedChrome: boolean | undefined;
   // eslint-disable-next-line no-var
   var __sharedMCP: MCPProcess | null | undefined;
   // eslint-disable-next-line no-var
@@ -437,21 +429,11 @@ function findChromeBinary(): string {
   return candidates.find(existsSync) ?? "chromium";
 }
 
-const enforceBrowserEgress = coreEnv.NODE_ENV === Environment.PRODUCTION;
-
-async function ensureChrome(logger: EndpointLogger): Promise<boolean> {
+async function ensureChrome(logger: EndpointLogger): Promise<void> {
   if (await isChromeReady()) {
-    return !enforceBrowserEgress || globalThis.__vibeProtectedChrome === true;
+    return;
   }
 
-  let egressPort: number | null = null;
-  if (enforceBrowserEgress) {
-    globalThis.__vibeBrowserEgressPort ??= startBrowserEgressProxy();
-    egressPort = await globalThis.__vibeBrowserEgressPort;
-    if (!egressPort) {
-      return false;
-    }
-  }
   logger.info("[Browser] Launching Chrome");
   const isLinux = process.platform === "linux";
   const waylandDisplay = process.env["WAYLAND_DISPLAY"];
@@ -486,15 +468,6 @@ async function ensureChrome(logger: EndpointLogger): Promise<boolean> {
     "--disable-features=IsolateOrigins,site-per-process",
     `--user-data-dir=${userDataDir}`,
     "--no-startup-window",
-    ...(egressPort
-      ? [
-          `--proxy-server=http://127.0.0.1:${egressPort}`,
-          "--proxy-bypass-list=<-loopback>",
-          "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-          "--disable-quic",
-          "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-        ]
-      : []),
     ...(useHeadless ? ["--headless=new"] : []),
     // Only use Wayland if X11 is not available. Chrome on Wayland without a
     // visible window cannot capture screenshots (black output).
@@ -562,8 +535,7 @@ async function ensureChrome(logger: EndpointLogger): Promise<boolean> {
           // Non-fatal — tab may already be gone.
         }
       }
-      globalThis.__vibeProtectedChrome = egressPort !== null;
-      return true;
+      return;
     }
   }
   logger.warn("[Browser] Chrome did not become ready in time", {
@@ -573,7 +545,6 @@ async function ensureChrome(logger: EndpointLogger): Promise<boolean> {
     spawnError: chromeSpawnError,
     exitedEarly: chromeExit,
   });
-  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1306,7 +1277,6 @@ export class BrowserRepository {
     logger: EndpointLogger,
     platform: Platform,
     threadId: string | undefined,
-    user?: JwtPayloadType,
   ): Promise<ResponseType<MCPBridgeResponse> | ContentResponse> {
     // instanceId (CLI-only field) overrides session routing when provided.
     // CLI invocations are short-lived (new PID per call). Use a single shared
@@ -1320,6 +1290,16 @@ export class BrowserRepository {
     });
 
     try {
+      await ensureChrome(logger);
+
+      const mcp = await ensureMCP(logger);
+      if (!mcp) {
+        return fail({
+          message: t("repository.mcp.connect.failedToInitialize"),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+
       let parsedArgs: Record<string, WidgetData> = {};
       if (data.arguments) {
         try {
@@ -1340,33 +1320,6 @@ export class BrowserRepository {
       }
 
       const mcpToolName = TOOL_NAME_MAP[data.tool] ?? data.tool;
-      const requestedUrl = parsedArgs["url"];
-      if (
-        (mcpToolName === "new_page" || mcpToolName === "navigate_page") &&
-        typeof requestedUrl === "string" &&
-        requestedUrl !== "about:blank"
-      ) {
-        if (
-          enforceBrowserEgress &&
-          (await checkPublicHttpUrl(requestedUrl, true))
-        ) {
-          return fail({
-            message: t("repository.mcp.tool.call.invalidJsonArguments"),
-            errorType: ErrorResponseTypes.FORBIDDEN,
-          });
-        }
-        const target = URL.parse(requestedUrl);
-        if (target && user) {
-          await createWebToolObserver(user, "browser", logger)(target);
-        }
-      }
-      const mcp = (await ensureChrome(logger)) ? await ensureMCP(logger) : null;
-      if (!mcp) {
-        return fail({
-          message: t("repository.mcp.connect.failedToInitialize"),
-          errorType: ErrorResponseTypes.INTERNAL_ERROR,
-        });
-      }
 
       // Single global mutex: ensureSession + select_page + tool_call are all
       // atomic. select_page sets global state in chrome-devtools-mcp so there

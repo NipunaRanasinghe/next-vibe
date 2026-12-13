@@ -32,15 +32,11 @@ import {
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { CLI_BYPASS_USER_ID } from "next-vibe/platforms/cli/auth/cli-bypass-user";
 
-import {
-  createFixtureFetch,
-  isFixtureReplayOnly,
-} from "../ai-stream/testing/fetch-cache";
+import { createFixtureFetch } from "../ai-stream/testing/fetch-cache";
 import { getStorageAdapter } from "../chat/storage/index";
 import { THREAD_MESSAGES_ALIAS } from "../chat/threads/[threadId]/messages/constants";
 import { agentEnv } from "../env";
 import { PROVIDER_SETUP_INSTRUCTIONS } from "../env-availability";
-import { createWebToolObserver } from "../shared/web-tool-abuse";
 import { selectFetchUrlContent } from "./content-preview";
 import type { FetchUrlContentGetResponseOutput } from "./definition";
 import {
@@ -926,63 +922,6 @@ class FetchUrlService {
         this.requestModeEvictionCount++;
       }
     }
-  }
-
-  async fetchGuarded(
-    url: string,
-    fetchImpl: typeof globalThis.fetch,
-    onTarget: (target: URL) => Promise<void>,
-    signal: AbortSignal,
-  ): Promise<FetchUrlOutcome> {
-    const validation = this.validateUrl(url);
-    if (!validation.ok) {
-      return validation;
-    }
-    await onTarget(new URL(url));
-    const direct = await fetchDirect(
-      url,
-      fetchImpl,
-      this.REQUEST_MODE_DEADLINE_MS,
-      {
-        strict: true,
-        onTarget,
-        signal,
-      },
-    );
-    if (!direct.ok) {
-      const { outcome, status } = direct.evidence;
-      const refused = outcome === "ssrf-refused";
-      return {
-        ok: false,
-        error: refused
-          ? PUBLIC_FETCH_URL_HINT
-          : "Public page could not be fetched",
-        isCallerError: refused,
-        ...(refused && { urlRejection: "private-target" }),
-        ...(status !== undefined && { targetStatusCode: status }),
-        ...(outcome === "robots-disallowed" && {
-          targetStatusCode: 403,
-          failureStage: "target-status",
-        }),
-        isTimeout: outcome === "deadline",
-        directLane: direct.evidence,
-      };
-    }
-    const markdown = await convertHtmlInWorker(direct.html, direct.currentUrl);
-    if (!markdown.ok) {
-      return { ok: false, error: markdown.error, directLane: direct.evidence };
-    }
-    return {
-      ok: true,
-      directLane: direct.evidence,
-      data: {
-        url: direct.currentUrl,
-        content: markdown.data,
-        statusCode: direct.statusCode,
-        timeElapsed: direct.evidence.elapsedMs,
-        timestamp: Date.now(),
-      },
-    };
   }
 
   async fetchUrl(
@@ -2072,10 +2011,7 @@ export class FetchUrlContentRepository {
       });
     }
 
-    const replay = isFixtureReplayOnly(
-      toolExecutionContext.fixtureScopeId ?? toolExecutionContext.threadId,
-    );
-    if ((!user || replay) && !agentEnv.SCRAPPEY_API_KEY) {
+    if (!agentEnv.SCRAPPEY_API_KEY) {
       const {
         envKey,
         url: setupUrl,
@@ -2100,16 +2036,10 @@ export class FetchUrlContentRepository {
 
     const fetchService = FetchUrlContentRepository.getFetchUrlService();
     const startedAt = Date.now();
-    const fetchImpl = createFixtureFetch(toolExecutionContext, logger);
-    const result =
-      user && !replay
-        ? await fetchService.fetchGuarded(
-            url,
-            fetchImpl,
-            createWebToolObserver(user, "fetch", logger),
-            toolExecutionContext.abortSignal,
-          )
-        : await fetchService.fetchUrl(url, fetchImpl);
+    const result = await fetchService.fetchUrl(
+      url,
+      createFixtureFetch(toolExecutionContext, logger),
+    );
     const targetHost = target?.hostname ?? null;
     // Available even when the scraper never sends response headers.
     const requestedPathTag =
@@ -2308,7 +2238,7 @@ export class FetchUrlContentRepository {
         ? "html-conversion"
         : result.failureStage;
       const requestEvidence = {
-        provider: user && !replay ? "direct" : "scrappey",
+        provider: "scrappey",
         attemptCount: phases.length,
         phases,
         cacheLookup: result.cacheLookup && { ...result.cacheLookup },
@@ -2570,8 +2500,9 @@ export class FetchUrlContentRepository {
     }
 
     if (result.directLane?.outcome === "recovered") {
+      // Both scraper lanes failed at the supplier; our own fetch delivered.
       logger.info(OperationalOutcome.FETCH_DIRECT, {
-        provider: "direct",
+        provider: "scrappey",
         targetHost,
         requestedPathTag,
         requestedUrlTag,

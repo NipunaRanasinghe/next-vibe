@@ -26,13 +26,9 @@ const PRIVATE_ADDRESS_PATTERNS = [
   /^10\./,
   /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // carrier-grade NAT (100.64.0.0/10)
   /^169\.254\./, // link-local / cloud metadata
-  /^168\.63\.129\.16$/, // Azure platform virtual address
   /^172\.(1[6-9]|2\d|3[01])\./,
   /^192\.0\.0\./, // IETF protocol assignments (192.0.0.0/24)
   /^192\.168\./,
-  /^192\.0\.2\./,
-  /^198\.51\.100\./,
-  /^203\.0\.113\./,
   /^198\.1[89]\./, // benchmarking (198.18.0.0/15)
   /^(?:22[4-9]|23\d)\./, // IPv4 multicast (224.0.0.0/4)
   /^(?:24\d|25[0-5])\./, // IPv4 reserved / broadcast (240.0.0.0/4)
@@ -41,8 +37,6 @@ const PRIVATE_ADDRESS_PATTERNS = [
   /^::[0-9a-f]{1,4}:[0-9a-f]{1,4}$/i, // IPv4-compatible IPv6 (WHATWG hex form)
   /^::ffff:/i, // IPv4-mapped IPv6 — re-checked as IPv4 below
   /^64:ff9b(?::1)?:/i, // NAT64 (64:ff9b::/96, 64:ff9b:1::/48)
-  /^2001:(?:0|db8):/i, // Teredo and documentation
-  /^2002:/i, // 6to4 can embed an IPv4 destination
   /^fc[0-9a-f]{2}:/i, // IPv6 unique local (fc00::/7)
   /^fd[0-9a-f]{2}:/i,
   /^fe[89ab][0-9a-f]:/i, // IPv6 link-local (fe80::/10)
@@ -58,20 +52,6 @@ export function isPrivateAddress(host: string): boolean {
     return isPrivateAddress(mapped);
   }
   return PRIVATE_ADDRESS_PATTERNS.some((re) => re.test(bare));
-}
-
-export function isInternalHostname(hostname: string): boolean {
-  const host = hostname
-    .replace(/^\[|\]$/g, "")
-    .replace(/\.+$/, "")
-    .toLowerCase();
-  return (
-    isIP(host) === 0 &&
-    (!host.includes(".") ||
-      /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa|test|invalid|onion)$/.test(
-        host,
-      ))
-  );
 }
 
 export function allowsPrivateTargets(): boolean {
@@ -92,9 +72,8 @@ interface PublicTargetCheck {
   pinnedAddress: string | null;
 }
 
-export async function inspectPublicHttpUrl(
+async function inspectPublicHttpUrl(
   rawUrl: string,
-  strict = false,
 ): Promise<PublicTargetCheck> {
   let parsed: URL;
   try {
@@ -105,14 +84,11 @@ export async function inspectPublicHttpUrl(
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return { refusal: "URL must use http or https", pinnedAddress: null };
   }
-  if (strict && (parsed.username || parsed.password)) {
-    return { refusal: "URL must not contain credentials", pinnedAddress: null };
-  }
-  if (!strict && allowsPrivateTargets()) {
+  if (allowsPrivateTargets()) {
     return { refusal: null, pinnedAddress: null };
   }
   const host = parsed.hostname;
-  if (isPrivateAddress(host) || isInternalHostname(host)) {
+  if (isPrivateAddress(host)) {
     return {
       refusal: "URL must not point to a private or loopback address",
       pinnedAddress: null,
@@ -141,9 +117,8 @@ export async function inspectPublicHttpUrl(
  */
 export async function checkPublicHttpUrl(
   rawUrl: string,
-  strict = false,
 ): Promise<string | null> {
-  return (await inspectPublicHttpUrl(rawUrl, strict)).refusal;
+  return (await inspectPublicHttpUrl(rawUrl)).refusal;
 }
 
 /**
@@ -168,30 +143,6 @@ export function pinHttpRequest(
   return { url: pinned.toString(), init: { ...init, headers } };
 }
 
-function pinPublicRequest(
-  rawUrl: string,
-  pinnedAddress: string | null,
-  init: RequestInit,
-): { url: string; init: RequestInit } {
-  const parsed = new URL(rawUrl);
-  const pinned = pinHttpRequest(rawUrl, pinnedAddress, init);
-  const direct: BunFetchRequestInit = { ...pinned.init, proxy: false };
-  if (!pinnedAddress || parsed.protocol === "http:") {
-    return { url: pinned.url, init: direct };
-  }
-  const headers = new Headers(init.headers);
-  headers.set("host", parsed.host);
-  const address = new URL(parsed.href);
-  address.hostname =
-    isIP(pinnedAddress) === 6 ? `[${pinnedAddress}]` : pinnedAddress;
-  const pinnedTls: BunFetchRequestInit = {
-    ...direct,
-    headers,
-    tls: { serverName: parsed.hostname, rejectUnauthorized: true },
-  };
-  return { url: address.href, init: pinnedTls };
-}
-
 const MAX_REDIRECTS = 3;
 
 /**
@@ -207,10 +158,6 @@ export async function fetchPublicUrl(
     redirectHops: number;
     refusal: string | null;
   }) => void,
-  options?: {
-    strict: boolean;
-    onTarget?: (target: URL) => void | Promise<void>;
-  },
 ): Promise<Response | null> {
   let current = url;
   // Next.js patches globalThis.fetch with createDedupeFetch, which tees every
@@ -221,24 +168,16 @@ export async function fetchPublicUrl(
   // Supplying a signal opts external SSRF-guarded fetches out of dedupeFetch.
   const signal = init.signal ?? new AbortController().signal;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const { refusal, pinnedAddress } = await inspectPublicHttpUrl(
-      current,
-      options?.strict,
-    );
+    const { refusal, pinnedAddress } = await inspectPublicHttpUrl(current);
     if (refusal !== null) {
       onOutcome?.({ redirectHops: hop, refusal });
       return null;
     }
-    const requestInit: RequestInit = {
+    const request = pinHttpRequest(current, pinnedAddress, {
       ...init,
       redirect: "manual",
       signal,
-    };
-    const strict = options?.strict === true;
-    const request = strict
-      ? pinPublicRequest(current, pinnedAddress, requestInit)
-      : pinHttpRequest(current, pinnedAddress, requestInit);
-    await options?.onTarget?.(new URL(current));
+    });
     const response = await fetchImpl(request.url, request.init);
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) {

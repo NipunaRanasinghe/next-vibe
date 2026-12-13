@@ -12,7 +12,7 @@ export const { POST, tools } = endpointsHandler({
   endpoint: navigatePageEndpoints,
   [Methods.POST]: {
     email: undefined,
-    handler: ({ data, t, logger, platform, toolExecutionContext, user }) =>
+    handler: ({ data, t, logger, platform, toolExecutionContext }) =>
       BrowserSharedRepository.executeMCPTool(
         {
           toolName: BrowserTool.NAVIGATE_PAGE,
@@ -30,7 +30,6 @@ export const { POST, tools } = endpointsHandler({
         logger,
         platform,
         toolExecutionContext.threadId,
-        user,
       ),
   },
 });

@@ -21,14 +21,10 @@ import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { DEFAULT_CHAT_MODEL_SELECTION } from "../../ai-stream/constants";
-import {
-  createFixtureFetch,
-  isFixtureReplayOnly,
-} from "../../ai-stream/testing/fetch-cache";
+import { createFixtureFetch } from "../../ai-stream/testing/fetch-cache";
 import { getStorageAdapter } from "../../chat/storage/index";
 import { agentEnv } from "../../env";
 import { FetchUrlContentRepository } from "../../fetch-url-content/repository";
-import { createWebToolObserver } from "../../shared/web-tool-abuse";
 import { SKILL_AVATAR_STORAGE_NAMESPACE } from "../constants";
 import type { SkillImportSource } from "../db";
 import { customSkills } from "../db";
@@ -115,7 +111,6 @@ function platformLabel(
 function createDirectFetcher(
   fetchImpl: typeof globalThis.fetch,
   logger: EndpointLogger,
-  user: JwtPayloadType,
 ): PageFetcher {
   return async (url: string): Promise<FetchedPage | null> => {
     const controller = new AbortController();
@@ -124,19 +119,10 @@ function createDirectFetcher(
     }, DIRECT_TIMEOUT_MS);
     try {
       // oxlint-disable-next-line restricted/restricted-syntax -- external API: public character page (SSRF-guarded)
-      const response = await fetchPublicUrl(
-        url,
-        fetchImpl,
-        {
-          headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
-          signal: controller.signal,
-        },
-        undefined,
-        {
-          strict: true,
-          onTarget: createWebToolObserver(user, "fetch", logger),
-        },
-      );
+      const response = await fetchPublicUrl(url, fetchImpl, {
+        headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+        signal: controller.signal,
+      });
       if (!response) {
         return null;
       }
@@ -195,15 +181,9 @@ async function storeAvatar(
 ): Promise<string | null> {
   try {
     // oxlint-disable-next-line restricted/restricted-syntax -- external API: public avatar CDN (SSRF-guarded)
-    const response = await fetchPublicUrl(
-      sourceUrl,
-      fetchImpl,
-      {
-        headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
-      },
-      undefined,
-      { strict: true },
-    );
+    const response = await fetchPublicUrl(sourceUrl, fetchImpl, {
+      headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
+    });
     if (!response?.ok) {
       logger.warn("Character import: avatar download failed", {
         sourceUrl,
@@ -439,12 +419,8 @@ export class SkillImportRepository {
     const fetchImpl = createFixtureFetch(toolExecutionContext, logger);
     const loaded = await loadCharacter(
       link,
-      createDirectFetcher(fetchImpl, logger, user),
-      isFixtureReplayOnly(
-        toolExecutionContext.fixtureScopeId ?? toolExecutionContext.threadId,
-      )
-        ? createAntiBotFetcher(fetchImpl, logger)
-        : null,
+      createDirectFetcher(fetchImpl, logger),
+      createAntiBotFetcher(fetchImpl, logger),
     );
 
     if (!loaded.ok) {
