@@ -233,7 +233,8 @@ Never say "should work": prove it. If something looks wrong while testing, fix i
 - Thread routing/ownership is column data (\`chat_threads.origin_instance_id\`, \`loop_instance_id\`, \`sync_eligible\`), never derived from folder names. Foreign copies land at \`REMOTE/<origin>/<private|background>/<chain>\`.
 - \`remote_connections\` stores \`transportMode\` (how I reach the peer) and \`remoteTransportMode\` (how the peer reaches me); both sides' rows must agree.
 - Only the \`chat_threads.streaming_run_id\` owner may clear streaming state.
-- Billing: every instance that runs the loop bills its own wallet at its own markup (no skip flags). Deductions walk \`credit_packs\`; raising a wallet balance alone is not spendable. Assert billing via ledger rows, not balance sums.
+- Each instance meters the inference it runs. A self-hosted owner's local run records the usage source, real cost and list-price value without spending local credits. An own API key incurs provider spend. An own subscription records zero cash cost and its observed quota share. Inference through a connected unbottled instance bills that user's wallet on the remote instance. Hosted unbottled accounts and other customers on an instance continue to spend credits at the executing instance's markup. Assert the charge and payer on ledger rows. Wallet deductions draw from credit packs.
+- Autonomous work follows each source's pacing policy, reserve and expiring owner override. Use the same policy for quota recommendation and run admission. The owner controls access to subscription sources per user.
 - Incognito media uploads under \`leadId\`, never userId. Never return \`data:\` URIs in tool results.
 - Message history parses through the tolerant \`src/vibe/agent/chat/message-schema.ts\`; wrap new metadata fields in \`tolerant()\`.
 - Async task IDs derive from the AI \`toolCallId\` (\`src/vibe/execute-tool/repository/task-id.ts\`); random tail only outside fixture mode.
