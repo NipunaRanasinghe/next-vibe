@@ -74,6 +74,7 @@ import type {
   UseEndpointOptionsBase,
 } from "../../hooks/endpoint-types";
 import { scopedTranslation } from "../../hooks/i18n";
+import { missingSubscriptionPathParams } from "../../hooks/subscription-path-params";
 import type { ApiMutationOptions } from "../../hooks/types";
 import { useEndpoint } from "../../hooks/use-endpoint";
 import {
@@ -953,18 +954,27 @@ function EndpointsPageInternal<
   ]);
 
   // Merge finalNavigation-aware mutation options and endpoint's built-in options.
-  // Default subscribeToEvents on for event-bearing GETs. A caller may disable
-  // it for offline data. If a parent already owns the subscription through
-  // endpointInstance, keep our render-only hook from applying events twice.
+  // Default subscribeToEvents on for event-bearing GETs with a resource path.
+  // A GET form can mount before its path is bound, and a cached response alone
+  // cannot identify the resource. Explicit subscriptions still validate their
+  // path in the hook. A provided endpoint instance owns its own subscription.
   const finalEndpointOptions = useMemo((): UseEndpointOptionsBase<T> => {
     const getEndpointDef = endpoint.GET;
     const parsedEvents =
       getEndpointDef && "events" in getEndpointDef
         ? recordObjectSchema.safeParse(getEndpointDef.events)
         : undefined;
-    const hasEvents =
+    const pathParams = recordObjectSchema.safeParse(
+      endpointOptions?.read?.urlPathParams,
+    );
+    const canAutoSubscribe =
+      getEndpointDef !== undefined &&
       parsedEvents?.success === true &&
-      Object.keys(parsedEvents.data).length > 0;
+      Object.keys(parsedEvents.data).length > 0 &&
+      missingSubscriptionPathParams(
+        getEndpointDef.path,
+        pathParams.success ? pathParams.data : undefined,
+      ).length === 0;
 
     const baseOptions: UseEndpointOptionsBase<T> = {
       ...endpointOptions,
@@ -973,7 +983,7 @@ function EndpointsPageInternal<
         : "endpoint-page",
       ...(providedEndpointInstance
         ? { subscribeToEvents: false }
-        : hasEvents && endpointOptions?.subscribeToEvents === undefined
+        : canAutoSubscribe && endpointOptions?.subscribeToEvents === undefined
           ? { subscribeToEvents: true }
           : {}),
     };
