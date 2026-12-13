@@ -325,6 +325,7 @@ export class ImageUpscaleRepository {
         logger,
         t,
         fetchImpl,
+        abortSignal: toolExecutionContext.abortSignal,
       });
       if (!upscaled.success) {
         return upscaled;

@@ -23,7 +23,10 @@ import { z } from "zod";
 import { summarizeUpstreamError } from "../ai-stream/providers/shared/upstream-error";
 import { pollDelay } from "../shared/poll-delay";
 import { extractHeaderRequestId } from "../shared/provider-job-id";
+import { parseRetryAfterMs } from "../shared/retry-after";
 import type { TextToSpeechT } from "./i18n";
+
+export { parseRetryAfterMs } from "../shared/retry-after";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BASE_DELAY_MS = 500;
@@ -106,21 +109,6 @@ export function isRetryableTtsNetworkError(
   }
   const message = error.message ?? "";
   return RETRYABLE_NETWORK_PATTERNS.some((pattern) => pattern.test(message));
-}
-
-export function parseRetryAfterMs(
-  headers: Headers,
-  now: number = Date.now(),
-): number | null {
-  const raw = headers.get("retry-after")?.trim();
-  if (!raw) {
-    return null;
-  }
-  if (/^\d+$/.test(raw)) {
-    return Number(raw) * 1000;
-  }
-  const date = /^[a-z]{3}, /i.test(raw) ? Date.parse(raw) : Number.NaN;
-  return Number.isFinite(date) ? Math.max(0, date - now) : null;
 }
 
 function diagnosticToken(value: string | null | undefined): string | null {
