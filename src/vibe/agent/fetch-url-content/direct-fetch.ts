@@ -15,8 +15,6 @@
 
 import "server-only";
 
-import { isIP } from "node:net";
-
 import { fetchPublicUrl } from "next-vibe/core/utils/ssrf-guard";
 
 /** Product token sites can address in robots.txt. */
@@ -230,6 +228,11 @@ export async function fetchDirect(
   url: string,
   fetchImpl: typeof globalThis.fetch,
   deadlineMs: number,
+  options?: {
+    strict: boolean;
+    onTarget?: (target: URL) => void | Promise<void>;
+    signal?: AbortSignal;
+  },
 ): Promise<DirectLaneResult> {
   const startedAt = performance.now();
   const evidence: DirectLaneEvidence = {
@@ -248,7 +251,10 @@ export async function fetchDirect(
   if (!target) {
     return finish("ssrf-refused");
   }
-  const signal = AbortSignal.timeout(deadlineMs);
+  const deadline = AbortSignal.timeout(deadlineMs);
+  const signal = options?.signal
+    ? AbortSignal.any([deadline, options.signal])
+    : deadline;
   const init: RequestInit = {
     signal,
     credentials: "omit",
@@ -268,6 +274,7 @@ export async function fetchDirect(
       fetchImpl,
       init,
       recordRefusal,
+      options && { strict: options.strict },
     );
     if (!robots) {
       return finish("ssrf-refused");
@@ -302,10 +309,23 @@ export async function fetchDirect(
 
     let hops = 0;
     // oxlint-disable-next-line restricted/no-raw-fetch -- external API: the requested page, after both scraper lanes failed (SSRF-guarded)
-    const response = await fetchPublicUrl(url, fetchImpl, init, (outcome) => {
-      hops = outcome.redirectHops;
-      recordRefusal(outcome);
-    });
+    let currentUrl = url;
+    const response = await fetchPublicUrl(
+      url,
+      fetchImpl,
+      init,
+      (outcome) => {
+        hops = outcome.redirectHops;
+        recordRefusal(outcome);
+      },
+      {
+        strict: options?.strict ?? false,
+        onTarget: async (pageUrl) => {
+          currentUrl = pageUrl.href;
+          await options?.onTarget?.(pageUrl);
+        },
+      },
+    );
     evidence.redirectHops = hops;
     if (!response) {
       return finish("ssrf-refused");
@@ -337,16 +357,7 @@ export async function fetchDirect(
     return {
       ok: true,
       html,
-      // A pinned plain-http hop reports the address it connected to; the
-      // page's links resolve against the hostname then.
-      currentUrl:
-        hops > 0 &&
-        response.url &&
-        isIP(
-          URL.parse(response.url)?.hostname.replace(/^\[|\]$/g, "") ?? "",
-        ) === 0
-          ? response.url
-          : url,
+      currentUrl,
       statusCode: response.status,
       evidence,
     };

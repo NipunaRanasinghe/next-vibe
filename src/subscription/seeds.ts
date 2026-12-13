@@ -401,6 +401,9 @@ export async function test(
 
     // Insert test subscriptions
     for (const subscriptionData of testSubscriptions) {
+      if (!subscriptionData.userId) {
+        continue;
+      }
       try {
         // Check if subscription already exists
         const existingSubscription =

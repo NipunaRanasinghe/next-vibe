@@ -17,6 +17,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
+import { revokeAccountAccess } from "next-vibe/identity/auth/revoke-account-access";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
@@ -208,10 +209,18 @@ export class ChatModerationRepository {
             errorType: ErrorResponseTypes.FORBIDDEN,
           });
         }
-        await db
-          .update(users)
-          .set({ isBanned: true, bannedReason: BAN_REASON })
-          .where(eq(users.id, thread.userId));
+        const userId = thread.userId;
+        await db.transaction(async (tx) => {
+          await tx
+            .update(users)
+            .set({
+              isBanned: true,
+              bannedReason: BAN_REASON,
+              updatedAt: new Date(),
+            })
+            .where(eq(users.id, userId));
+          await revokeAccountAccess(tx, userId);
+        });
         authorBanned = true;
         logger.warn(`Author ${thread.userId} banned via moderation`);
       }

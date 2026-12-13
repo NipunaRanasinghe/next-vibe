@@ -151,7 +151,7 @@ export async function checkErrorLogAlert(
   }
 }
 
-async function sendOperationalAlert(
+export async function sendOperationalAlert(
   alertId: string,
   now: Date,
   subject: string,

@@ -4,16 +4,37 @@
  * revokes keys at once (incident 2026-11-17: is_banned was never enforced).
  */
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
-import { isAccountSuspended } from "next-vibe/identity/auth/repository";
+import {
+  isBannedGuestLead,
+  watchForAccessRevocation,
+} from "next-vibe/identity/auth/account-access";
+import {
+  AuthRepository,
+  isAccountSuspended,
+} from "next-vibe/identity/auth/repository";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
+import {
+  activeWsAccounts,
+  validateWsSession,
+} from "next-vibe/identity/auth/ws-auth";
+import { leads } from "next-vibe/identity/lead/db";
+import { LeadSource } from "next-vibe/identity/lead/enum";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { sessions } from "next-vibe/identity/session/db";
 import { users } from "next-vibe/identity/user/db";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import {
+  remoteConnections,
+  SyncScopeSchema,
+} from "next-vibe/remote-connection/db";
+import { RemoteConnectionRepository } from "next-vibe/remote-connection/repository";
+import { cronTasks } from "next-vibe/tasks/cron/db";
+import { resolveTaskOwnerUser } from "next-vibe/tasks/cron/resolve-task-user";
+import { CronTaskPriority, TaskCategory } from "next-vibe/tasks/enum";
 import { clearLoginAttempts } from "next-vibe/tooling/testing/testing-suite/login-attempts";
 import { resolveTestAdminUser } from "next-vibe/tooling/testing/testing-suite/resolve-test-user";
 import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-test-request";
@@ -37,6 +58,7 @@ describe("suspended accounts", () => {
   let admin: JwtPrivatePayloadType;
   let userId = "";
   let leadId = "";
+  const guestIds = [crypto.randomUUID(), crypto.randomUUID()];
   const email = `suspended-${String(Date.now())}@example-test.invalid`;
 
   beforeAll(async () => {
@@ -51,6 +73,7 @@ describe("suspended accounts", () => {
 
   afterAll(async () => {
     await clearLoginAttempts(email);
+    await db.delete(leads).where(inArray(leads.id, guestIds));
     if (userId) {
       await deleteTestUser(userId);
     }
@@ -68,7 +91,7 @@ describe("suspended accounts", () => {
   }
 
   it(
-    "admin ban: sessions end, keys revoked, login refused, unban restores login",
+    "admin ban revokes existing sessions, API keys, remote access, cron, and matching guests",
     async () => {
       expect((await login()).success).toBe(true);
       const generated = generateApiKey();
@@ -79,6 +102,57 @@ describe("suspended accounts", () => {
         hashedKey: generated.hashedKey,
       });
       expect(await isAccountSuspended(userId)).toBe(false);
+      const [oldSession] = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.userId, userId));
+      expect(oldSession).toBeDefined();
+      const instanceId = "suspend-fixture";
+      await db.insert(remoteConnections).values({
+        userId,
+        instanceId,
+        remoteUrl: "https://peer.example",
+        token: "fixture-token",
+        leadId,
+        syncScope: SyncScopeSchema.parse({}),
+      });
+      const taskId = crypto.randomUUID();
+      await db.insert(cronTasks).values({
+        id: taskId,
+        userId,
+        shortId: taskId.slice(0, 8),
+        routeId: "fixture",
+        displayName: "Fixture",
+        category: TaskCategory.MAINTENANCE,
+        priority: CronTaskPriority.LOW,
+        schedule: "0 0 1 1 *",
+      });
+      const guestIp = "9.90.91.92";
+      const userAgent = "Example security test browser";
+      await db
+        .update(leads)
+        .set({ ipAddress: guestIp, userAgent })
+        .where(eq(leads.id, leadId));
+      await db.insert(leads).values(
+        guestIds.map((id, index): typeof leads.$inferInsert => ({
+          id,
+          businessName: "Guest fixture",
+          source: LeadSource.WEBSITE,
+          country: "GLOBAL",
+          language: "en",
+          ipAddress: guestIp,
+          userAgent: index === 0 ? userAgent : "Another fixture browser",
+        })),
+      );
+      const owner = { type: "user", userId } satisfies {
+        type: "user";
+        userId: string;
+      };
+      expect(
+        await resolveTaskOwnerUser(owner, defaultLocale, logger),
+      ).not.toBeNull();
+      expect(await activeWsAccounts([userId])).toEqual(new Set([userId]));
+      expect(await isBannedGuestLead(leadId)).toBe(false);
 
       const banned = await UserByIdRepository.updateUser(
         { isBanned: true, bannedReason: "test" },
@@ -93,6 +167,82 @@ describe("suspended accounts", () => {
         await db.select().from(sessions).where(eq(sessions.userId, userId)),
       ).toHaveLength(0);
       expect(await findActiveKey(generated.plaintext)).toBeUndefined();
+      expect(
+        await AuthRepository.authenticateUserByEmail(
+          email,
+          defaultLocale,
+          logger,
+        ),
+      ).toMatchObject({ success: false });
+      expect(
+        await AuthRepository.createCliToken(userId, defaultLocale, logger),
+      ).toMatchObject({
+        success: false,
+      });
+      if (oldSession) {
+        expect(
+          await validateWsSession(
+            oldSession.token,
+            userId,
+            defaultLocale,
+            logger,
+          ),
+        ).toBeNull();
+        expect(
+          await AuthRepository.validateSession(
+            oldSession.token,
+            userId,
+            defaultLocale,
+            logger,
+          ),
+        ).toBeNull();
+      }
+      expect(await activeWsAccounts([userId])).toEqual(new Set());
+      expect(
+        await resolveTaskOwnerUser(owner, defaultLocale, logger),
+      ).toBeNull();
+      expect(
+        await db
+          .select({ enabled: cronTasks.enabled })
+          .from(cronTasks)
+          .where(eq(cronTasks.id, taskId)),
+      ).toEqual([{ enabled: false }]);
+      expect(
+        await RemoteConnectionRepository.getConnectionTransportForInstance(
+          userId,
+          instanceId,
+        ),
+      ).toBeNull();
+      expect(
+        await db
+          .select({
+            active: remoteConnections.isActive,
+            token: remoteConnections.token,
+          })
+          .from(remoteConnections)
+          .where(eq(remoteConnections.userId, userId)),
+      ).toEqual([{ active: false, token: "" }]);
+      expect(await isBannedGuestLead(leadId)).toBe(true);
+      expect(await Promise.all(guestIds.map(isBannedGuestLead))).toEqual([
+        true,
+        false,
+      ]);
+      const stopped = Promise.withResolvers<boolean>();
+      const stopWatching = watchForAccessRevocation(
+        () => isAccountSuspended(userId),
+        () => stopped.resolve(true),
+        logger,
+      );
+      try {
+        expect(
+          await Promise.race([
+            stopped.promise,
+            Bun.sleep(8_000).then(() => false),
+          ]),
+        ).toBe(true);
+      } finally {
+        stopWatching();
+      }
 
       const refused = await login();
       expect(refused.success).toBe(false);
@@ -107,6 +257,7 @@ describe("suspended accounts", () => {
         .set({ isBanned: false })
         .where(eq(users.id, userId));
       expect((await login()).success).toBe(true);
+      expect(await isBannedGuestLead(leadId)).toBe(false);
     },
     TIMEOUT_MS,
   );

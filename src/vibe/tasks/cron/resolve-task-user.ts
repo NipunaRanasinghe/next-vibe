@@ -72,12 +72,20 @@ export async function resolveTaskOwnerUser(
   // User task - resolve real locale, roles, and leadId from DB
   let userLocale: CountryLanguage = systemLocale;
   const ownerRow = await db
-    .select({ locale: usersTable.locale })
+    .select({
+      locale: usersTable.locale,
+      banned: usersTable.isBanned,
+      active: usersTable.isActive,
+    })
     .from(usersTable)
     .where(eq(usersTable.id, owner.userId))
     .limit(1);
-  if (ownerRow[0]?.locale) {
-    userLocale = ownerRow[0].locale;
+  const account = ownerRow[0];
+  if (!account || account.banned || !account.active) {
+    return null;
+  }
+  if (account.locale) {
+    userLocale = account.locale;
   }
 
   const rolesResult = await UserRolesRepository.getUserRoles(

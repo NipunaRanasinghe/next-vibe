@@ -9,6 +9,7 @@ import "server-only";
 
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
+  ErrorResponseTypes,
   type ResponseType,
   success,
 } from "next-vibe/core/route/response.schema";
@@ -92,6 +93,12 @@ export class ApiKeyAuth {
       logger,
     );
     if (!payload.success) {
+      if (
+        payload.errorType.errorKey === ErrorResponseTypes.UNAUTHORIZED.errorKey
+      ) {
+        resolutions.set(request, { status: "invalid" });
+        return anonymous;
+      }
       // The key is valid; building the user's identity failed (DB trouble).
       logger.error("API key user lookup failed", {
         keyId: key.id,

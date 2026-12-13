@@ -284,6 +284,54 @@ describe("OpenAI-compatible API", () => {
       }
       expect(await findActiveKey(key)).toBeDefined();
     });
+
+    it("aborts an in-flight completion when its account is banned", async () => {
+      const { key } = await createKey(bob.user, "suspend-running");
+      const started = Promise.withResolvers<boolean>();
+      const cancelled = Promise.withResolvers<boolean>();
+      const runner: InferenceRunner = {
+        ...fakeRunner,
+        generate: (request) =>
+          new Promise((resolve, reject) => {
+            const signal = request.abortSignal;
+            if (!signal) {
+              reject(new Error("Missing inference abort signal"));
+              return;
+            }
+            const abort = (): void => {
+              clearTimeout(timer);
+              cancelled.resolve(true);
+              reject(new Error("Fixture completion cancelled"));
+            };
+            const timer = setTimeout(() => {
+              signal.removeEventListener("abort", abort);
+              void fakeRunner.generate(request).then(resolve, reject);
+            }, 12_000);
+            signal.addEventListener("abort", abort, { once: true });
+            started.resolve(true);
+          }),
+      };
+      const run = completionsCall(key, { model: modelId }, runner);
+      try {
+        expect(
+          await Promise.race([started.promise, run.then(() => false)]),
+        ).toBe(true);
+        await db
+          .update(users)
+          .set({ isBanned: true })
+          .where(eq(users.id, bob.user.id));
+        expect((await run).ok).toBe(false);
+        expect(
+          await Promise.race([cancelled.promise, Promise.resolve(false)]),
+        ).toBe(true);
+      } finally {
+        await db
+          .update(users)
+          .set({ isBanned: false })
+          .where(eq(users.id, bob.user.id));
+        await run;
+      }
+    }, 25_000);
   });
 
   describe("GET /v1/models", () => {

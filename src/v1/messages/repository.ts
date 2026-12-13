@@ -17,14 +17,13 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import type { V1T } from "../i18n";
 import { withV1Outcome } from "../request-outcomes/recorder";
+import {
+  runV1GenerateForAccount,
+  runV1StreamForAccount,
+} from "../shared/account-execution";
 import { anthropicErrorResponse } from "../shared/anthropic";
 import { v1Error } from "../shared/errors";
-import {
-  prepareV1Call,
-  resolveV1Model,
-  runV1Generate,
-  runV1Stream,
-} from "../shared/execution";
+import { prepareV1Call, resolveV1Model } from "../shared/execution";
 import { acquireV1StreamSlot, gateApiKeyRequest } from "../shared/gate";
 import { aiSdkRunner, type InferenceRunner } from "../shared/inference";
 import { openAiJson } from "../shared/openai";
@@ -143,7 +142,8 @@ export class V1MessagesRepository {
       if (!slot.ok) {
         return anthropicErrorResponse(slot.error);
       }
-      return runV1Stream(
+      return runV1StreamForAccount(
+        gate.user.id,
         call,
         runner,
         anthropicStreamEncoder(
@@ -159,7 +159,7 @@ export class V1MessagesRepository {
       );
     }
 
-    const run = await runV1Generate(call, runner, t);
+    const run = await runV1GenerateForAccount(gate.user.id, call, runner, t);
     if (!run.ok) {
       return anthropicErrorResponse(run.error);
     }

@@ -22,6 +22,10 @@ import {
 } from "../../core/route/response.schema";
 import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import { db } from "../../database";
+import {
+  isAccountSuspended,
+  watchForAccessRevocation,
+} from "../../identity/auth/account-access";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { UserPermissionRole } from "../../identity/roles/enum";
 import type { EndpointLogger } from "../../logger/types";
@@ -249,28 +253,43 @@ export class TaskExecuteRepository {
       let attemptFailureStatus: typeof CronTaskStatusValue =
         CronTaskStatus.FAILED;
       let timeout: ReturnType<typeof setTimeout> | undefined;
+      const ownerId = task.userId;
+      const stopWatching = ownerId
+        ? watchForAccessRevocation(
+            () => isAccountSuspended(ownerId),
+            abortAttempt,
+            logger,
+          )
+        : undefined;
       try {
         const result = await Promise.race<Awaited<ReturnType<typeof handler>>>([
-          handler({
-            data: handlerData,
-            urlPathParams,
-            user: execUser,
-            locale: execLocale,
-            logger,
-            platform: Platform.CRON,
-            cronTaskId: task.id,
-            // no user context — UTC (dates not user-facing here)
-            toolExecutionContext: {
-              ...makeHeadlessContext(
-                taskAbortController.signal,
-                undefined,
-                "UTC",
-              ),
-              // Run now is a task run too: its billed steps land in the task
-              // spend ledger and stop at the per-run budget cap.
-              cronTaskId: task.id,
-            },
-          }),
+          ownerId && (await isAccountSuspended(ownerId))
+            ? Promise.resolve(
+                fail({
+                  message: t("errors.forbidden"),
+                  errorType: ErrorResponseTypes.FORBIDDEN,
+                }),
+              )
+            : handler({
+                data: handlerData,
+                urlPathParams,
+                user: execUser,
+                locale: execLocale,
+                logger,
+                platform: Platform.CRON,
+                cronTaskId: task.id,
+                // no user context — UTC (dates not user-facing here)
+                toolExecutionContext: {
+                  ...makeHeadlessContext(
+                    taskAbortController.signal,
+                    undefined,
+                    "UTC",
+                  ),
+                  // Run now is a task run too: its billed steps land in the task
+                  // spend ledger and stop at the per-run budget cap.
+                  cronTaskId: task.id,
+                },
+              }),
           new Promise<never>((...[, reject]) => {
             timeout = setTimeout(() => {
               reject(new Error("TASK_TIMEOUT"));
@@ -307,6 +326,7 @@ export class TaskExecuteRepository {
           ? CronTaskStatus.TIMEOUT
           : CronTaskStatus.FAILED;
       } finally {
+        stopWatching?.();
         clearTimeout(timeout);
         abortSignal.removeEventListener("abort", abortAttempt);
       }

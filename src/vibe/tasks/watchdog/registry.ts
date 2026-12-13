@@ -14,6 +14,15 @@
 
 import "server-only";
 
+import { and, eq, or } from "drizzle-orm";
+
+import { defaultLocale } from "../../core/i18n/core/config";
+import { db } from "../../database";
+import { watchForAccessRevocation } from "../../identity/auth/account-access";
+import { users } from "../../identity/user/db";
+import { createEndpointLogger } from "../../logger/server";
+import { cronTasks } from "../cron/db";
+
 interface RunningTaskEntry {
   controller: AbortController;
   /** Set when the watchdog / an admin cancelled this run */
@@ -22,6 +31,7 @@ interface RunningTaskEntry {
   label: string;
   /** Wall clock (ms) the run was registered */
   startedAt: number;
+  stopAccessWatch: () => void;
 }
 
 interface FinishedTaskEntry {
@@ -119,11 +129,33 @@ export class RunningTaskRegistry {
     controller: AbortController,
     label: string,
   ): void {
+    entries().get(taskId)?.stopAccessWatch();
+    const stopAccessWatch = watchForAccessRevocation(
+      async () => {
+        const [revoked] = await db
+          .select({ id: cronTasks.id })
+          .from(cronTasks)
+          .innerJoin(users, eq(users.id, cronTasks.userId))
+          .where(
+            and(
+              eq(cronTasks.id, taskId),
+              or(eq(users.isBanned, true), eq(users.isActive, false)),
+            ),
+          )
+          .limit(1);
+        return revoked !== undefined;
+      },
+      () => {
+        RunningTaskRegistry.cancel(taskId, "Account access revoked");
+      },
+      createEndpointLogger(false, defaultLocale),
+    );
     entries().set(taskId, {
       controller,
       cancelReason: null,
       label,
       startedAt: Date.now(),
+      stopAccessWatch,
     });
   }
 
@@ -140,6 +172,7 @@ export class RunningTaskRegistry {
       return null;
     }
     entries().delete(taskId);
+    entry.stopAccessWatch();
     pushFinished({
       label: entry.label,
       startedAt: entry.startedAt,
@@ -177,6 +210,7 @@ export class RunningTaskRegistry {
       return false;
     }
     entry.cancelReason = reason;
+    entry.stopAccessWatch();
     if (!entry.controller.signal.aborted) {
       entry.controller.abort(new Error(reason));
     }

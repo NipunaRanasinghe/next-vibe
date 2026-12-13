@@ -31,6 +31,7 @@ import { trackBackgroundWork } from "../../core/utils/background-work";
 import { db } from "../../database";
 import { databaseFailureDiagnostics } from "../../database/error-diagnostics";
 import { VibeMode } from "../../env/env-util";
+import { isAccountSuspended } from "../../identity/auth/account-access";
 import { userLeadLinks } from "../../identity/lead/db";
 import { createEndpointLogger } from "../../logger/server";
 import type { EndpointLogger } from "../../logger/types";
@@ -43,7 +44,10 @@ import {
   type SyncScope,
   ThreadsSyncCursorSchema,
 } from "../../remote-connection/db";
-import { RemoteConnectionRepository } from "../../remote-connection/repository";
+import {
+  remoteConnectionOwnerActive,
+  RemoteConnectionRepository,
+} from "../../remote-connection/repository";
 import { RemoteTransport } from "../../remote-connection/transport";
 import { buildUserWsChannel } from "../core/channel";
 import type { AnyEndpointEventEnvelope } from "../core/structured-events";
@@ -429,7 +433,9 @@ class WsConnection {
     } else {
       this.logger.warn(
         "[WsConnection] No remoteUserId — bridge event not subscribed",
-        { instanceId: this.instanceId },
+        {
+          instanceId: this.instanceId,
+        },
       );
     }
     // Re-subscribe any dynamically registered channels.
@@ -612,6 +618,10 @@ class WsConnection {
    * enabled that domain. (Direct-http peers are gated at the sender instead.)
    */
   private async handleRemoteEvent(data: WsWireMessage["data"]): Promise<void> {
+    if (await isAccountSuspended(this.config.userId)) {
+      this.stop();
+      return;
+    }
     // The bridge transport event carries the relayed event in its requestData.payload
     // (the bridge endpoint's requestFields: payload) — read it there.
     const parsed = z
@@ -686,7 +696,7 @@ class WsConnection {
     // explicit trigger during connect) skips instead of duplicating the work.
     const { claimSyncSlot, releaseSyncSlot } =
       await import("../../remote-connection/sync/repository");
-    if (this.stopped) {
+    if (this.stopped || (await isAccountSuspended(this.config.userId))) {
       return;
     }
     const syncSlotKey = `${this.config.userId}:${this.instanceId}`;
@@ -694,7 +704,9 @@ class WsConnection {
     if (syncSlot === null) {
       this.logger.warn(
         "[WsConnection] pull-on-connect skipped - sync already in flight",
-        { instanceId: this.instanceId },
+        {
+          instanceId: this.instanceId,
+        },
       );
       return;
     }
@@ -772,7 +784,11 @@ class WsConnection {
           delete pushHighWater[domain];
           this.logger.warn(
             "[WsConnection] push-on-connect: domain deferred (body budget)",
-            { instanceId: this.instanceId, domain, size },
+            {
+              instanceId: this.instanceId,
+              domain,
+              size,
+            },
           );
           continue;
         }
@@ -1049,6 +1065,7 @@ async function loadRowByInstanceId(
     .where(
       and(
         eq(remoteConnections.isActive, true),
+        remoteConnectionOwnerActive,
         eq(remoteConnections.instanceId, instanceId),
         userId === undefined ? undefined : eq(remoteConnections.userId, userId),
       ),
@@ -1265,7 +1282,9 @@ export function openConnection(config: ConnectionConfig): void {
   } else {
     _logger.debug(
       "[Connector] openConnection: direct-http — pull only, no socket",
-      { instanceId: config.instanceId },
+      {
+        instanceId: config.instanceId,
+      },
     );
   }
   // Fire the ONE pull-on-connect for this fresh connection lifetime, over HTTP,

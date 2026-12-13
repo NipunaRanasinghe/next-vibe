@@ -11,6 +11,8 @@ import {
   type ResponseType,
   success,
 } from "next-vibe/core/route/response.schema";
+import { isAgentAccessSuspended } from "next-vibe/identity/auth/account-access";
+import { scopedTranslation as authTranslation } from "next-vibe/identity/auth/i18n";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
@@ -242,6 +244,13 @@ export async function resolveModelSkill(params: {
 > {
   const { model, skill, favoriteId, favoriteConfig, user, locale, logger, t } =
     params;
+  if (await isAgentAccessSuspended(user)) {
+    const { t: authT } = authTranslation.scopedT(locale);
+    return fail({
+      message: authT("errors.invalid_session"),
+      errorType: ErrorResponseTypes.UNAUTHORIZED,
+    });
+  }
 
   // ── Exclusivity guard: EXACTLY ONE *model source*. The three sources are
   //   1. explicit `model` (+ its own `skill` id),
@@ -261,7 +270,11 @@ export async function resolveModelSkill(params: {
   if (modelSources > 1) {
     logger.error(
       "[resolveModelSkill] Ambiguous — more than one model source provided",
-      { model, skill, favoriteId },
+      {
+        model,
+        skill,
+        favoriteId,
+      },
     );
     return fail({
       message: t("headless.errors.ambiguousModel"),

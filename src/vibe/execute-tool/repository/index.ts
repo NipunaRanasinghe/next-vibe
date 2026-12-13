@@ -31,10 +31,13 @@ import {
 import { recordToolRefusal } from "../../core/route/tool-refusal-evidence";
 import type { WidgetData } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
+import { isAgentAccessSuspended } from "../../identity/auth/account-access";
+import { scopedTranslation as authTranslation } from "../../identity/auth/i18n";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type { AiT } from "../../platforms/ai/i18n";
-import { isCliPlatform, type Platform } from "../../platforms/platforms";
+import { CLI_BYPASS_USER_ID } from "../../platforms/cli/auth/cli-bypass-user";
+import { isCliPlatform, Platform } from "../../platforms/platforms";
 import type {
   RouteExecuteRequestOutput,
   RouteExecuteResponseOutput,
@@ -78,6 +81,19 @@ export class RouteExecuteRepository {
     let stage: "resolve-dispatch" | "non-local-dispatch" | "local-wait" =
       "resolve-dispatch";
     try {
+      if (
+        !(
+          (isCliPlatform(platform) || platform === Platform.MCP) &&
+          user.id === CLI_BYPASS_USER_ID
+        ) &&
+        (await isAgentAccessSuspended(user))
+      ) {
+        const { t: authT } = authTranslation.scopedT(locale);
+        return fail({
+          message: authT("errors.invalid_session"),
+          errorType: ErrorResponseTypes.UNAUTHORIZED,
+        });
+      }
       // Bail out immediately if the stream was cancelled before tool execution started.
       // The abort signal fires when StreamRegistry.cancel() is called - any DB writes
       // or network calls after this point would create orphaned rows.

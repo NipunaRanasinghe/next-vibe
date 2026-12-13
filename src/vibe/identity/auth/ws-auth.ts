@@ -7,7 +7,7 @@
  */
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { jwtVerify } from "jose/jwt/verify";
 import {
   ErrorResponseTypes,
@@ -122,6 +122,22 @@ export async function isWsAccountActive(
   }
 }
 
+export async function activeWsAccounts(
+  userIds: string[],
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        inArray(users.id, userIds),
+        eq(users.isActive, true),
+        eq(users.isBanned, false),
+      ),
+    );
+  return new Set(rows.map(({ id }) => id));
+}
+
 export async function validateWsSession(
   token: string,
   userId: string,
@@ -151,7 +167,13 @@ export async function validateWsSession(
     const [sessionRow] = await db
       .select({ id: sessions.id })
       .from(sessions)
-      .where(eq(sessions.token, token))
+      .where(
+        and(
+          eq(sessions.token, token),
+          eq(sessions.userId, userId),
+          gt(sessions.expiresAt, new Date()),
+        ),
+      )
       .limit(1);
 
     if (!sessionRow) {

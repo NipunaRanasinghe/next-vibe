@@ -177,6 +177,9 @@ export async function loadSnapshots(
         }
       }
       for (const r of subRows) {
+        if (r.userId === null) {
+          continue;
+        }
         paidIds.add(r.userId);
         if (ACTIVE_SUBSCRIPTION_STATUSES.includes(r.status)) {
           const prev = activeSince.get(r.userId);

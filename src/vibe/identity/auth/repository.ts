@@ -64,6 +64,7 @@ import { SessionRepository } from "../session/repository";
 import { users } from "../user/db";
 import { UserDetailLevel } from "../user/enum";
 import { UserRepository } from "../user/repository";
+import { isAccountSuspended } from "./account-access";
 import { type AuthContext } from "./base-auth-handler";
 import { getPlatformAuthHandler } from "./factory";
 import { parseTrustedJwtPayload } from "./trusted-payload";
@@ -73,19 +74,7 @@ import type {
   JwtPrivatePayloadType,
 } from "./types";
 
-/**
- * True when the account is banned or deactivated (or gone). Such accounts
- * never authenticate, whatever token they hold. Module-level (not a static)
- * so the native AuthRepository shape stays unchanged.
- */
-export async function isAccountSuspended(userId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ isBanned: users.isBanned, isActive: users.isActive })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  return !row || row.isBanned || !row.isActive;
-}
+export { isAccountSuspended } from "./account-access";
 
 /**
  * Contains all authentication business logic consolidated from handlers and core
@@ -134,6 +123,13 @@ export class AuthRepository {
     locale: CountryLanguage,
     logger: EndpointLogger,
   ): Promise<ResponseType<JwtPrivatePayloadType>> {
+    if (await isAccountSuspended(userId)) {
+      const { t } = scopedTranslation.scopedT(locale);
+      return fail({
+        message: t("errors.invalid_session"),
+        errorType: ErrorResponseTypes.UNAUTHORIZED,
+      });
+    }
     const leadId = await AuthRepository.getLeadIdForUser(
       userId,
       locale,
@@ -363,7 +359,7 @@ export class AuthRepository {
         token,
         sessionT,
       );
-      if (!sessionResponse.success) {
+      if (!sessionResponse.success || sessionResponse.data.userId !== userId) {
         logger.debug("Session token not found in database", {
           userId,
           tokenExists: false,
@@ -1621,6 +1617,13 @@ export class AuthRepository {
     logger: EndpointLogger,
   ): Promise<ResponseType<string>> {
     try {
+      if (await isAccountSuspended(userId)) {
+        const { t } = scopedTranslation.scopedT(locale);
+        return fail({
+          message: t("errors.invalid_session"),
+          errorType: ErrorResponseTypes.UNAUTHORIZED,
+        });
+      }
       const leadIdResult = await LeadAuthRepository.getAuthenticatedUserLeadId(
         userId,
         undefined,
@@ -1723,6 +1726,13 @@ export class AuthRepository {
       }
 
       const user = userResult.data;
+      if (await isAccountSuspended(user.id)) {
+        const { t } = scopedTranslation.scopedT(locale);
+        return fail({
+          message: t("errors.invalid_session"),
+          errorType: ErrorResponseTypes.UNAUTHORIZED,
+        });
+      }
       const { leadId } = await AuthRepository.getLeadIdFromDb(
         user.id,
         locale,

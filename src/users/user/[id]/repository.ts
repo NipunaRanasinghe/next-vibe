@@ -5,17 +5,7 @@
 
 import "server-only";
 
-import {
-  and,
-  count,
-  desc,
-  eq,
-  isNull,
-  lt,
-  max,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, count, desc, eq, lt, max, sql, sum } from "drizzle-orm";
 import { chatThreads } from "next-vibe/agent/chat/db";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
@@ -26,15 +16,14 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
+import { revokeAccountAccess } from "next-vibe/identity/auth/revoke-account-access";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
 import { userLeadLinks } from "next-vibe/identity/lead/db";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { UserRolesRepository } from "next-vibe/identity/roles/repository";
-import { sessions } from "next-vibe/identity/session/db";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
-import { userApiKeys } from "@/api-keys/db";
 import { creditTransactions, creditWallets } from "@/credits/db";
 import {
   computeFreeAllowance,
@@ -409,6 +398,7 @@ export class UserByIdRepository {
       // Prepare update data
       const updateData: Partial<typeof users.$inferInsert> = {
         updatedBy: user.id,
+        updatedAt: new Date(),
       };
 
       // Handle flat field structure
@@ -439,12 +429,21 @@ export class UserByIdRepository {
         updateData.bannedReason = data.bannedReason;
       }
 
-      // Update user
-      const [updatedUser] = await db
-        .update(users)
-        .set(updateData)
-        .where(eq(users.id, urlPathParams.id))
-        .returning();
+      const { updatedUser, revoked } = await db.transaction(async (tx) => {
+        const [account] = await tx
+          .update(users)
+          .set(updateData)
+          .where(eq(users.id, urlPathParams.id))
+          .returning();
+        const shouldRevoke =
+          account !== undefined &&
+          ((account.isBanned && data.isBanned === true) ||
+            (!account.isActive && data.isActive === false));
+        if (shouldRevoke) {
+          await revokeAccountAccess(tx, account.id);
+        }
+        return { updatedUser: account, revoked: shouldRevoke };
+      });
 
       if (!updatedUser) {
         const { t } = scopedTranslation.scopedT(locale);
@@ -456,23 +455,8 @@ export class UserByIdRepository {
 
       logger.debug("User updated successfully", { userId: urlPathParams.id });
 
-      // Suspending an account ends it everywhere right away: sessions are
-      // deleted and API keys revoked (auth also refuses suspended accounts).
-      const suspendedNow =
-        (updatedUser.isBanned && !existingUser.isBanned) ||
-        (!updatedUser.isActive && existingUser.isActive);
-      if (suspendedNow) {
-        await db.delete(sessions).where(eq(sessions.userId, updatedUser.id));
-        await db
-          .update(userApiKeys)
-          .set({ revokedAt: new Date() })
-          .where(
-            and(
-              eq(userApiKeys.userId, updatedUser.id),
-              isNull(userApiKeys.revokedAt),
-            ),
-          );
-        logger.info("Account suspended: sessions ended, API keys revoked", {
+      if (revoked) {
+        logger.info("Account access revoked", {
           userId: updatedUser.id,
           by: user.id,
         });

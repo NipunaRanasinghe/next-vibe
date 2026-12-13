@@ -1368,6 +1368,14 @@ export function startWebSocketServer(
         }
         // Normal /ws connection
         try {
+          if (!ws.data.user.isPublic) {
+            const { isWsAccountActive } =
+              await import("../../identity/auth/ws-auth");
+            if (!(await isWsAccountActive(ws.data.user.id, logger))) {
+              ws.close(1008, "Account access revoked");
+              return;
+            }
+          }
           const rawStr =
             typeof raw === "string" ? raw : new TextDecoder().decode(raw);
           let invalidKeys: readonly string[] = [];
@@ -1680,6 +1688,7 @@ export function startWebSocketServer(
   }, REPLAY_TOUCH_INTERVAL_MS);
   let lastHeartbeatAt = performance.now();
   let heartbeatLagMs = 0;
+  let checkingSocketAccounts = false;
   const heartbeatTimer = setInterval(() => {
     const tickAt = performance.now();
     heartbeatLagMs = Math.max(
@@ -1687,6 +1696,42 @@ export function startWebSocketServer(
       Math.round(tickAt - lastHeartbeatAt - WS_PING_INTERVAL_MS),
     );
     lastHeartbeatAt = tickAt;
+    if (!checkingSocketAccounts) {
+      checkingSocketAccounts = true;
+      const signedSockets = [...wsClients].filter(
+        (ws) => !ws.data.user.isPublic,
+      );
+      const ids = [
+        ...new Set(
+          signedSockets.flatMap((ws) =>
+            ws.data.user.isPublic ? [] : [ws.data.user.id],
+          ),
+        ),
+      ];
+      if (ids.length > 0) {
+        void (async (): Promise<void> => {
+          try {
+            const { activeWsAccounts } =
+              await import("../../identity/auth/ws-auth");
+            const active = await activeWsAccounts(ids);
+            for (const ws of signedSockets) {
+              if (!ws.data.user.isPublic && !active.has(ws.data.user.id)) {
+                ws.close(1008, "Account access revoked");
+              }
+            }
+          } catch (error) {
+            logger.error(
+              "WebSocket account access recheck failed",
+              parseError(error),
+            );
+          } finally {
+            checkingSocketAccounts = false;
+          }
+        })();
+      } else {
+        checkingSocketAccounts = false;
+      }
+    }
     const now = Date.now();
     for (const ws of heartbeatSockets) {
       if (shouldCloseIdleWs(ws.data, now, heartbeatLagMs)) {

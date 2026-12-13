@@ -51,6 +51,11 @@ import {
   CallbackMode,
   EXECUTE_TOOL_ALIAS,
 } from "next-vibe/execute-tool/constants";
+import {
+  isAgentAccessSuspended,
+  watchForAccessRevocation,
+} from "next-vibe/identity/auth/account-access";
+import { scopedTranslation as authTranslation } from "next-vibe/identity/auth/i18n";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { z } from "zod";
 
@@ -110,7 +115,10 @@ import {
 import { estimateInputTokens } from "../core/token-estimator";
 import { abortInterruptionMessage } from "../errors/abort-message";
 import { readOpenRouterGenerationId } from "../errors/cut-off-cost";
-import { upstreamConnectionCodes, upstreamHttpAttempt } from "../errors/error-utils";
+import {
+  upstreamConnectionCodes,
+  upstreamHttpAttempt,
+} from "../errors/error-utils";
 import {
   explicitUpstreamHttpStatus,
   providerErrorTranslationKey,
@@ -605,8 +613,14 @@ export class StreamLoop implements StreamLoopState {
    * have all returned, including refusals and failures before dispatch.
    */
   async run(): Promise<ErrorResponseType | void> {
-    const { ctx, logger, streamAbortController, freeTierReservationId } =
-      this.p;
+    const {
+      ctx,
+      logger,
+      streamAbortController,
+      freeTierReservationId,
+      user,
+      locale,
+    } = this.p;
     const id = ctx.streamRunId ?? ctx.preGeneratedAssistantMessageId;
     return await trackActiveLoop(
       {
@@ -636,8 +650,25 @@ export class StreamLoop implements StreamLoopState {
         },
       },
       async (setPhase) => {
+        const stopWatching = watchForAccessRevocation(
+          () => isAgentAccessSuspended(user),
+          () => {
+            if (!streamAbortController.signal.aborted) {
+              streamAbortController.abort(
+                new StreamAbortError(AbortReason.USER_CANCELLED),
+              );
+            }
+          },
+          logger,
+        );
         try {
-          const refusal = await this.runPrepared(setPhase);
+          const { t: authT } = authTranslation.scopedT(locale);
+          const refusal = (await isAgentAccessSuspended(user))
+            ? fail({
+                message: authT("errors.invalid_session"),
+                errorType: ErrorResponseTypes.UNAUTHORIZED,
+              })
+            : await this.runPrepared(setPhase);
           if (refusal && freeTierReservationId) {
             // These early refusals come before the first provider call or debit.
             await PublicCapRepository.releaseUnusedReservation(
@@ -647,6 +678,7 @@ export class StreamLoop implements StreamLoopState {
           }
           return refusal;
         } finally {
+          stopWatching();
           setPhase("settling");
           try {
             if (!ctx.abortHandled && ctx.pendingToolMessages.size > 0) {
@@ -1244,7 +1276,10 @@ export class StreamLoop implements StreamLoopState {
             call.toolName,
             WidgetDataSchema.safeParse(call.input).data,
           );
-          const rename = isThreadRenameCall(call.toolName, controls.wrappedToolName);
+          const rename = isThreadRenameCall(
+            call.toolName,
+            controls.wrappedToolName,
+          );
           if (
             rejected.has(call.toolCallId) ||
             InvalidToolInputError.isInstance(call.error)
@@ -1252,7 +1287,9 @@ export class StreamLoop implements StreamLoopState {
             rejectedWork ||= !rename;
             return [];
           }
-          return controls.callbackMode === CallbackMode.END_LOOP ? [rename] : [];
+          return controls.callbackMode === CallbackMode.END_LOOP
+            ? [rename]
+            : [];
         });
         const endLoopCalls = rejectedWork
           ? endLoopRequests.filter((rename) => !rename)
@@ -1292,11 +1329,12 @@ export class StreamLoop implements StreamLoopState {
               // The SDK does not wait for the stream consumer. Discovered
               // tools run there (tool-parts.ts onToolError): wait for their
               // outcome, which can also stop the loop (confirmation, endLoop).
-              const fallbackCalls = (steps.at(-1)?.content ?? []).flatMap((part) =>
-                part.type === "tool-error" &&
-                !Object.hasOwn(loadedTools ?? {}, part.toolName)
-                  ? [part.toolCallId]
-                  : [],
+              const fallbackCalls = (steps.at(-1)?.content ?? []).flatMap(
+                (part) =>
+                  part.type === "tool-error" &&
+                  !Object.hasOwn(loadedTools ?? {}, part.toolName)
+                    ? [part.toolCallId]
+                    : [],
               );
               await this.fallbackToolOutputs.settled(
                 fallbackCalls,
@@ -1304,7 +1342,9 @@ export class StreamLoop implements StreamLoopState {
               );
               if (
                 ctx.sdkEndLoopOnlyRename &&
-                fallbackCalls.some((id) => this.fallbackToolOutputs.rejectedInput(id))
+                fallbackCalls.some((id) =>
+                  this.fallbackToolOutputs.rejectedInput(id),
+                )
               ) {
                 ctx.sdkEndLoopStop = false;
                 ctx.forceAnswerNextStep = false;
@@ -2086,7 +2126,9 @@ export class StreamLoop implements StreamLoopState {
         errorText,
         upstreamError?.statusCode ?? explicitUpstreamHttpStatus(errorText),
       );
-      const lastHttpAttempt = upstreamError ? upstreamHttpAttempt(upstreamError) : null;
+      const lastHttpAttempt = upstreamError
+        ? upstreamHttpAttempt(upstreamError)
+        : null;
       const failedHttpAttempts = retryError?.errors
         .slice(-5)
         .filter((attempt) => APICallError.isInstance(attempt))
@@ -2153,7 +2195,9 @@ export class StreamLoop implements StreamLoopState {
         upstreamResponseBytes: upstreamError?.responseBody?.length,
         completedTokenSteps: this.p.ctx.tokenStepCount,
         providerRequestId:
-          this.p.ctx.activeProviderRequestId ?? lastHttpAttempt?.providerRequestId ?? null,
+          this.p.ctx.activeProviderRequestId ??
+          lastHttpAttempt?.providerRequestId ??
+          null,
         errorPartPhase: this.p.ctx.stepHasAnswerText
           ? "after-answer-text"
           : this.p.ctx.currentAssistantContent.length > 0

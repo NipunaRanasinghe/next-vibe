@@ -115,7 +115,7 @@ export const errorLogDaily = pgTable(
   }),
 );
 
-/** UTC-hour counts for verified operational outcomes. No request or caller data. */
+/** UTC-hour operational counts, including hashed security counter identities. */
 export const operationalOutcomeHourly = pgTable(
   "operational_outcome_hourly",
   {

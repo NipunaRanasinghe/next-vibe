@@ -14,13 +14,15 @@ import { FetchUrlContentRepository } from "./repository";
 export const { GET, tools } = endpointsHandler({
   endpoint: fetchUrlContentDefinition,
   [Methods.GET]: {
-    handler: ({ data, logger, t, toolExecutionContext }) =>
+    handler: ({ data, logger, t, toolExecutionContext, user, locale }) =>
       FetchUrlContentRepository.fetchUrl(
         data.url,
         data.query,
         logger,
         t,
         toolExecutionContext,
+        user,
+        locale,
       ),
   },
 });

@@ -22,11 +22,13 @@ import { z } from "zod";
 import type { V1T } from "../../i18n";
 import { withV1Outcome } from "../../request-outcomes/recorder";
 import {
+  runV1GenerateForAccount,
+  runV1StreamForAccount,
+} from "../../shared/account-execution";
+import {
   CHARS_PER_TOKEN,
   prepareV1Call,
   resolveV1Model,
-  runV1Generate,
-  runV1Stream,
   TOKENS_PER_IMAGE,
   type V1StreamEncoder,
   type V1Totals,
@@ -358,7 +360,8 @@ export class V1ChatCompletionsRepository {
       if (!slot.ok) {
         return openAiErrorResponse(slot.error);
       }
-      return runV1Stream(
+      return runV1StreamForAccount(
+        gate.user.id,
         call,
         runner,
         chatCompletionEncoder(
@@ -374,7 +377,7 @@ export class V1ChatCompletionsRepository {
     }
 
     // 5. Non-streaming
-    const run = await runV1Generate(call, runner, t);
+    const run = await runV1GenerateForAccount(gate.user.id, call, runner, t);
     if (!run.ok) {
       return openAiErrorResponse(run.error);
     }

@@ -21,6 +21,7 @@ import { type ResponseType, success } from "../core/route/response.schema";
 import { db } from "../database";
 import { databaseFailureDiagnostics } from "../database/error-diagnostics";
 import { identityEnv } from "../identity/env";
+import { users } from "../identity/user/db";
 import type { EndpointLogger } from "../logger/types";
 import type {
   ConnectionHealth,
@@ -40,6 +41,11 @@ interface ConnectToRemoteResult {
   remoteUrl: string;
   isConnected: boolean;
 }
+
+export const remoteConnectionOwnerActive = sql`EXISTS (
+  SELECT 1 FROM ${users} WHERE ${users.id} = ${remoteConnections.userId}
+  AND ${users.isActive} = true AND ${users.isBanned} = false
+)`;
 
 export class RemoteConnectionRepository {
   // ─── Token Encryption ─────────────────────────────────────────────────────────
@@ -183,7 +189,9 @@ export class RemoteConnectionRepository {
     return deriveDefaultSelfInstanceId(
       envClient.NEXT_PUBLIC_APP_URL,
       coreEnv.IS_PREVIEW_MODE,
-      { explicitInstanceId: coreEnv.VIBE_INSTANCE_ID },
+      {
+        explicitInstanceId: coreEnv.VIBE_INSTANCE_ID,
+      },
     );
   }
 
@@ -519,6 +527,7 @@ export class RemoteConnectionRepository {
       .where(
         and(
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.isReverseEntry, false),
         ),
       );
@@ -569,6 +578,7 @@ export class RemoteConnectionRepository {
         and(
           eq(remoteConnections.userId, userId),
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
         ),
       );
 
@@ -630,6 +640,7 @@ export class RemoteConnectionRepository {
         and(
           eq(remoteConnections.userId, userId),
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.instanceId, instanceId),
         ),
       )
@@ -707,6 +718,7 @@ export class RemoteConnectionRepository {
         and(
           eq(remoteConnections.userId, userId),
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.instanceId, instanceId),
         ),
       )
@@ -789,6 +801,7 @@ export class RemoteConnectionRepository {
         and(
           eq(remoteConnections.userId, userId),
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.instanceId, instanceId),
         ),
       );
@@ -855,6 +868,7 @@ export class RemoteConnectionRepository {
         and(
           eq(remoteConnections.userId, userId),
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.instanceId, instanceId),
         ),
       );
@@ -897,6 +911,7 @@ export class RemoteConnectionRepository {
       .where(
         and(
           eq(remoteConnections.isActive, true),
+          remoteConnectionOwnerActive,
           eq(remoteConnections.instanceId, instanceId),
         ),
       )
