@@ -653,13 +653,16 @@ describe("external image preview fallback attribution", () => {
     };
     try {
       const visibleFailure = new dom.window.Event("error");
-      recordExternalImageFallback(
-        visibleFailure,
-        makeElement(true, 1, "visible"),
-      );
+      const visibleFallback = makeElement(true, 1, "visible");
+      recordExternalImageFallback(visibleFailure, visibleFallback);
       expect(hasVisibleExternalImageFallback(visibleFailure)).toBe(true);
       expect(describeExternalImageFallback(visibleFailure, null)).toBe(
         "visible",
+      );
+      visibleFallback.remove();
+      expect(hasVisibleExternalImageFallback(visibleFailure)).toBe(false);
+      expect(describeExternalImageFallback(visibleFailure, null)).toBe(
+        "fallback-detached-after-visible",
       );
 
       const unrecordedFailure = new dom.window.Event("error");

@@ -78,6 +78,7 @@ const reportedErrors = new WeakSet<Error>();
 // Link the native failure to the placeholder committed by its React handler.
 const markdownImageFallbacks = new WeakMap<Event, HTMLSpanElement>();
 const externalImageFallbacks = new WeakMap<Event, HTMLElement>();
+const externalImageFallbacksSeenVisible = new WeakSet<Event>();
 /**
  * The same fallback keyed by the failed `<img>` and its failed URL. next/image
  * re-sets `src` after hydration to replay an error React missed, so its
@@ -88,7 +89,11 @@ const externalImageFallbacks = new WeakMap<Event, HTMLElement>();
  */
 const externalImageFallbacksByElement = new WeakMap<
   EventTarget,
-  { fallback: HTMLElement; failedUrls: Set<string> }
+  {
+    fallback: HTMLElement;
+    failedUrls: Set<string>;
+    visibleFallbackUrls: Set<string>;
+  }
 >();
 
 function failedImageUrl(failure: Event): string | null {
@@ -129,6 +134,10 @@ export function recordExternalImageFallback(
   failedUrl: string | null = failedImageUrl(failure),
 ): void {
   externalImageFallbacks.set(failure, fallback);
+  const visible = isVisibleFallbackElement(fallback);
+  if (visible) {
+    externalImageFallbacksSeenVisible.add(failure);
+  }
   const target = failure.target;
   if (!target || !failedUrl) {
     return;
@@ -137,11 +146,15 @@ export function recordExternalImageFallback(
   if (entry) {
     entry.fallback = fallback;
     entry.failedUrls.add(failedUrl);
+    if (visible) {
+      entry.visibleFallbackUrls.add(failedUrl);
+    }
     return;
   }
   externalImageFallbacksByElement.set(target, {
     fallback,
     failedUrls: new Set([failedUrl]),
+    visibleFallbackUrls: new Set(visible ? [failedUrl] : []),
   });
 }
 
@@ -185,7 +198,11 @@ export function describeExternalImageFallback(
     return `recorded-for-other-url:${entry?.failedUrls.size ?? 0}`;
   }
   if (!fallback.isConnected) {
-    return "fallback-detached";
+    const wasVisible =
+      externalImageFallbacksSeenVisible.has(failure) ||
+      (failedUrl !== null &&
+        entry?.visibleFallbackUrls.has(failedUrl) === true);
+    return wasVisible ? "fallback-detached-after-visible" : "fallback-detached";
   }
   if (fallback.getClientRects().length === 0) {
     return "fallback-without-layout-box";
