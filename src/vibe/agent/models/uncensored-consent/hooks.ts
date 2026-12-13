@@ -13,6 +13,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { isOnline } from "next-vibe/ui/lib/media";
 import { apiClient } from "next-vibe/unified-ui/hooks/store";
 import { useApiQuery } from "next-vibe/unified-ui/hooks/use-api-query";
 import { useCallback, useMemo, useState } from "react";
@@ -80,6 +81,46 @@ export interface UseUncensoredConsentReturn {
   withdraw: () => Promise<ResponseType<UncensoredConsentStatus>>;
 }
 
+export async function recordUncensoredConsentDecision(
+  confirm: boolean,
+  user: JwtPayloadType,
+  logger: EndpointLogger,
+  locale: CountryLanguage,
+): Promise<ResponseType<UncensoredConsentStatus>> {
+  const result = await apiClient.mutate(
+    uncensoredConsentEndpoints.POST,
+    logger,
+    user,
+    { confirm },
+    undefined,
+    locale,
+  );
+  if (result.success || !result.noHttpResponse || !isOnline()) {
+    return result;
+  }
+
+  // The write may have arrived without a response. Only a fresh server
+  // status matching the requested decision can recover it.
+  const status = await apiClient.fetch(
+    uncensoredConsentEndpoints.GET,
+    logger,
+    user,
+    undefined,
+    undefined,
+    locale,
+  );
+  if (
+    status.success &&
+    (confirm
+      ? status.data.consented && !status.data.underage
+      : status.data.underage && !status.data.consented)
+  ) {
+    logger.info("Consent status confirmed after the submit response was lost");
+    return status;
+  }
+  return result;
+}
+
 export function useUncensoredConsent(
   user: JwtPayloadType,
   logger: EndpointLogger,
@@ -104,19 +145,20 @@ export function useUncensoredConsent(
       confirm: boolean,
     ): Promise<ResponseType<UncensoredConsentStatus>> => {
       setIsSaving(true);
-      const result = await apiClient.mutate(
-        uncensoredConsentEndpoints.POST,
-        logger,
-        user,
-        { confirm },
-        undefined,
-        locale,
-      );
-      setIsSaving(false);
-      if (result.success) {
-        writeStatusCache(result.data, logger);
+      try {
+        const result = await recordUncensoredConsentDecision(
+          confirm,
+          user,
+          logger,
+          locale,
+        );
+        if (result.success) {
+          writeStatusCache(result.data, logger);
+        }
+        return result;
+      } finally {
+        setIsSaving(false);
       }
-      return result;
     },
     [logger, user, locale],
   );
