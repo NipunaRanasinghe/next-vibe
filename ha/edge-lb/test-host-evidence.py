@@ -224,6 +224,21 @@ class Evidence(unittest.TestCase):
         )
         warning["request"]["host"] = "elsewhere.example"
         self.assertIsNone(host.runtime_diagnostic("caddy", json.dumps(warning), domain))
+        alt_svc = {
+            "level": "error",
+            "logger": "http.log",
+            "msg": "setting HTTP/3 Alt-Svc header",
+            "error": "no port could be advertised for private-server",
+        }
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("caddy", json.dumps(alt_svc), domain),
+            (
+                "error",
+                "Caddy HTTP/3 Alt-Svc header",
+                {"altSvcCause": "no-advertised-port"},
+                None,
+            ),
+        )
         invalid = "Error: The Server Reference ID did not match the expected format. Received private."
         self.assertEqual(
             host.runtime_diagnostic("app", invalid, domain),

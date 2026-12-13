@@ -221,6 +221,7 @@ CADDY_MESSAGES = {
     "stapling OCSP": "OCSP stapling",
     "HTTP/2 skipped because it requires TLS": "HTTP/2 listener configuration",
     "HTTP/3 skipped because it requires TLS": "HTTP/3 listener configuration",
+    "setting HTTP/3 Alt-Svc header": "HTTP/3 Alt-Svc header",
 }
 LISTENER_ADDRESS = re.compile(r".*:(\d{1,5})")
 CADDY_SERVER_NAME = re.compile(r"srv\d{1,3}")
@@ -567,6 +568,10 @@ def runtime_diagnostic_receipt(role, line, domain):
                 details["listenerPort"] = listener[1]
         elif message.startswith("Caddyfile input is not formatted"):
             cause = "Caddyfile format"
+        elif message == "setting HTTP/3 Alt-Svc header":
+            error = event.get("error")
+            if isinstance(error, str) and "no port" in error.lower():
+                details["altSvcCause"] = "no-advertised-port"
         elif message == "HTTP request failed; retrying":
             details = acme_http_retry_details(event)
         elif message == "deactivating authorization":
