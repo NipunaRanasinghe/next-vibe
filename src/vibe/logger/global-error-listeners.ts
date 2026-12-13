@@ -2909,7 +2909,14 @@ function handleUnhandledRejection(
     });
     return;
   }
-  logger.error(`Unhandled promise rejection: ${details.summary}`, {
+  const honorAdRequestId = readHonorAdEmptyResponseRequestId(
+    details,
+    getUserAgent(),
+  );
+  const message = honorAdRequestId
+    ? "Unhandled promise rejection [third-party-script: Honor Browser Ads SDK]: Empty ad response"
+    : `Unhandled promise rejection: ${details.summary}`;
+  logger.error(message, {
     source: "unhandledrejection",
     reasonType: details.reasonType,
     reasonClass: details.reasonClass,
@@ -2917,7 +2924,40 @@ function handleUnhandledRejection(
     reasonEventType: details.reasonEventType,
     reasonCode: details.reasonCode,
     reasonKeys: details.reasonKeys,
+    ...(honorAdRequestId
+      ? {
+          errorSource: "third-party-script",
+          injectedBy: "Honor Browser Ads SDK",
+          browserTransportDetail: {
+            ...navigationTimingEvidence(),
+            honorAdsRequestId: honorAdRequestId,
+          },
+        }
+      : {}),
   });
+}
+
+/** Honor Ads code 30005 identifies an empty ad response when paired with its
+ * exact stackless browser error. Keep the receipt out of the group message. */
+export function readHonorAdEmptyResponseRequestId(
+  details: Pick<
+    NonErrorRejectionDetails,
+    "reasonCode" | "reasonStack" | "summary"
+  >,
+  userAgent: string,
+): string | null {
+  if (
+    details.reasonCode !== 30005 ||
+    details.reasonStack !== null ||
+    !/\bHonorBrowser\/[\d.]+\b/i.test(userAgent)
+  ) {
+    return null;
+  }
+  return (
+    /^Object: Ad loaded,but response or ad data is empty, and reqId is\s*:\s*([a-f0-9]{32})$/i.exec(
+      details.summary,
+    )?.[1] ?? null
+  );
 }
 
 /**

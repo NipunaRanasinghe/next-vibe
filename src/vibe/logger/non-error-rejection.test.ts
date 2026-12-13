@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   describeNonErrorRejection,
   isWebExtensionApiRejection,
+  readHonorAdEmptyResponseRequestId,
 } from "./global-error-listeners";
 
 describe("describeNonErrorRejection", () => {
@@ -73,6 +74,34 @@ describe("describeNonErrorRejection", () => {
         stack: `${masked.stack}\napp@https://example.com/_next/static/chunks/app.js:1:20`,
       }).capturedBy,
     ).toBeNull();
+  });
+});
+
+describe("readHonorAdEmptyResponseRequestId", () => {
+  it("recognizes the Honor advertising signature without guessing from the code", () => {
+    const requestId = "0123456789abcdef0123456789abcdef";
+    const message = `Ad loaded,but response or ad data is empty, and reqId is : ${requestId}`;
+    const reason = { code: 30005, message };
+    const userAgent = "Mozilla/5.0 (Android) HonorBrowser/5.0.5.303";
+    expect(
+      readHonorAdEmptyResponseRequestId(
+        describeNonErrorRejection(reason),
+        userAgent,
+      ),
+    ).toBe(requestId);
+    for (const [value, agent] of [
+      [reason, "Mozilla/5.0 Chrome/143.0.0.0"],
+      [{ ...reason, code: 30101 }, userAgent],
+      [{ ...reason, message: "Other empty response" }, userAgent],
+      [{ ...reason, stack: "at app (https://example.test/x.js:1:4)" }, userAgent],
+    ] as const) {
+      expect(
+        readHonorAdEmptyResponseRequestId(
+          describeNonErrorRejection(value),
+          agent,
+        ),
+      ).toBeNull();
+    }
   });
 });
 
