@@ -17,6 +17,12 @@ export interface LinkProps<RouteType extends string> {
   title?: string;
   /** Match the full path when the router marks active links. */
   exactActiveMatch?: boolean;
+  /**
+   * Opt into Next.js viewport prefetching. Disabled by default because routes
+   * are force-dynamic; auto-prefetching visible links fires speculative RSC
+   * requests that browsers cancel mid-flight on navigation or bounce.
+   */
+  prefetch?: boolean;
 }
 
 /**
@@ -32,6 +38,7 @@ export function Link<RouteType extends string>({
   onClick,
   download,
   title,
+  prefetch = false,
 }: LinkProps<RouteType>): React.JSX.Element {
   return (
     <NextLink
@@ -39,6 +46,7 @@ export function Link<RouteType extends string>({
       href={href}
       target={target}
       rel={crawlLinkRel(href, rel)}
+      prefetch={prefetch}
       {...(onClick ? { onClick } : {})}
       download={download}
       title={title}

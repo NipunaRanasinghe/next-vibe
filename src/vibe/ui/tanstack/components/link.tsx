@@ -13,6 +13,7 @@ export interface LinkProps {
   download?: string | boolean;
   title?: string;
   exactActiveMatch?: boolean;
+  prefetch?: boolean;
 }
 
 /**
