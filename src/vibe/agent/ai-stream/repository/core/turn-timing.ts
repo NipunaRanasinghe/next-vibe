@@ -46,9 +46,19 @@ type StreamOutputChars = {
 type WireOutputTiming = {
   first: { receivedAtMs: number; kind: WireOutputKind };
   lastOutputAtMs: number;
+  lastKind: WireOutputKind;
   events: number;
   toolInputEvents: number;
-  longestGap?: { startingAtMs: number; ms: number; nextKind: WireOutputKind };
+  longestGap?: {
+    startingAtMs: number;
+    ms: number;
+    previousKind: WireOutputKind;
+    nextKind: WireOutputKind;
+    bodyReads: number;
+    bodyBytes: number;
+    comments: number;
+    controlFrames: number;
+  };
 };
 
 const MAX_TIMED_STEPS = 64;
@@ -374,6 +384,10 @@ export class TurnTiming {
     const attempt: Attempt = { sentAtMs: this.offset() };
     let readWaitMs = 0;
     let longestReadWaitMs = -1;
+    let readsAtOutput = 0;
+    let bytesAtOutput = 0;
+    let gapComments = 0;
+    let gapControlFrames = 0;
     step.attempts.push(attempt);
     if (validationReceipts.length > 0) {
       this.attemptValidationReceipts.set(attempt, validationReceipts);
@@ -388,32 +402,50 @@ export class TurnTiming {
       },
       wireOutput: (kind) => {
         const receivedAtMs = this.offset();
+        const reads = attempt.bodyReadCount ?? 0;
+        const bytes = attempt.bodyBytes ?? 0;
         const observed = this.providerWireOutput.get(attempt);
         if (!observed) {
           this.providerWireOutput.set(attempt, {
             first: { receivedAtMs, kind },
             lastOutputAtMs: receivedAtMs,
+            lastKind: kind,
             events: 1,
             toolInputEvents: kind === "tool-input" ? 1 : 0,
           });
-          return;
+        } else {
+          const gapMs = receivedAtMs - observed.lastOutputAtMs;
+          if (!observed.longestGap || gapMs > observed.longestGap.ms) {
+            observed.longestGap = {
+              startingAtMs: observed.lastOutputAtMs,
+              ms: gapMs,
+              previousKind: observed.lastKind,
+              nextKind: kind,
+              bodyReads: reads - readsAtOutput,
+              bodyBytes: bytes - bytesAtOutput,
+              comments: gapComments,
+              controlFrames: gapControlFrames,
+            };
+          }
+          observed.lastOutputAtMs = receivedAtMs;
+          observed.lastKind = kind;
+          observed.events++;
+          if (kind === "tool-input") {
+            observed.toolInputEvents++;
+          }
         }
-        const gapMs = receivedAtMs - observed.lastOutputAtMs;
-        if (!observed.longestGap || gapMs > observed.longestGap.ms) {
-          observed.longestGap = {
-            startingAtMs: observed.lastOutputAtMs,
-            ms: gapMs,
-            nextKind: kind,
-          };
-        }
-        observed.lastOutputAtMs = receivedAtMs;
-        observed.events++;
-        if (kind === "tool-input") {
-          observed.toolInputEvents++;
-        }
+        readsAtOutput = reads;
+        bytesAtOutput = bytes;
+        gapComments = 0;
+        gapControlFrames = 0;
       },
       wirePrelude: (kind) => {
         if (this.providerWireOutput.has(attempt)) {
+          if (kind === "comment") {
+            gapComments++;
+          } else {
+            gapControlFrames++;
+          }
           return;
         }
         const lastEventAtMs = this.offset();

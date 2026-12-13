@@ -122,8 +122,19 @@ it("records streaming headers, first bytes, and cancellation without reading ahe
 it("keeps the slow supplier attempt receipt out of the public timing snapshot", async () => {
   const timing = new TurnTiming(performance.now());
   timing.startStep(0);
-  const fetcher = fixtureFetch(async () => new Response(
-    ': waiting\n\ndata: {"choices":[]}\n\ndata: {"choices":[{"index":0,"delta":{"reasoning_content":"first"}}]}\n\n: still connected\n\ndata: {"choices":[{"index":0,"delta":{"content":"second"}}]}\n\ndata: [DONE]\n\n', {
+  const first = encoder.encode(': waiting\n\ndata: {"choices":[]}\n\ndata: {"choices":[{"index":0,"delta":{"reasoning_content":"first"}}]}\n\n');
+  const keepAlive = encoder.encode(': still connected\n\ndata: {"choices":[]}\n\n');
+  const toolInput = toolArgs('{"text":"fixture"}');
+  const body = new ReadableStream<Uint8Array>({
+    start(controller): void {
+      controller.enqueue(first);
+      controller.enqueue(keepAlive);
+      controller.enqueue(toolInput);
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+  const fetcher = fixtureFetch(async () => new Response(body, {
     headers: {
       ...sseHeaders,
       "x-request-id": "fixture-provider-request",
@@ -161,9 +172,19 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
           wireOutput: {
             first: { kind: "reasoning", receivedAtMs: expect.any(Number) },
             lastOutputAtMs: expect.any(Number),
+            lastKind: "tool-input",
             events: 2,
-            toolInputEvents: 0,
-            longestGap: { startingAtMs: expect.any(Number), ms: expect.any(Number), nextKind: "text" },
+            toolInputEvents: 1,
+            longestGap: {
+              startingAtMs: expect.any(Number),
+              ms: expect.any(Number),
+              previousKind: "reasoning",
+              nextKind: "tool-input",
+              bodyReads: 2,
+              bodyBytes: keepAlive.byteLength + toolInput.byteLength,
+              comments: 1,
+              controlFrames: 1,
+            },
           },
         }],
         providerOutputChars: { text: 20, reasoning: 100, toolInput: 12_000 },
