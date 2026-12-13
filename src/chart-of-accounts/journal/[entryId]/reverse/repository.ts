@@ -16,6 +16,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
+import { withRouteFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { CompanyMemberRole } from "@/companies/enum";
@@ -105,10 +106,18 @@ export class CoaJournalReverseRepository {
         }
 
         if (await hasManagedJournalDocument(tx, entry)) {
-          return fail({
-            message: t("journalReverse.errorManaged"),
-            errorType: ErrorResponseTypes.CONFLICT,
-          });
+          return withRouteFailureSource(
+            fail({
+              message: t("journalReverse.errorManaged"),
+              errorType: ErrorResponseTypes.CONFLICT,
+            }),
+            "handler-result",
+            "journal-reversal-owned-by-source",
+            {
+              sourceType: entry.sourceType,
+              hasSourceDocumentId: entry.sourceId !== null,
+            },
+          );
         }
 
         if (
