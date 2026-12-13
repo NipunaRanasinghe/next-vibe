@@ -9,16 +9,16 @@
 
 /** Deterministic 8-char SHA-256 content hashes per public route (all locales). */
 export const PAGE_CONTENT_REVISIONS: Readonly<Record<string, string>> = {
-  "/create": "9ab60945",
-  "/create/[kind]": "0f09b5c4",
+  "/create": "461033d1",
+  "/create/[kind]": "989d1a76",
   "/creator/[userId]": "65216af8",
   "/docs/api": "4f42afb8",
   "/help": "f306811d",
-  "/models": "018260a5",
-  "/models/[modelId]": "f63119b2",
+  "/models": "b972a2d2",
+  "/models/[modelId]": "71c6613a",
   "/models/changelog": "8e544f6c",
-  "/models/compare": "5cc12da9",
-  "/models/compare/[a]/[b]": "0168aeea",
+  "/models/compare": "4e3569c5",
+  "/models/compare/[a]/[b]": "1539deff",
   "/quote/[estimateId]": "59090f93",
   "/skill/[skillId]": "016216bb",
   "/skills": "47b6505b",
