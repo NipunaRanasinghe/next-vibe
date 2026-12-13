@@ -6,12 +6,14 @@
  * normal answer for good.
  */
 
-import { streamText } from "ai";
+import { streamText, tool } from "ai";
 import { describe, expect, it, mock } from "bun:test";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { z } from "zod";
 
+import { createGabAI } from "../gab-ai";
 import { createPromptEngineeredProvider } from "./openai-compatible-provider";
 import {
   indexPromptTools,
@@ -239,6 +241,34 @@ describe("forwardableEnd", () => {
 });
 
 describe("processStreamingResponseWithToolCalls", () => {
+  it("preserves dictionary key constraints in the Arya tool prompt", async () => {
+    const send = mock((_input: RequestInfo | URL, _init?: RequestInit) =>
+      Promise.resolve(upstream(["Fixture answer"], "stop")),
+    );
+    const provider = createGabAI(
+      logger,
+      Object.assign(send, { preconnect: fetch.preconnect }),
+    );
+    const result = streamText({
+      model: provider.chat("arya"),
+      prompt: "Offline fixture",
+      tools: {
+        lookup: tool({
+          inputSchema: z.object({
+            values: z.record(z.string().regex(/^item-/), z.string()),
+          }),
+        }),
+      },
+    });
+
+    expect(await result.text).toBe("Fixture answer");
+    const sentBody = String(send.mock.lastCall?.[1]?.body);
+    expect(sentBody).toContain("propertyNames");
+    expect(sentBody).toContain("^item-");
+    expect(sentBody).not.toContain('"tools":');
+    expect(await result.warnings).toEqual([]);
+  });
+
   it("preserves a provider refusal with no choice index or finish reason", async () => {
     const refusal = "I cannot help with that request.";
     const send = mock(() =>

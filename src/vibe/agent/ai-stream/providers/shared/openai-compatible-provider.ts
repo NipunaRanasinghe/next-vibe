@@ -16,6 +16,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { OpenAIChatLanguageModel } from "@ai-sdk/openai/internal";
+import { OpenAICompatibleChatLanguageModel } from "@ai-sdk/openai-compatible";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import type { ApiProvider } from "../../../models/models";
@@ -198,7 +199,10 @@ export function createPromptEngineeredProvider(
   // chain (createFixtureFetch); plain live fetch otherwise. Never global.
   fetchImpl: typeof globalThis.fetch,
   config: PromptEngineeredProviderConfig,
-): { chat: (modelId: string) => OpenAIChatLanguageModel } {
+): {
+  chat: (modelId: string) => OpenAIChatLanguageModel;
+  compatibleChat: (modelId: string) => OpenAICompatibleChatLanguageModel;
+} {
   const customFetch = async (
     input: RequestInfo | URL,
     init?: RequestInit,
@@ -265,12 +269,19 @@ export function createPromptEngineeredProvider(
       const imageSources = imageParts.reduce(
         (counts, part) => {
           const image = part["image_url"];
-          const url = image && typeof image === "object" && !Array.isArray(image)
-            ? image["url"]
-            : null;
-          if (typeof url === "string" && /^data:image\/[^;,]+;base64,/i.test(url)) {
+          const url =
+            image && typeof image === "object" && !Array.isArray(image)
+              ? image["url"]
+              : null;
+          if (
+            typeof url === "string" &&
+            /^data:image\/[^;,]+;base64,/i.test(url)
+          ) {
             counts.inline += 1;
-            counts.longestInlineChars = Math.max(counts.longestInlineChars, url.length);
+            counts.longestInlineChars = Math.max(
+              counts.longestInlineChars,
+              url.length,
+            );
           } else if (typeof url === "string" && /^https?:\/\//i.test(url)) {
             counts.remote += 1;
           } else {
@@ -335,7 +346,7 @@ export function createPromptEngineeredProvider(
       Authorization: `Bearer ${config.apiKey}`,
     }),
     url: config.url,
-    fetch: customFetch as typeof fetch,
+    fetch: Object.assign(customFetch, { preconnect: fetchImpl.preconnect }),
   };
   const costProvider = config.upstreamCostProvider;
   return {
@@ -343,5 +354,13 @@ export function createPromptEngineeredProvider(
       costProvider
         ? new UpstreamCostChatModel(modelId, chatConfig, costProvider)
         : new OpenAIChatLanguageModel(modelId, chatConfig),
+    compatibleChat: (modelId: string): OpenAICompatibleChatLanguageModel =>
+      new OpenAICompatibleChatLanguageModel(modelId, {
+        provider: chatConfig.provider,
+        headers: chatConfig.headers,
+        url: chatConfig.url,
+        fetch: chatConfig.fetch,
+        includeUsage: true,
+      }),
   };
 }

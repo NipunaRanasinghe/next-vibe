@@ -144,7 +144,9 @@ export function createGabAI(
       }),
     chat: (modelId: string): LanguageModelV4 =>
       PROMPT_ENGINEERED_MODELS.has(modelId)
-        ? promptEngineered.chat(modelId)
+        ? // Arya sees tool schemas in its prompt. Preserve keys that OpenAI's
+          // native structured output adapter would remove before prompt injection.
+          promptEngineered.compatibleChat(modelId)
         : new OpenAICompatibleChatLanguageModel(modelId, {
             provider: ApiProvider.GAB_AI,
             headers: gabHeaders,
