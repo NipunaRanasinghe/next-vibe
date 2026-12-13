@@ -193,6 +193,16 @@ export function truncateToContextWindow(
   // attachment, ~743k estimated tokens for a 32k model, 0 droppable).
   const stillOverLimit = tokens > limit;
   const largestContent = messages[largestIndex]?.content;
+  const latestUserIsLargest =
+    lastUserIndex >= 0 && lastUserIndex === largestIndex;
+  const latestUserTextLengths =
+    stillOverLimit && latestUserIsLargest
+      ? typeof largestContent === "string"
+        ? [largestContent.length]
+        : largestContent?.flatMap((part) =>
+            part.type === "text" ? [part.text.length] : [],
+          )
+      : undefined;
   // Dropping the oldest messages until the estimate fits is the designed
   // context management and the turn proceeds with a fitting prompt: a counted
   // outcome. Only a prompt that still overflows after every droppable message
@@ -238,8 +248,16 @@ export function truncateToContextWindow(
         largestContentTypes: Array.isArray(largestContent)
           ? [...new Set(largestContent.map((part) => part.type))]
           : typeof largestContent,
-        latestUserIsLargest:
-          lastUserIndex >= 0 && lastUserIndex === largestIndex,
+        latestUserIsLargest,
+        ...(latestUserTextLengths
+          ? {
+              latestUserTextChars: latestUserTextLengths.reduce(
+                (total, length) => total + length,
+                0,
+              ),
+              latestUserTextPartCount: latestUserTextLengths.length,
+            }
+          : {}),
       },
     },
   );

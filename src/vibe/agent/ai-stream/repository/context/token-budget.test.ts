@@ -66,15 +66,22 @@ describe("truncateToContextWindow", () => {
   it("names the over-budget outcome when the protected message alone is too big", () => {
     const logger = createEndpointLogger(false, defaultLocale);
     const warn = spyOn(logger, "warn");
+    const userMessage: ModelMessage = {
+      role: "user",
+      content: [
+        { type: "text", text: "Summarize this." },
+        { type: "text", text: "x".repeat(350_000) },
+      ],
+    };
     const result = truncateToContextWindow(
-      [text("user", 350_000)],
+      [userMessage],
       32_768,
       logger,
       "",
       undefined,
       "test-model",
     );
-    expect(result).toHaveLength(1);
+    expect(result).toEqual([userMessage]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toBe(
       "[Truncation] Protected messages still exceed the context window",
@@ -82,6 +89,11 @@ describe("truncateToContextWindow", () => {
     expect(warn.mock.calls[0]?.[1]).toMatchObject({
       droppedCount: 0,
       stillOverLimit: true,
+      refusalDetail: {
+        latestUserIsLargest: true,
+        latestUserTextChars: 350_015,
+        latestUserTextPartCount: 2,
+      },
     });
   });
 });
