@@ -793,7 +793,7 @@ export function ModelPicker({
           </Div>
 
           {/* List */}
-          <Div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
             <Div className="px-3 pt-2 text-xs tabular-nums text-muted-foreground">
               {shown === items.length
                 ? t(
