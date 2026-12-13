@@ -138,7 +138,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Errore di convalida",
-        description: "L'importo del cappuccio deve essere un numero positivo",
+        description:
+          "Ogni limite deve essere maggiore di 0 e inferiore a 10 miliardi di crediti.",
       },
       network: {
         title: "Errore di rete",
@@ -175,6 +176,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Uno dei limiti è troppo alto. Inserisci un importo più basso.",
     capUpdated: "Tappo giornaliero impostato su crediti {{capAmount}}",
     capExceeded:
       "La quota gratuita rimasta per oggi non basta per questa richiesta. Riprova domani o usa crediti a pagamento.",

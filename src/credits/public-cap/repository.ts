@@ -13,6 +13,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
+import { databaseFailureDiagnostics } from "next-vibe/database/error-diagnostics";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
@@ -452,7 +453,14 @@ export class PublicCapRepository {
         message: t("repository.capUpdated", { capAmount }),
       });
     } catch (error) {
-      logger.error("Failed to update public cap", parseError(error));
+      const parsed = parseError(error);
+      logger.error("Failed to update public cap", parsed);
+      if (databaseFailureDiagnostics(parsed).databaseCode === "22003") {
+        return fail({
+          message: t("repository.capAmountOverflow"),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        });
+      }
       return fail({
         message: t("repository.updateCapFailed"),
         errorType: ErrorResponseTypes.INTERNAL_ERROR,

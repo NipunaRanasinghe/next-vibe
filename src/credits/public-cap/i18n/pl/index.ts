@@ -137,7 +137,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Błąd walidacji",
-        description: "Limit musi być liczbą dodatnią",
+        description:
+          "Ustaw każdy limit powyżej 0 i poniżej 10 miliardów kredytów.",
       },
       network: {
         title: "Błąd sieci",
@@ -174,6 +175,7 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow: "Jeden z limitów jest za wysoki. Wpisz niższą wartość.",
     capUpdated: "Dzienny limit ustawiony na {{capAmount}} kredytów",
     capExceeded:
       "Na to zapytanie nie wystarczy już darmowych kredytów z dzisiejszej puli. Spróbuj jutro lub skorzystaj z płatnych kredytów.",

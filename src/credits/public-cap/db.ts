@@ -16,15 +16,20 @@ import {
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import type { z } from "zod";
 
+import {
+  PUBLIC_CAP_CREDIT_PRECISION,
+  PUBLIC_CAP_CREDIT_SCALE,
+} from "./constants";
+
 /**
- * Custom numeric type that returns numbers instead of strings
+ * Use the credit ledger's precision for limits, spend, and events.
  */
 const numericNumber = customType<{
   data: number;
   driverData: string;
 }>({
   dataType() {
-    return "numeric(10, 6)";
+    return `numeric(${PUBLIC_CAP_CREDIT_PRECISION}, ${PUBLIC_CAP_CREDIT_SCALE})`;
   },
   toDriver(value: number): string {
     return value.toString();

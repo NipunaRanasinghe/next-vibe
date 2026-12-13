@@ -138,7 +138,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Error de validación",
-        description: "La cantidad de la tapa debe ser un número positivo",
+        description:
+          "Cada límite debe ser mayor que 0 y menor que 10 000 millones de créditos.",
       },
       network: {
         title: "Error de red",
@@ -175,6 +176,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Uno de los límites es demasiado alto. Introduce un valor menor.",
     capUpdated: "Juego de tapas diarias a créditos {{capAmount}}",
     capExceeded:
       "La cuota gratuita de hoy no alcanza para esta solicitud. Vuelve a intentarlo mañana o usa créditos de pago.",

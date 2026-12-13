@@ -138,7 +138,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Verifique o formulário",
-        description: "O valor do limite precisa ser um número positivo",
+        description:
+          "Defina cada limite acima de 0 e abaixo de 10 bilhões de créditos.",
       },
       network: {
         title: "Erro de rede",
@@ -175,6 +176,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Um dos limites é alto demais para salvar. Digite um valor menor.",
     capUpdated: "Limite diário definido para {{capAmount}} créditos",
     capExceeded:
       "A cota gratuita de hoje não cobre esta solicitação. Tente de novo amanhã ou use créditos pagos.",

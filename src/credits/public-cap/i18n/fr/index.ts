@@ -137,7 +137,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Erreur de validation",
-        description: "Le plafond doit être un nombre positif",
+        description:
+          "Choisis des plafonds compris entre 0 et 10 milliards de crédits, bornes exclues.",
       },
       network: {
         title: "Erreur réseau",
@@ -174,6 +175,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "L’un des plafonds est trop élevé. Saisis un montant inférieur.",
     capUpdated: "Plafond quotidien fixé à {{capAmount}} crédits",
     capExceeded:
       "Le quota gratuit restant aujourd’hui ne suffit pas pour cette demande. Réessayez demain ou utilisez des crédits payants.",

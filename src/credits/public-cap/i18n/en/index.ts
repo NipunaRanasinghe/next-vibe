@@ -132,7 +132,7 @@ export const translations = {
     errors: {
       validation: {
         title: "Check the form",
-        description: "Cap amount must be a positive number",
+        description: "Each cap must be above 0 and below 10 billion credits.",
       },
       network: {
         title: "Network error",
@@ -169,6 +169,8 @@ export const translations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "One of the caps is too large to save. Enter a smaller amount.",
     capUpdated: "Daily cap set to {{capAmount}} credits",
     capExceeded:
       "Today's free allowance can't cover this request. Try again tomorrow or use paid credits.",

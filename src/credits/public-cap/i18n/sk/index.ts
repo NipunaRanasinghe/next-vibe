@@ -137,7 +137,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Chyba overenia",
-        description: "Limit musí byť kladné číslo",
+        description:
+          "Každý limit musí byť vyšší ako 0 a nižší ako 10 miliárd kreditov.",
       },
       network: {
         title: "Chyba siete",
@@ -174,6 +175,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Jeden z limitov je príliš vysoký. Zadaj nižšiu hodnotu.",
     capUpdated: "Denný limit nastavený na {{capAmount}} kreditov",
     capExceeded:
       "Dnešný bezplatný limit na túto požiadavku nestačí. Skús to zajtra alebo použi platené kredity.",

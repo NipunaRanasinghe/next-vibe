@@ -20,7 +20,7 @@ describe("E2E: update the free-tier cap", () => {
           definition.GET.examples.responses?.default,
         );
         const fixtureCap = 734;
-        const updatedCap = 737;
+        const updatedCap = 25_000;
         const message = t("repository.capUpdated", { capAmount: updatedCap });
 
         // The free-tier cap is shared with every Atlas visitor. Keep this browser's changes isolated.
@@ -57,11 +57,16 @@ describe("E2E: update the free-tier cap", () => {
           "credits_public-cap_POST",
           locale,
         );
-        const saved = await fixture.capture(definition.POST, () =>
+        const [request] = await Promise.all([
+          page.waitForRequest(
+            (request) =>
+              request.method() === "POST" &&
+              new URL(request.url()).pathname ===
+                `/api/${locale}/credits/public-cap`,
+          ),
           page.getByTestId("endpoint-submit").filter({ visible: true }).click(),
-        );
-        expect(saved.response.success).toBe(true);
-        expect(saved.requestBody).toMatchObject({ capAmount: updatedCap });
+        ]);
+        expect(request.postDataJSON()).toMatchObject({ capAmount: updatedCap });
         await page.getByText(message, { exact: true }).waitFor();
       },
     );

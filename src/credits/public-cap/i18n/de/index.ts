@@ -135,7 +135,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Validierungsfehler",
-        description: "Das Limit muss eine positive Zahl sein",
+        description:
+          "Jedes Limit muss über 0 und unter 10 Milliarden Credits liegen.",
       },
       network: {
         title: "Netzwerkfehler",
@@ -172,6 +173,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Eines der Limits ist zu hoch. Gib einen niedrigeren Wert ein.",
     capUpdated: "Tageslimit auf {{capAmount}} Credits gesetzt",
     capExceeded:
       "Das heutige Gratiskontingent reicht für diese Anfrage nicht aus. Versuch es morgen erneut oder nutze bezahlte Credits.",

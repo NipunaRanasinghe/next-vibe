@@ -134,7 +134,7 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "फ़ॉर्म जाँचें",
-        description: "सीमा की राशि एक धनात्मक संख्या होनी चाहिए",
+        description: "हर सीमा 0 से ज़्यादा और 1,000 करोड़ क्रेडिट से कम रखें।",
       },
       network: {
         title: "नेटवर्क एरर",
@@ -171,6 +171,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "एक सीमा इतनी ज़्यादा है कि उसे सहेजा नहीं जा सकता। कम रकम डालें।",
     capUpdated: "दैनिक सीमा {{capAmount}} क्रेडिट पर सेट हुई",
     capExceeded:
       "आज का फ़्री कोटा इस रिक्वेस्ट के लिए काफ़ी नहीं है। कल दोबारा कोशिश करें या पेड क्रेडिट इस्तेमाल करें।",

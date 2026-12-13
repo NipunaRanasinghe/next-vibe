@@ -135,7 +135,8 @@ export const translations: typeof enTranslations = {
     errors: {
       validation: {
         title: "Periksa formulir",
-        description: "Jumlah batas harus berupa angka positif",
+        description:
+          "Atur setiap batas di atas 0 dan di bawah 10 miliar kredit.",
       },
       network: {
         title: "Gangguan jaringan",
@@ -172,6 +173,8 @@ export const translations: typeof enTranslations = {
     },
   },
   repository: {
+    capAmountOverflow:
+      "Salah satu batas terlalu tinggi untuk disimpan. Masukkan angka yang lebih kecil.",
     capUpdated: "Batas harian diatur ke {{capAmount}} kredit",
     capExceeded:
       "Jatah gratis hari ini tidak cukup untuk permintaan ini. Coba lagi besok atau gunakan kredit berbayar.",

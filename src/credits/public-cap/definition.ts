@@ -21,7 +21,10 @@ import {
 } from "next-vibe/unified-ui/_shared/utils-i18n";
 import { z } from "zod";
 
-import { CREDITS_PUBLIC_CAP_ALIAS } from "./constants";
+import {
+  CREDITS_PUBLIC_CAP_ALIAS,
+  PUBLIC_CAP_CREDIT_UPPER_BOUND,
+} from "./constants";
 import { scopedTranslation } from "./i18n";
 
 const PublicCapContainer = lazyWidget(() =>
@@ -189,6 +192,11 @@ const { GET } = createEndpoint({
 
 // ── POST ──────────────────────────────────────────────────────────────────
 
+const capAmountSchema = z.coerce
+  .number()
+  .positive()
+  .lt(PUBLIC_CAP_CREDIT_UPPER_BOUND);
+
 const { POST } = createEndpoint({
   scopedTranslation,
   path: ["credits", "public-cap"],
@@ -213,7 +221,7 @@ const { POST } = createEndpoint({
         label: "post.capAmount.label" as const,
         description: "post.capAmount.description" as const,
         placeholder: "post.capAmount.placeholder" as const,
-        schema: z.coerce.number().positive(),
+        schema: capAmountSchema,
         columns: 12,
       }),
       perLeadCap: requestField(scopedTranslation, {
@@ -222,7 +230,7 @@ const { POST } = createEndpoint({
         label: "post.perLeadCap.label" as const,
         description: "post.perLeadCap.description" as const,
         placeholder: "post.perLeadCap.placeholder" as const,
-        schema: z.coerce.number().positive().optional(),
+        schema: capAmountSchema.optional(),
         columns: 6,
       }),
       perIpCap: requestField(scopedTranslation, {
@@ -231,7 +239,7 @@ const { POST } = createEndpoint({
         label: "post.perIpCap.label" as const,
         description: "post.perIpCap.description" as const,
         placeholder: "post.perIpCap.placeholder" as const,
-        schema: z.coerce.number().positive().optional(),
+        schema: capAmountSchema.optional(),
         columns: 6,
       }),
       message: responseField(scopedTranslation, {
