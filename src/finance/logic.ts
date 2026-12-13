@@ -536,8 +536,11 @@ function unassignedAdvice(
   warningFloor: number,
   amount: (value: number) => string,
 ): string {
-  if (unassigned === undefined || unassigned.credits <= 0) {
+  if (unassigned === undefined) {
     return "Check the account's credits and top-up settings.";
+  }
+  if (unassigned.credits <= 0) {
+    return `No purchased credits are available to assign. The active balance is ${amount(warningFloor - balance)} below the warning floor. Check the account's top-up settings.`;
   }
   const parked = `${unassigned.credits} bought credits (${amount(unassigned.balance)}) sit unassigned in the account wallet`;
   return balance + unassigned.balance >= warningFloor
@@ -588,7 +591,12 @@ export function detectCreditLowBalance(input: {
             thresholdUsd: round2(threshold),
             ...(input.unassigned === undefined
               ? {}
-              : { unassignedCredits: input.unassigned.credits }),
+              : {
+                  unassignedCredits: input.unassigned.credits,
+                  recoveryShortfallUsd: round2(
+                    Math.max(0, warningFloor - balance - input.unassigned.balance),
+                  ),
+                }),
           },
   };
 }

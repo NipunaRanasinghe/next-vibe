@@ -166,6 +166,26 @@ describe("USD low-balance floor", () => {
     expect(alert?.message).toContain("$2.00 remaining, below $2.50");
   });
 
+  it("reports the uncensored.ai warning-floor shortfall when the account wallet is empty", () => {
+    const alert = detectCreditLowBalance({
+      provider: FinanceSource.UNCENSORED_AI,
+      providerLabel: "uncensored.ai",
+      balance: 8.8,
+      warningFloor: 10,
+      unit: "usd",
+      activeKeyCredits: 176,
+      unassigned: { credits: 0, balance: 0 },
+    });
+    expect(alert?.message).toContain("No purchased credits are available to assign.");
+    expect(alert?.message).toContain("$1.20 below the warning floor");
+    expect(alert?.metadata).toMatchObject({
+      balanceUsd: 8.8,
+      thresholdUsd: 10,
+      unassignedCredits: 0,
+      recoveryShortfallUsd: 1.2,
+    });
+  });
+
   it("judges ModelsLab like the other auto top-up wallets", () => {
     expect(USD_BALANCE_FLOOR_SOURCES.has(FinanceSource.MODELSLAB)).toBe(false);
     expect(CREDIT_BALANCE_THRESHOLDS[FinanceSource.MODELSLAB]).toBeUndefined();
