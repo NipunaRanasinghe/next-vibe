@@ -7,6 +7,14 @@ reverse_proxy {args[0]} {
 	handle_response @failed {
 		route {
 			vars edge_first_failure_status {rp.status_code}
+			# Try the other lane for a read. If it refuses before dispatch,
+			# honor an explicit capacity cooldown on the first lane.
+			@capacity {
+				expression `{rp.status_code} == 503`
+				vars {rp.header.X-Ha-Readiness} v1-anonymous-render-capacity
+				vars_regexp {rp.header.Retry-After} ^[1-9][0-9]*$
+			}
+			vars @capacity edge_capacity_retry_after {rp.header.Retry-After}
 			@replayable method GET HEAD
 			vars @replayable edge_replayed true
 			header @replayable X-HA-Retry-Status {rp.status_code}
@@ -25,6 +33,9 @@ reverse_proxy {args[0]} {
 				handle_response @closed {
 					route {
 						vars edge_replay_closed {args[1]}
+						@capacity_cooldown vars_regexp edge_capacity_retry_after ^[1-9][0-9]*$
+						header @capacity_cooldown >Retry-After {http.vars.edge_capacity_retry_after}
+						copy_response @capacity_cooldown
 						reverse_proxy {args[0]} {
 							header_up -X-HA-First
 							stream_close_delay 10m

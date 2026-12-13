@@ -94,6 +94,10 @@ class App(BaseHTTPRequestHandler):
         self.send_header("X-HA-Upstream", server.name)
         if not probe and status == 503 and server.pre_dispatch:
             self.send_header("X-HA-Request-Outcome", "pre-dispatch")
+            self.send_header("Retry-After", "1")
+        if not probe and status == 503 and server.capacity_retry_after:
+            self.send_header("X-HA-Readiness", "v1-anonymous-render-capacity")
+            self.send_header("Retry-After", server.capacity_retry_after)
         if probe and server.reason:
             self.send_header("X-HA-Readiness", "v1-ready" if ready else server.reason)
             if not ready and server.reason == "v1-db-unavailable":
@@ -120,6 +124,7 @@ def backend(name):
     server.page_status = 200
     server.page_failures = 0
     server.pre_dispatch = False
+    server.capacity_retry_after = None
     server.calls = []
     server.probes = []
     server.stream_started = threading.Event()
@@ -513,8 +518,24 @@ https://:{h2_ingress} {{
             response, body = request("/story?peer-drained")
             assert response.status == 200 and response.getheader("X-HA-Upstream") == local_app, (response.status, body)
             assert own.calls == [("GET", "/story?peer-drained")] * 2 and peer.calls == [("GET", "/story?peer-drained")]
+            own.capacity_retry_after = "5"
+            own.page_failures = 1
+            own.calls.clear()
+            peer.calls.clear()
+            response, body = request("/story?capacity-peer-drained")
+            assert response.status == 503 and response.getheader("Retry-After") == "5", (response.status, response.getheaders(), body)
+            assert own.calls == peer.calls == [("GET", "/story?capacity-peer-drained")]
+            own.page_failures = 1
+            own.calls.clear()
+            peer.calls.clear()
+            peer.page_status, peer.pre_dispatch = 200, False
+            response, body = request("/story?capacity-peer-ready")
+            assert response.status == 200 and response.getheader("X-HA-Upstream") == "peer", (response.status, body)
+            assert own.calls == peer.calls == [("GET", "/story?capacity-peer-ready")]
+            own.capacity_retry_after = None
+            print("PASS: a ready peer can serve a capacity refusal; a drained peer preserves the first lane's Retry-After without requiring another render.")
             # A peer that ran the request and failed is not retried locally.
-            peer.pre_dispatch = False
+            peer.page_status = 503
             own.calls.clear()
             peer.calls.clear()
             own.page_failures = 1
