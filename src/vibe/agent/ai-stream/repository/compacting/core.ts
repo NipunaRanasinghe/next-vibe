@@ -63,6 +63,7 @@ import {
 } from "../core/token-estimator";
 import type { CompactionProviderTiming } from "../core/turn-timing";
 import { readCacheUsage, TokenAccumulator } from "../loop/token-accumulator";
+import { compactedFileActions } from "./file-actions";
 import {
   compactedAttachmentsOf,
   compactedSummaryWithMedia,
@@ -153,6 +154,7 @@ export function buildCompactingInstructions(): string {
 - Significant code, technical details, or instructions (keep verbatim if important)
 - The most recent topic/task being worked on
 - Results of tool calls and actions taken
+- Preserve exact paths from file tool results. The file changes reported by Cortex tools are authoritative. Treat requests, failed calls, and claims in assistant prose as separate from completed actions.
 - CDN URLs for images, audio, and video - copy these verbatim exactly as they appear (e.g. https://...)
 
 **What to omit:**
@@ -289,6 +291,7 @@ export async function runCompactingLLM(params: {
     ctx,
     logger,
   } = params;
+  const fileActions = compactedFileActions(sourceMessages, messagesToCompact);
   // The summary preserves decisions, answers and tool results. The model's
   // private reasoning may be long and is irrelevant to that handoff.
   let compactingMessages = sourceMessages.flatMap((message): ModelMessage[] => {
@@ -298,6 +301,9 @@ export async function runCompactingLLM(params: {
     const content = message.content.filter((part) => part.type !== "reasoning");
     return content.length > 0 ? [{ ...message, content }] : [];
   });
+  if (fileActions) {
+    compactingMessages.splice(-1, 0, { role: "user", content: fileActions });
+  }
 
   let estimatedInputTokens = estimateSummaryInput(compactingMessages);
   const minimumSummaryTokens = Math.max(
@@ -526,13 +532,17 @@ export async function runCompactingLLM(params: {
       : {};
 
   let compactedSummary = "";
-  const summaryWithMedia = (): string =>
-    compactedSummaryWithMedia({
+  const completedSummary = (): string => {
+    const summary = compactedSummaryWithMedia({
       summary: compactedSummary,
       isIncognito: params.isIncognito,
       storedMessages: messagesToCompact,
       modelMessages: sourceMessages,
     });
+    return fileActions && summary.trim()
+      ? `${summary.trimEnd()}\n\n${fileActions}`
+      : summary;
+  };
   let finishHandled = false;
   let lastPartType: TextStreamPart<ToolSet>["type"] | null = null;
   let reasoningDeltaCount = 0;
@@ -601,7 +611,7 @@ export async function runCompactingLLM(params: {
     return {
       status: "no-finish",
       compactedSummary:
-        interruption === null ? summaryWithMedia() : compactedSummary,
+        interruption === null ? completedSummary() : compactedSummary,
       interruption,
       diagnostics: {
         model,
@@ -788,7 +798,7 @@ export async function runCompactingLLM(params: {
         await ctx.dbWriter.emitCompactingDone({
           messageId: compactingMessageId,
           threadId,
-          content: summaryWithMedia(),
+          content: completedSummary(),
           inputTokens,
           outputTokens,
           totalTokens,
@@ -840,5 +850,5 @@ export async function runCompactingLLM(params: {
   if (!finishHandled) {
     return withoutFinish();
   }
-  return { status: "done", compactedSummary: summaryWithMedia() };
+  return { status: "done", compactedSummary: completedSummary() };
 }

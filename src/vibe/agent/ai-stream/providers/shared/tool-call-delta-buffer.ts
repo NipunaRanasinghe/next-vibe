@@ -65,6 +65,11 @@ import {
 } from "../openrouter/garbled-guard";
 import type { RouteStallEvidence } from "../route-stall-breaker";
 import { openCancellableStreamReader } from "./cancellable-reader";
+import {
+  findFileToolArgumentLoop,
+  TOOL_ARGUMENT_REPETITION,
+  TOOL_ARGUMENT_REPETITION_CHECK_CHARS,
+} from "./file-tool-repetition";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
 export const UPSTREAM_COMPLETION_MISSING =
@@ -242,6 +247,7 @@ interface PendingCall {
   arguments: string;
   deltaCount: number;
   firstParsableChars: number | null;
+  repetitionCheckedAt: number;
   /** Provider extras on the first delta (e.g. Gemini thought signatures). */
   extra: { [key: string]: JSONValue };
 }
@@ -430,6 +436,8 @@ export interface ToolCallBufferOptions {
   readonly providerModel?: string;
   /** The provider promises a finish reason or SSE [DONE] before EOF. */
   readonly requiresTerminalEvent?: boolean;
+  /** Latest GLM chat prompt, provided only when the consumer handles the loop notice. */
+  readonly fileToolRepetitionPrompt?: string;
   /** Serving host from a provider-specific response header. */
   readonly responseHost?: string;
   readonly providerRequestId?: string;
@@ -729,7 +737,7 @@ async function* transformEvents(
     return "started";
   }
 
-  function absorb(delta: ToolCallDelta): void {
+  function absorb(delta: ToolCallDelta): PendingCall {
     const index =
       typeof delta.index === "number" ? delta.index : (lastIndex ?? 0);
     lastIndex = index;
@@ -740,6 +748,7 @@ async function* transformEvents(
       arguments: "",
       deltaCount: 0,
       firstParsableChars: null,
+      repetitionCheckedAt: 0,
       extra: {},
     };
     if (current.deltaCount === 0) {
@@ -766,6 +775,7 @@ async function* transformEvents(
       current.firstParsableChars = current.arguments.length;
     }
     pending.set(index, current);
+    return current;
   }
 
   function* flush(
@@ -1483,7 +1493,35 @@ async function* transformEvents(
         continue;
       }
       for (const delta of toolDeltas) {
-        absorb(delta);
+        const call = absorb(delta);
+        const userText = opts.fileToolRepetitionPrompt;
+        if (
+          userText === undefined ||
+          call.arguments.length - call.repetitionCheckedAt <
+            TOOL_ARGUMENT_REPETITION_CHECK_CHARS
+        ) {
+          continue;
+        }
+        call.repetitionCheckedAt = call.arguments.length;
+        const loop = findFileToolArgumentLoop(
+          call.name,
+          call.arguments,
+          userText,
+        );
+        if (loop) {
+          opts.logger.error(`[${opts.provider}] ${TOOL_ARGUMENT_REPETITION}`, {
+            host: responseHost ?? host,
+            providerRequestId,
+            model,
+            toolName: call.name,
+            argumentChars: call.arguments.length,
+            unitLength: loop.unitLength,
+            repeats: loop.repeats,
+          });
+          pending.clear();
+          yield sseData({ error: { message: TOOL_ARGUMENT_REPETITION } });
+          return;
+        }
       }
       // Same delta without its tool calls (undefined keys are not serialized).
       const restDelta = { ...choice?.delta, tool_calls: undefined };

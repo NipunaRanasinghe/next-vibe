@@ -23,6 +23,7 @@ import {
   GARBLED_REPLACE_HEADER,
   garbledRetryMarkerSchema,
 } from "../openrouter/garbled-guard";
+import { TOOL_ARGUMENT_REPETITION } from "./file-tool-repetition";
 import {
   preserveMalformedOpenRouterToolInput,
   repairToolArguments,
@@ -97,6 +98,66 @@ function finish(reason: string): string {
     usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
   })}data: [DONE]\n\n`;
 }
+
+describe("repetition in Cortex write arguments", () => {
+  const paragraph = "The door stood open and the same footsteps echoed across the dark hall.\n";
+
+  it("discards a looping call before it can reach tool execution and closes the stream", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller): void {
+        const event = pulled === 0
+          ? toolDelta(0, '{"toolName":"cortex-write","input":{"path":"chapter.md","content":"', {
+              id: "looping-write", name: "execute-tool",
+            })
+          : toolDelta(0, JSON.stringify(paragraph).slice(1, -1));
+        pulled += 1;
+        controller.enqueue(encoder.encode(event));
+      },
+      cancel(): void {
+        cancelled = true;
+      },
+    });
+    const response = withBufferedToolCalls(new Response(body, {
+      headers: { "content-type": "text/event-stream" },
+    }), {
+      provider: "NanoGPT",
+      providerModel: "z-ai/glm-5.3-uncensored",
+      fileToolRepetitionPrompt: "Write chapter one and save it.",
+      logger,
+    });
+    const result = await response.text();
+    expect(result).toContain(TOOL_ARGUMENT_REPETITION);
+    expect(result).not.toContain('"tool_calls"');
+    expect(pulled).toBeLessThan(42);
+    expect(cancelled).toBe(true);
+  });
+
+  it("passes deliberate repetition and repeated code through intact", async () => {
+    const inputs = [
+      {
+        userText: `Repeat "${paragraph.trim()}" 50 times.`,
+        content: paragraph.repeat(50),
+      },
+      {
+        userText: "Save this code sample.",
+        content: "```text\n" + paragraph.repeat(50) + "```\n",
+      },
+    ];
+    for (const { userText, content } of inputs) {
+      const response = withBufferedToolCalls(sse([
+        toolDelta(0, JSON.stringify({ path: "chapter.md", content }), {
+          id: "intentional-write", name: "cortex-write",
+        }),
+        finish("tool_calls"),
+      ]), { provider: "NanoGPT", fileToolRepetitionPrompt: userText, logger });
+      const result = await response.text();
+      expect(result).toContain("intentional-write");
+      expect(result).not.toContain(TOOL_ARGUMENT_REPETITION);
+    }
+  });
+});
 
 const executeTool = tool({
   description: "Run a tool",

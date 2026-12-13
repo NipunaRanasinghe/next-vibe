@@ -44,6 +44,7 @@ import {
   recordRouteStall,
 } from "./route-stall-breaker";
 import { logProviderRequest } from "./shared/debug-file-logger";
+import { fileToolRepetitionPrompt } from "./shared/file-tool-repetition";
 import type { ClientPromptCache } from "./shared/prompt-cache";
 import { withBufferedToolCalls } from "./shared/tool-call-delta-buffer";
 import { nanoGptCostExtractor } from "./shared/upstream-cost";
@@ -910,6 +911,9 @@ export function createNanoGPT(
       return withBufferedToolCalls(response, {
         provider: "NanoGPT",
         providerModel: requestModel,
+        fileToolRepetitionPrompt: replaceVisibleRequested
+          ? fileToolRepetitionPrompt(requestModel, init?.body)
+          : undefined,
         logger,
         retry: {
           replaceVisible: replaceVisibleRequested,

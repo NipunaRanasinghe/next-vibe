@@ -77,6 +77,7 @@ import {
 } from "./helpers";
 import type { StreamLoopState } from "./state";
 import {
+  toolValidationNote,
   truncatedCallTarget,
   truncatedToolCallNote,
 } from "./truncated-tool-calls";
@@ -478,7 +479,7 @@ async function logValidationFailure(
     return detail;
   }
   // A clean call, or JSON the model left unfinished: either way the model gets
-  // the exact error back (SDK message or tool result). Repaired arguments are
+  // the error back (corrective SDK notice or tool result). Repaired arguments are
   // ours, not the model's. The silent rename counts the same way: a rejected
   // rename never ends the loop (loop.ts endLoopCalls skips rejected calls), so
   // its error rides the next request. Prod 12-04..12-07 (EIiTX, jY786d,
@@ -496,7 +497,13 @@ async function logValidationFailure(
         : undefined;
     const receipt =
       sdkError && isSdkToolValidationMessage(sdkError, call.toolName)
-        ? toolValidationReceipt(call.toolCallId, "sdk", sdkError)
+        ? toolValidationReceipt(
+            call.toolCallId,
+            "sdk",
+            evidence.source === "recorded-input"
+              ? toolValidationNote(call.toolName, issues)
+              : sdkError,
+          )
         : resultError !== undefined
           ? toolValidationReceipt(call.toolCallId, "result", resultError)
           : undefined;

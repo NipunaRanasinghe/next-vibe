@@ -21,9 +21,15 @@
  * safety net for a single call longer than the model itself can write.
  */
 
-import type { ModelMessage, StepResult, ToolSet } from "ai";
+import {
+  InvalidToolInputError,
+  type ModelMessage,
+  type StepResult,
+  type ToolSet,
+} from "ai";
 import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
 import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
+import { z } from "zod";
 
 import {
   CORTEX_EDIT_ALIAS,
@@ -45,6 +51,21 @@ export interface TruncatedToolCallPause {
 
 /** Placeholder for the cut arguments in the next step's prompt. */
 const DROPPED_ARGUMENTS = {};
+
+export function toolValidationIssues(error: InvalidToolInputError): string {
+  const issues = error.cause instanceof Error ? error.cause.cause : undefined;
+  return issues instanceof z.ZodError
+    ? issues.issues
+        .map((issue) =>
+          [issue.path.join("."), issue.message].filter(Boolean).join(": "),
+        )
+        .join(". ")
+    : "Expected a JSON object matching the tool argument schema.";
+}
+
+export function toolValidationNote(toolName: string, issues: string): string {
+  return `Invalid input for tool ${toolName}: The tool did not run because its arguments failed validation. ${issues} Correct the arguments using the tool schema before trying again.`;
+}
 
 const WRAPPED_TOOL_NAME = /"toolName"\s*:\s*"([^"\\]{1,120})"/;
 
@@ -120,7 +141,10 @@ export function truncatedToolCallNote(
 
 /** Cut calls of this turn: model-facing note per call id. */
 export class TruncatedToolCalls {
-  private readonly notes = new Map<string, string>();
+  private readonly notes = new Map<
+    string,
+    { note: string; omitInput: boolean }
+  >();
   /** Tools cut in the most recent step; null after a step without a cut. */
   private lastStepTools: ReadonlySet<string> | null = null;
 
@@ -135,6 +159,19 @@ export class TruncatedToolCalls {
     pause: TruncatedToolCallPause | null;
   } {
     const truncated = lengthTruncatedToolCalls(step);
+    for (const call of step.toolCalls) {
+      if (InvalidToolInputError.isInstance(call.error)) {
+        this.notes.set(call.toolCallId, {
+          note: toolValidationNote(
+            call.toolName,
+            toolValidationIssues(call.error),
+          ),
+          omitInput:
+            typeof call.input === "string" ||
+            (JSON.stringify(call.input)?.length ?? 0) > 4096,
+        });
+      }
+    }
     if (truncated.length === 0) {
       this.lastStepTools = null;
       return { truncated, pause: null };
@@ -145,10 +182,10 @@ export class TruncatedToolCalls {
     );
     this.lastStepTools = new Set(truncated.map((call) => call.toolName));
     for (const call of truncated) {
-      this.notes.set(
-        call.toolCallId,
-        truncatedToolCallNote(call.toolName, outputTokens),
-      );
+      this.notes.set(call.toolCallId, {
+        note: truncatedToolCallNote(call.toolName, outputTokens),
+        omitInput: true,
+      });
     }
     return {
       truncated,
@@ -162,9 +199,8 @@ export class TruncatedToolCalls {
   }
 
   /**
-   * Replace each cut call's arguments with a placeholder and the SDK's parse
-   * error with the note: the model reads what happened, and the next prompt
-   * does not carry the cut payload (a full output limit of input tokens).
+   * Preserve the call/result pair, give the model the validation details,
+   * and omit malformed text, very large invalid input and cut arguments.
    */
   apply(messages: ModelMessage[]): ModelMessage[] {
     if (this.notes.size === 0) {
@@ -175,7 +211,10 @@ export class TruncatedToolCalls {
       if (message.role === "assistant" && typeof message.content !== "string") {
         let replaced = false;
         const content = message.content.map((part) => {
-          if (part.type !== "tool-call" || !this.notes.has(part.toolCallId)) {
+          if (
+            part.type !== "tool-call" ||
+            !this.notes.get(part.toolCallId)?.omitInput
+          ) {
             return part;
           }
           replaced = true;
@@ -200,7 +239,7 @@ export class TruncatedToolCalls {
           replaced = true;
           return {
             ...part,
-            output: { type: "error-text" as const, value: note },
+            output: { type: "error-text" as const, value: note.note },
           };
         });
         if (!replaced) {

@@ -83,6 +83,7 @@ import {
   activeProviderFamilyHold,
 } from "../../providers/route-stall-breaker";
 import { openCancellableStreamReader } from "../../providers/shared/cancellable-reader";
+import { TOOL_ARGUMENT_REPETITION } from "../../providers/shared/file-tool-repetition";
 import { withSdkImageFileParts } from "../../providers/shared/sdk-image-parts";
 import { hasActiveFixtureReplay } from "../../testing/fetch-cache";
 import { liveExecuteToolOutput } from "../context/tool-output";
@@ -180,7 +181,10 @@ import {
   type RepeatedToolCall,
   repeatedToolCallNote,
 } from "./tool-repetition";
-import { TruncatedToolCalls } from "./truncated-tool-calls";
+import {
+  toolValidationIssues,
+  TruncatedToolCalls,
+} from "./truncated-tool-calls";
 
 interface PreparedStep {
   messages?: ModelMessage[];
@@ -1697,12 +1701,7 @@ export class StreamLoop implements StreamLoopState {
     }
 
     if (part.type === "reasoning-delta") {
-      const reasoningText = part.text;
-      ctx.currentAssistantContent = this.onReasoningDelta(
-        reasoningText,
-        part.providerMetadata,
-      );
-
+      this.handleReasoningDelta(part.text, part.providerMetadata);
       return { shouldAbort: false };
     }
 
@@ -1748,21 +1747,9 @@ export class StreamLoop implements StreamLoopState {
 
         // SDK error messages interpolate the entire raw payload. Keep only the
         // schema issues for persistence and telemetry, including malformed JSON.
-        let validationIssues: string | undefined;
-        if (InvalidToolInputError.isInstance(part.error)) {
-          const cause = part.error.cause;
-          const issues = cause instanceof Error ? cause.cause : undefined;
-          validationIssues =
-            issues instanceof z.ZodError
-              ? issues.issues
-                  .map((issue) =>
-                    [issue.path.join("."), issue.message]
-                      .filter(Boolean)
-                      .join(": "),
-                  )
-                  .join(". ")
-              : "Expected a JSON object matching the tool argument schema.";
-        }
+        const validationIssues = InvalidToolInputError.isInstance(part.error)
+          ? toolValidationIssues(part.error)
+          : undefined;
         const endPersistence = this.p.timing?.toolPersistence();
         const result = await this.onToolCall({
           validationIssues,
@@ -2063,6 +2050,17 @@ export class StreamLoop implements StreamLoopState {
 
     if (part.type === "error") {
       const rawError = "error" in part ? part.error : undefined;
+      if (
+        z
+          .object({ message: z.literal(TOOL_ARGUMENT_REPETITION) })
+          .safeParse(rawError).success
+      ) {
+        this.handleReasoningEnd();
+        streamAbortController.abort(
+          new StreamAbortError(AbortReason.REPETITION_LOOP),
+        );
+        return { shouldAbort: true };
+      }
       // The SDK may append an empty-output part after a concrete upstream
       // failure. Keep the upstream cause for the error card and the run result.
       if (
@@ -2329,7 +2327,7 @@ export class StreamLoop implements StreamLoopState {
    * cut step bills what streamed up to here, and the thread shows a
    * "repeated itself" notice. Local and relayed runs share this loop.
    */
-  private cutAnswerRepetitionLoop(): void {
+  private cutOutputRepetitionLoop(kind: "answer" | "reasoning"): void {
     const { ctx, logger, modelConfig, streamAbortController } = this.p;
     const messageId = ctx.currentAssistantMessageId;
     const content = ctx.currentAssistantContent;
@@ -2354,8 +2352,9 @@ export class StreamLoop implements StreamLoopState {
     this.answerLoopCheckedAt = ctx.currentAssistantContent.length;
     ctx.lastEstimatedTokenEmitLength = 0;
     ctx.dbWriter.emitContentReplaced(messageId, ctx.currentAssistantContent);
-    logger.warn("[AI Stream] Model answer looped - repeated text cut", {
+    logger.warn("[AI Stream] Model output looped - repeated text cut", {
       messageId,
+      kind,
       model: modelConfig.id,
       apiProvider: modelConfig.apiProvider,
       providerModel: modelConfig.providerModel,
@@ -2382,7 +2381,7 @@ export class StreamLoop implements StreamLoopState {
       } else if (event.type === "reasoning-start") {
         await this.handleReasoningStart();
       } else if (event.type === "reasoning-delta") {
-        this.p.ctx.currentAssistantContent = this.onReasoningDelta(event.text);
+        this.handleReasoningDelta(event.text);
       } else {
         this.handleReasoningEnd();
       }
@@ -2402,7 +2401,7 @@ export class StreamLoop implements StreamLoopState {
     if (result.currentAssistantMessageId) {
       ctx.lastAssistantMessageId = result.currentAssistantMessageId;
     }
-    this.cutAnswerRepetitionLoop();
+    this.cutOutputRepetitionLoop("answer");
 
     if (result.wasCreated) {
       // If pendingQueueParentId was the parent for this new message, the chain
@@ -2457,6 +2456,24 @@ export class StreamLoop implements StreamLoopState {
       if (ttsHandler) {
         ttsHandler.setMessageId(result.currentAssistantMessageId);
       }
+    }
+  }
+
+  /** Apply the same repetition check to plain reasoning streamed as text. */
+  private handleReasoningDelta(
+    text: string,
+    providerMetadata?: Parameters<StreamLoop["onReasoningDelta"]>[1],
+  ): void {
+    const { ctx } = this.p;
+    if (this.stepAnswerLoopCut) {
+      return;
+    }
+    ctx.currentAssistantContent = this.onReasoningDelta(text, providerMetadata);
+    if (!ctx.currentReasoningSignature && !ctx.currentReasoningRedactedData) {
+      this.cutOutputRepetitionLoop("reasoning");
+    }
+    if (this.stepAnswerLoopCut) {
+      this.handleReasoningEnd();
     }
   }
 

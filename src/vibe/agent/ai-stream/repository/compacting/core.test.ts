@@ -25,6 +25,29 @@ import { TurnTiming } from "../core/turn-timing";
 import { runCompactingLLM } from "./core";
 import { compactedSummaryWithMedia } from "./media-recovery";
 
+const successfulWrite: ModelMessage[] = [
+  {
+    role: "assistant",
+    content: [{
+      type: "tool-call",
+      toolCallId: "chapter",
+      toolName: "cortex-write",
+      input: { path: "chapter.md", content: "Chapter one" },
+    }],
+  },
+  {
+    role: "tool",
+    content: [{
+      type: "tool-result",
+      toolCallId: "chapter",
+      toolName: "cortex-write",
+      output: {
+        type: "json",
+        value: { responsePath: "/documents/book/chapter.md", size: 11 },
+      },
+    }],
+  },
+];
 
 /** Compaction reserves a pool-wide credit hold; the fixtures' leads have no wallet row. */
 const reserveHold = spyOn(CreditRepository, "reserveModelRequest");
@@ -195,6 +218,7 @@ it.each([
                 }),
               )
             : []),
+          ...(outcome === "flagship-summary" ? successfulWrite : []),
           {
             role: "user",
             content:
@@ -308,7 +332,7 @@ it.each([
         });
         expect(emitDone).toHaveBeenCalledWith(
           expect.objectContaining({
-            content: expect.stringContaining("thread-media-list → items[].url"),
+            content: expect.stringContaining('- Saved "/documents/book/chapter.md"'),
           }),
         );
         expect(recordCompaction).toHaveBeenCalledWith(
@@ -350,7 +374,9 @@ it.each([
       );
       expect(requestPrompt).toContain("Preserved answer.");
       expect(requestPrompt).not.toContain("Omitted internal reasoning.");
-      if (outcome !== "flagship-summary") {
+      if (outcome === "flagship-summary") {
+        expect(requestPrompt).toContain("File changes reported by Cortex tools");
+      } else {
         expect(emitDone).not.toHaveBeenCalled();
       }
       expect(outer.signal.aborted).toBe(outcome === "outer-stream");

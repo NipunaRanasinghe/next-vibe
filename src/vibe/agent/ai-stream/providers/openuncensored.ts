@@ -69,6 +69,7 @@ import {
 } from "./route-failover";
 import { recordRouteStall } from "./route-stall-breaker";
 import { logProviderRequest } from "./shared/debug-file-logger";
+import { fileToolRepetitionPrompt } from "./shared/file-tool-repetition";
 import type { ClientPromptCache } from "./shared/prompt-cache";
 import {
   UPSTREAM_COMPLETION_MISSING,
@@ -1899,6 +1900,9 @@ export function createOpenUncensored(
       return withBufferedToolCalls(response, {
         provider: "OpenUncensored",
         providerModel: modelId,
+        fileToolRepetitionPrompt: replaceVisibleRequested
+          ? fileToolRepetitionPrompt(modelId, init?.body)
+          : undefined,
         requiresTerminalEvent: true,
         responseHost: readResponseHost(response.headers),
         readResponseHost: (retryResponse) =>

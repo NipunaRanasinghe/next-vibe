@@ -19,7 +19,8 @@ import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
 
 import { ThreadStreamingState } from "../../../chat/enum";
-import { ChatModelId, getChatModelById } from "../../models";
+import { ApiProvider } from "../../../models/models";
+import { ChatModelId, chatModelOptionsPool, getChatModelById } from "../../models";
 import { createNanoGPT } from "../../providers/nano-gpt";
 import { scopedTranslation } from "../../stream/i18n";
 import {
@@ -57,14 +58,20 @@ function sse(content: string): string {
   })}\n\n`;
 }
 
-function setup(): {
+function setup(output: "answer" | "reasoning" | "tool" = "answer"): {
   loop: StreamLoop;
   ctx: stream.ToolExecutionContextImpl;
   pulled: () => number;
   requestSignal: () => AbortSignal | undefined;
 } {
   const logger = createEndpointLogger(false, locale);
-  const model = ChatModelId.GROK_4_7;
+  const model = output === "tool" ? ChatModelId.GLM_5_3_UNCENSORED : ChatModelId.GROK_4_7;
+  const modelConfig = output === "tool"
+    ? chatModelOptionsPool.find((option) => option.id === model && option.apiProvider === ApiProvider.NANO_GPT)
+    : getChatModelById(model);
+  if (!modelConfig) {
+    expect.unreachable("Missing fixture model route");
+  }
   const threadId = crypto.randomUUID();
   const user: JWTPublicPayloadType = {
     isPublic: true,
@@ -122,7 +129,25 @@ function setup(): {
             controller.error(signal.reason);
             return;
           }
-          if (pulledChunks === 0) {
+          if (pulledChunks <= LOOP_CHUNKS && output !== "answer") {
+            const toolArguments = pulledChunks === 0
+              ? '{"path":"chapter.md","content":"'
+              : "The door stood open and footsteps echoed in the dark hall.\\n";
+            const delta = output === "tool"
+              ? { tool_calls: [{
+                  index: 0,
+                  ...(pulledChunks === 0 ? { id: "call-fixture", type: "function" } : {}),
+                  function: {
+                    ...(pulledChunks === 0 ? { name: "cortex-write" } : {}),
+                    arguments: toolArguments,
+                  },
+                }] }
+              : { reasoning_content: LOOP_UNIT };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({
+              id: "loop-fixture",
+              choices: [{ index: 0, delta, finish_reason: null }],
+            })}\n\n`));
+          } else if (pulledChunks === 0) {
             controller.enqueue(encoder.encode(sse(ANSWER)));
           } else if (pulledChunks <= LOOP_CHUNKS) {
             controller.enqueue(encoder.encode(sse(LOOP_UNIT)));
@@ -152,7 +177,7 @@ function setup(): {
   );
   const loop = new StreamLoop({
     provider,
-    modelConfig: getChatModelById(model),
+    modelConfig,
     messages: [{ role: "user", content: "Update the three files." }],
     streamAbortController: stream.AbortControllerSetup.setupAbortController(),
     systemPrompt: "",
@@ -247,4 +272,33 @@ it("aborts the provider request when the answer loops and bills only what stream
   ).credits;
   expect(charged).toBeLessThan(fullLoop / 4);
   expect(ctx.stepLoopCutText.length).toBeGreaterThan(0);
+});
+
+it("closes a repetitive reasoning block and stops its provider stream", async () => {
+  const { loop, ctx, pulled } = setup("reasoning");
+  const done = spyOn(ctx.dbWriter, "emitContentDoneRaw");
+  const notice = spyOn(ctx.dbWriter, "emitErrorMessage").mockResolvedValue(undefined);
+  spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(undefined);
+
+  await loop.run();
+
+  expect(pulled()).toBeLessThan(200);
+  expect(done.mock.calls[0]?.[0]).toMatchObject({
+    content: `<think>${LOOP_UNIT}</think>`,
+    finishReason: REPETITION_LOOP_FINISH_REASON,
+  });
+  expect(notice.mock.calls[0]?.[0].errorType).toBe(StreamErrorType.REPETITION_LOOP);
+});
+
+it("stops a looping unexecuted tool without an estimated charge for the step", async () => {
+  const { loop, ctx, pulled, requestSignal } = setup("tool");
+  const notice = spyOn(ctx.dbWriter, "emitErrorMessage").mockResolvedValue(undefined);
+  const deduction = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(undefined);
+
+  await loop.run();
+
+  expect(pulled()).toBeLessThan(80);
+  expect(requestSignal()?.aborted).toBe(true);
+  expect(notice.mock.calls[0]?.[0].errorType).toBe(StreamErrorType.REPETITION_LOOP);
+  expect(deduction.mock.calls.every(([event]) => event.amount === 0)).toBe(true);
 });

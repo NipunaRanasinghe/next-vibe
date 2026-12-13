@@ -3161,6 +3161,25 @@ it("warns about and then pauses a repeated identical tool call", async () => {
 // Uncensored steps of exactly 16,384 tokens re-sending the same cortex-write).
 const CUT_DOCUMENT = '{"content": "# Chapter One\\n\\nTHE-CUT-PAYLOAD rain fell on the';
 
+it("returns a corrective validation error without echoing malformed arguments", async () => {
+  const { loop, replay, execute, requestBodies } = makeToolLoop({
+    turnStepLimit: 5,
+    creditBalance: 100_000,
+    recording: [{
+      toolName: "fixture_tool",
+      args: CUT_DOCUMENT,
+    }],
+  });
+
+  await loop.run();
+
+  expect(replay).toHaveBeenCalledTimes(2);
+  expect(execute).not.toHaveBeenCalled();
+  expect(requestBodies[1]).toContain("The tool did not run because its arguments failed validation.");
+  expect(requestBodies[1]).toContain("Correct the arguments using the tool schema");
+  expect(requestBodies[1]).not.toContain("THE-CUT-PAYLOAD");
+});
+
 it("tells the model its tool call was cut at the output limit instead of a parse error", async () => {
   const { loop, replay, execute, notice, requestBodies } = makeToolLoop({
     turnStepLimit: 5,
