@@ -66,8 +66,14 @@ export function recordBrowserEdgeResponse(response: EdgeResponse): void {
 function nearbyBrowserEdgeResponse(
   at: number,
   excludeRequestId?: string,
+  side?: "before" | "at-or-after",
 ): (Omit<EdgeResponse, "at"> & { offsetMs: number }) | undefined {
-  const response = nearestSample(edgeResponses, at, excludeRequestId);
+  const samples = side
+    ? edgeResponses.filter((sample) =>
+        side === "before" ? sample.at < at : sample.at >= at,
+      )
+    : edgeResponses;
+  const response = nearestSample(samples, at, excludeRequestId);
   if (!response) {
     return undefined;
   }
@@ -82,6 +88,12 @@ export function browserTransportComparison(
 ):
   | (Partial<NonNullable<ReturnType<typeof nearbyBrowserTransportFailure>>> & {
       edgeResponse?: NonNullable<ReturnType<typeof nearbyBrowserEdgeResponse>>;
+      precedingEdgeResponse?: NonNullable<
+        ReturnType<typeof nearbyBrowserEdgeResponse>
+      >;
+      followingEdgeResponse?: NonNullable<
+        ReturnType<typeof nearbyBrowserEdgeResponse>
+      >;
     })
   | undefined {
   const failure = nearbyBrowserTransportFailure(
@@ -93,7 +105,22 @@ export function browserTransportComparison(
   if (!edgeResponse) {
     return failure;
   }
-  return { ...failure, edgeResponse };
+  // A receipt just before the drop does not say whether another request
+  // still reached the edge afterward. Keep the nearest receipt on that side.
+  const opposite = nearbyBrowserEdgeResponse(
+    at,
+    excludeRequestId,
+    edgeResponse.offsetMs < 0 ? "at-or-after" : "before",
+  );
+  return {
+    ...failure,
+    edgeResponse,
+    ...(opposite
+      ? edgeResponse.offsetMs < 0
+        ? { followingEdgeResponse: opposite }
+        : { precedingEdgeResponse: opposite }
+      : {}),
+  };
 }
 
 interface ApplicationScriptFailure {

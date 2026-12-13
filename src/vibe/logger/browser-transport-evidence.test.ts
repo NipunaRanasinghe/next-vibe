@@ -12,6 +12,13 @@ it("relates a historical socket failure to the closest distinct HTTP observation
   recordBrowserTransportFailure("http", "later-failure", closeAt + 2_500);
   recordBrowserTransportFailure("http", "same-request", closeAt);
   recordBrowserEdgeResponse({
+    at: closeAt - 40,
+    requestId: "before-response",
+    edgeRequestId: "edge-before",
+    node: "edge-b",
+    status: 503,
+  });
+  recordBrowserEdgeResponse({
     at: closeAt + 23,
     requestId: "soon-after",
     edgeRequestId: "edge-after",
@@ -47,6 +54,19 @@ it("relates a historical socket failure to the closest distinct HTTP observation
       endpoint: "credits/GET",
       offsetMs: 23,
     },
+    precedingEdgeResponse: {
+      requestId: "before-response",
+      edgeRequestId: "edge-before",
+      node: "edge-b",
+      status: 503,
+      offsetMs: -40,
+    },
+  });
+  expect(
+    browserTransportComparison("http", closeAt - 25, "same-request"),
+  ).toMatchObject({
+    edgeResponse: { requestId: "before-response", status: 503, offsetMs: -15 },
+    followingEdgeResponse: { requestId: "soon-after", status: 200, offsetMs: 48 },
   });
   expect(browserTransportComparison("http", closeAt + 13_001)).toBeUndefined();
 });
