@@ -8,9 +8,10 @@
  */
 
 import { describe, expect, it, mock, spyOn } from "bun:test";
-import { generateText, streamText } from "ai";
+import { generateText, streamText, tool } from "ai";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { z } from "zod";
 
 import { readCacheUsage, readStepUpstreamCost } from "../../repository/loop/token-accumulator";
 import { createNanoGPT } from "../nano-gpt";
@@ -476,10 +477,12 @@ describe("Venice chat model surfaces the real cost", () => {
   });
 
   it("streaming: cost from the usage-only chunk", async () => {
+    let sent = "";
     const provider = createVeniceAI(
       logger,
-      fakeFetch(() =>
-        sse([
+      fakeFetch((body) => {
+        sent = body;
+        return sse([
           {
             id: "v",
             object: "chat.completion.chunk",
@@ -508,14 +511,25 @@ describe("Venice chat model surfaces the real cost", () => {
             },
             cost: { usd: 0.0001208, diem: 0 },
           },
-        ]),
-      ),
+        ]);
+      }),
     );
     const result = streamText({
       model: provider.chat("venice-uncensored-1-2"),
       prompt: "Say hi",
+      tools: {
+        lookup: tool({
+          inputSchema: z.object({
+            values: z.record(z.string().regex(/^item-/), z.string()),
+          }),
+        }),
+      },
     });
     expect(await result.text).toBe("Hello");
+    expect(sent).toContain("propertyNames");
+    expect(sent).toContain("^item-");
+    expect(sent).not.toContain('"tools":');
+    expect(await result.warnings).toEqual([]);
     expect(readCacheUsage(await result.usage)).toMatchObject({ cachedInputTokens: 150, cacheWriteTokens: 10 });
     expect(readStepUpstreamCost(await result.providerMetadata).costUsd).toBe(
       0.0001208,

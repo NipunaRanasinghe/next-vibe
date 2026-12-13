@@ -93,6 +93,8 @@ export interface PromptEngineeredProviderConfig {
 /** The real cost one model call reported, filled in by the custom fetch. */
 interface UpstreamCostCapture {
   costUsd: number | null;
+  promptTools: CallOptions["tools"];
+  toolsDisabled: boolean;
 }
 
 /**
@@ -109,6 +111,26 @@ type GenerateResult = Awaited<
 type StreamResult = Awaited<ReturnType<OpenAIChatLanguageModel["doStream"]>>;
 type StreamPart =
   StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never;
+
+function preparePromptEngineeredCall(options: CallOptions): {
+  capture: UpstreamCostCapture;
+  sdkOptions: CallOptions;
+} {
+  // Venice sees function schemas in its prompt. The SDK's native tool
+  // serialization would strip properties such as dictionary key constraints.
+  return {
+    capture: {
+      costUsd: null,
+      promptTools: options.tools,
+      toolsDisabled: options.toolChoice?.type === "none",
+    },
+    sdkOptions: {
+      ...options,
+      tools: options.tools?.filter((tool) => tool.type !== "function"),
+      toolChoice: undefined,
+    },
+  };
+}
 
 /**
  * OpenAI chat model that attaches the call's reported upstream cost to the
@@ -129,9 +151,9 @@ class UpstreamCostChatModel extends OpenAIChatLanguageModel {
   }
 
   override async doGenerate(options: CallOptions): Promise<GenerateResult> {
-    const capture: UpstreamCostCapture = { costUsd: null };
+    const { capture, sdkOptions } = preparePromptEngineeredCall(options);
     const result = await upstreamCostCalls.run(capture, () =>
-      super.doGenerate(options),
+      super.doGenerate(sdkOptions),
     );
     const costMetadata = upstreamCostMetadata(
       this.costProvider,
@@ -146,9 +168,9 @@ class UpstreamCostChatModel extends OpenAIChatLanguageModel {
   }
 
   override async doStream(options: CallOptions): Promise<StreamResult> {
-    const capture: UpstreamCostCapture = { costUsd: null };
+    const { capture, sdkOptions } = preparePromptEngineeredCall(options);
     const result = await upstreamCostCalls.run(capture, () =>
-      super.doStream(options),
+      super.doStream(sdkOptions),
     );
     const costProvider = this.costProvider;
     return {
@@ -230,7 +252,25 @@ export function createPromptEngineeredProvider(
     if (config.clientCache) {
       applyClientCache(rawJson.data, config.clientCache);
     }
-    const parsedRequest = openAiRequestBodySchema.safeParse(rawJson.data);
+    // Read the call store before awaiting. Function tools bypass the SDK's
+    // native normalization while Venice's response still uses its billing parser.
+    const costCapture = config.upstreamCostProvider
+      ? upstreamCostCalls.getStore()
+      : undefined;
+    const promptTools = costCapture?.promptTools
+      ?.filter((tool) => tool.type === "function")
+      .map((tool) => ({
+        type: tool.type,
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.inputSchema,
+        },
+      }));
+    const parsedRequest = openAiRequestBodySchema.safeParse({
+      ...rawJson.data,
+      ...(promptTools ? { tools: promptTools } : {}),
+    });
     if (!parsedRequest.success) {
       logger.error(`[${config.label}] Invalid request body`);
       return new Response(JSON.stringify({ error: "Invalid request body" }), {
@@ -241,7 +281,9 @@ export function createPromptEngineeredProvider(
     // Strip tools/tool_choice — these models don't support native tool calling.
     const { tools, tool_choice, messages, ...restBody } = parsedBody;
     const allowTools =
-      tool_choice !== "none" && Boolean(tools && tools.length > 0);
+      !costCapture?.toolsDisabled &&
+      tool_choice !== "none" &&
+      Boolean(tools && tools.length > 0);
 
     // Convert developer→system, tool→user, then inject tool instructions only
     // when tool calls are allowed on this step (tool_choice !== "none").
@@ -263,11 +305,6 @@ export function createPromptEngineeredProvider(
 
     const bodyString = JSON.stringify(requestBody);
     logProviderRequest(config.logTag, bodyString);
-
-    // Read here (inside the calling doGenerate/doStream), before any await.
-    const costCapture = config.upstreamCostProvider
-      ? upstreamCostCalls.getStore()
-      : undefined;
 
     const response = await fetchImpl(input, { ...init, body: bodyString });
 
