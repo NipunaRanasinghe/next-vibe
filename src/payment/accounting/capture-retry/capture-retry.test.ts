@@ -133,6 +133,60 @@ describe("payment accounting capture retry rows", () => {
     }
   });
 
+  it.each(["refund.created", "refund.updated"])(
+    "queues signed Whop %s for ledger corroboration after processing",
+    async (rawType) => {
+      const delivery: WebhookEvent = { ...event(), type: "charge.refunded" };
+      const credentials = vi.spyOn(whopConfig, "getWhopCredentials").mockReturnValue({
+        environment: "sandbox",
+        baseUrl: "https://whop.example.test/api/v1",
+        accountId: "biz_fixture",
+        apiKey: undefined,
+        webhookSecret: undefined,
+      });
+      const now = new Date("2026-12-10T11:46:00.000Z");
+      const body = (accountId: string) => JSON.stringify({
+        id: "msg_fixture",
+        type: rawType,
+        company_id: accountId,
+        data: {
+          id: "rf_fixture",
+          status: "succeeded",
+          payment_id: "pay_fixture",
+          amount: { amount: "6.00", currency: "eur", decimals: 2 },
+          created_at: now.toISOString(),
+        },
+      });
+      try {
+        const signedRefund = body("biz_fixture");
+        await db.insert(paymentWebhooks).values({
+          providerEventId: delivery.id,
+          eventType: delivery.type,
+          processed: false,
+          data: signedRefund,
+        });
+        expect(await deferWhopSaleLedgerCapture(signedRefund, delivery, now)).toBe(true);
+        expect(await rows(delivery.id)).toEqual([]);
+        await db.update(paymentWebhooks)
+          .set({ processed: true })
+          .where(eq(paymentWebhooks.providerEventId, delivery.id));
+        expect(await deferWhopSaleLedgerCapture(body("biz_other"), delivery, now)).toBe(false);
+        expect(await deferWhopSaleLedgerCapture(signedRefund, delivery, now)).toBe(true);
+        expect(await deferWhopSaleLedgerCapture(signedRefund, delivery, new Date())).toBe(true);
+        expect(await rows(delivery.id)).toMatchObject([{
+          eventType: "charge.refunded",
+          stage: "capture",
+          status: "pending",
+          attempts: 0,
+          lastOutcome: "scheduledLedgerCapture",
+          nextAttemptAt: new Date(now.getTime() + 10 * MINUTE),
+        }]);
+      } finally {
+        credentials.mockRestore();
+      }
+    },
+  );
+
   it("stores a missing capture once and keeps its schedule on redelivery", async () => {
     const delivery = event();
     const first = new Date("2026-12-10T11:46:00.000Z");
