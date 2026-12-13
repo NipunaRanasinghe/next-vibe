@@ -8,16 +8,27 @@ import type { TurnTiming } from "../../repository/core/turn-timing";
 
 const streamingRequest = z.looseObject({ stream: z.literal(true) });
 export type WireOutputKind = "text" | "reasoning" | "tool-input";
+export type WirePreludeKind = "comment" | "control";
 const wireOutputObservers = new WeakMap<
   ReadableStream<Uint8Array>,
-  (kind: WireOutputKind) => void
+  {
+    wireOutput: (kind: WireOutputKind) => void;
+    wirePrelude: (kind: WirePreludeKind) => void;
+  }
 >();
 
 export function reportWireOutput(
   body: ReadableStream<Uint8Array>,
   kind: WireOutputKind,
 ): void {
-  wireOutputObservers.get(body)?.(kind);
+  wireOutputObservers.get(body)?.wireOutput(kind);
+}
+
+export function reportWirePrelude(
+  body: ReadableStream<Uint8Array>,
+  kind: WirePreludeKind,
+): void {
+  wireOutputObservers.get(body)?.wirePrelude(kind);
 }
 
 /**
@@ -107,7 +118,7 @@ export function waitForProviderStream(
             },
             { highWaterMark: 0 },
           );
-          wireOutputObservers.set(body, attempt.wireOutput);
+          wireOutputObservers.set(body, attempt);
           const observed = new Response(body, received);
           Object.defineProperties(observed, {
             url: { value: received.url },

@@ -70,7 +70,7 @@ import {
   TOOL_ARGUMENT_REPETITION,
   TOOL_ARGUMENT_REPETITION_CHECK_CHARS,
 } from "./file-tool-repetition";
-import { reportWireOutput } from "./stream-transport";
+import { reportWireOutput, reportWirePrelude } from "./stream-transport";
 import { recordUpstreamStreamFailure } from "./upstream-failure-window";
 
 export const UPSTREAM_COMPLETION_MISSING =
@@ -437,6 +437,8 @@ type StreamOutcome = {
   providerEdgeId: string | null;
   servingHost: string | null;
   finishBoundary: ReturnType<typeof finishBoundary> | null;
+  elapsedMs?: number;
+  toolInputEvents?: number;
   cancelled: boolean;
 };
 
@@ -562,6 +564,7 @@ function newReadProgress(): {
   finishBoundary: ReturnType<typeof finishBoundary> | null;
   answerChars: number;
   reasoningChars: number;
+  toolInputEvents: number;
   usageEvents: number;
 } {
   return {
@@ -571,6 +574,7 @@ function newReadProgress(): {
     finishBoundary: null,
     answerChars: 0,
     reasoningChars: 0,
+    toolInputEvents: 0,
     usageEvents: 0,
   };
 }
@@ -662,6 +666,8 @@ async function* transformEvents(
       providerEdgeId: providerEdgeId ?? null,
       servingHost: responseHost ?? host,
       finishBoundary: readProgress.finishBoundary,
+      elapsedMs: Math.round(performance.now() - openedAt),
+      toolInputEvents: readProgress.toolInputEvents,
       cancelled: signal.aborted || opts.retry?.signal?.aborted === true,
     };
   }
@@ -1227,6 +1233,9 @@ async function* transformEvents(
       }
       const chunk = event.chunk;
       if (!chunk) {
+        if (/^(?::[^\r\n]*(?:\r?\n|$))+\s*$/.test(event.raw)) {
+          reportWirePrelude(activeBody, "comment");
+        }
         yield event.raw;
         continue;
       }
@@ -1405,6 +1414,7 @@ async function* transformEvents(
               finishBoundary: readProgress.finishBoundary,
               answerChars: readProgress.answerChars,
               reasoningChars: readProgress.reasoningChars,
+              toolInputEvents: readProgress.toolInputEvents,
             },
           };
           reportFailure(
@@ -1532,6 +1542,9 @@ async function* transformEvents(
         readProgress.finishBoundary = finishBoundary(choice?.finish_reason);
       }
       const toolDeltas = choice?.delta?.tool_calls ?? [];
+      if (toolDeltas.length > 0) {
+        readProgress.toolInputEvents++;
+      }
       if (nonEmpty(choice?.delta?.content)) {
         reportWireOutput(activeBody, "text");
       } else if (
@@ -1541,6 +1554,8 @@ async function* transformEvents(
         reportWireOutput(activeBody, "reasoning");
       } else if (toolDeltas.length > 0) {
         reportWireOutput(activeBody, "tool-input");
+      } else if (!choice?.finish_reason) {
+        reportWirePrelude(activeBody, "control");
       }
       if (
         choice?.delta &&

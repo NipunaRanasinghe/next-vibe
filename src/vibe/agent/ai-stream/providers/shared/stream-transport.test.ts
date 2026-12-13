@@ -123,7 +123,7 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   const timing = new TurnTiming(performance.now());
   timing.startStep(0);
   const fetcher = fixtureFetch(async () => new Response(
-    'data: {"choices":[]}\n\ndata: {"choices":[{"index":0,"delta":{"reasoning_content":"first"}}]}\n\ndata: {"choices":[{"index":0,"delta":{"content":"second"}}]}\n\ndata: [DONE]\n\n', {
+    ': waiting\n\ndata: {"choices":[]}\n\ndata: {"choices":[{"index":0,"delta":{"reasoning_content":"first"}}]}\n\n: still connected\n\ndata: {"choices":[{"index":0,"delta":{"content":"second"}}]}\n\ndata: [DONE]\n\n', {
     headers: {
       ...sseHeaders,
       "x-request-id": "fixture-provider-request",
@@ -157,6 +157,7 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
         providerAttempts: [{
           index: 0,
           requestId: "fixture-provider-request",
+          wirePrelude: { comments: 1, controlFrames: 1, lastEventAtMs: expect.any(Number) },
           wireOutput: {
             first: { kind: "reasoning", receivedAtMs: expect.any(Number) },
             lastOutputAtMs: expect.any(Number),
@@ -173,6 +174,7 @@ it("keeps the slow supplier attempt receipt out of the public timing snapshot", 
   expect(snapshot).not.toContain("fixture-provider-request");
   expect(snapshot).not.toContain("providerOutputChars");
   expect(snapshot).not.toContain("wireOutput");
+  expect(snapshot).not.toContain("wirePrelude");
   expect(JSON.stringify(info.mock.calls)).not.toContain("private-fixture-header");
 });
 

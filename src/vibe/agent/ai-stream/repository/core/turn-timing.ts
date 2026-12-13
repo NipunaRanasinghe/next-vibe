@@ -26,7 +26,10 @@ import {
   takeMediaToolTiming,
 } from "../../../shared/media-tool-timing";
 import { ChatModelId } from "../../models";
-import type { WireOutputKind } from "../../providers/shared/stream-transport";
+import type {
+  WireOutputKind,
+  WirePreludeKind,
+} from "../../providers/shared/stream-transport";
 import { AI_RUN_ALIAS } from "../../run/constants";
 import { modelDispatchControls } from "../loop/execute-tool-args";
 import type { TurnTimingMetadata } from "./turn-timing-schema";
@@ -254,6 +257,10 @@ export class TurnTiming {
     Attempt,
     WireOutputTiming
   >();
+  private readonly providerWirePrelude = new WeakMap<
+    Attempt,
+    { comments: number; controlFrames: number; lastEventAtMs: number }
+  >();
   private readonly attemptValidationReceipts = new WeakMap<
     Attempt,
     readonly string[]
@@ -351,6 +358,7 @@ export class TurnTiming {
     | {
         headers: (status: number, requestId?: string) => void;
         wireOutput: (kind: WireOutputKind) => void;
+        wirePrelude: (kind: WirePreludeKind) => void;
         observeRead: (
           bytes: number,
           startedAt: number,
@@ -403,6 +411,24 @@ export class TurnTiming {
         if (kind === "tool-input") {
           observed.toolInputEvents++;
         }
+      },
+      wirePrelude: (kind) => {
+        if (this.providerWireOutput.has(attempt)) {
+          return;
+        }
+        const lastEventAtMs = this.offset();
+        const observed = this.providerWirePrelude.get(attempt) ?? {
+          comments: 0,
+          controlFrames: 0,
+          lastEventAtMs,
+        };
+        if (kind === "comment") {
+          observed.comments++;
+        } else {
+          observed.controlFrames++;
+        }
+        observed.lastEventAtMs = lastEventAtMs;
+        this.providerWirePrelude.set(attempt, observed);
       },
       observeRead: (bytes, startedAt, result) => {
         if (attempt.endedAtMs !== undefined) {
@@ -1311,12 +1337,14 @@ export class TurnTiming {
         (attempt, index) => {
           const requestId = this.providerRequestIds.get(attempt);
           const wireOutput = this.providerWireOutput.get(attempt);
-          return requestId || wireOutput
+          const wirePrelude = this.providerWirePrelude.get(attempt);
+          return requestId || wireOutput || wirePrelude
             ? [
                 {
                   index,
                   requestId,
                   ...(wireOutput && { wireOutput }),
+                  ...(wirePrelude && { wirePrelude }),
                 },
               ]
             : [];

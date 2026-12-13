@@ -91,9 +91,12 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
     expect.objectContaining({
       providerRequestId: "nano-original-receipt",
       recovered: true,
+      streamFailureEvidence: expect.objectContaining({ toolInputEvents: 0 }),
       replacementReceipt: expect.objectContaining({
         providerRequestId: "nano-replacement-receipt",
         finishBoundary: "stop",
+        elapsedMs: expect.any(Number),
+        toolInputEvents: 0,
       }),
     }),
   );
