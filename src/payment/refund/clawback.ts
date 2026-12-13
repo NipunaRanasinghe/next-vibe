@@ -30,6 +30,7 @@ import { db } from "next-vibe/database";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { CreditRevokeReason } from "@/credits/admin-revoke/enum";
 import { creditPacks, creditTransactions, creditWallets } from "@/credits/db";
 import { CreditPackType, CreditTransactionType } from "@/credits/enum";
 import { revokeFromPacksInTx, roundCredits } from "@/credits/pack-revocation";
@@ -44,6 +45,8 @@ import { withTransaction } from "../../vibe/database/utils/repository-helpers";
 import { paymentTransactions } from "../db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "../enum";
 import { scopedTranslation } from "../i18n";
+import { protectiveRefundPayments } from "../risk/protective-refund/db";
+import { isBlockedCardQuarantined } from "../risk/protective-refund/policy";
 
 /** How far a subscription pack may be from an unmapped charge to be matched */
 const UNMAPPED_SUBSCRIPTION_MATCH_MS = 3 * 24 * 60 * 60 * 1000;
@@ -57,6 +60,7 @@ export type ReversalKind = "refund" | "dispute";
 
 export interface ChargeReversal {
   kind: ReversalKind;
+  transactionId?: string;
   /** Stripe payment intent of the charge (null for NOWPayments) */
   paymentIntentId: string | null;
   /** Provider session / invoice id (NOWPayments invoice id) */
@@ -85,12 +89,14 @@ export interface ChargeReversalResult {
 
 interface ReversalTarget {
   userId: string;
-  walletId: string;
+  walletId: string | null;
   /** Idempotency key: payment transaction id, or pack id for unmapped charges */
   key: string;
   transactionId: string | null;
   packIds: string[];
   grantedCredits: number;
+  protective?: boolean;
+  quarantined?: boolean;
 }
 
 export class PaymentClawbackRepository {
@@ -126,72 +132,96 @@ export class PaymentClawbackRepository {
         return success(empty);
       }
 
-      const credit = await withTransaction(logger, async (tx) => {
-        // Wallet lock serializes every revoke for this user: the "already
-        // revoked" read below can't race a concurrent webhook delivery.
-        const [wallet] = await tx
-          .select()
-          .from(creditWallets)
-          .where(eq(creditWallets.id, target.walletId))
-          .for("update")
-          .limit(1);
-        if (!wallet) {
-          return { revoked: 0, recovered: 0, unrecovered: 0, packTakeCount: 0, receiptId: null };
-        }
+      const { walletId } = target;
+      const credit = walletId
+        ? await withTransaction(logger, async (tx) => {
+            // Wallet lock serializes every revoke for this user: the "already
+            // revoked" read below can't race a concurrent webhook delivery.
+            const [wallet] = await tx
+              .select()
+              .from(creditWallets)
+              .where(eq(creditWallets.id, walletId))
+              .for("update")
+              .limit(1);
+            if (!wallet) {
+              return {
+                revoked: 0,
+                recovered: 0,
+                unrecovered: 0,
+                packTakeCount: 0,
+                receiptId: null,
+              };
+            }
 
-        const [already] = await tx
-          .select({
-            total: sql<string>`COALESCE(SUM((${creditTransactions.metadata}->>'revokedCredits')::numeric), 0)`,
+            const [already] = await tx
+              .select({
+                total: sql<string>`COALESCE(SUM((${creditTransactions.metadata}->>'revokedCredits')::numeric), 0)`,
+              })
+              .from(creditTransactions)
+              .where(
+                and(
+                  eq(creditTransactions.walletId, wallet.id),
+                  eq(creditTransactions.type, CreditTransactionType.REFUND),
+                  sql`${creditTransactions.metadata}->>'originalTransactionId' = ${target.key}`,
+                ),
+              );
+            const alreadyRevoked = Number(already?.total ?? 0);
+            const revoke = roundCredits(
+              target.grantedCredits * fraction - alreadyRevoked,
+            );
+            if (revoke <= 0) {
+              return {
+                revoked: 0,
+                recovered: 0,
+                unrecovered: 0,
+                packTakeCount: 0,
+                receiptId: null,
+              };
+            }
+
+            const revocation = await revokeFromPacksInTx(
+              tx,
+              wallet.id,
+              target.packIds,
+              revoke,
+            );
+            const { recovered, unrecovered: toRecover } = revocation;
+
+            const [receipt] = await tx
+              .insert(creditTransactions)
+              .values({
+                walletId: wallet.id,
+                amount: -recovered,
+                balanceAfter: revocation.balanceAfter,
+                type: CreditTransactionType.REFUND,
+                packId: revocation.takes[0]?.packId ?? null,
+                freePeriodId: wallet.freePeriodId,
+                metadata: {
+                  reason: `payment_${reversal.kind}`,
+                  ...(target.protective && {
+                    revokeReason: CreditRevokeReason.FRAUD_REFUND,
+                  }),
+                  originalTransactionId: target.key,
+                  revokedCredits: revoke,
+                  unrecoveredCredits: toRecover,
+                },
+              })
+              .returning({ id: creditTransactions.id });
+            return {
+              revoked: revoke,
+              recovered,
+              unrecovered: toRecover,
+              packTakeCount: revocation.takes.length,
+              receiptId: receipt?.id ?? null,
+            };
           })
-          .from(creditTransactions)
-          .where(
-            and(
-              eq(creditTransactions.walletId, wallet.id),
-              eq(creditTransactions.type, CreditTransactionType.REFUND),
-              sql`${creditTransactions.metadata}->>'originalTransactionId' = ${target.key}`,
-            ),
-          );
-        const alreadyRevoked = Number(already?.total ?? 0);
-        const revoke = roundCredits(
-          target.grantedCredits * fraction - alreadyRevoked,
-        );
-        if (revoke <= 0) {
-          return { revoked: 0, recovered: 0, unrecovered: 0, packTakeCount: 0, receiptId: null };
-        }
-
-        const revocation = await revokeFromPacksInTx(
-          tx,
-          wallet.id,
-          target.packIds,
-          revoke,
-        );
-        const { recovered, unrecovered: toRecover } = revocation;
-
-        const [receipt] = await tx
-          .insert(creditTransactions)
-          .values({
-            walletId: wallet.id,
-            amount: -recovered,
-            balanceAfter: revocation.balanceAfter,
-            type: CreditTransactionType.REFUND,
-            packId: revocation.takes[0]?.packId ?? null,
-            freePeriodId: wallet.freePeriodId,
-            metadata: {
-              reason: `payment_${reversal.kind}`,
-              originalTransactionId: target.key,
-              revokedCredits: revoke,
-              unrecoveredCredits: toRecover,
-            },
-          })
-          .returning({ id: creditTransactions.id });
-        return {
-          revoked: revoke,
-          recovered,
-          unrecovered: toRecover,
-          packTakeCount: revocation.takes.length,
-          receiptId: receipt?.id ?? null,
-        };
-      });
+        : {
+            revoked: 0,
+            recovered: 0,
+            unrecovered: 0,
+            packTakeCount: 0,
+            receiptId: null,
+          };
 
       // The matching ledger debit has committed. Emit its shortfall before
       // ancillary updates can fail and a replay sees the debit as applied.
@@ -235,7 +265,7 @@ export class PaymentClawbackRepository {
       // referral earnings by the same share of the payment that was reversed.
       let referralCanceledPending = 0;
       let referralReversedConfirmed = 0;
-      if (target.transactionId) {
+      if (target.transactionId && !target.quarantined) {
         const referral = await ReferralRepository.reverseEarningsForTransaction(
           target.transactionId,
           reversal.kind,
@@ -301,16 +331,17 @@ export class PaymentClawbackRepository {
         kind: "dispute",
         reversedFraction: 1,
       });
-      if (!target) {
+      if (!target?.walletId) {
         return success({ restoredCredits: 0 });
       }
+      const { walletId } = target;
       const restoreSessionId = `dispute-won:${disputeId}`;
 
       const restored = await withTransaction(logger, async (tx) => {
         const [wallet] = await tx
           .select()
           .from(creditWallets)
-          .where(eq(creditWallets.id, target.walletId))
+          .where(eq(creditWallets.id, walletId))
           .for("update")
           .limit(1);
         if (!wallet) {
@@ -410,33 +441,41 @@ export class PaymentClawbackRepository {
   private static async resolveTarget(
     reversal: ChargeReversal,
   ): Promise<ReversalTarget | null> {
-    const transaction = reversal.paymentIntentId
+    const transaction = reversal.transactionId
       ? (
           await db
             .select()
             .from(paymentTransactions)
-            .where(
-              eq(
-                paymentTransactions.providerPaymentIntentId,
-                reversal.paymentIntentId,
-              ),
-            )
+            .where(eq(paymentTransactions.id, reversal.transactionId))
             .limit(1)
         )[0]
-      : reversal.providerSessionId
+      : reversal.paymentIntentId
         ? (
             await db
               .select()
               .from(paymentTransactions)
               .where(
                 eq(
-                  paymentTransactions.providerSessionId,
-                  reversal.providerSessionId,
+                  paymentTransactions.providerPaymentIntentId,
+                  reversal.paymentIntentId,
                 ),
               )
               .limit(1)
           )[0]
-        : undefined;
+        : reversal.providerSessionId
+          ? (
+              await db
+                .select()
+                .from(paymentTransactions)
+                .where(
+                  eq(
+                    paymentTransactions.providerSessionId,
+                    reversal.providerSessionId,
+                  ),
+                )
+                .limit(1)
+            )[0]
+          : undefined;
 
     let userId = transaction?.userId ?? null;
     if (!userId && reversal.customerId) {
@@ -451,12 +490,26 @@ export class PaymentClawbackRepository {
       return null;
     }
 
+    // Admission stopped fulfillment before any grant or referral accrual. A
+    // matching period or checkout pack can belong to a different payment.
+    if (transaction && isBlockedCardQuarantined(transaction.metadata)) {
+      return {
+        userId,
+        walletId: null,
+        key: transaction.id,
+        transactionId: transaction.id,
+        packIds: [],
+        grantedCredits: 0,
+        quarantined: true,
+      };
+    }
+
     const [wallet] = await db
       .select({ id: creditWallets.id })
       .from(creditWallets)
       .where(eq(creditWallets.userId, userId))
       .limit(1);
-    if (!wallet) {
+    if (!wallet && !transaction) {
       return null;
     }
 
@@ -464,24 +517,39 @@ export class PaymentClawbackRepository {
     // deletes fully consumed packs, so packs alone would under-report what a
     // payment granted. Packs that still exist are what can be recovered.
     if (transaction) {
-      const grant = await PaymentClawbackRepository.resolveTransactionGrant(
-        transaction,
-        wallet.id,
-        reversal.chargeCreatedAt ?? transaction.createdAt,
-      );
+      const [claim] =
+        reversal.kind === "refund"
+          ? await db
+              .select({
+                providerSubscriptionId:
+                  protectiveRefundPayments.providerSubscriptionId,
+              })
+              .from(protectiveRefundPayments)
+              .where(eq(protectiveRefundPayments.paymentId, transaction.id))
+              .limit(1)
+          : [];
+      const grant =
+        wallet &&
+        (await PaymentClawbackRepository.resolveTransactionGrant(
+          transaction,
+          wallet.id,
+          reversal.chargeCreatedAt ?? transaction.createdAt,
+          claim,
+        ));
       // A payment that granted nothing (e.g. grant failed) still reverses its
       // referral earnings.
       return {
         userId,
-        walletId: wallet.id,
+        walletId: wallet?.id ?? null,
         key: transaction.id,
         transactionId: transaction.id,
-        packIds: grant?.packIds ?? [],
-        grantedCredits: grant?.grantedCredits ?? 0,
+        packIds: grant ? grant.packIds : [],
+        grantedCredits: grant ? grant.grantedCredits : 0,
+        protective: Boolean(claim),
       };
     }
 
-    if (!reversal.chargeCreatedAt) {
+    if (!wallet || !reversal.chargeCreatedAt) {
       return null;
     }
     const grant = await PaymentClawbackRepository.nearestSubscriptionGrant(
@@ -521,6 +589,7 @@ export class PaymentClawbackRepository {
     transaction: typeof paymentTransactions.$inferSelect,
     walletId: string,
     at: Date,
+    protective?: { providerSubscriptionId: string | null },
   ): Promise<{ packIds: string[]; grantedCredits: number } | null> {
     if (transaction.providerSessionId) {
       const bySession = await PaymentClawbackRepository.sessionGrant(
@@ -573,8 +642,12 @@ export class PaymentClawbackRepository {
     ) {
       return null;
     }
-    const subscriptionIds =
-      await PaymentClawbackRepository.paymentSubscriptionIds(transaction);
+    const subscriptionIds = protective?.providerSubscriptionId
+      ? [protective.providerSubscriptionId]
+      : await PaymentClawbackRepository.paymentSubscriptionIds(
+          transaction,
+          Boolean(protective),
+        );
     if (subscriptionIds.length > 0) {
       const period = await PaymentClawbackRepository.nearestPeriodGrant(
         walletId,
@@ -586,7 +659,7 @@ export class PaymentClawbackRepository {
         ? PaymentClawbackRepository.ledgerGrant(walletId, period)
         : null;
     }
-    if (!transaction.providerInvoiceId) {
+    if (protective || !transaction.providerInvoiceId) {
       return null;
     }
     const nearest = await PaymentClawbackRepository.nearestSubscriptionGrant(
@@ -689,6 +762,7 @@ export class PaymentClawbackRepository {
    */
   private static async paymentSubscriptionIds(
     transaction: typeof paymentTransactions.$inferSelect,
+    requireAssociation: boolean,
   ): Promise<string[]> {
     const [stored] = await db
       .select({
@@ -701,6 +775,9 @@ export class PaymentClawbackRepository {
       .limit(1);
     if (stored?.subscriptionId) {
       return [stored.subscriptionId];
+    }
+    if (requireAssociation) {
+      return [];
     }
     const owned = await db
       .select({ id: subscriptions.providerSubscriptionId })

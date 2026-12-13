@@ -49,6 +49,10 @@ import { paymentInvoiceLines, paymentInvoices } from "../db";
 import { PaymentProvider, type PaymentProviderValue } from "../enum";
 import { buildInvoiceViewUrl } from "../invoice/token";
 import {
+  canClaimProviderDocumentNotice,
+  suppressProtectiveMembershipNotice,
+} from "../risk/protective-refund/notice-guard";
+import {
   customerNoticeEmailTemplate,
   CustomerNoticeKind,
   type CustomerNoticeKindValue,
@@ -159,6 +163,11 @@ export class CustomerNoticeRepository {
         });
         return false;
       }
+      const [line] = await db
+        .select({ description: paymentInvoiceLines.description })
+        .from(paymentInvoiceLines)
+        .where(eq(paymentInvoiceLines.invoiceId, issued.id))
+        .limit(1);
       const [claimed] = await db
         .update(paymentInvoices)
         .set({
@@ -167,6 +176,7 @@ export class CustomerNoticeRepository {
         .where(
           and(
             eq(paymentInvoices.id, issued.id),
+            canClaimProviderDocumentNotice(evidenceId, provider),
             sql`not (coalesce(${paymentInvoices.metadata}, '{}'::jsonb) ? ${SENT_KEY}::text)`,
           ),
         )
@@ -174,11 +184,6 @@ export class CustomerNoticeRepository {
       if (!claimed) {
         return false;
       }
-      const [line] = await db
-        .select({ description: paymentInvoiceLines.description })
-        .from(paymentInvoiceLines)
-        .where(eq(paymentInvoiceLines.invoiceId, issued.id))
-        .limit(1);
       const amount = Math.abs(Number(issued.amount));
       const paidAt = issued.paidAt;
       const sent = await CustomerNoticeRepository.send(
@@ -195,6 +200,19 @@ export class CustomerNoticeRepository {
           documentUrl: buildInvoiceViewUrl(issued.id),
         }),
         logger,
+        async () => {
+          const [current] = await db
+            .select({ id: paymentInvoices.id })
+            .from(paymentInvoices)
+            .where(
+              and(
+                eq(paymentInvoices.id, issued.id),
+                canClaimProviderDocumentNotice(evidenceId, provider),
+              ),
+            )
+            .limit(1);
+          return current !== undefined;
+        },
       );
       if (!sent) {
         await db
@@ -249,6 +267,9 @@ export class CustomerNoticeRepository {
       Subscription,
       | "userId"
       | "provider"
+      | "providerSubscriptionId"
+      | "id"
+      | "currentPeriodStart"
       | "planId"
       | "status"
       | "cancelAtPeriodEnd"
@@ -269,6 +290,10 @@ export class CustomerNoticeRepository {
     ) {
       return false;
     }
+    const membership = { ...subscription, userId: subscription.userId };
+    if (await suppressProtectiveMembershipNotice(membership)) {
+      return false;
+    }
     const { kind, date } = CustomerNoticeRepository.cancellationKind(
       subscription,
       now,
@@ -286,6 +311,7 @@ export class CustomerNoticeRepository {
         documentUrl: "",
       }),
       logger,
+      async () => !(await suppressProtectiveMembershipNotice(membership)),
     );
   }
 
@@ -310,6 +336,7 @@ export class CustomerNoticeRepository {
     processorName: string,
     content: (locale: CountryLanguage) => NoticeContent,
     logger: EndpointLogger,
+    canSend?: () => Promise<boolean>,
   ): Promise<boolean> {
     try {
       const [user] = await db
@@ -334,6 +361,9 @@ export class CustomerNoticeRepository {
       const { t } =
         customerNoticeEmailTemplate.scopedTranslation.scopedT(locale);
       const appName = configScopedTranslation.scopedT(locale).t("appName");
+      if (canSend && !(await canSend())) {
+        return false;
+      }
       const result = await EmailSendingRepository.sendEmail(
         {
           jsx: customerNoticeEmailTemplate.component({

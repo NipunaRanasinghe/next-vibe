@@ -512488,6 +512488,309 @@
     "credits": 0
   },
   {
+    "toolName": "protective-refund",
+    "title": "Pengembalian dana untuk perlindungan kartu",
+    "titleShort": "Pengembalian dana untuk perlindungan kartu",
+    "description": "Kembalikan pembayaran untuk satu akun atau pembayaran yang dipilih. Akhiri langganan terkait dan tarik sisa kredit dari pembelian tersebut.",
+    "fields": {
+      "usage": {
+        "request": "data",
+        "response": true
+      },
+      "children": {
+        "userId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "ID akun",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "format": "uuid",
+                  "check": "string_format",
+                  "abort": false,
+                  "pattern": {}
+                },
+                "type": "string"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "paymentIds": {
+          "type": "form_field",
+          "fieldType": "textarea",
+          "label": "ID pembayaran",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "checks": [{}, {}]
+                },
+                "type": "string"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "caseId": {
+          "type": "form_field",
+          "fieldType": "uuid",
+          "label": "ID kasus yang akan dilanjutkan",
+          "schema": {
+            "def": {
+              "type": "optional",
+              "innerType": {
+                "def": {
+                  "type": "string",
+                  "format": "uuid",
+                  "check": "string_format",
+                  "abort": false,
+                  "pattern": {}
+                },
+                "type": "string"
+              }
+            },
+            "type": "optional"
+          },
+          "usage": {
+            "request": "data"
+          },
+          "schemaType": "primitive"
+        },
+        "submit": {
+          "schemaType": "widget",
+          "usage": {
+            "request": "data"
+          },
+          "type": "submit_button",
+          "text": "confirm",
+          "loadingText": "confirm",
+          "variant": "default",
+          "size": "default"
+        },
+        "refundCaseId": {
+          "type": "text",
+          "label": "Kasus pengembalian dana",
+          "schema": {
+            "def": {
+              "type": "string",
+              "format": "uuid",
+              "check": "string_format",
+              "abort": false,
+              "pattern": {}
+            },
+            "type": "string"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "complete": {
+          "type": "text",
+          "label": "Pengembalian dana selesai",
+          "schema": {
+            "def": {
+              "type": "boolean"
+            },
+            "type": "boolean"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "notice": {
+          "type": "text",
+          "label": "Email ke pelanggan tertunda",
+          "schema": {
+            "def": {
+              "type": "enum",
+              "entries": {
+                "sent": "sent",
+                "pending": "pending",
+                "unconfirmed": "unconfirmed"
+              }
+            },
+            "type": "enum",
+            "enum": {
+              "sent": "sent",
+              "pending": "pending",
+              "unconfirmed": "unconfirmed"
+            },
+            "options": ["sent", "pending", "unconfirmed"]
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
+        "payments": {
+          "type": "text",
+          "label": "ID pembayaran",
+          "schema": {
+            "def": {
+              "type": "array",
+              "element": {
+                "def": {
+                  "type": "object",
+                  "shape": {
+                    "paymentId": {
+                      "def": {
+                        "type": "string",
+                        "format": "uuid",
+                        "check": "string_format",
+                        "abort": false,
+                        "pattern": {}
+                      },
+                      "type": "string"
+                    },
+                    "status": {
+                      "def": {
+                        "type": "string"
+                      },
+                      "type": "string"
+                    },
+                    "amountMinor": {
+                      "def": {
+                        "type": "optional",
+                        "innerType": {
+                          "def": {
+                            "type": "number",
+                            "checks": [
+                              {
+                                "def": {
+                                  "type": "number",
+                                  "check": "number_format",
+                                  "abort": false,
+                                  "format": "safeint"
+                                },
+                                "type": "number",
+                                "isFinite": true
+                              },
+                              {}
+                            ]
+                          },
+                          "type": "number",
+                          "isFinite": true
+                        }
+                      },
+                      "type": "optional"
+                    },
+                    "currency": {
+                      "def": {
+                        "type": "optional",
+                        "innerType": {
+                          "def": {
+                            "type": "string",
+                            "checks": [{}]
+                          },
+                          "type": "string"
+                        }
+                      },
+                      "type": "optional"
+                    }
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "array",
+            "element": {
+              "def": {
+                "type": "object",
+                "shape": {
+                  "paymentId": {
+                    "def": {
+                      "type": "string",
+                      "format": "uuid",
+                      "check": "string_format",
+                      "abort": false,
+                      "pattern": {}
+                    },
+                    "type": "string"
+                  },
+                  "status": {
+                    "def": {
+                      "type": "string"
+                    },
+                    "type": "string"
+                  },
+                  "amountMinor": {
+                    "def": {
+                      "type": "optional",
+                      "innerType": {
+                        "def": {
+                          "type": "number",
+                          "checks": [
+                            {
+                              "def": {
+                                "type": "number",
+                                "check": "number_format",
+                                "abort": false,
+                                "format": "safeint"
+                              },
+                              "type": "number",
+                              "isFinite": true
+                            },
+                            {}
+                          ]
+                        },
+                        "type": "number",
+                        "isFinite": true
+                      }
+                    },
+                    "type": "optional"
+                  },
+                  "currency": {
+                    "def": {
+                      "type": "optional",
+                      "innerType": {
+                        "def": {
+                          "type": "string",
+                          "checks": [{}]
+                        },
+                        "type": "string"
+                      }
+                    },
+                    "type": "optional"
+                  }
+                }
+              },
+              "type": "object"
+            }
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        }
+      },
+      "type": "custom-widget",
+      "schemaType": "object"
+    },
+    "executionMode": "via-execute-route",
+    "isAsync": true,
+    "instanceId": "local",
+    "category": "payments",
+    "tags": ["Pengembalian dana untuk perlindungan kartu"],
+    "aliases": ["protective-refund"],
+    "credits": 0
+  },
+  {
     "toolName": "stripe-prices-ensure",
     "title": "Lengkapi harga di Stripe",
     "titleShort": "Harga Stripe",

@@ -62,6 +62,13 @@ export const whopPaymentSchema = z.object({
   surcharge: whopMoneySchema.nullable().optional(),
   tax_amount: whopMoneySchema.nullable().optional(),
   refunded_amount: whopMoneySchema.nullable().optional(),
+  amount_charged: whopMoneySchema.nullish(),
+  presentment_total: whopMoneySchema.nullish(),
+  presentment_refunded_amount: whopMoneySchema.nullish(),
+  payment_totals: z
+    .object({ presentment_total: whopMoneySchema.nullish() })
+    .nullish(),
+  refundable: z.boolean().optional(),
   paid_at: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
   last_payment_attempt_at: z.string().nullish(),
@@ -143,8 +150,11 @@ export const whopRefundSchema = z.object({
     .nullable()
     .optional(),
   amount: whopMoneySchema.nullable().optional(),
+  presentment_amount: whopMoneySchema.nullish(),
+  original_amount: whopMoneySchema.nullish(),
   currency: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
+  provider_created_at: z.string().nullish(),
   metadata: metadataSchema,
 });
 
@@ -349,6 +359,33 @@ export function getWhopRefund(
     method: "GET",
     path: `/refunds/${encodeURIComponent(refundId)}`,
     schema: whopRefundSchema,
+  });
+}
+
+const whopRefundPageSchema = whopListSchema(whopRefundSchema);
+
+export function listWhopPaymentRefunds(
+  paymentId: string,
+  after?: string,
+): Promise<WhopResult<z.infer<typeof whopRefundPageSchema>>> {
+  return whopRequest({
+    method: "GET",
+    path: "/refunds",
+    schema: whopRefundPageSchema,
+    query: { payment_id: paymentId, first: "100", ...(after && { after }) },
+  });
+}
+
+export function refundWhopPayment(
+  paymentId: string,
+  idempotencyKey: string,
+): Promise<WhopResult<WhopPayment>> {
+  return whopRequest({
+    method: "POST",
+    path: `/payments/${encodeURIComponent(paymentId)}/refund`,
+    schema: whopPaymentSchema,
+    idempotencyKey,
+    body: { metadata: { protective_refund_id: idempotencyKey } },
   });
 }
 

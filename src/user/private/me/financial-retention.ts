@@ -17,6 +17,10 @@ import {
   paymentTransactions,
 } from "@/payment/db";
 import { paymentRiskAppeals } from "@/payment/risk/appeal/db";
+import {
+  protectiveRefundCases,
+  protectiveRefundMemberships,
+} from "@/payment/risk/protective-refund/db";
 import { subscriptions } from "@/subscription/db";
 import { SubscriptionStatus } from "@/subscription/enum";
 
@@ -155,6 +159,18 @@ export async function retainDeletedAccountFinances(
     .update(paymentRiskAppeals)
     .set({ userId: null, deletedUserRef, message: "", reviewNote: null })
     .where(eq(paymentRiskAppeals.userId, userId));
+  await tx
+    .update(protectiveRefundCases)
+    .set({ userId: null, deletedUserRef })
+    .where(eq(protectiveRefundCases.userId, userId));
+  await tx
+    .update(protectiveRefundCases)
+    .set({ actorUserId: null, deletedActorUserRef: deletedUserRef })
+    .where(eq(protectiveRefundCases.actorUserId, userId));
+  await tx
+    .update(protectiveRefundMemberships)
+    .set({ userId: null, deletedUserRef })
+    .where(eq(protectiveRefundMemberships.userId, userId));
   await tx
     .update(subscriptions)
     .set({

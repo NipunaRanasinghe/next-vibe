@@ -10,8 +10,8 @@
 
 import "server-only";
 
-import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { render } from "@react-email/render";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { eq } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { db } from "next-vibe/database";
@@ -24,6 +24,21 @@ import {
 } from "next-vibe/tooling/testing/testing-suite/test-users";
 import type { ReactElement } from "react";
 
+import {
+  accountingPeriods,
+  accountNodes,
+  journalEntries,
+} from "@/chart-of-accounts/db";
+import {
+  AccountSubtype,
+  AccountType,
+  JournalEntryStatus,
+} from "@/chart-of-accounts/enum";
+import { companies } from "@/companies/db";
+import { CompanyType } from "@/companies/enum";
+import { catalogProducts } from "@/products/db";
+import { ProductType } from "@/products/enum";
+import type { sendCancellationAlertOnce as SendCancellationAlertOnce } from "@/subscription/cancellation";
 import { subscriptions } from "@/subscription/db";
 import {
   BillingInterval,
@@ -33,11 +48,27 @@ import {
 } from "@/subscription/enum";
 
 import {
+  paymentAccountingEvidence,
+  paymentAccountingOffers,
+  paymentAccountingPostings,
+} from "../accounting/db";
+import {
   accountingDocumentId,
   ProviderDocumentIssuer,
 } from "../accounting/sale-document";
-import { paymentInvoiceLines, paymentInvoices } from "../db";
-import { InvoiceStatus, PaymentProvider } from "../enum";
+import {
+  paymentInvoiceLines,
+  paymentInvoices,
+  paymentRefunds,
+  paymentTransactions,
+} from "../db";
+import {
+  InvoiceStatus,
+  PaymentProvider,
+  PaymentStatus,
+  RefundStatus,
+} from "../enum";
+import type { CustomerNoticeRepository as CustomerNotice } from "./repository";
 
 interface SentMail {
   toEmail: string;
@@ -46,11 +77,16 @@ interface SentMail {
   jsx: ReactElement;
 }
 const sent: SentMail[] = [];
-mock.module(
+void mock.module(
   "../../messenger/providers/email/smtp-client/email-sending/repository",
   () => ({
     EmailSendingRepository: {
-      sendEmail: async (params: SentMail) => {
+      sendEmail: async (
+        params: SentMail,
+      ): Promise<{
+        success: boolean;
+        data: { result: { messageId: string } };
+      }> => {
         sent.push(params);
         return {
           success: true,
@@ -61,27 +97,67 @@ mock.module(
   }),
 );
 
-const { CustomerNoticeRepository } = await import("./repository");
-const { sendCancellationAlertOnce } =
-  await import("@/subscription/cancellation");
+let CustomerNoticeRepository: typeof CustomerNotice;
+let sendCancellationAlertOnce: typeof SendCancellationAlertOnce;
 
 const logger = createEndpointLogger(false, defaultLocale);
 const stamp = Date.now();
 const DAY_MS = 86_400_000;
 
 let customer: TestUser;
+const companyId = crypto.randomUUID();
+const periodId = crypto.randomUUID();
+const entryId = crypto.randomUUID();
+const accountId = crypto.randomUUID();
+const productId = crypto.randomUUID();
+const mappingId = crypto.randomUUID();
+const merchantId = `whop:notice-fixture-${mappingId}`;
 
 async function insertDocument(
   amount: string,
   paidAt: Date,
   description: string,
   issuedBy: ProviderDocumentIssuer = ProviderDocumentIssuer.LIVE,
-): Promise<{ evidenceId: string; invoiceId: string }> {
+): Promise<{ evidenceId: string; invoiceId: string; transactionId: string }> {
   const evidenceId = crypto.randomUUID();
+  const transactionId = crypto.randomUUID();
+  const sourceKind = Number(amount) < 0 ? "refund" : "sale";
+  const grossMinor = Math.round(Math.abs(Number(amount)) * 100);
+  await db.insert(paymentTransactions).values({
+    id: transactionId,
+    userId: customer.user.id,
+    provider: PaymentProvider.WHOP,
+    amount: String(Math.abs(Number(amount))),
+    currency: "EUR",
+    status: PaymentStatus.SUCCEEDED,
+  });
+  const evidence = {
+    provider: PaymentProvider.WHOP,
+    merchantId,
+    sourceKind,
+    externalId: evidenceId,
+    currency: "EUR",
+    grossMinor,
+    taxMinor: 0,
+    sourceDate: paidAt,
+  } as const;
+  await db
+    .insert(paymentAccountingEvidence)
+    .values({ id: evidenceId, ...evidence });
+  await db.insert(paymentAccountingPostings).values({
+    companyId,
+    mappingId,
+    journalEntryId: entryId,
+    transactionId,
+    netMinor: grossMinor,
+    evidenceDigest: evidenceId,
+    ...evidence,
+  });
   const [invoice] = await db
     .insert(paymentInvoices)
     .values({
       userId: customer.user.id,
+      companyId,
       providerInvoiceId: accountingDocumentId(evidenceId),
       amount,
       currency: "EUR",
@@ -97,7 +173,7 @@ async function insertDocument(
     description,
     lineTotal: Number(amount),
   });
-  return { evidenceId, invoiceId };
+  return { evidenceId, invoiceId, transactionId };
 }
 
 async function renderMail(index: number): Promise<string> {
@@ -107,6 +183,9 @@ async function renderMail(index: number): Promise<string> {
 
 describe("Billing notices (Whop)", () => {
   beforeAll(async () => {
+    ({ CustomerNoticeRepository } = await import("./repository"));
+    ({ sendCancellationAlertOnce } =
+      await import("@/subscription/cancellation"));
     const created = await createTestUser(
       `customer-notice-${stamp}@example.com`,
     );
@@ -117,6 +196,60 @@ describe("Billing notices (Whop)", () => {
         .update(users)
         .set({ locale: "de-DE" })
         .where(eq(users.id, customer.user.id));
+      await db.insert(companies).values({
+        id: companyId,
+        ownerUserId: customer.user.id,
+        name: "Receipt test company",
+        type: CompanyType.B2B,
+        currency: "EUR",
+        country: "DE",
+      });
+      await db.insert(accountingPeriods).values({
+        id: periodId,
+        companyId,
+        name: "Fixture period",
+        startDate: new Date(stamp - 365 * DAY_MS),
+        endDate: new Date(stamp + DAY_MS),
+      });
+      await db.insert(journalEntries).values({
+        id: entryId,
+        companyId,
+        periodId,
+        entryNumber: "fixture",
+        date: new Date(stamp),
+        description: "Fixture posting",
+        status: JournalEntryStatus.POSTED,
+      });
+      await db.insert(accountNodes).values({
+        id: accountId,
+        companyId,
+        name: "Fixture recipient",
+        code: "1000",
+        type: AccountType.ASSET,
+        subtype: AccountSubtype.CURRENT_ASSET,
+      });
+      await db.insert(catalogProducts).values({
+        id: productId,
+        companyId,
+        ownerUserId: customer.user.id,
+        sku: mappingId,
+        name: "Fixture plan",
+        type: ProductType.SERVICE,
+        currency: "EUR",
+      });
+      await db.insert(paymentAccountingOffers).values({
+        id: mappingId,
+        companyId,
+        productId,
+        provider: PaymentProvider.WHOP,
+        merchantId,
+        offerId: mappingId,
+        currency: "EUR",
+        recognition: "immediate",
+        receivableAccountId: accountId,
+        clearingAccountId: accountId,
+        considerationAccountId: accountId,
+      });
     }
   });
 
@@ -124,6 +257,29 @@ describe("Billing notices (Whop)", () => {
     await db
       .delete(paymentInvoices)
       .where(eq(paymentInvoices.userId, customer.user.id));
+    await db
+      .delete(paymentAccountingPostings)
+      .where(eq(paymentAccountingPostings.companyId, companyId));
+    await db
+      .delete(paymentAccountingOffers)
+      .where(eq(paymentAccountingOffers.companyId, companyId));
+    await db
+      .delete(paymentAccountingEvidence)
+      .where(eq(paymentAccountingEvidence.merchantId, merchantId));
+    await db
+      .delete(catalogProducts)
+      .where(eq(catalogProducts.companyId, companyId));
+    await db
+      .delete(journalEntries)
+      .where(eq(journalEntries.companyId, companyId));
+    await db
+      .delete(accountingPeriods)
+      .where(eq(accountingPeriods.companyId, companyId));
+    await db.delete(accountNodes).where(eq(accountNodes.companyId, companyId));
+    await db.delete(companies).where(eq(companies.id, companyId));
+    await db
+      .delete(paymentTransactions)
+      .where(eq(paymentTransactions.userId, customer.user.id));
     await deleteTestUser(customer.user.id);
   });
 
@@ -196,6 +352,27 @@ describe("Billing notices (Whop)", () => {
       ),
     ).toBe(false);
     expect(sent).toHaveLength(1);
+  });
+
+  it("never sends a late receipt for a charge that already has a partial refund", async () => {
+    sent.length = 0;
+    const sale = await insertDocument("18.40", new Date(), "Plus");
+    await db.insert(paymentRefunds).values({
+      transactionId: sale.transactionId,
+      userId: customer.user.id,
+      providerRefundId: `rf_${crypto.randomUUID()}`,
+      amount: "3.70",
+      currency: "EUR",
+      status: RefundStatus.SUCCEEDED,
+    });
+    expect(
+      await CustomerNoticeRepository.sendDocumentNotice(
+        sale.evidenceId,
+        PaymentProvider.WHOP,
+        logger,
+      ),
+    ).toBe(false);
+    expect(sent).toHaveLength(0);
   });
 
   it("backfilled documents (--redate-invoices) never mail, even for a payment today", async () => {

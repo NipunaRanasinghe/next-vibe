@@ -49,7 +49,7 @@ export interface ProviderRefundInput {
   issuerAlert: boolean;
   /** The provider's own refund reason code (Whop: "dispute_alert"), when known */
   providerReason?: string | null;
-  source: "webhook" | "backfill";
+  source: "webhook" | "backfill" | "protective";
 }
 
 const storedMetadataSchema = z.object({
@@ -85,121 +85,128 @@ export async function recordProviderRefund(
   input: ProviderRefundInput,
   logger: EndpointLogger,
 ): Promise<ProviderRefundOutcome> {
-  const { transactionId, paymentIntentId, providerSessionId } = input.payment;
-  const match = transactionId
-    ? eq(paymentTransactions.id, transactionId)
-    : paymentIntentId
-      ? eq(paymentTransactions.providerPaymentIntentId, paymentIntentId)
-      : providerSessionId
-        ? eq(paymentTransactions.providerSessionId, providerSessionId)
-        : undefined;
-  const [payment] = match
-    ? await db
-        .select({
-          id: paymentTransactions.id,
-          userId: paymentTransactions.userId,
-          deletedUserRef: paymentTransactions.deletedUserRef,
-          amount: paymentTransactions.amount,
-          currency: paymentTransactions.currency,
-        })
-        .from(paymentTransactions)
-        .where(match)
-        .limit(1)
-    : [];
-  if (!payment) {
-    logger.warn("Refund could not be matched to a payment", {
-      providerRefundId: input.providerRefundId,
-      paymentIntentId,
-      providerSessionId,
-    });
-    return "missingPayment";
-  }
-
-  const paymentMinor = decimalToMinor(payment.amount) ?? 0;
-  // A refund in another currency than the payment (never seen so far) is
-  // stored as the reversed share of the payment, in the payment's currency.
-  const currency = currencyOf(input.currency, payment.currency);
-  const fraction = Math.min(1, Math.max(0, input.reversedFraction));
-  const amountMinor =
-    currency !== null && input.amountMinor !== null && input.amountMinor > 0
-      ? input.amountMinor
-      : Math.round(paymentMinor * fraction);
-  const amount = minorToDecimal(amountMinor);
-  const createdAt = input.refundedAt ?? new Date();
-  const metadata: StoredRefundMetadata = {
-    source: input.source,
-    ...(input.issuerAlert ? { issuerAlert: true } : {}),
-    ...(input.providerReason ? { providerReason: input.providerReason } : {}),
-  };
-
-  const [existing] = await db
-    .select({
-      id: paymentRefunds.id,
-      amount: paymentRefunds.amount,
-      metadata: paymentRefunds.metadata,
-    })
-    .from(paymentRefunds)
-    .where(
-      and(
-        eq(paymentRefunds.transactionId, payment.id),
-        eq(paymentRefunds.providerRefundId, input.providerRefundId),
-      ),
-    )
-    .limit(1);
-  if (existing) {
-    const stored = readRefundMetadata(existing.metadata);
-    const learnedIssuerAlert = input.issuerAlert && stored.issuerAlert !== true;
-    const learnedReason =
-      Boolean(input.providerReason) && stored.providerReason === undefined;
-    const amountChanged = decimalToMinor(existing.amount) !== amountMinor;
-    if (!amountChanged && !learnedIssuerAlert && !learnedReason) {
-      return "unchanged";
+  return db.transaction(async (tx) => {
+    const { transactionId, paymentIntentId, providerSessionId } = input.payment;
+    const match = transactionId
+      ? eq(paymentTransactions.id, transactionId)
+      : paymentIntentId
+        ? eq(paymentTransactions.providerPaymentIntentId, paymentIntentId)
+        : providerSessionId
+          ? eq(paymentTransactions.providerSessionId, providerSessionId)
+          : undefined;
+    const [payment] = match
+      ? await tx
+          .select({
+            id: paymentTransactions.id,
+            userId: paymentTransactions.userId,
+            deletedUserRef: paymentTransactions.deletedUserRef,
+            amount: paymentTransactions.amount,
+            currency: paymentTransactions.currency,
+          })
+          .from(paymentTransactions)
+          .where(match)
+          .for("update")
+          .limit(1)
+      : [];
+    if (!payment) {
+      logger.warn("Refund could not be matched to a payment", {
+        providerRefundId: input.providerRefundId,
+        paymentIntentId,
+        providerSessionId,
+      });
+      return "missingPayment";
     }
-    const merged: StoredRefundMetadata = {
-      ...stored,
+
+    const paymentMinor = decimalToMinor(payment.amount) ?? 0;
+    // A refund in another currency than the payment (never seen so far) is
+    // stored as the reversed share of the payment, in the payment's currency.
+    const currency = currencyOf(input.currency, payment.currency);
+    const fraction = Math.min(1, Math.max(0, input.reversedFraction));
+    const amountMinor =
+      currency !== null && input.amountMinor !== null && input.amountMinor > 0
+        ? input.amountMinor
+        : Math.round(paymentMinor * fraction);
+    const amount = minorToDecimal(amountMinor);
+    const createdAt = input.refundedAt ?? new Date();
+    const metadata: StoredRefundMetadata = {
+      source: input.source,
       ...(input.issuerAlert ? { issuerAlert: true } : {}),
-      ...(input.providerReason && stored.providerReason === undefined
-        ? { providerReason: input.providerReason }
-        : {}),
+      ...(input.providerReason ? { providerReason: input.providerReason } : {}),
     };
-    await db
-      .update(paymentRefunds)
-      .set({
-        amount,
-        status: RefundStatus.SUCCEEDED,
-        metadata: merged,
-        updatedAt: new Date(),
+
+    const [existing] = await tx
+      .select({
+        id: paymentRefunds.id,
+        amount: paymentRefunds.amount,
+        metadata: paymentRefunds.metadata,
       })
-      .where(eq(paymentRefunds.id, existing.id));
-    logger.info("Payment refund updated", {
+      .from(paymentRefunds)
+      .where(
+        and(
+          eq(paymentRefunds.transactionId, payment.id),
+          eq(paymentRefunds.providerRefundId, input.providerRefundId),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      const stored = readRefundMetadata(existing.metadata);
+      const learnedIssuerAlert =
+        input.issuerAlert && stored.issuerAlert !== true;
+      const learnedReason =
+        Boolean(input.providerReason) && stored.providerReason === undefined;
+      const storedMinor = decimalToMinor(existing.amount) ?? 0;
+      const amountChanged = input.providerRefundId.startsWith("ch_")
+        ? amountMinor > storedMinor
+        : amountMinor !== storedMinor;
+      if (!amountChanged && !learnedIssuerAlert && !learnedReason) {
+        return "unchanged";
+      }
+      const merged: StoredRefundMetadata = {
+        ...stored,
+        ...(input.issuerAlert ? { issuerAlert: true } : {}),
+        ...(input.providerReason && stored.providerReason === undefined
+          ? { providerReason: input.providerReason }
+          : {}),
+      };
+      await tx
+        .update(paymentRefunds)
+        .set({
+          ...(amountChanged && { amount }),
+          status: RefundStatus.SUCCEEDED,
+          metadata: merged,
+          updatedAt: new Date(),
+        })
+        .where(eq(paymentRefunds.id, existing.id));
+      logger.info("Payment refund updated", {
+        transactionId: payment.id,
+        providerRefundId: input.providerRefundId,
+        amount,
+        issuerAlert: merged.issuerAlert === true,
+        providerReason: merged.providerReason ?? null,
+      });
+      return "updated";
+    }
+
+    await tx.insert(paymentRefunds).values({
+      userId: payment.userId,
+      deletedUserRef: payment.deletedUserRef,
       transactionId: payment.id,
       providerRefundId: input.providerRefundId,
       amount,
-      issuerAlert: merged.issuerAlert === true,
-      providerReason: merged.providerReason ?? null,
+      currency: payment.currency,
+      status: RefundStatus.SUCCEEDED,
+      reason: input.reason?.slice(0, 500) ?? null,
+      metadata,
+      createdAt,
+      updatedAt: new Date(),
     });
-    return "updated";
-  }
-
-  await db.insert(paymentRefunds).values({
-    userId: payment.userId,
-    deletedUserRef: payment.deletedUserRef,
-    transactionId: payment.id,
-    providerRefundId: input.providerRefundId,
-    amount,
-    currency: payment.currency,
-    status: RefundStatus.SUCCEEDED,
-    reason: input.reason?.slice(0, 500) ?? null,
-    metadata,
-    createdAt,
-    updatedAt: new Date(),
+    logger.info("Payment refund recorded", {
+      transactionId: payment.id,
+      providerRefundId: input.providerRefundId,
+      amount,
+      currency: payment.currency,
+      source: input.source,
+    });
+    return "recorded";
   });
-  logger.info("Payment refund recorded", {
-    transactionId: payment.id,
-    providerRefundId: input.providerRefundId,
-    amount,
-    currency: payment.currency,
-    source: input.source,
-  });
-  return "recorded";
 }

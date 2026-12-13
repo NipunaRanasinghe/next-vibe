@@ -109,6 +109,7 @@ import type {
   PaymentRefundRequestOutput,
   PaymentRefundResponseOutput,
 } from "./refund/definition";
+import { protectiveRefundPayments } from "./risk/protective-refund/db";
 
 /** Provider metadata without unset keys (what a payment row stores). */
 function definedMetadata(
@@ -610,6 +611,7 @@ export class PaymentRepository {
           );
         }
         await this.assessCardRisk(provider, event, logger);
+        await this.reconcileProtectiveRefundWebhook(provider, event, logger);
         return success({ received: true });
       }
 
@@ -803,6 +805,7 @@ export class PaymentRepository {
           locale,
         );
       }
+      await this.reconcileProtectiveRefundWebhook(provider, event, logger);
       return success({ received: true });
     } catch (error) {
       const parsedError = parseError(error);
@@ -849,6 +852,55 @@ export class PaymentRepository {
         provider,
         error: parseError(error),
       });
+    }
+  }
+
+  private static async reconcileProtectiveRefundWebhook(
+    provider: typeof PaymentProviderValue,
+    event: WebhookEvent,
+    logger: EndpointLogger,
+  ): Promise<void> {
+    const paymentIntentId = event.data.payment_intent;
+    if (
+      !paymentIntentId ||
+      (provider !== PaymentProvider.WHOP && provider !== PaymentProvider.STRIPE)
+    ) {
+      return;
+    }
+    // Stripe can settle a pending refund after the cumulative charge delivery.
+    const confirmedStripeRefund =
+      provider === PaymentProvider.STRIPE &&
+      (event.type === "refund.created" ||
+        event.type === "refund.updated" ||
+        event.type === "charge.refund.updated") &&
+      event.data.status === "succeeded";
+    if (event.type !== "charge.refunded" && !confirmedStripeRefund) {
+      return;
+    }
+    const [claimed] = await db
+      .select({ id: protectiveRefundPayments.paymentId })
+      .from(protectiveRefundPayments)
+      .innerJoin(
+        paymentTransactions,
+        eq(paymentTransactions.id, protectiveRefundPayments.paymentId),
+      )
+      .where(
+        and(
+          eq(paymentTransactions.provider, provider),
+          eq(paymentTransactions.providerPaymentIntentId, paymentIntentId),
+        ),
+      )
+      .limit(1);
+    if (!claimed) {
+      return;
+    }
+    const { reconcileProtectiveRefund } =
+      await import("./risk/protective-refund/engine");
+    const result = await reconcileProtectiveRefund(claimed.id, logger);
+    if (result?.complete) {
+      const { maybeSendCompletedProtectiveRefund } =
+        await import("./risk/protective-refund/send-mail");
+      await maybeSendCompletedProtectiveRefund(result, logger);
     }
   }
 

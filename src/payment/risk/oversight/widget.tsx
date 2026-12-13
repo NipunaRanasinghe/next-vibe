@@ -43,6 +43,7 @@ import { scopedTranslation as appealTranslation } from "../appeal/i18n";
 import { PaymentRiskLevel } from "../enum";
 import { scopedTranslation as riskTranslation } from "../i18n";
 import { scopedTranslation as idCheckTranslation } from "../id-check/i18n";
+import { scopedTranslation as protectiveRefundTranslation } from "../protective-refund/i18n";
 import { describePaymentAttemptActivity } from "../signals";
 import type definition from "./definition";
 import {
@@ -74,6 +75,7 @@ export function PaymentRiskOversightWidget(): JSX.Element {
   const { t: idAppealT } = apiUnlockTranslation.scopedT(locale);
   const { t: refundAppealT } = appealTranslation.scopedT(locale);
   const { t: idCheckT } = idCheckTranslation.scopedT(locale);
+  const { t: protectiveRefundT } = protectiveRefundTranslation.scopedT(locale);
   const intlLocale = toIntlLocale(locale);
   const number = new Intl.NumberFormat(intlLocale);
   const points = new Intl.NumberFormat(intlLocale, {
@@ -98,6 +100,12 @@ export function PaymentRiskOversightWidget(): JSX.Element {
   const openManualIdCheck = async (): Promise<void> => {
     const { default: hold } = await import("../id-check/definition");
     navigation.push(hold.POST);
+  };
+  const openProtectiveRefund = async (paymentId?: string): Promise<void> => {
+    const { default: refund } = await import("../protective-refund/definition");
+    navigation.push(refund.POST, {
+      ...(paymentId && { data: { paymentIds: paymentId } }),
+    });
   };
   const openIdDecision = async (id: string): Promise<void> => {
     const { default: review } =
@@ -140,6 +148,16 @@ export function PaymentRiskOversightWidget(): JSX.Element {
               >
                 {idCheckT("title")}
               </Button>
+              {view === OversightView.PAYMENTS && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void openProtectiveRefund()}
+                >
+                  {protectiveRefundT("title")}
+                </Button>
+              )}
               {view === OversightView.ID_APPEALS && (
                 <Button
                   type="button"
@@ -218,6 +236,20 @@ export function PaymentRiskOversightWidget(): JSX.Element {
                 value={formatTimestamp(payment.assessedAt, locale)}
               />
             </DetailGrid>
+            {interactive && (
+              <Div className="mt-3 flex">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void openProtectiveRefund(payment.paymentTransactionId)
+                  }
+                >
+                  {protectiveRefundT("title")}
+                </Button>
+              </Div>
+            )}
             {payment.signals.length === 0 ? (
               <EmptyBlock title={t("noSignals")} />
             ) : (
