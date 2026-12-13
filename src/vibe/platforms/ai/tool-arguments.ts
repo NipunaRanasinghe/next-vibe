@@ -284,6 +284,18 @@ export function unknownToolFields(
               ? `Keep aspectRatio and remove ${key}`
               : "Use aspectRatio",
           );
+        } else if (
+          key === "durationSeconds" &&
+          Object.hasOwn(properties, "duration")
+        ) {
+          hints.push("Use duration in seconds");
+        } else if (
+          Object.hasOwn(properties, "frameReferences") &&
+          (key === "firstFrame" || key === "lastFrame" || key === "inputMediaUrl")
+        ) {
+          const role =
+            key === "firstFrame" ? "first" : key === "lastFrame" ? "last" : "reference";
+          hints.push(`Put the media URL in frameReferences with role: "${role}"`);
         } else if (key === "resolution") {
           hints.push("Omit resolution. Use aspectRatio to set the shape");
         } else if (key === "style" && Object.hasOwn(properties, "prompt")) {

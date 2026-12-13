@@ -125,6 +125,9 @@ export class ToolExecutionContextImpl {
 
   // Loop control - set to true when model requests to stop the tool loop
   shouldStopLoop = false;
+  /** Consumer-side bookkeeping for a successful housekeeping rename. */
+  stepRenameRequestedEndLoop = false;
+  stepRejectedWork = false;
 
   /** Consumer side: true once this turn streamed visible answer text
    *  (non-whitespace text-delta; reasoning does not count). A turn that ends
@@ -139,6 +142,7 @@ export class ToolExecutionContextImpl {
   /** SDK side: endLoop was requested and the turn already has its answer, so
    *  stopWhen ends the loop. */
   sdkEndLoopStop = false;
+  sdkEndLoopOnlyRename = false;
   /** SDK callbacks run independently of the stream consumer. */
   sdkTurnHasAnswerText = false;
   /** SDK side: the next step is a forced text-only answer step (endLoop came

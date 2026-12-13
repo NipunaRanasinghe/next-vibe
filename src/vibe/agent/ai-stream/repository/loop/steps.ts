@@ -102,6 +102,8 @@ export async function onFinishStep(
     }
   }
   ctx.stepHasAnswerText = false;
+  ctx.stepRejectedWork = false;
+  ctx.stepRenameRequestedEndLoop = false;
 
   // endLoop: abort only when no more tool-calls are pending (supports sequential tool calls).
   // shouldStopLoop persists across steps - once set it stays true until abort.
@@ -813,6 +815,7 @@ export function onStepFinish(
   // SDK-ordered endLoop decision (onStepFinish -> stopWhen -> prepareStep).
   ctx.sdkTurnHasAnswerText ||=
     splitInlineThink(stepResult.text).text.trim().length > 0;
+  ctx.sdkEndLoopOnlyRename = stepResult.endLoopOnlyRename;
   if (stepResult.requestedEndLoop) {
     if (
       stepResult.endLoopOnlyRename &&

@@ -325,6 +325,16 @@ async function logValidationFailure(
   },
 ): Promise<string> {
   const raw = call.rawArgs ?? call.args;
+  const { wrappedToolName } = modelDispatchControls(call.toolName, raw);
+  const { ctx } = state.p;
+  if (!isThreadRenameCall(call.toolName, wrappedToolName)) {
+    ctx.stepRejectedWork = true;
+    if (ctx.stepRenameRequestedEndLoop) {
+      ctx.shouldStopLoop = false;
+      ctx.endLoopAwaitingAnswer = false;
+      ctx.stepRenameRequestedEndLoop = false;
+    }
+  }
   const wire = takeToolCallWireEvidence(
     call.toolCallId.split("::dup")[0] ?? "",
   );
@@ -337,9 +347,7 @@ async function logValidationFailure(
     : invalidJson
       ? "Tool arguments arrived as invalid JSON. Send one complete JSON object matching the tool argument schema."
       : issues;
-  const target = invalidJson
-    ? undefined
-    : modelDispatchControls(call.toolName, raw).wrappedToolName;
+  const target = invalidJson ? undefined : wrappedToolName;
   const input = isPlainRecord(raw) ? raw["input"] : undefined;
   const isExecuteWrapper = call.toolName === EXECUTE_TOOL_ALIAS;
   const normalized =
@@ -645,9 +653,18 @@ function applyEndLoop(state: StreamLoopState, call: ToolCall): void {
     call.toolName,
     call.rawArgs ?? call.args,
   );
+  const rename = isThreadRenameCall(call.toolName, wrappedToolName);
+  // A housekeeping rename cannot conclude a step with rejected work.
+  if (
+    rename &&
+    (ctx.stepRejectedWork || ctx.shouldStopLoop || ctx.endLoopAwaitingAnswer)
+  ) {
+    return;
+  }
+  ctx.stepRenameRequestedEndLoop = rename;
   if (
     !ctx.turnHasAnswerText &&
-    isThreadRenameCall(call.toolName, wrappedToolName) &&
+    rename &&
     endLoopNeedsAnswerStep(state.p.toolExecutionContext)
   ) {
     ctx.endLoopAwaitingAnswer = true;
@@ -1477,7 +1494,6 @@ export async function onToolError(
     // Pass the actual error message from the tool so the model gets actionable context,
     // not a generic "please try again" that hides what went wrong.
     const errorResponse = fallbackResult.error;
-    await settleFallbackOutput(state, part.toolCallId, errorResponse);
     if (
       errorResponse.errorType.errorKey ===
       ErrorResponseTypes.VALIDATION_ERROR.errorKey
@@ -1493,6 +1509,7 @@ export async function onToolError(
         },
       );
     }
+    await settleFallbackOutput(state, part.toolCallId, errorResponse);
     const toolCallWithError: ToolCall = {
       ...toolCallData.toolCall,
       error: errorResponse,
@@ -1545,6 +1562,8 @@ async function settleFallbackOutput(
           toolResultCharLimit(modelConfig.contextWindow),
         )
       : null,
+    errorResponseSchema.safeParse(outcome).data?.errorType.errorKey ===
+      ErrorResponseTypes.VALIDATION_ERROR.errorKey,
   );
 }
 

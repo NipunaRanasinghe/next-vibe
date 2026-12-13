@@ -590,6 +590,29 @@ describe("model tool arguments", () => {
     ).toBe(true);
   });
 
+  it("points malformed video reference fields to the supported duration and frame roles", () => {
+    const schema = z.object({
+      prompt: z.string(),
+      aspectRatio: z.string().optional(),
+      duration: z.number().optional(),
+      frameReferences: z.array(z.object({ url: z.string() })).optional(),
+    });
+    const validator = rawToolArgumentSchema(toolInputToJsonSchema(schema), schema);
+    const result = validator.safeParse({
+      prompt: "Offline video fixture",
+      durationSeconds: 4,
+      firstFrame: "https://example.test/first.png",
+      lastFrame: "https://example.test/last.png",
+      inputMediaUrl: "https://example.test/reference.png",
+    });
+    expect(result.error?.message).toContain("Use duration in seconds");
+    for (const role of ["first", "last", "reference"]) {
+      expect(result.error?.issues[0]?.message).toContain(
+        `frameReferences with role: "${role}"`,
+      );
+    }
+  });
+
   it("checks nested objects and arrays while allowing free-form record keys", () => {
     const schema = toolInputToJsonSchema(
       z.object({

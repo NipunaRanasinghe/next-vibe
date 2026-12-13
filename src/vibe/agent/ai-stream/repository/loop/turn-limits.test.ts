@@ -120,6 +120,7 @@ function makeToolLoop(params: {
     answer?: string;
     toolName?: string;
     args: Record<string, WidgetData> | string;
+    additionalCalls?: { toolName: string; args: Record<string, WidgetData> }[];
     /** Provider finish reason of this step ("length": output limit hit). */
     finishReason?: "length";
     completionTokens?: number;
@@ -226,6 +227,15 @@ function makeToolLoop(params: {
                       : JSON.stringify(recorded?.args ?? {}),
                 },
               },
+              ...(recorded?.additionalCalls ?? []).map((call, index) => ({
+                index: index + 1,
+                id: `${id}-${index + 1}`,
+                type: "function",
+                function: {
+                  name: call.toolName,
+                  arguments: JSON.stringify(call.args),
+                },
+              })),
             ],
           };
       const chunks = [
@@ -456,6 +466,62 @@ it("ends a visible answer plus a successful rename in one model step", async () 
   expect(replay).toHaveBeenCalledTimes(1);
   expect(dispatch.mock.calls.map(([data]) => data)).toEqual([rename]);
 });
+
+it.each([
+  { firstCall: "rename", rejectedCalls: ["execute-tool"] },
+  { firstCall: "rename", rejectedCalls: ["generate_video"] },
+  { firstCall: "validation failure", rejectedCalls: ["execute-tool", "generate_video"] },
+])(
+  "delivers rejected $rejectedCalls input when $firstCall comes first in the step",
+  async ({ firstCall, rejectedCalls }) => {
+    const invalid = {
+      prompt: "Offline video fixture",
+      durationSeconds: 4,
+      ratio: "9:16",
+    };
+    const wrappedCall = {
+      toolName: "execute-tool",
+      args: { toolName: "generate_video", input: invalid },
+    };
+    const directCall = { toolName: "generate_video", args: invalid };
+    const { loop, replay, dispatch, requestBodies } = makeRenameReplay([
+      firstCall === "rename"
+        ? {
+            answer: "Preparing the clip.",
+            args: rename,
+            additionalCalls: [
+              rejectedCalls.some((name: string) => name === "execute-tool")
+                ? wrappedCall
+                : directCall,
+            ],
+          }
+        : {
+            answer: "Preparing the clip.",
+            ...wrappedCall,
+            additionalCalls: [directCall, { toolName: "execute-tool", args: rename }],
+          },
+    ]);
+    const rejection = fail({
+      message: t("errors.toolExecutionErrorDetail", {
+        error: "Use duration and aspectRatio",
+      }),
+      errorType: ErrorResponseTypes.VALIDATION_ERROR,
+    });
+    dispatch.mockImplementation(async (data) =>
+      data.toolName === rename.toolName
+        ? success({ result: { updatedTitle: "Fixture" } })
+        : rejection,
+    );
+    await loop.run();
+    expect(replay).toHaveBeenCalledTimes(2);
+    expect(requestBodies[1]?.match(/Use duration in seconds/g)).toHaveLength(
+      rejectedCalls.length,
+    );
+    expect(
+      dispatch.mock.calls.filter(([data]) => data.toolName === rename.toolName),
+    ).toHaveLength(1);
+  },
+);
 
 it("dispatches the nested Flash rename with its original preview and endLoop", async () => {
   const args = {

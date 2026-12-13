@@ -25,6 +25,7 @@ export class FallbackToolOutputs {
     PromiseWithResolvers<FallbackOutcome>
   >();
   private readonly outputs = new Map<string, ToolResultOutput>();
+  private readonly rejectedInputs = new Set<string>();
 
   private entry(toolCallId: string): PromiseWithResolvers<FallbackOutcome> {
     let entry = this.pending.get(toolCallId);
@@ -36,12 +37,19 @@ export class FallbackToolOutputs {
   }
 
   /** Record a call's outcome. The first outcome wins. */
-  settle(toolCallId: string, output: FallbackOutcome): void {
+  settle(toolCallId: string, output: FallbackOutcome, rejectedInput = false): void {
     const entry = this.entry(toolCallId);
     if (output && !this.outputs.has(toolCallId)) {
       this.outputs.set(toolCallId, output);
+      if (rejectedInput) {
+        this.rejectedInputs.add(toolCallId);
+      }
     }
     entry.resolve(output);
+  }
+
+  rejectedInput(toolCallId: string): boolean {
+    return this.rejectedInputs.has(toolCallId);
   }
 
   /**

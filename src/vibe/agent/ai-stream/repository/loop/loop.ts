@@ -1238,21 +1238,25 @@ export class StreamLoop implements StreamLoopState {
         // untyped tool input: which calls of this step asked endLoop,
         // and were they all the silent rename?
         const rejected = validationRejectedToolCalls(stepResult);
-        const endLoopCalls = stepResult.toolCalls.flatMap((call) => {
-          if (
-            rejected.has(call.toolCallId) ||
-            InvalidToolInputError.isInstance(call.error)
-          ) {
-            return [];
-          }
+        let rejectedWork = false;
+        const endLoopRequests = stepResult.toolCalls.flatMap((call) => {
           const controls = modelDispatchControls(
             call.toolName,
             WidgetDataSchema.safeParse(call.input).data,
           );
-          return controls.callbackMode === CallbackMode.END_LOOP
-            ? [isThreadRenameCall(call.toolName, controls.wrappedToolName)]
-            : [];
+          const rename = isThreadRenameCall(call.toolName, controls.wrappedToolName);
+          if (
+            rejected.has(call.toolCallId) ||
+            InvalidToolInputError.isInstance(call.error)
+          ) {
+            rejectedWork ||= !rename;
+            return [];
+          }
+          return controls.callbackMode === CallbackMode.END_LOOP ? [rename] : [];
         });
+        const endLoopCalls = rejectedWork
+          ? endLoopRequests.filter((rename) => !rename)
+          : endLoopRequests;
         // Explicit fields, never a spread: the SDK's step result is a
         // class whose usage/text/files are prototype getters.
         this.onStepFinish({
@@ -1288,15 +1292,23 @@ export class StreamLoop implements StreamLoopState {
               // The SDK does not wait for the stream consumer. Discovered
               // tools run there (tool-parts.ts onToolError): wait for their
               // outcome, which can also stop the loop (confirmation, endLoop).
+              const fallbackCalls = (steps.at(-1)?.content ?? []).flatMap((part) =>
+                part.type === "tool-error" &&
+                !Object.hasOwn(loadedTools ?? {}, part.toolName)
+                  ? [part.toolCallId]
+                  : [],
+              );
               await this.fallbackToolOutputs.settled(
-                (steps.at(-1)?.content ?? []).flatMap((part) =>
-                  part.type === "tool-error" &&
-                  !Object.hasOwn(loadedTools ?? {}, part.toolName)
-                    ? [part.toolCallId]
-                    : [],
-                ),
+                fallbackCalls,
                 streamAbortController.signal,
               );
+              if (
+                ctx.sdkEndLoopOnlyRename &&
+                fallbackCalls.some((id) => this.fallbackToolOutputs.rejectedInput(id))
+              ) {
+                ctx.sdkEndLoopStop = false;
+                ctx.forceAnswerNextStep = false;
+              }
               // endLoop / approve / wait: stop before the next AI turn starts.
               // The current step (tool calls + results) finishes naturally;
               // this predicate prevents the AI SDK from making another API
