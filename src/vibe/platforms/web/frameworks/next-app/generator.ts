@@ -34,11 +34,11 @@ import { parseError } from "../../../../core/utils/parse-error";
 import {
   filterPlatformMarkers,
   PlatformMarker,
-  UserRoleDB,
+  UserRole,
 } from "../../../../identity/roles/enum";
 
 const RolesHolderSchema = z.object({
-  allowedRoles: z.array(z.enum(UserRoleDB)),
+  allowedRoles: z.array(z.enum(UserRole)),
 });
 
 const PROJECT_ROOT = process.cwd();
