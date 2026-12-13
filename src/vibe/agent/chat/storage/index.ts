@@ -45,6 +45,13 @@ export interface FileListOptions {
   /** Only return files uploaded after this cutoff. */
   uploadedAfter?: Date;
   fileIdPrefix?: string;
+  /** Opt into bounded parallel metadata reads for maintenance scans. */
+  parallelMetadataReads?: boolean;
+}
+
+export interface ListedFileDeleteOptions {
+  file: FileMetadata;
+  signal?: AbortSignal;
 }
 
 export interface FileUploadMetadata {
@@ -73,9 +80,14 @@ export interface StorageAdapter {
 
   /**
    * Delete a file by its ID. Pass the owning threadId when known: it skips the
-   * search across every thread namespace.
+   * search across every thread namespace. A listed file avoids rereading its
+   * metadata and makes failures visible to the caller.
    */
-  deleteFile(fileId: string, threadId?: string): Promise<void>;
+  deleteFile(
+    fileId: string,
+    threadId?: string,
+    listed?: ListedFileDeleteOptions,
+  ): Promise<void>;
 
   /**
    * Strict, idempotent, permanent deletes for the guest media cleanup and the

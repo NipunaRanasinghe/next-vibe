@@ -24,6 +24,7 @@ import type {
   FileListOptions,
   FileMetadata,
   FileUploadMetadata,
+  ListedFileDeleteOptions,
   StorageAdapter,
   StoredFileContent,
 } from "./index";
@@ -35,6 +36,7 @@ import { buildStorageFileUrl, isSinglePathSegment } from "./url-utils";
 // S3 SDK XML parsing runs on the application thread. Keep pages small and
 // yield between pages so guest cleanup never stalls concurrent HTTP traffic.
 const ATTACHMENT_LIST_PAGE_SIZE = 25;
+const MAINTENANCE_METADATA_CONCURRENCY = 4;
 /** Version listing pages read per permanent delete (1000 entries each). */
 const MAX_VERSION_LIST_PAGES = 10;
 const storedObjectReferenceSchema = z.looseObject({ filename: z.string() });
@@ -207,17 +209,33 @@ export class S3StorageAdapter implements StorageAdapter {
     };
   }
 
-  async deleteFile(fileId: string, threadId?: string): Promise<void> {
+  async deleteFile(
+    fileId: string,
+    threadId?: string,
+    listed?: ListedFileDeleteOptions,
+  ): Promise<void> {
     if (agentEnv.CHAT_STORAGE_TYPE !== "s3") {
       return;
     }
 
-    const metadata = threadId
-      ? await this.readMetadataObject(
-          `chat-attachments/${threadId}/.metadata/${fileId}.json`,
-          storedFileMetadataSchema,
-        )
-      : await this.getFileMetadata(fileId);
+    if (
+      listed &&
+      (listed.file.id !== fileId ||
+        listed.file.threadId !== threadId ||
+        !isSinglePathSegment(fileId) ||
+        !isSinglePathSegment(threadId) ||
+        !isSinglePathSegment(listed.file.filename))
+    ) {
+      return Promise.reject(new Error("Invalid listed file metadata"));
+    }
+    const metadata =
+      listed?.file ??
+      (threadId
+        ? await this.readMetadataObject(
+            `chat-attachments/${threadId}/.metadata/${fileId}.json`,
+            storedFileMetadataSchema,
+          )
+        : await this.getFileMetadata(fileId));
     if (!metadata) {
       return;
     }
@@ -231,8 +249,13 @@ export class S3StorageAdapter implements StorageAdapter {
         Bucket: this.bucket,
         Key: fileKey,
       });
-      await this.client.send(deleteFileCommand);
-    } catch {
+      await this.client.send(deleteFileCommand, {
+        abortSignal: listed?.signal,
+      });
+    } catch (error) {
+      if (listed) {
+        return Promise.reject(error);
+      }
       // File already deleted or doesn't exist
     }
 
@@ -242,8 +265,13 @@ export class S3StorageAdapter implements StorageAdapter {
         Bucket: this.bucket,
         Key: metadataKey,
       });
-      await this.client.send(deleteMetadataCommand);
-    } catch {
+      await this.client.send(deleteMetadataCommand, {
+        abortSignal: listed?.signal,
+      });
+    } catch (error) {
+      if (listed) {
+        return Promise.reject(error);
+      }
       // Metadata already deleted or doesn't exist
     }
   }
@@ -325,7 +353,9 @@ export class S3StorageAdapter implements StorageAdapter {
     if (versionIds.length === 0) {
       await this.client.send(
         new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
-        { abortSignal: signal },
+        {
+          abortSignal: signal,
+        },
       );
       return;
     }
@@ -627,21 +657,34 @@ export class S3StorageAdapter implements StorageAdapter {
           : undefined,
       });
 
-      for (const key of keys) {
-        if (!key.endsWith(".json")) {
-          continue;
-        }
-        const metadata = await this.readMetadataObject(
-          key,
-          storedFileMetadataSchema,
-          options,
+      const metadataKeys = keys.filter((key) => key.endsWith(".json"));
+      const concurrency = options?.parallelMetadataReads
+        ? MAINTENANCE_METADATA_CONCURRENCY
+        : 1;
+      for (
+        let offset = 0;
+        offset < metadataKeys.length;
+        offset += concurrency
+      ) {
+        const batch = await Promise.allSettled(
+          metadataKeys
+            .slice(offset, offset + concurrency)
+            .map((key) =>
+              this.readMetadataObject(key, storedFileMetadataSchema, options),
+            ),
         );
-        if (
-          metadata &&
-          (!options?.uploadedAfter ||
-            metadata.uploadedAt > options.uploadedAfter)
-        ) {
-          results.push(metadata);
+        for (const entry of batch) {
+          if (entry.status === "rejected") {
+            return Promise.reject(entry.reason);
+          }
+          const metadata = entry.value;
+          if (
+            metadata &&
+            (!options?.uploadedAfter ||
+              metadata.uploadedAt > options.uploadedAfter)
+          ) {
+            results.push(metadata);
+          }
         }
         await yieldToEventLoop();
       }

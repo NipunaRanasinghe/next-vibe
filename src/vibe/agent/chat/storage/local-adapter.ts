@@ -17,6 +17,7 @@ import type {
   FileListOptions,
   FileMetadata,
   FileUploadMetadata,
+  ListedFileDeleteOptions,
   StorageAdapter,
   StoredFileContent,
 } from "./index";
@@ -126,12 +127,33 @@ export class LocalStorageAdapter implements StorageAdapter {
     };
   }
 
-  async deleteFile(fileId: string, threadId?: string): Promise<void> {
+  async deleteFile(
+    fileId: string,
+    threadId?: string,
+    listed?: ListedFileDeleteOptions,
+  ): Promise<void> {
     if (
       agentEnv.CHAT_STORAGE_TYPE !== "filesystem" ||
       !isSinglePathSegment(fileId) ||
       (threadId !== undefined && !isSinglePathSegment(threadId))
     ) {
+      return;
+    }
+
+    if (listed) {
+      if (listed.signal?.aborted) {
+        return Promise.reject(listed.signal.reason);
+      }
+      const { file } = listed;
+      if (
+        file.id !== fileId ||
+        file.threadId !== threadId ||
+        !isSinglePathSegment(file.filename)
+      ) {
+        return Promise.reject(new Error("Invalid listed file metadata"));
+      }
+      await this.deleteFileContent(file);
+      await this.deleteFileMetadata(file);
       return;
     }
 
