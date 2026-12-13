@@ -1143,6 +1143,36 @@ export function isRetryableUnansweredSameOriginMedia(details: {
   );
 }
 
+/** A public badge received edge headers but the browser could not load its body. */
+export function isRetryableEdgeBadgeBody(details: {
+  tag: string;
+  resource: string | null;
+  resourceOrigin: string | null;
+  responseSource: string | null;
+  responseStatus: number | null;
+  responseMediaType: string | null;
+  responseReadMs: number | null;
+  resourceTimingCandidateCount: number | null;
+  foreignElement: boolean;
+  imageUsesSrcset: boolean | null;
+  visibilityAtFailure: DocumentVisibilityState | null;
+}): boolean {
+  return (
+    details.tag === "img" &&
+    details.resource?.startsWith("/images/badges/") === true &&
+    details.resourceOrigin === "same-origin" &&
+    details.responseSource === "edge" &&
+    details.responseStatus === 200 &&
+    (details.responseMediaType === "image" ||
+      details.responseMediaType === null) &&
+    details.responseReadMs !== null &&
+    details.resourceTimingCandidateCount === 1 &&
+    !details.foreignElement &&
+    details.imageUsesSrcset === false &&
+    details.visibilityAtFailure === "visible"
+  );
+}
+
 /**
  * Calls `run` once the tab is visible and online and, after a network loss,
  * once any request received an HTTP answer again. Returns the cancel.
@@ -1430,6 +1460,13 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         responseSource: details.responseSource,
         responseStatus: details.responseStatus,
       });
+      // Two visible badges failed together after receiving 200 on the same
+      // document. One had zero body bytes and the other had a partial body.
+      // Give only that bounded public image read the existing single retry.
+      const retryableBadgeBody = isRetryableEdgeBadgeBody({
+        ...details,
+        visibilityAtFailure,
+      });
       const retryTarget = media instanceof HTMLMediaElement ? media : target;
       // A transport receipt describes the bytes. The browser's load and CSP
       // events can arrive after the element error, even with HTTP 200.
@@ -1509,10 +1546,11 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         if (
           completed &&
           event.isTrusted &&
-          retryableUnanswered &&
+          (retryableUnanswered || retryableBadgeBody) &&
           retryAfterFailure === null &&
           !retriedWhenVisible &&
           retryTarget.isConnected &&
+          (!retryableBadgeBody || image?.src === src) &&
           !resourceRecovered(retryTarget, src, failedAt)
         ) {
           retryAfterFailure = "waiting";
@@ -1528,6 +1566,13 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
             () => {
               cancelRetryWait = null;
               if (reported) {
+                return;
+              }
+              if (
+                retryableBadgeBody &&
+                (!image?.isConnected || image.src !== src)
+              ) {
+                reportRecheck(true);
                 return;
               }
               retryAfterFailure = "sent";
@@ -1620,12 +1665,14 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
             : null;
         const scriptEvidence = scriptLifecycleMetadata();
         const recoveredLater = completed
-          ? applicationBundle && script
-            ? scriptEvidence.browserTransportDetail?.scriptLoadLifecycle
-                .elementLoad?.element === "failed-element"
-            : resourceRecovered(retryTarget, src, failedAt)
+          ? retryableBadgeBody
+            ? image?.src === src && image.complete && image.naturalWidth > 0
+            : applicationBundle && script
+              ? scriptEvidence.browserTransportDetail?.scriptLoadLifecycle
+                  .elementLoad?.element === "failed-element"
+              : resourceRecovered(retryTarget, src, failedAt)
           : false;
-        const log =
+        const observedRecovery =
           (completed && retryAfterFailure === "sent" && recoveredLater) ||
           (!completed &&
             retryAfterFailure !== "waiting" &&
@@ -1641,7 +1688,9 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
               responseStatus: details.responseStatus,
               responseMediaType: details.responseMediaType,
               resourceFailureKind: details.resourceFailureKind,
-            }))
+            }));
+        const log =
+          observedRecovery && !retryableBadgeBody
             ? logger.info.bind(logger)
             : logger.warn.bind(logger);
         log(`Resource failed to load: <${tag}>`, {

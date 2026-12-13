@@ -23,6 +23,7 @@ import {
   isIosBraveOpaqueScriptError,
   isPagehideCancelledResource,
   isRecoveredSameOriginEdgeImage,
+  isRetryableEdgeBadgeBody,
 } from "./global-error-listeners";
 import {
   isClientOperationalOutcome,
@@ -511,6 +512,30 @@ describe("isHiddenAbortedEdgeImage", () => {
       }),
     ).toBe(false);
   });
+});
+
+it("keeps recovery scoped to a visible badge with a unique edge-200 body receipt", () => {
+  const badge = {
+    tag: "img",
+    resource: "/images/badges/devtoollab.svg",
+    resourceOrigin: "same-origin",
+    responseSource: "edge",
+    responseStatus: 200,
+    responseMediaType: null,
+    responseReadMs: 85_382,
+    resourceTimingCandidateCount: 1,
+    foreignElement: false,
+    imageUsesSrcset: false,
+    visibilityAtFailure: "visible" as const,
+  };
+
+  expect(isRetryableEdgeBadgeBody(badge)).toBe(true);
+  expect(isRetryableEdgeBadgeBody({ ...badge, resource: "/images/badges/:id" })).toBe(true);
+  expect(isRetryableEdgeBadgeBody({ ...badge, responseStatus: 503 })).toBe(false);
+  expect(isRetryableEdgeBadgeBody({ ...badge, responseMediaType: "html" })).toBe(false);
+  expect(isRetryableEdgeBadgeBody({ ...badge, resourceTimingCandidateCount: 2 })).toBe(false);
+  expect(isRetryableEdgeBadgeBody({ ...badge, resource: "/api/attachment" })).toBe(false);
+  expect(isRetryableEdgeBadgeBody({ ...badge, imageUsesSrcset: true })).toBe(false);
 });
 
 describe("isRecoveredSameOriginEdgeImage", () => {
