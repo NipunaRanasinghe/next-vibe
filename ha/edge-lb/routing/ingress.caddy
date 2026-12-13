@@ -48,6 +48,21 @@ route {
 	vars @peer_admission_health edge_scheduled_admission_check 1
 	log_append @peer_admission_health surface ha-admission-health
 	request_header -X-HA-Admission-Health
+	# Public story badges are static files from the app image. A request for
+	# a staged image does not need a healthy renderer or writable database.
+	@cached_badge {
+		method GET HEAD
+		path_regexp ^/images/badges/[a-z0-9][a-z0-9-]*\.(png|svg|jpe?g|webp)$
+		file {
+			root /data/ha-public
+		}
+	}
+	handle @cached_badge {
+		vars edge_phase public-badge-cache-hit
+		root * /data/ha-public
+		header Cache-Control "public, max-age=0, must-revalidate"
+		file_server
+	}
 	# Resolve an exact release before admission or a drain. A peer can serve
 	# the new release while its patched assets are still being staged locally.
 	@asset {

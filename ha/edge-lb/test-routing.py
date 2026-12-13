@@ -420,6 +420,17 @@ https://:{h2_ingress} {{
             peer.calls.clear()
             own.probes.clear()
             peer.probes.clear()
+            badge_route = "/images/badges/example-light.svg"
+            badge_file = work / "public" / badge_route.lstrip("/")
+            badge_file.parent.mkdir(parents=True, exist_ok=True)
+            badge_file.write_bytes(b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+            response, body = request(badge_route)
+            assert response.status == 200 and body == badge_file.read_bytes()
+            assert response.getheader("Content-Type") == "image/svg+xml"
+            assert response.getheader("Cache-Control") == "public, max-age=0, must-revalidate"
+            response, body = request(badge_route, "HEAD")
+            assert response.status == 200 and not body
+            assert not own.calls and not peer.calls
             refused, _ = request("/api/en-US/cooldown", "POST", "database-closed")
             assert refused.status == 503 and not own.calls and not peer.calls
             peer.ready = True
