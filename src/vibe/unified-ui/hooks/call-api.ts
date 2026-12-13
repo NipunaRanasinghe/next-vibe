@@ -499,6 +499,7 @@ interface CallDiagnostics {
     status: number | null;
     serverTiming: string | null;
     pendingProgress?: Record<string, LoggerMetadata>;
+    failureProgress?: Record<string, LoggerMetadata>;
   };
   hiddenRecovery?: {
     recovered: boolean | null;
@@ -1335,6 +1336,9 @@ function reportApiFailure(
           ...(diag.retryOutcome.pendingProgress
             ? { retryPendingProgress: diag.retryOutcome.pendingProgress }
             : {}),
+          ...(diag.retryOutcome.failureProgress
+            ? { retryFailureProgress: diag.retryOutcome.failureProgress }
+            : {}),
         }
       : {}),
     csrfHeaderSent: diag.csrfHeaderSent ?? null,
@@ -1608,6 +1612,14 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
               },
             }
           : {}),
+        ...(recovered === false && {
+          failureProgress: {
+            ...requestProgress(diag),
+            phase: diag.phase ?? null,
+            visibilityAtStart: diag.visibilityAtStart ?? null,
+            callerAborted: diag.callerAborted === true,
+          },
+        }),
       };
       if (previous.waitedForVisibleMs !== undefined) {
         previous.diag.hiddenRecovery = {

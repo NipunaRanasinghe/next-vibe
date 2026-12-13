@@ -1686,6 +1686,11 @@ describe("request id propagation", () => {
           retryRequestId: ids[1],
           retryOutcome: "failed",
           retryStatus: null,
+          retryFailureProgress: expect.objectContaining({
+            phase: "fetch",
+            callerAborted: false,
+            fetchToHeadersMs: null,
+          }),
           browserTransportDetail: {
             transport: "websocket",
             requestId: "browser-socket-request",
