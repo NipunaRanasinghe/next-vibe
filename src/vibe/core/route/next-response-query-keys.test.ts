@@ -97,6 +97,27 @@ it("correlates a reported browser build and thread navigation without keeping ei
   });
 });
 
+it("correlates malformed attachment namespaces with the referring chat without logging either value", () => {
+  const thread = "06355fea-eb2a-42fc-882d-f9001896ce37";
+  const filename = "1122aabb-4631-4c62-9cce-c238789ce02a.webp";
+  const cases: Array<{
+    namespace: string;
+    relation: ReturnType<typeof describeRequestForLog>["refererThreadMatch"];
+  }> = [
+    { namespace: thread, relation: "same" },
+    { namespace: `${thread}aa`, relation: "malformed-contains-referrer" },
+  ];
+  for (const { namespace, relation } of cases) {
+    const request = new NextRequest(
+      `https://example.test/api/en-US/vibe/agent/chat/threads/files/${namespace}/${filename}`,
+      { headers: { referer: `https://example.test/en-US/threads/incognito/${thread}` } },
+    );
+    const detail = describeRequestForLog(request);
+    expect(detail.refererThreadMatch).toBe(relation);
+    expect(JSON.stringify(detail)).not.toContain(thread);
+  }
+});
+
 it("links a rejected request schema to the HTTP caller without recording values", () => {
   const locale = "en-US";
   const error = mock(() => undefined);

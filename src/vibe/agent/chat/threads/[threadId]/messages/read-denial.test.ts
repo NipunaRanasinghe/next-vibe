@@ -111,6 +111,55 @@ it("records the same owner-only gate for the HTTP and WS reads and keeps it serv
   }
 });
 
+it("refuses a customer-supplied assistant role before reading the thread", async () => {
+  const { MessagesRepository } = await import("./repository");
+  const user: JwtPrivatePayloadType = {
+    isPublic: false,
+    id: crypto.randomUUID(),
+    leadId: crypto.randomUUID(),
+    roles: [UserPermissionRole.CUSTOMER],
+  };
+  const logger = createEndpointLogger(false, defaultLocale);
+  const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+  const calls = select.mock.calls.length;
+  const request = new NextRequest("https://example.test/api/en-US/messages", {
+    method: "POST",
+  });
+  setHttpSecurityContext(logger, request.headers, undefined, request);
+  try {
+    const denied = await MessagesRepository.createMessage(
+      {
+        content: "fixture",
+        role: ChatMessageRole.ASSISTANT,
+        rootFolderId: DefaultFolderId.PRIVATE,
+        threadId: thread.id,
+      },
+      user,
+      scopedTranslation.scopedT(defaultLocale).t,
+      logger,
+      defaultLocale,
+    );
+    expect(denied).toMatchObject({
+      success: false,
+      errorType: ErrorResponseTypes.FORBIDDEN,
+    });
+    expect(denied.success ? undefined : httpFailureSource(denied)?.denialCode)
+      .toBe("assistant-role-requires-admin");
+    expect(warn).toHaveBeenCalledWith(
+      "Non-admin attempted to create ASSISTANT message",
+      expect.objectContaining({
+        refusalDetail: expect.objectContaining({
+          requestedRootFolder: DefaultFolderId.PRIVATE,
+          hasReportedPageBuild: false,
+        }),
+      }),
+    );
+    expect(select.mock.calls).toHaveLength(calls);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 it("answers a tombstoned thread as gone and counts the owner's stale private read as an outcome", async () => {
   // Prod K4LG7X / 7uIh9G / Nd5A0V: a resumed phone tab kept asking for a
   // private thread its owner had deleted 20-40 minutes earlier.

@@ -13,6 +13,7 @@ import {
   LEAD_ID_COOKIE_NAME,
 } from "@/env/constants";
 
+import { parseStorageFileRef } from "../../agent/chat/storage/storage-url";
 import {
   describeHttpCaller,
   foreignScriptRejectionOutcome,
@@ -132,13 +133,22 @@ export function describeRequestForLog(request: NextRequest): {
   client: string;
   forwardedAddressFamily: "ipv4" | "ipv6" | null;
   reportedPageBuildId: string | null;
-  refererThreadMatch: "same" | "different" | null;
+  refererThreadMatch:
+    | "same"
+    | "different"
+    | "malformed-contains-referrer"
+    | null;
 } {
   const forwardedIp = securityClientIp(request.headers);
   const referer = request.headers.get("referer");
-  const requestedThread = /\/threads\/([0-9a-f-]{36})(?:\/|$)/i.exec(
+  const attachmentThread = parseStorageFileRef(
     request.nextUrl.pathname,
-  )?.[1];
+  )?.threadId;
+  const requestedThread =
+    attachmentThread?.toLowerCase() ??
+    /\/threads\/([0-9a-f-]{36})(?:\/|$)/i
+      .exec(request.nextUrl.pathname)?.[1]
+      ?.toLowerCase();
   const referringThread =
     requestedThread && referer
       ? /\/threads\/(?:[^/]+\/)*([0-9a-f-]{36})(?:\/|$)/i.exec(
@@ -146,6 +156,7 @@ export function describeRequestForLog(request: NextRequest): {
         )?.[1]
       : undefined;
   const safeReferer = sanitizeTelemetryUrl(referer);
+  const referringThreadId = referringThread?.toLowerCase();
   return {
     method: request.method,
     path: sanitizeTelemetryUrl(request.nextUrl.pathname) ?? "/",
@@ -172,11 +183,13 @@ export function describeRequestForLog(request: NextRequest): {
     reportedPageBuildId: readPageBuildId(
       request.headers.get(PAGE_BUILD_HEADER_NAME),
     ),
-    refererThreadMatch: referringThread
-      ? requestedThread?.toLowerCase() === referringThread.toLowerCase()
+    refererThreadMatch: !referringThreadId
+      ? null
+      : requestedThread === referringThreadId
         ? "same"
-        : "different"
-      : null,
+        : attachmentThread && requestedThread?.includes(referringThreadId)
+          ? "malformed-contains-referrer"
+          : "different",
   };
 }
 

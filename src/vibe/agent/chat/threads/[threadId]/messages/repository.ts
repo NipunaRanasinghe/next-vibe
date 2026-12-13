@@ -36,6 +36,7 @@ import {
 } from "next-vibe/logger/page-build-header";
 import { userAgentFamily } from "next-vibe/logger/request-diagnostics";
 import {
+  httpCallerForLogger,
   markHttpRefusalReported,
   withHttpFailureSource,
 } from "next-vibe/logger/security-event";
@@ -1453,16 +1454,30 @@ export class MessagesRepository {
         !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN);
 
       if (data.role === ChatMessageRole.ASSISTANT && !isAdmin) {
+        const caller = httpCallerForLogger(logger);
+        const evidence = {
+          requestedRootFolder: data.rootFolderId,
+          callerAgent: caller?.userAgentFamily ?? null,
+          fetchSite: caller?.requestContext?.fetchSite ?? null,
+          hasReportedPageBuild: Boolean(caller?.reportedPageBuildId),
+        };
         logger.warn("Non-admin attempted to create ASSISTANT message", {
           attemptedRole: data.role,
           userId: userIdentifier,
           isPublic: user.isPublic,
+          refusalDetail: evidence,
         });
 
-        return fail({
-          message: t("post.errors.forbidden.title"),
-          errorType: ErrorResponseTypes.FORBIDDEN,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("post.errors.forbidden.title"),
+            errorType: ErrorResponseTypes.FORBIDDEN,
+          }),
+          "handler-result",
+          "assistant-role-requires-admin",
+          evidence,
+        );
       }
 
       const safeRole =
