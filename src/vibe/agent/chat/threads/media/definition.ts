@@ -42,7 +42,10 @@ const { GET } = createEndpoint({
   subCategory: "threadsManagement",
   icon: "image",
   tags: ["title"],
-  options: { formOptions: { autoSubmit: true } },
+  options: {
+    autoFetchRequires: ["threadId"],
+    formOptions: { autoSubmit: true },
+  },
   useClientRoute: ({ data }) => data.rootFolderId === DefaultFolderId.INCOGNITO,
   fields: customWidgetObject({
     render: ThreadMediaWidget,

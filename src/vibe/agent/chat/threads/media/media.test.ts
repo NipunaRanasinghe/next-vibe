@@ -11,6 +11,7 @@ import {
 import { db } from "next-vibe/database";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { sendTestRequest } from "next-vibe/tooling/testing/testing-suite/send-test-request";
+import { isQueryRequestValid } from "next-vibe/unified-ui/hooks/query-executor";
 
 import { fetchThreadMessages } from "../../../ai-stream/testing/headless-test-runner";
 import { IMAGE_GEN_ALIAS } from "../../../image-generation/constants";
@@ -447,4 +448,12 @@ test("messages GET bounds the default page for a large thread", async () => {
   expect(fullTranscript).toHaveLength(60);
   expect(fullTranscript[0]?.content).toBe("Message 0");
   expect(fullTranscript.at(-1)?.content).toBe("Message 59");
+});
+
+test("holds browser auto-fetch until a threadId is present", () => {
+  expect(isQueryRequestValid(definition.GET, {})).toBe(false);
+  expect(isQueryRequestValid(definition.GET, { type: ThreadMediaType.IMAGE })).toBe(
+    false,
+  );
+  expect(isQueryRequestValid(definition.GET, { threadId })).toBe(true);
 });
