@@ -73,6 +73,30 @@ afterEach(() => {
 type Delivery = Parameters<Parameters<typeof observeResizeObserverDelivery>[1]>[0];
 
 describe("ResizeObserver delivery diagnostics", () => {
+  it("measures a disappearing model picker without logging its DOM identifier", () => {
+    const { document } = dom.window;
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<button data-testid="model-picker-trigger" aria-expanded="true" aria-controls="private-popup"></button><div data-radix-popper-content-wrapper><div id="private-popup" role="dialog"></div></div>',
+    );
+    const popup = document.getElementById("private-popup");
+    if (popup) {
+      Object.defineProperty(popup, "scrollHeight", { value: 128 });
+    }
+    const reports: Delivery[] = [];
+    observeResizeObserverDelivery(true, (sample) => {
+      reports.push(sample);
+    });
+    renderFrame();
+    popup?.remove();
+    renderFrame();
+    expect(reports[0]?.modelPicker).toEqual({
+      before: { width: 0, height: 0, scrollHeight: 128 },
+      after: null,
+    });
+    expect(JSON.stringify(reports)).not.toContain("private-popup");
+  });
+
   it("captures two frames and reports only changes in fixed layout surfaces", () => {
     const reports: Delivery[] = [];
     observeResizeObserverDelivery(true, (sample) => {

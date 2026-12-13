@@ -1944,17 +1944,21 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
     if (dom && isHydrationTextMismatch(error.message)) {
       // An untranslated page failed hydration: name the node (structure
       // only, no text) so the next row says which component to fix.
-      void locateHydrationMismatch(getCurrentUrl(), (evidence) => {
+      const route = getCurrentPathname();
+      const browserLanguage = getLanguage();
+      const browserEnvironment = readHydrationClientEnvironment();
+      void locateHydrationMismatch(getCurrentUrl(), (evidence, htmlLang) => {
         logger.warn("[client] Hydration mismatch located", {
-          route: getCurrentPathname(),
+          route,
           errorMessage: error.message.slice(0, 40),
           serverTextNodes: evidence.serverTextNodes,
           clientTextNodes: evidence.clientTextNodes,
           differenceCount: evidence.differenceCount,
           changedCount: evidence.changedCount,
           differences: JSON.stringify(evidence.differences),
-          ...readHydrationClientEnvironment(),
-          browserLanguage: getLanguage(),
+          ...browserEnvironment,
+          browserLanguage,
+          browserTransportDetail: { hydrationHtmlLang: htmlLang },
         });
       });
     }
@@ -2671,11 +2675,17 @@ function handleUnhandledRejection(
     ) {
       return;
     }
-    // A user/navigation cancel, not a failure
+    // Keep cancellation evidence even when Chromium omits the abort stack.
     if (reason.name === "AbortError") {
       logger.warn(`Unhandled promise rejection (abort): ${reason.message}`, {
         source: "unhandledrejection",
         errorName: reason.name,
+        browserTransportDetail: {
+          ...navigationTimingEvidence(),
+          ...routeRenderTransportEvidence(Date.now()),
+          exceptionStackShape: readExceptionStackShape(reason.stack),
+          lastTrustedInteraction: readOpaqueInteraction(),
+        },
       });
       return;
     }

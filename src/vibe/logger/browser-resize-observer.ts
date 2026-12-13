@@ -1,5 +1,6 @@
 import {
   addWindowListener,
+  getElementById,
   getVisibilityState,
   querySelector,
 } from "next-vibe/ui/lib/dom";
@@ -16,11 +17,13 @@ type Surface = (typeof SAMPLED_SURFACES)[number][0];
 type SurfaceBox = { element: Element; width: number; height: number };
 type SurfaceChange = "appeared" | "removed" | "replaced" | "resized" | "stable";
 type ObservationEnd = "repeat" | "two-frames" | "deadline" | "pagehide";
+type ModelPickerSize = { width: number; height: number; scrollHeight: number };
 export type ResizeObserverDeliveryEvidence = {
   observation: ObservationEnd | "hidden" | "untrusted";
   elapsedMs?: number;
   animationFrames?: number;
   surfaceChanges?: Partial<Record<Surface, SurfaceChange>>;
+  modelPicker?: { before: ModelPickerSize; after: ModelPickerSize | null };
 };
 
 let finishPending: ((end: ObservationEnd) => void) | null = null;
@@ -74,6 +77,23 @@ function surfaceBox(selector: string): SurfaceBox | null {
   return { element, width, height };
 }
 
+function modelPickerSize(): ModelPickerSize | null {
+  const trigger = querySelector(
+    '[data-testid="model-picker-trigger"][aria-expanded="true"]',
+  );
+  const id = trigger?.getAttribute("aria-controls");
+  const popup = id ? getElementById(id) : null;
+  if (!popup || !popup.closest("[data-radix-popper-content-wrapper]")) {
+    return null;
+  }
+  const { width, height } = popup.getBoundingClientRect();
+  return {
+    width: Math.round(width),
+    height: Math.round(height),
+    scrollHeight: popup.scrollHeight,
+  };
+}
+
 function surfaceChange(
   previous: SurfaceBox | null,
   current: SurfaceBox | null,
@@ -114,6 +134,7 @@ export function observeResizeObserverDelivery(
     selector,
     box: surfaceBox(selector),
   }));
+  const modelPickerBefore = modelPickerSize();
   let animationFrames = 0;
   let animation: number;
   const finish = (observation: ObservationEnd): void => {
@@ -136,6 +157,14 @@ export function observeResizeObserverDelivery(
       elapsedMs: Math.round(performance.now() - start),
       animationFrames,
       surfaceChanges,
+      ...(modelPickerBefore
+        ? {
+            modelPicker: {
+              before: modelPickerBefore,
+              after: modelPickerSize(),
+            },
+          }
+        : {}),
     });
   };
   const sampleFrame = (): void => {

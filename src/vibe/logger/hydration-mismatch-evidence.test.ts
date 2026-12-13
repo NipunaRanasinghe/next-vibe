@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import {
   compareHydratedText,
   isHydrationTextMismatch,
+  locateHydrationMismatch,
   readHydrationClientEnvironment,
   textShape,
 } from "./hydration-mismatch-evidence";
@@ -68,6 +69,71 @@ describe("compareHydratedText", () => {
     expect(result.differences.slice(1).map((d) => d.kind)).toEqual(
       Array.from({ length: 4 }, () => "server-only"),
     );
+  });
+});
+
+describe("locateHydrationMismatch", () => {
+  it("uses the failure-time document when navigation beats the HTML response", async () => {
+    const live = new JSDOM(
+      '<!doctype html><html lang="fr"><body><main><a>Chat</a></main></body></html>',
+    ).window;
+    const original = {
+      document: Object.getOwnPropertyDescriptor(globalThis, "document"),
+      DOMParser: Object.getOwnPropertyDescriptor(globalThis, "DOMParser"),
+      fetch: Object.getOwnPropertyDescriptor(globalThis, "fetch"),
+    };
+    const response = Promise.withResolvers<Response>();
+    Object.defineProperties(globalThis, {
+      document: { configurable: true, value: live.document },
+      DOMParser: { configurable: true, value: live.DOMParser },
+      fetch: { configurable: true, value: () => response.promise },
+    });
+    try {
+      const observed: Parameters<
+        Parameters<typeof locateHydrationMismatch>[1]
+      >[] = [];
+      const locate = locateHydrationMismatch(
+        "https://example.com/en-GLOBAL/user/signup",
+        (...sample) => observed.push(sample),
+      );
+      live.document.documentElement.lang = "de";
+      live.document.body.innerHTML = "<main><h1>Another page</h1></main>";
+      response.resolve(
+        new Response(
+          '<!doctype html><html lang="en"><body><main><a>Back to chat</a></main></body></html>',
+        ),
+      );
+      await locate;
+      expect(observed).toEqual([
+        [
+          {
+            serverTextNodes: 1,
+            clientTextNodes: 1,
+            changedCount: 1,
+            differenceCount: 1,
+            differences: [
+              {
+                path: "main>a#0",
+                kind: "changed",
+                serverLength: 12,
+                clientLength: 4,
+                serverShape: "short-word",
+                clientShape: "short-word",
+              },
+            ],
+          },
+          { server: "en", client: "fr" },
+        ],
+      ]);
+    } finally {
+      for (const [key, descriptor] of Object.entries(original)) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, key, descriptor);
+        } else {
+          Reflect.deleteProperty(globalThis, key);
+        }
+      }
+    }
   });
 });
 

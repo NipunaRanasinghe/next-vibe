@@ -20,6 +20,8 @@
  * cause of a mismatch that only one visitor hits.
  */
 
+import { getDocumentBody, querySelector } from "next-vibe/ui/lib/dom";
+
 const SKIPPED_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
 const MAX_PATH_DEPTH = 10;
 const MAX_REPORTED = 5;
@@ -119,8 +121,16 @@ export function compareHydratedText(
   server: Document,
   client: Document,
 ): HydrationMismatchEvidence {
-  const serverText = collectText(server.body, server);
-  const clientText = collectText(client.body, client);
+  return compareTextSnapshots(
+    collectText(server.body, server),
+    collectText(client.body, client),
+  );
+}
+
+function compareTextSnapshots(
+  serverText: ReadonlyMap<string, string>,
+  clientText: ReadonlyMap<string, string>,
+): HydrationMismatchEvidence {
   const differences: HydrationTextDifference[] = [];
   for (const [path, text] of serverText) {
     const live = clientText.get(path);
@@ -189,35 +199,46 @@ export function isHydrationTextMismatch(message: string): boolean {
 let located = false;
 
 /**
- * Once per page load: read the same URL again (the server renders it for the
- * same visitor) and report where its text differs from the hydrated page.
- * Differences that appear only after hydration (client effects) show up too;
- * the path still names the component to inspect. Reads our own HTML document,
- * not an endpoint; a failed read reports nothing.
+ * Once per page load: snapshot the browser text at the failure and compare it
+ * with a fresh render of that URL. The HTML reply can arrive after the next
+ * navigation, when reading the live DOM would compare two different pages.
  */
 export async function locateHydrationMismatch(
   url: string,
-  report: (evidence: HydrationMismatchEvidence) => void,
+  report: (
+    evidence: HydrationMismatchEvidence,
+    language: { server: string | null; client: string | null },
+  ) => void,
 ): Promise<void> {
   if (located || typeof document === "undefined") {
     return;
   }
   located = true;
   try {
+    const body = getDocumentBody();
+    if (!body) {
+      return;
+    }
+    const clientText = collectText(body, document);
+    const clientLang =
+      querySelector("html")?.getAttribute("lang")?.slice(0, 35) || null;
     // oxlint-disable-next-line restricted/no-raw-fetch -- own HTML document, not an endpoint
     const response = await fetch(url, {
       credentials: "same-origin",
       cache: "no-store",
       headers: { accept: "text/html" },
     });
-    if (!response.ok) {
+    if (!response.ok || response.redirected) {
       return;
     }
     const server = new DOMParser().parseFromString(
       await response.text(),
       "text/html",
     );
-    report(compareHydratedText(server, document));
+    report(compareTextSnapshots(collectText(server.body, server), clientText), {
+      server: server.documentElement.lang.slice(0, 35) || null,
+      client: clientLang,
+    });
   } catch {
     // No evidence is better than a second error on the error path.
   }
