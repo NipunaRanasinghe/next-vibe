@@ -31,6 +31,7 @@ import { useWatch } from "react-hook-form";
 import { formatCreditAmount } from "@/products/credit-money";
 
 import { resolveMediaSrc } from "../chat/storage/media-src";
+import { mediaUrlSchema } from "../chat/storage/storage-url";
 import type definition from "./definition";
 import { scopedTranslation } from "./i18n";
 import {
@@ -144,10 +145,9 @@ export function UpscaleResult({
 }
 
 /**
- * Preview of the image to upscale. The link comes from the user or the AI
- * and may not be an image at all (prod 2026-12-10 L2oIwu: a made-up storage
- * host): a failed load swaps the preview for inline guidance and records the
- * failure as a handled fallback instead of leaving a broken image icon.
+ * Preview of the image to upscale. Check the same input shape as the form
+ * before rendering an image so text such as "attachment" does not request
+ * a route relative to the chat. Actual load failures keep their receipt.
  */
 function SourcePreview({
   src,
@@ -178,7 +178,7 @@ function SourcePreview({
     pendingFailures.current = null;
   }, [failed, fallbackId, src]);
 
-  if (failed === src) {
+  if (!mediaUrlSchema.safeParse(src).success || failed === src) {
     return (
       <Div
         id={fallbackId}
