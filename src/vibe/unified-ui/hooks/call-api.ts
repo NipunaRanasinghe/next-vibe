@@ -482,6 +482,7 @@ interface CallDiagnostics {
     outcome: "succeeded" | "failed" | "pending";
     status: number | null;
     serverTiming: string | null;
+    pendingProgress?: Record<string, LoggerMetadata>;
   };
   hiddenRecovery?: {
     recovered: boolean | null;
@@ -1216,6 +1217,9 @@ function reportApiFailure(
           retryEdgeRequestId: readEdgeRequestTimingHeader(
             diag.retryOutcome.serverTiming,
           ),
+          ...(diag.retryOutcome.pendingProgress
+            ? { retryPendingProgress: diag.retryOutcome.pendingProgress }
+            : {}),
         }
       : {}),
     csrfHeaderSent: diag.csrfHeaderSent ?? null,
@@ -1462,7 +1466,10 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
     pendingRetry = undefined;
     let pendingReported = false;
     let removePageHide: (() => void) | undefined;
-    const reportPrevious = (recovered: boolean | null): void => {
+    const reportPrevious = (
+      recovered: boolean | null,
+      pagehidePersisted?: boolean,
+    ): void => {
       if (!previous || pendingReported) {
         return;
       }
@@ -1475,6 +1482,15 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
           recovered === null ? "pending" : recovered ? "succeeded" : "failed",
         status: diag.status ?? null,
         serverTiming: diag.responseServerTiming ?? null,
+        ...(recovered === null
+          ? {
+              pendingProgress: {
+                ...requestProgress(diag),
+                phase: diag.phase ?? null,
+                pagehidePersisted: pagehidePersisted ?? null,
+              },
+            }
+          : {}),
       };
       if (previous.waitedForVisibleMs !== undefined) {
         previous.diag.hiddenRecovery = {
@@ -1505,7 +1521,7 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
         ) {
           previous.diag.unloadedReadTeardown = true;
         }
-        reportPrevious(null);
+        reportPrevious(null, event.persisted);
       });
     }
     const result = await callApiInner(

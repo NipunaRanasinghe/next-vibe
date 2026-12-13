@@ -1913,6 +1913,8 @@ describe("request id propagation", () => {
     const online = spyOn(media, "isOnline").mockReturnValue(true);
     const slowRetry = Promise.withResolvers<Response>();
     const pagehideRetry = Promise.withResolvers<Response>();
+    const retryBodyStarted = Promise.withResolvers<void>();
+    const releaseRetryBody = Promise.withResolvers<void>();
     const rows: LogRow[] = [];
     const logger = recordingLogger(rows);
     const message = "Endpoint transport failed: GET request";
@@ -2022,6 +2024,30 @@ describe("request id propagation", () => {
         undefined,
       );
       await new Promise((resolve) => setTimeout(resolve, 25));
+      slowPagehideRetry.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              async pull(controller) {
+                retryBodyStarted.resolve();
+                await releaseRetryBody.promise;
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({
+                      success: true,
+                      data: creditsDefinition.GET.examples.responses?.default,
+                    }),
+                  ),
+                );
+                controller.close();
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          { headers: { "content-type": "application/json" } },
+        ),
+      );
+      await retryBodyStarted.promise;
       const nowSpy = spyOn(Date, "now").mockReturnValue(Date.now() + 1_500);
       try {
         page.dispatchEvent(
@@ -2033,19 +2059,22 @@ describe("request id propagation", () => {
       const slowReports = rows.filter((row) => row.message === message);
       expect(slowReports).toHaveLength(1);
       expect(slowReports[0]?.metadata).toContainEqual(
-        expect.objectContaining({ retryOutcome: "pending", retryStatus: null }),
-      );
-      slowPagehideRetry.resolve(
-        Response.json({
-          success: true,
-          data: creditsDefinition.GET.examples.responses?.default,
+        expect.objectContaining({
+          retryOutcome: "pending",
+          retryStatus: 200,
+          retryPendingProgress: expect.objectContaining({
+            phase: "response-body",
+            pagehidePersisted: false,
+          }),
         }),
       );
+      releaseRetryBody.resolve();
       expect((await slowInterruptedResult).success).toBe(true);
       expect(rows.filter((row) => row.message === message)).toHaveLength(1);
     } finally {
       finishSlowRetry();
       finishPagehideRetry();
+      releaseRetryBody.resolve();
       fetchFailures = 0;
       queuedResponses.length = 0;
       visibility.mockRestore();
