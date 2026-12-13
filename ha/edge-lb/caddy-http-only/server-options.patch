@@ -1,0 +1,37 @@
+--- a/caddyconfig/httpcaddyfile/serveroptions.go
++++ b/caddyconfig/httpcaddyfile/serveroptions.go
+@@ -36,4 +36,5 @@
+ 	// servers that were not already matched by another serverOptions.
+-	ListenerAddress string
++	ListenerAddress  string
++	DisableAutoHTTPS bool
+ 
+ 	// These will all map 1:1 to the caddyhttp.Server struct
+@@ -175,4 +176,16 @@
+ 			}
+ 			serverOpts.ShouldLogCredentials = true
++
++		case "auto_https":
++			if serverOpts.ListenerAddress == "" {
++				return nil, d.Errf("cannot disable automatic HTTPS without a listener address")
++			}
++			if !d.NextArg() || d.Val() != "off" || d.NextArg() {
++				return nil, d.Errf("servers auto_https requires exactly one argument: off")
++			}
++			if nesting := d.Nesting(); d.NextBlock(nesting) {
++				return nil, d.ArgErr()
++			}
++			serverOpts.DisableAutoHTTPS = true
+ 
+ 		case "protocols":
+@@ -313,4 +326,10 @@
+ 		server.EnableFullDuplex = opts.EnableFullDuplex
+ 		server.Protocols = opts.Protocols
++		if opts.DisableAutoHTTPS {
++			if server.AutoHTTPS == nil {
++				server.AutoHTTPS = new(caddyhttp.AutoHTTPSConfig)
++			}
++			server.AutoHTTPS.Disabled = true
++		}
+ 		server.StrictSNIHost = opts.StrictSNIHost
+ 		server.TrustedProxiesRaw = opts.TrustedProxiesRaw

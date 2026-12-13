@@ -1,0 +1,11 @@
+# Use after installing the listener options patch in this directory.
+servers :80 {
+	protocols h1
+	auto_https off
+}
+servers 127.0.0.1:19381 {
+	protocols h1
+}
+servers 127.0.0.1:19382 {
+	protocols h1
+}
