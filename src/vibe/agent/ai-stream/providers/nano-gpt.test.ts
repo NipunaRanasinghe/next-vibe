@@ -572,6 +572,36 @@ describe("NanoGPT upstream errors", () => {
     },
   );
 
+  it.each([502, 503])("honors a long gateway retry hint and labels an empty HTTP %s", async (status) => {
+    const reporter = createEndpointLogger(false, "en-US");
+    const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+    const request = mock(async () => new Response(null, {
+      status,
+      headers: { "retry-after-ms": "120000", server: "fixture-gateway" },
+    }));
+    const model = createNanoGPT(reporter, Object.assign(request, {
+      preconnect: fetch.preconnect,
+    })).chat("gateway-receipt-fixture");
+    await expect(generateText({ model, prompt: "Offline fixture" })).rejects.toMatchObject({
+      statusCode: status,
+      isRetryable: false,
+      responseHeaders: { "retry-after-ms": "120000" },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith("[NanoGPT] API Error", expect.objectContaining({
+      status,
+      recovered: false,
+      upstreamResponseKind: "empty-gateway",
+      gatewayEvidence: {
+        bodyPresent: false,
+        server: "fixture-gateway",
+        viaHeaderPresent: false,
+        proxyStatusHeaderPresent: false,
+        retryAfterMs: "120000",
+      },
+    }));
+  });
+
   it("preserves a 502 empty_response cause and logs the provider's error code", async () => {
     const reporter = createEndpointLogger(false, "en-US");
     const error = spyOn(reporter, "error").mockImplementation(() => undefined);

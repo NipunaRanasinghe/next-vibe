@@ -98,13 +98,13 @@ function nanoGptRetriesStatus(
   headers: Headers,
   htmlEdgeError: boolean,
 ): boolean {
-  if (status !== 429) {
+  if (status !== 429 && status !== 502 && status !== 503) {
     return status === 408 || status === 409 || status >= 500;
   }
   // At 60 seconds the SDK switches from Retry-After to its own short backoff.
-  // Return the original 429 to the caller for longer NanoGPT quota windows.
+  // Return the original refusal when NanoGPT requests a longer wait.
   // Retry-After alone does not establish a quota shared by fresh requests.
-  if (htmlEdgeError) {
+  if (status === 429 && htmlEdgeError) {
     return true;
   }
   const delayMs = nanoGptRetryDelayMs(headers);
@@ -843,6 +843,9 @@ export function createNanoGPT(
           return upstreamErrorResponse(response, upstreamError);
         }
         const rateLimited = response.status === 429;
+        const gatewayFailure =
+          response.status === 502 || response.status === 503;
+        const emptyGateway = gatewayFailure && !upstreamError.body.trim();
         const invalidRequest =
           response.status === 400 && !upstreamError.isHtmlPage
             ? await safeParseJSON({
@@ -879,11 +882,25 @@ export function createNanoGPT(
                 : {}),
               upstreamResponseKind: upstreamError.isHtmlPage
                 ? "edge-html"
-                : "api",
+                : emptyGateway
+                  ? "empty-gateway"
+                  : "api",
               ...(upstreamErrorCode && { upstreamErrorCode }),
               cfRay: upstreamError.cfRay,
               providerRequestId: response.headers.get("x-request-id"),
               retryAfter: response.headers.get("retry-after"),
+              ...(gatewayFailure && {
+                gatewayEvidence: {
+                  bodyPresent: !emptyGateway,
+                  server: response.headers
+                    .get("server")
+                    ?.match(/^[a-z0-9_./-]{1,80}$/i)?.[0],
+                  viaHeaderPresent: response.headers.has("via"),
+                  proxyStatusHeaderPresent:
+                    response.headers.has("proxy-status"),
+                  retryAfterMs: response.headers.get("retry-after-ms"),
+                },
+              }),
               rateLimitEvidence: rateLimited
                 ? {
                     standardLimit: response.headers.has("ratelimit-limit"),
