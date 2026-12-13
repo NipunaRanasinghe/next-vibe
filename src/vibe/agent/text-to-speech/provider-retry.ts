@@ -17,7 +17,7 @@ import {
   type SuccessResponseType,
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
-import type { EndpointLogger } from "next-vibe/logger/types";
+import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { summarizeUpstreamError } from "../ai-stream/providers/shared/upstream-error";
@@ -27,7 +27,6 @@ import type { TextToSpeechT } from "./i18n";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BASE_DELAY_MS = 500;
-const MAX_RETRY_AFTER_MS = 5000;
 /**
  * Do not keep retrying after a single slow upstream call already consumed
  * most of the request window (for example a 46s upstream timeout returning 503).
@@ -76,7 +75,10 @@ const nativeErrorSchema = z.object({
   code: z.string().optional().catch(undefined),
 });
 
-export function ttsProviderHttpFailureClass(status: number, code: string | null): string {
+export function ttsProviderHttpFailureClass(
+  status: number,
+  code: string | null,
+): string {
   if (status === 429) {
     return code === "api_key_usd_limit" ? "daily-quota" : "rate-limit";
   }
@@ -106,19 +108,19 @@ export function isRetryableTtsNetworkError(
   return RETRYABLE_NETWORK_PATTERNS.some((pattern) => pattern.test(message));
 }
 
-export function parseRetryAfterMs(headers: Headers): number | null {
+export function parseRetryAfterMs(
+  headers: Headers,
+  now: number = Date.now(),
+): number | null {
   const raw = headers.get("retry-after")?.trim();
   if (!raw) {
     return null;
   }
-  const seconds = Number(raw);
-  if (Number.isFinite(seconds) && seconds > 0) {
-    return Math.min(
-      MAX_RETRY_AFTER_MS,
-      Math.max(DEFAULT_BASE_DELAY_MS, Math.round(seconds * 1000)),
-    );
+  if (/^\d+$/.test(raw)) {
+    return Number(raw) * 1000;
   }
-  return null;
+  const date = /^[a-z]{3}, /i.test(raw) ? Date.parse(raw) : Number.NaN;
+  return Number.isFinite(date) ? Math.max(0, date - now) : null;
 }
 
 function diagnosticToken(value: string | null | undefined): string | null {
@@ -295,22 +297,37 @@ export async function fetchTtsWithRetry(
   const now = params.now ?? Date.now;
   const sleep = params.sleep ?? pollDelay;
   const startedAt = now();
+  const failures: { message: string; evidence: LoggerMetadata }[] = [];
+
+  function finish(result: TtsRetryFetchResult): TtsRetryFetchResult {
+    const recovered = result.ok && result.response.ok;
+    for (const { message, evidence } of failures) {
+      params.logger.error(message, evidence, {
+        recovered,
+        retryAttempts: result.attempts,
+      });
+    }
+    return result;
+  }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const response = await params.fetchImpl(params.url, params.init);
       if (response.ok) {
-        return { ok: true, response, attempts: attempt };
+        return finish({ ok: true, response, attempts: attempt });
       }
 
-      const elapsedMs = now() - startedAt;
+      const receivedAt = now();
+      const elapsedMs = receivedAt - startedAt;
+      const retryAfterMs = parseRetryAfterMs(response.headers, receivedAt);
+      const delayMs = retryAfterMs ?? baseDelayMs * Math.pow(3, attempt - 1);
       const canRetry =
         isRetryableTtsStatus(response.status) &&
         attempt < maxAttempts &&
-        elapsedMs < maxRetryWindowMs;
+        elapsedMs + delayMs < maxRetryWindowMs;
 
       if (!canRetry) {
-        return { ok: true, response, attempts: attempt };
+        return finish({ ok: true, response, attempts: attempt });
       }
 
       const nanoQuotaCheck =
@@ -322,9 +339,12 @@ export async function fetchTtsWithRetry(
         response.headers,
         rawBody,
       );
-      if (nanoQuotaCheck && rejection.providerErrorCode === "api_key_usd_limit") {
+      if (
+        nanoQuotaCheck &&
+        rejection.providerErrorCode === "api_key_usd_limit"
+      ) {
         // The caller needs the original reply to fail over immediately.
-        return { ok: true, response, attempts: attempt };
+        return finish({ ok: true, response, attempts: attempt });
       }
       const upstream = summarizeUpstreamError(
         params.providerLabel,
@@ -332,24 +352,24 @@ export async function fetchTtsWithRetry(
         response.headers,
         rawBody,
       );
-      const delayMs =
-        parseRetryAfterMs(response.headers) ??
-        baseDelayMs * Math.pow(3, attempt - 1);
-
-      params.logger.warn("[TTS] Upstream provider transient error, retrying", {
-        provider: params.providerLabel,
-        attempt,
-        maxAttempts,
-        status: response.status,
-        providerFailureClass: ttsProviderHttpFailureClass(
-          response.status,
-          rejection.providerErrorCode,
-        ),
-        retryDelayMs: delayMs,
-        elapsedMs,
-        error: upstream.summary,
-        providerRequestId: response.headers.get("x-request-id"),
-        ...params.context,
+      failures.push({
+        message: "[TTS] Upstream provider transient error, retrying",
+        evidence: {
+          ...params.context,
+          ...rejection,
+          provider: params.providerLabel,
+          attempt,
+          maxAttempts,
+          status: response.status,
+          providerFailureClass: ttsProviderHttpFailureClass(
+            response.status,
+            rejection.providerErrorCode,
+          ),
+          retryAfterMs,
+          retryDelayMs: delayMs,
+          elapsedMs,
+          error: upstream.summary,
+        },
       });
 
       await sleep(delayMs, response);
@@ -359,56 +379,64 @@ export async function fetchTtsWithRetry(
         error instanceof Error ? error : parsed.message,
       );
       const elapsedMs = now() - startedAt;
+      const delayMs = baseDelayMs * Math.pow(3, attempt - 1);
       const canRetry =
-        retryable && attempt < maxAttempts && elapsedMs < maxRetryWindowMs;
+        retryable &&
+        attempt < maxAttempts &&
+        elapsedMs + delayMs < maxRetryWindowMs;
+      const native = nativeErrorSchema.safeParse(error);
+      const cause = nativeErrorSchema.safeParse(
+        error instanceof Error ? error.cause : undefined,
+      );
+      const networkEvidence = {
+        errorName: diagnosticToken(native.data?.name),
+        errorCode: diagnosticToken(native.data?.code),
+        causeName: diagnosticToken(cause.data?.name),
+        causeCode: diagnosticToken(cause.data?.code),
+        elapsedMs,
+      };
 
       if (!canRetry) {
-        const native = nativeErrorSchema.safeParse(error);
-        const cause = nativeErrorSchema.safeParse(
-          error instanceof Error ? error.cause : undefined,
-        );
-        return {
+        return finish({
           ok: false,
           errorMessage: parsed.message,
           retryable,
           attempts: attempt,
           networkEvidence: {
-            errorName: diagnosticToken(native.data?.name),
-            errorCode: diagnosticToken(native.data?.code),
-            causeName: diagnosticToken(cause.data?.name),
-            causeCode: diagnosticToken(cause.data?.code),
-            elapsedMs,
+            ...networkEvidence,
             retryEnd: !retryable
               ? "non-retryable"
               : attempt === maxAttempts
                 ? "attempt-limit"
                 : "time-budget",
           },
-        };
+        });
       }
 
-      const delayMs = baseDelayMs * Math.pow(3, attempt - 1);
-      params.logger.warn("[TTS] Upstream provider network error, retrying", {
-        provider: params.providerLabel,
-        providerFailureClass: /timed? ?out|timeout/i.test(parsed.message)
-          ? "upstream-timeout"
-          : "upstream-network",
-        attempt,
-        maxAttempts,
-        retryDelayMs: delayMs,
-        elapsedMs,
-        error: parsed.message,
-        ...params.context,
+      failures.push({
+        message: "[TTS] Upstream provider network error, retrying",
+        evidence: {
+          ...params.context,
+          provider: params.providerLabel,
+          providerFailureClass: /timed? ?out|timeout/i.test(parsed.message)
+            ? "upstream-timeout"
+            : "upstream-network",
+          attempt,
+          maxAttempts,
+          retryDelayMs: delayMs,
+          error: parsed.message,
+          ...networkEvidence,
+        },
       });
 
       await sleep(delayMs);
     }
   }
 
-  return {
+  return finish({
     ok: false,
     errorMessage: "TTS request exhausted retry attempts",
     retryable: true,
     attempts: maxAttempts,
-  };
+  });
 }

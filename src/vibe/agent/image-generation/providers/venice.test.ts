@@ -727,6 +727,9 @@ it.each(["stop", "replacement", "watchdog"])(
         expect(errors).toHaveBeenCalledWith("[Venice Images] Request failed", {
           error: AbortReason.USER_CANCELLED,
           errorName: "AbortError",
+          errorCode: null,
+          causeName: null,
+          causeCode: null,
           callerSignalAborted: true,
           abortReason: `AbortError:${AbortReason.USER_CANCELLED}:watchdog`,
           isCallerAbortReason: true,
@@ -1143,10 +1146,65 @@ it("names the abort behind an edit failure whose message is empty", async () => 
     errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
   });
   expect(errors).toHaveBeenCalledWith("[Venice Images] Edit request failed", {
+    model: "qwen-edit-uncensored",
+    phase: "edit-headers",
+    elapsedMs: expect.any(Number),
+    status: null,
+    providerJobId: null,
+    providerEdgeId: null,
     error: "",
     errorName: "AbortError",
+    errorCode: null,
+    causeName: null,
+    causeCode: null,
     callerSignalAborted: false,
     abortReason: null,
     isCallerAbortReason: false,
   });
+});
+
+it("keeps the Venice receipt and transport cause when the edit body read fails", async () => {
+  const logger = createEndpointLogger(false, "en-US");
+  const errors = spyOn(logger, "error").mockImplementation(() => undefined);
+  const dispatch = mock(async (): Promise<Response> => {
+    const body = new ReadableStream({
+      start(controller) {
+        const cause = Object.assign(new Error("connection reset"), {
+          code: "ECONNRESET",
+        });
+        controller.error(new TypeError("fetch failed", { cause }));
+      },
+    });
+    return new Response(body, {
+      headers: {
+        "x-venice-request-id": "venice-fixture-1",
+        "cf-ray": "1234567890abcdef-FRA",
+      },
+    });
+  });
+  const result = await generateWithVenice({
+    providerModel: "qwen-edit-uncensored",
+    prompt: "fixture",
+    size: ImageSize.SQUARE_1024,
+    inputMediaUrl: "data:image/png;base64,AQIDBA==",
+    fetchImpl: Object.assign(dispatch, { preconnect: fetch.preconnect }),
+    locale: "en-US",
+    logger,
+  });
+  expect(result).toMatchObject({
+    success: false,
+    errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+  });
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  expect(errors).toHaveBeenCalledWith(
+    "[Venice Images] Edit request failed",
+    expect.objectContaining({
+      model: "qwen-edit-uncensored",
+      phase: "edit-body",
+      status: 200,
+      providerJobId: "venice-fixture-1",
+      providerEdgeId: "1234567890abcdef-FRA",
+      causeCode: "ECONNRESET",
+    }),
+  );
 });

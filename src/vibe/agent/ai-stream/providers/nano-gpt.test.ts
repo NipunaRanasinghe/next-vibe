@@ -194,6 +194,49 @@ it("resets NanoGPT cost evidence without counting the standalone receipt announc
 });
 
 describe("NanoGPT upstream errors", () => {
+  it("records the model overload code and preserves the vendor's retry window", async () => {
+    const reporter = createEndpointLogger(false, "en-US");
+    const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+    const request = mock(async () =>
+      Response.json(
+        {
+          error: {
+            code: "model_overloaded",
+            type: "rate_limit_exceeded",
+            message: "Model is temporarily overloaded.",
+          },
+        },
+        {
+          status: 429,
+          headers: {
+            "retry-after": "60",
+            "x-request-id": "nano-overload-fixture",
+          },
+        },
+      ),
+    );
+    const model = createNanoGPT(
+      reporter,
+      Object.assign(request, { preconnect: fetch.preconnect }),
+    ).chat("deepseek/deepseek-v4.1-flash-uncensored");
+
+    await expect(generateText({ model, prompt: "Offline fixture" })).rejects.toMatchObject({
+      statusCode: 429,
+      isRetryable: false,
+      responseHeaders: { "retry-after": "60" },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      "[NanoGPT] API Error",
+      expect.objectContaining({
+        status: 429,
+        upstreamErrorCode: "model_overloaded",
+        providerRequestId: "nano-overload-fixture",
+        rateLimitEvidence: expect.objectContaining({ retryDelayMs: 60_000 }),
+      }),
+    );
+  });
+
   it.each([
     ["deepseek/deepseek-v4.1-flash-uncensored", "20736"],
     ["yetalabs/kimi-k3.1-pro-abliterated", "21854"],

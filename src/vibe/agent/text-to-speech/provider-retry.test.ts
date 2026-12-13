@@ -151,8 +151,13 @@ describe("TTS provider transient retry", () => {
 
   it("retries NanoGPT 503 billing reservation and 500 errors and recovers on success", async () => {
     const delays: number[] = [];
+    const error = mock();
+    const logger = { ...createSilentLogger(), error };
     const responses = [
-      new Response(NANOGPT_BILLING_503, { status: 503 }),
+      new Response(NANOGPT_BILLING_503, {
+        status: 503,
+        headers: { "request-id": "tts-fixture-503", "cf-ray": "fixture-FRA" },
+      }),
       new Response(NANOGPT_SERVER_500, { status: 500 }),
       new Response(new Uint8Array([1, 2, 3]), {
         status: 200,
@@ -170,7 +175,7 @@ describe("TTS provider transient retry", () => {
       fetchImpl,
       url: "https://api.nano-gpt.com/api/v1/audio/speech",
       init: { method: "POST", body: "{}" },
-      logger: createSilentLogger(),
+      logger,
       providerLabel: "NanoGPT",
       context: { model: "google/gemini-3.8-flash-lite-tts", voice: "Puck" },
       sleep: async (ms) => {
@@ -186,9 +191,24 @@ describe("TTS provider transient retry", () => {
     expect(result.attempts).toBe(3);
     expect(callCount).toBe(3);
     expect(delays).toEqual([500, 1500]);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(
+      "[TTS] Upstream provider transient error, retrying",
+      expect.objectContaining({
+        provider: "NanoGPT",
+        providerFailureClass: "upstream-unavailable",
+        providerErrorCode: "async_billing_reservation_failed",
+        providerRequestId: "tts-fixture-503",
+        providerEdgeRay: "fixture-FRA",
+        status: 503,
+      }),
+      { recovered: true, retryAttempts: 3 },
+    );
   });
 
   it("stops after maxAttempts on persistent 503 and leaves the final body readable", async () => {
+    const error = mock();
+    const logger = { ...createSilentLogger(), error };
     let callCount = 0;
     const fetchImpl: TtsFetchImpl = async () => {
       callCount++;
@@ -199,7 +219,7 @@ describe("TTS provider transient retry", () => {
       fetchImpl,
       url: "https://api.nano-gpt.com/api/v1/audio/speech",
       init: { method: "POST", body: "{}" },
-      logger: createSilentLogger(),
+      logger,
       providerLabel: "NanoGPT",
       sleep: async () => undefined,
     });
@@ -213,6 +233,12 @@ describe("TTS provider transient retry", () => {
     expect(callCount).toBe(3);
     const body = await result.response.text();
     expect(body).toBe(NANOGPT_MODEL_ACCESS_503);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(
+      "[TTS] Upstream provider transient error, retrying",
+      expect.objectContaining({ provider: "NanoGPT", status: 503 }),
+      { recovered: false, retryAttempts: 3 },
+    );
   });
 
   it("does not retry non-retryable 400 client errors", async () => {
@@ -353,7 +379,7 @@ describe("TTS provider transient retry", () => {
     }
   });
 
-  it("honours and caps Retry-After headers on 429 responses", async () => {
+  it("waits for the full Retry-After delay when the retry fits", async () => {
     const delays: number[] = [];
     let callCount = 0;
     const fetchImpl: TtsFetchImpl = async () => {
@@ -366,7 +392,7 @@ describe("TTS provider transient retry", () => {
               code: "api_key_usage_unavailable",
             },
           }),
-          { status: 429, headers: { "retry-after": "30" } },
+          { status: 429, headers: { "retry-after": "12" } },
         );
       }
       return new Response(new Uint8Array([7]), { status: 200 });
@@ -384,7 +410,31 @@ describe("TTS provider transient retry", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(delays).toEqual([5000]);
+    expect(delays).toEqual([12_000]);
+  });
+
+  it("returns a throttled response intact when the delay exceeds the retry budget", async () => {
+    const body = { error: { code: "api_key_usage_unavailable" } };
+    const fetchImpl = mock<TtsFetchImpl>(async () =>
+      Response.json(body, { status: 429, headers: { "retry-after": "30" } }),
+    );
+    const sleep = mock(async () => undefined);
+    const result = await fetchTtsWithRetry({
+      fetchImpl,
+      url: "https://tts.example.test/",
+      init: { method: "POST" },
+      logger: createSilentLogger(),
+      providerLabel: "NanoGPT",
+      sleep,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.response.status).toBe(429);
+      expect(await result.response.json()).toEqual(body);
+    }
   });
 });
 
@@ -497,7 +547,14 @@ describe("TTS provider error sanitization", () => {
     expect(isRetryableTtsStatus(401)).toBe(false);
 
     expect(parseRetryAfterMs(new Headers({ "retry-after": "2" }))).toBe(2000);
-    expect(parseRetryAfterMs(new Headers({ "retry-after": "120" }))).toBe(5000);
+    expect(parseRetryAfterMs(new Headers({ "retry-after": "120" }))).toBe(120_000);
+    expect(parseRetryAfterMs(new Headers({ "retry-after": "0" }))).toBe(0);
+    expect(
+      parseRetryAfterMs(
+        new Headers({ "retry-after": "Sun, 13 Dec 2026 12:00:12 GMT" }),
+        Date.UTC(2026, 11, 13, 12),
+      ),
+    ).toBe(12_000);
     expect(parseRetryAfterMs(new Headers())).toBeNull();
 
     expect(isRetryableTtsNetworkError(new Error("fetch failed"))).toBe(true);

@@ -130,6 +130,13 @@ const VeniceEditErrorSchema = z.object({
     .catch(undefined),
 });
 
+const nativeErrorCodeSchema = z.object({
+  code: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9_]{0,63}$/)
+    .optional(),
+});
+
 /**
  * Every `size` Venice's images/generations accepts above 512 px (the schema is
  * a closed enum, no aspect_ratio / width / height). 3:2 and 2:3 are the only
@@ -546,7 +553,7 @@ function userCancelledResult(
 /**
  * What a thrown value really was, so an empty or generic message is still
  * attributable: the error name, whether the caller's signal had aborted and
- * with what, and the cause chain's names.
+ * with what, and the native transport codes.
  */
 function describeRequestFailure(
   // eslint-disable-next-line restricted/no-unknown -- a caught value can be anything
@@ -554,6 +561,9 @@ function describeRequestFailure(
   abortSignal: AbortSignal | undefined,
 ): {
   errorName: string | null;
+  errorCode: string | null;
+  causeName: string | null;
+  causeCode: string | null;
   callerSignalAborted: boolean;
   abortReason: string | null;
   isCallerAbortReason: boolean;
@@ -568,8 +578,12 @@ function describeRequestFailure(
       abortReason = typeof abortSignal.reason;
     }
   }
+  const cause = error instanceof Error ? error.cause : undefined;
   return {
     errorName: error instanceof Error ? error.name : typeof error,
+    errorCode: nativeErrorCodeSchema.safeParse(error).data?.code ?? null,
+    causeName: cause instanceof Error ? cause.name : null,
+    causeCode: nativeErrorCodeSchema.safeParse(cause).data?.code ?? null,
     callerSignalAborted: abortSignal?.aborted ?? false,
     abortReason,
     isCallerAbortReason:
@@ -661,6 +675,13 @@ async function editWithVenice(params: {
     promptLength: prompt.length,
   });
 
+  const startedAt = performance.now();
+  let phase:
+    | "reference-headers"
+    | "reference-body"
+    | "edit-headers"
+    | "edit-body" = "reference-headers";
+  let editResponse: Response | undefined;
   try {
     // The repository hands over own storage files (and browser uploads) as
     // a base64 data URI: decode it, never fetch it. Only a public third-party
@@ -736,10 +757,12 @@ async function editWithVenice(params: {
           expected: true,
         });
       }
+      phase = "reference-body";
       const refArrayBuf = await refRes.arrayBuffer();
       refBase64 = Buffer.from(new Uint8Array(refArrayBuf)).toString("base64");
     }
 
+    phase = "edit-headers";
     const response = await fetchImpl(VENICE_IMAGE_EDIT_URL, {
       method: "POST",
       headers: {
@@ -757,6 +780,8 @@ async function editWithVenice(params: {
       }),
       ...(abortSignal ? { signal: abortSignal } : {}),
     });
+    editResponse = response;
+    phase = "edit-body";
     const providerJobId = extractHeaderRequestId(response.headers, [
       "x-venice-request-id",
       "x-request-id",
@@ -894,6 +919,14 @@ async function editWithVenice(params: {
     }
     const errorMessage = parseError(error).message;
     logger.error("[Venice Images] Edit request failed", {
+      model: providerModel,
+      phase,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      status: editResponse?.status ?? null,
+      providerJobId: extractHeaderRequestId(editResponse?.headers) ?? null,
+      providerEdgeId: editResponse
+        ? (readProviderEdgeId(editResponse.headers) ?? null)
+        : null,
       error: errorMessage,
       ...describeRequestFailure(error, abortSignal),
     });

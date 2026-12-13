@@ -166,6 +166,7 @@ const nanoGptRequestErrorCodeSchema = z.object({
     code: z.enum([
       "api_key_usd_limit",
       "rate_limit_exceeded",
+      "model_overloaded",
       "empty_response",
     ]),
   }),
