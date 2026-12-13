@@ -92,12 +92,37 @@ describe("Enable Banking read access",()=>{
     expect(paths).toEqual([`/accounts/${app}/balances`]);
     expect(await adapter.readBalance?.("USD","2026-01-10")).toEqual({
       success:false, reason:"invalidResponse",
-      evidence: {kind:"no-eligible-balance", returned:3, inCurrency:0},
+      evidence: {kind:"no-eligible-balance", returned:3, inCurrency:0,inCurrencyTypes:[],invalidBookedAmounts:0},
     });
     status=429;
     expect(await adapter.readBalance?.("EUR","2026-01-10")).toEqual({success:false,reason:"rateLimit"});
     status=401;
     expect(await adapter.readBalance?.("EUR","2026-01-10")).toEqual({success:false,reason:"consent"});
     expect(enableBankingBalance({balances:[{balance_amount:{amount:"7",currency:"EUR"},balance_type:"ITBD"}]},null,"2026-01-10")).toEqual({success:true,data:{day:"2026-01-10",amount:"7.0000",currency:"EUR",type:"ITBD"}});
+  });
+
+  it("explains an unusable balance without logging bank account or balance values", async () => {
+    const adapter = createEnableBankingAdapter(app, pem, app, async () =>
+      Response.json(
+        { balances: [
+          { balance_type: "CLAV", balance_amount: { amount: "12.34", currency: "EUR" } },
+          { balance_type: "CLBD", balance_amount: { amount: "invalid", currency: "EUR" } },
+          { balance_type: "private-label", balance_amount: { amount: "5", currency: "EUR" } },
+        ] },
+        { headers: { "x-request-id": "support-receipt" } },
+      ),
+    );
+    expect(await adapter.readBalance?.("EUR", "2026-01-10")).toEqual({
+      success: false,
+      reason: "invalidResponse",
+      providerRequestId: "support-receipt",
+      evidence: {
+        kind: "no-eligible-balance",
+        returned: 3,
+        inCurrency: 3,
+        inCurrencyTypes: ["CLAV", "CLBD", "unknown"],
+        invalidBookedAmounts: 1,
+      },
+    });
   });
 });

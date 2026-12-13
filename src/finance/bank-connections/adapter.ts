@@ -35,9 +35,16 @@ export type BankBalanceResult =
   | {
       success: false;
       reason: BankFeedError;
+      providerRequestId?: string;
       evidence?:
         | { kind: "invalid-balance-schema" }
-        | { kind: "no-eligible-balance"; returned: number; inCurrency: number };
+        | {
+            kind: "no-eligible-balance";
+            returned: number;
+            inCurrency: number;
+            inCurrencyTypes: string[];
+            invalidBookedAmounts: number;
+          };
     };
 
 /** Read-only access. Provider-specific account and consent credentials stay inside the adapter. */

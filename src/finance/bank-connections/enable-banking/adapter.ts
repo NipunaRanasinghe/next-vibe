@@ -10,7 +10,11 @@ import type {
   BankFeedResult,
   BankFeedRow,
 } from "../adapter";
-import { pickBankBalance } from "../balances/balance";
+import {
+  balanceAmount,
+  bankBalanceTypes,
+  pickBankBalance,
+} from "../balances/balance";
 import { type BankTransport, createEnableBankingTransport } from "./http";
 
 const cash = z.object({
@@ -50,6 +54,19 @@ const balancesSchema = z.object({
   ),
 });
 
+const balanceTypeSchema = z.enum([
+  ...bankBalanceTypes,
+  "CLAV",
+  "FWAV",
+  "INFO",
+  "ITAV",
+  "OPAV",
+  "OPBD",
+  "OTHR",
+  "PRCD",
+  "VALU",
+]);
+
 /** GET /accounts/{uid}/balances: the closing booked balance, else the booked-so-far one. */
 export function enableBankingBalance(
   data: z.input<typeof balancesSchema>,
@@ -73,14 +90,28 @@ export function enableBankingBalance(
   if (balance) {
     return { success: true, data: balance };
   }
+  const inCurrency = data.balances.filter(
+    (row) => !currency || row.balance_amount.currency === currency,
+  );
   return {
     success: false,
     reason: "invalidResponse",
     evidence: {
       kind: "no-eligible-balance",
       returned: data.balances.length,
-      inCurrency: data.balances.filter(
-        (row) => !currency || row.balance_amount.currency === currency,
+      inCurrency: inCurrency.length,
+      inCurrencyTypes: [
+        ...new Set(
+          inCurrency.map(
+            (row) =>
+              balanceTypeSchema.safeParse(row.balance_type).data ?? "unknown",
+          ),
+        ),
+      ].toSorted(),
+      invalidBookedAmounts: inCurrency.filter(
+        (row) =>
+          bankBalanceTypes.some((type) => type === row.balance_type) &&
+          !balanceAmount(row.balance_amount.amount),
       ).length,
     },
   };
@@ -149,23 +180,28 @@ export function createEnableBankingAdapter(
         const response = await send(`${accountPath}/balances`, {
           method: "GET",
         });
+        const requestId = response.headers
+          .get("x-request-id")
+          ?.match(/^[a-z0-9_.:-]{1,128}$/i)?.[0];
+        const receipt = requestId ? { providerRequestId: requestId } : {};
         if (response.status === 401 || response.status === 403) {
-          return { success: false, reason: "consent" };
+          return { success: false, reason: "consent", ...receipt };
         }
         if (response.status === 429) {
-          return { success: false, reason: "rateLimit" };
+          return { success: false, reason: "rateLimit", ...receipt };
         }
         if (!response.ok) {
-          return { success: false, reason: "unavailable" };
+          return { success: false, reason: "unavailable", ...receipt };
         }
         const result = balancesSchema.safeParse(await response.json());
-        return result.success
+        const balance: BankBalanceResult = result.success
           ? enableBankingBalance(result.data, currency, today)
           : {
               success: false,
               reason: "invalidResponse",
               evidence: { kind: "invalid-balance-schema" },
             };
+        return balance.success ? balance : { ...balance, ...receipt };
       } catch {
         return { success: false, reason: "unavailable" };
       }
