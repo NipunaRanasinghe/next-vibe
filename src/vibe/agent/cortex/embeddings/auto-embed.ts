@@ -229,6 +229,7 @@ async function embedNode(
     const result = await generateEmbeddingWithCost(
       textToEmbed,
       options?.toolExecutionContext ?? rootlessToolExecutionContext(),
+      { systemEmbedding: !options?.billCredits },
     );
 
     if (!result) {
