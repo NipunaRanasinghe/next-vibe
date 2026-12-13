@@ -7,7 +7,7 @@
 
 import "server-only";
 
-import { CRON_SCHEDULES, TASK_TIMEOUTS } from "../../../tasks/constants";
+import { TASK_TIMEOUTS } from "../../../tasks/constants";
 import { CronTaskPriority, TaskCategory } from "../../../tasks/enum";
 import { createCronTask, type Task } from "../../../tasks/unified-runner/types";
 import definitions from "./definition";
@@ -17,7 +17,8 @@ const errorLogsCleanupTask = createCronTask(definitions.POST, tools.POST, {
   id: "error-logs-cleanup",
   name: "errorMonitor.cleanup.name",
   description: "errorMonitor.cleanup.description",
-  schedule: CRON_SCHEDULES.DAILY_MIDNIGHT,
+  // Offset off 00:00 UTC to avoid overlapping shared-host midnight cron spikes.
+  schedule: "19 0 * * *",
   category: TaskCategory.MAINTENANCE,
   enabled: true,
   hidden: true,

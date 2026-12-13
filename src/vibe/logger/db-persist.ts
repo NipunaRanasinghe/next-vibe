@@ -17,6 +17,7 @@ import {
 import { openErrorSpool, type PendingLog } from "./error-spool";
 import { fingerprintFromEvidence } from "./fingerprint-evidence";
 import { fingerprintFromSource } from "./fingerprint-identity";
+import { formatHostCpuStealWarningMessage } from "./host-cpu-steal";
 import { httpRefusalFingerprint } from "./http-refusal";
 import { REFUSAL_DETAIL_LOG_KEY } from "./refusal-detail";
 import {
@@ -507,7 +508,8 @@ function buildRow(
   options: PersistErrorLogOptions | undefined,
 ): PendingRow {
   const errorType = extractErrorType(error) ?? options?.errorType ?? null;
-  const truncatedMessage = extractMessage(message, error);
+  const enrichedMessage = formatHostCpuStealWarningMessage(message, error);
+  const truncatedMessage = extractMessage(enrichedMessage, error);
 
   // Collect all metadata: include the error object itself when it's a plain
   // object (not an Error instance) so structured context isn't lost.

@@ -10,11 +10,7 @@ import "server-only";
 
 import { coreEnv } from "next-vibe/core/env";
 import { Environment } from "next-vibe/env/env-util";
-import {
-  CRON_SCHEDULES,
-  HISTORY_INTERVALS,
-  TASK_TIMEOUTS,
-} from "next-vibe/tasks/constants";
+import { HISTORY_INTERVALS, TASK_TIMEOUTS } from "next-vibe/tasks/constants";
 import { CronTaskPriority, TaskCategory } from "next-vibe/tasks/enum";
 import {
   createCronTask,
@@ -49,7 +45,8 @@ const supportTicketsMailSyncTask = createCronTask(
     id: SUPPORT_TICKETS_MAIL_SYNC_TASK_ID,
     name: "mailSync.taskName",
     description: "mailSync.taskDescription",
-    schedule: CRON_SCHEDULES.EVERY_5_MINUTES,
+    // Offset off :00/5-min boundaries to avoid overlapping shared-host cron spikes.
+    schedule: "1/5 * * * *",
     category: TaskCategory.SYSTEM,
     enabled: isMailSyncInstance,
     hidden: true,

@@ -18,7 +18,10 @@ import {
   fingerprintFields,
   normalizeEndpointTemplate,
 } from "./fingerprint-identity";
-import { HOST_CPU_STEAL_VENDOR_WARNING } from "./host-cpu-steal";
+import {
+  HOST_CPU_STEAL_VENDOR_WARNING,
+  isHostCpuStealVendorWarning,
+} from "./host-cpu-steal";
 import type { ErrorLogLevel, LoggerMetadata } from "./types";
 
 // "<path>/<METHOD>" (per endpoint) or "<METHOD> request" (network loss,
@@ -152,7 +155,8 @@ const NOWPAYMENTS_SIGNATURE_FAILURE =
   "NOWPayments webhook signature verification failed";
 const PAYMENT_REVERSAL_UNRECOVERED =
   "Payment reversal left credits unrecovered and needs manual review";
-const MODEL_OUTPUT_LOOPED = "[AI Stream] Model output looped - repeated text cut";
+const MODEL_OUTPUT_LOOPED =
+  "[AI Stream] Model output looped - repeated text cut";
 const REMOTE_MEDIA_LOAD_FAILED =
   /^\[Describe(?:Image|Video|Audio)\] Remote media could not be loaded$/;
 const WS_DROPS = new Set([
@@ -1162,7 +1166,7 @@ function getEvidence(
     ];
   }
 
-  if (message === HOST_CPU_STEAL_VENDOR_WARNING) {
+  if (isHostCpuStealVendorWarning(message)) {
     // One row per vendor box and UTC day; occurrences count the lag windows.
     return [field("vendor"), field("box"), field("dayUtc")];
   }
@@ -1427,7 +1431,7 @@ export function fingerprintFromEvidence(
     !WS_DROPS.has(message) &&
     !CHUNK_REPORTS.has(message) &&
     !EVENT_LOOP_REPORTS.has(message) &&
-    message !== HOST_CPU_STEAL_VENDOR_WARNING &&
+    !isHostCpuStealVendorWarning(message) &&
     !PROVIDER_ERROR_PARTS.has(message) &&
     message !== STREAM_ERROR &&
     !message.startsWith(`${STREAM_ERROR}: `) &&
@@ -1503,6 +1507,8 @@ export function fingerprintFromEvidence(
     groupMessage = OPENUNCENSORED_INTERRUPTED;
   } else if (message.startsWith(`${STREAM_ERROR}: `)) {
     groupMessage = STREAM_ERROR;
+  } else if (isHostCpuStealVendorWarning(message)) {
+    groupMessage = HOST_CPU_STEAL_VENDOR_WARNING;
   } else if (TTS_PLAYBACK_ERRORS.test(message)) {
     groupMessage = message.replace(/\bchunk \d+\b/i, "chunk");
   }

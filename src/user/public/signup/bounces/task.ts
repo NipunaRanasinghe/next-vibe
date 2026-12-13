@@ -1,10 +1,6 @@
 import "server-only";
 
-import {
-  CRON_SCHEDULES,
-  HISTORY_INTERVALS,
-  TASK_TIMEOUTS,
-} from "next-vibe/tasks/constants";
+import { HISTORY_INTERVALS, TASK_TIMEOUTS } from "next-vibe/tasks/constants";
 import { CronTaskPriority, TaskCategory } from "next-vibe/tasks/enum";
 import {
   createCronTask,
@@ -20,7 +16,8 @@ export const tasks: Task[] = [
     id: "signup-bounce-sync",
     name: "bounceSync.title",
     description: "bounceSync.description",
-    schedule: CRON_SCHEDULES.EVERY_MINUTE,
+    // Run every 5 minutes off :00/5-min boundaries instead of every minute.
+    schedule: "4/5 * * * *",
     category: TaskCategory.SYSTEM,
     enabled: isSignupBounceProductionInstance,
     hidden: true,
