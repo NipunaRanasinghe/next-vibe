@@ -273,15 +273,27 @@ const nextConfig: NextConfig = {
           "src/generated/routes/handlers-next-fallback.ts",
         ),
       };
-      config.module.rules.push({
-        test: /[\\/]src[\\/]generated[\\/]routes[\\/]handlers\.ts$/,
-        resourceQuery: { not: [/^\?vibe-route-handlers$/] },
-        enforce: "pre",
-        loader: path.join(
-          __dirname,
-          "src/vibe/core/route/next-handler-bridge-loader.cjs",
-        ),
-      });
+      config.module.rules.push(
+        {
+          test: /[\\/]src[\\/]generated[\\/]routes[\\/]handlers\.ts$/,
+          resourceQuery: { not: [/^\?vibe-route-handlers$/] },
+          enforce: "pre",
+          loader: path.join(
+            __dirname,
+            "src/vibe/core/route/next-handler-bridge-loader.cjs",
+          ),
+        },
+        // Keep non-English server translations out of initial route chunks and
+        // load each domain+language chunk synchronously on first locale use.
+        {
+          test: /[\\/](?:i18n|layout-i18n|i18n[\\/]shared)[\\/]index\.ts$/,
+          enforce: "pre",
+          loader: path.join(
+            __dirname,
+            "src/vibe/core/i18n/core/server-locale-loader.cjs",
+          ),
+        },
+      );
     }
 
     // Webpack in Next.js 16 doesn't handle node: URI scheme.
