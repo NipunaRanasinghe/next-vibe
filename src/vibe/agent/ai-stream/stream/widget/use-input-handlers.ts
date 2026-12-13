@@ -17,11 +17,7 @@ import {
 } from "../../../chat/hooks/use-chat-navigation-store";
 import { useChatInputStore } from "../hooks/input-store";
 import type { SendMessageResult } from "../hooks/send-message";
-import {
-  clearDraft,
-  saveDraft,
-  saveDraftAttachments,
-} from "../hooks/use-input-autosave";
+import { getDraftKey } from "../hooks/use-input-autosave";
 import {
   getCommittedThreadUrl,
   ownsSendNavigation,
@@ -60,7 +56,6 @@ interface UseInputHandlersProps {
       subFolderId: string | null,
     ) => void,
   ) => Promise<SendMessageResult>;
-  setInput: (input: string) => void;
   locale: CountryLanguage;
   logger: EndpointLogger;
   draftKey: string;
@@ -85,7 +80,6 @@ interface UseInputHandlersReturn {
 
 export function useInputHandlers({
   sendMessage,
-  setInput,
   locale,
   logger,
   draftKey,
@@ -96,10 +90,6 @@ export function useInputHandlers({
   const navigationStore = useChatNavigationStoreApi();
   const setNavigation = useChatNavigationStore((s) => s.setNavigation);
   const setLeafMessageId = useChatNavigationStore((s) => s.setLeafMessageId);
-  const navActiveThreadId = useChatNavigationStore((s) => s.activeThreadId);
-  const navRootFolderId = useChatNavigationStore((s) => s.currentRootFolderId);
-  const navSubFolderId = useChatNavigationStore((s) => s.currentSubFolderId);
-
   // Keep a ref to sendMessage to avoid stale closures when React batches
   // state updates during navigation. The ref always points to the latest
   // sendMessage callback (which captures up-to-date settings, model, etc.).
@@ -127,24 +117,59 @@ export function useInputHandlers({
     [locale, navigationStore],
   );
 
-  const submitMessage = useCallback(async () => {
-    // Read current input from store at invocation time (not closure time)
-    // to prevent stale values during navigation transitions.
-    const currentInput = useChatInputStore.getState().input;
-    const currentAttachments = useChatInputStore.getState().attachments;
-    const currentImageSize = useChatInputStore.getState().imageSize;
-    const currentImageQuality = useChatInputStore.getState().imageQuality;
-    const currentMusicDuration = useChatInputStore.getState().musicDuration;
+  const adoptThread = useCallback(
+    (
+      threadId: string,
+      rootFolderId: DefaultFolderId,
+      subFolderId: string | null,
+    ) => {
+      useChatInputStore
+        .getState()
+        .moveDraft(draftKey, getDraftKey(threadId, rootFolderId, subFolderId));
+      setNavigation({
+        activeThreadId: threadId,
+        currentRootFolderId: rootFolderId,
+        currentSubFolderId: subFolderId,
+      });
+      setLeafMessageId(null);
+    },
+    [draftKey, setNavigation, setLeafMessageId],
+  );
 
-    logger.debug("Chat", "submitMessage called", {
-      hasInput: Boolean(currentInput),
-      isValidInput: isValidInput(currentInput),
-      attachmentsCount: currentAttachments?.length || 0,
-    });
+  const revertThread = useCallback(
+    (
+      threadId: string,
+      original: ReturnType<typeof navigationStore.getState>,
+    ) => {
+      useChatInputStore
+        .getState()
+        .moveDraft(
+          getDraftKey(
+            threadId,
+            original.currentRootFolderId,
+            original.currentSubFolderId,
+          ),
+          draftKey,
+        );
+      setNavigation({
+        activeThreadId: original.activeThreadId,
+        currentRootFolderId: original.currentRootFolderId,
+        currentSubFolderId: original.currentSubFolderId,
+      });
+    },
+    [draftKey, setNavigation],
+  );
 
-    if (isValidInput(currentInput)) {
+  const submitDraft = useCallback(
+    async (updateUrl: (url: string) => void) => {
+      const composer = useChatInputStore.getState();
+      const { input, attachments, imageSize, imageQuality, musicDuration } =
+        composer;
+      const original = navigationStore.getState();
       if (
-        canSendMediaRef.current?.(currentInput, currentAttachments) === false
+        composer.draftKey !== draftKey ||
+        !isValidInput(input) ||
+        canSendMediaRef.current?.(input, attachments) === false
       ) {
         return;
       }
@@ -155,244 +180,100 @@ export function useInputHandlers({
         checkingConsentRef.current = true;
         try {
           if (!(await canSendRef.current())) {
-            logger.debug("Chat", "submitMessage held by canSend guard");
             return;
           }
         } finally {
           checkingConsentRef.current = false;
         }
-        if (useChatInputStore.getState().input !== currentInput) {
+        const current = useChatInputStore.getState();
+        if (
+          current.draftKey !== draftKey ||
+          current.input !== input ||
+          current.attachments !== attachments ||
+          !ownsSendNavigation(navigationStore.getState(), original, null)
+        ) {
           return;
         }
       }
-      logger.debug("Chat", "submitMessage calling sendMessage");
 
-      // Clear input immediately so the UI feels instant.
-      // On failure the optimistic user message is removed from the chat and
-      // we restore the input so the user can resend without retyping.
-      useChatInputStore.getState().reset();
-      // Mark submitting so the stop button appears instantly, before the first WS event.
-      useChatInputStore.getState().setIsSubmitting(true);
+      // Consume the submitted draft before the network request. From this point
+      // the composer belongs to the next message, even while this send is pending.
+      const restoreDraft = composer.consumeDraft(draftKey, true);
+      composer.setIsSubmitting(true);
 
-      // Snapshot navigation state before sending - needed to revert on failure
-      // These closure values are captured at render time (pre-navigation state).
-      const preNavSnapshot = {
-        activeThreadId: navActiveThreadId,
-        currentRootFolderId: navRootFolderId,
-        currentSubFolderId: navSubFolderId,
-      };
-
-      // Use ref to get latest sendMessage (avoids stale closure during navigation)
       const result = await sendMessageRef.current(
-        {
-          content: currentInput,
-          attachments: currentAttachments,
-          imageSize: currentImageSize,
-          imageQuality: currentImageQuality,
-          musicDuration: currentMusicDuration,
-        },
+        { content: input, attachments, imageSize, imageQuality, musicDuration },
         (threadId, rootFolderId, subFolderId) => {
-          // Navigate to the newly created thread
-          logger.debug("Chat", "Navigating to newly created thread", {
-            threadId,
-            rootFolderId,
-            subFolderId,
-          });
-
-          // Update navigation store immediately for instant reactivity
-          setNavigation({
-            activeThreadId: threadId,
-            currentRootFolderId: rootFolderId,
-            currentSubFolderId: subFolderId,
-          });
-
-          // New thread - clear ?message= since it starts fresh (no branch to track)
-          setLeafMessageId(null);
+          if (ownsSendNavigation(navigationStore.getState(), original, null)) {
+            adoptThread(threadId, rootFolderId, subFolderId);
+          }
         },
       );
-      publishThreadUrl(result, replaceState);
-
-      if (!result.success) {
-        // Restore input so the user can resend without retyping.
-        // The optimistic user message was already removed from chat by addErrorMessageToChat.
-        const current = navigationStore.getState();
-        const ownsComposer = ownsSendNavigation(
-          current,
-          preNavSnapshot,
-          result.createdThreadId,
-        );
-        if (ownsComposer) {
-          useChatInputStore.getState().setIsSubmitting(false);
-          useChatInputStore.getState().setInput(currentInput);
-          useChatInputStore.getState().setAttachments(currentAttachments);
-        }
-        // The pre-send context's draft was autosaved empty by the reset above;
-        // reverting navigation reloads that draft. Write the text back first
-        // so the restore survives the revert.
-        await saveDraft(draftKey, currentInput, logger);
-        await saveDraftAttachments(draftKey, currentAttachments, logger);
-
-        if (result.createdThreadId) {
-          const ownsThread = ownsSendNavigation(
-            navigationStore.getState(),
-            preNavSnapshot,
-            result.createdThreadId,
-          );
-          if (ownsThread) {
-            setNavigation(preNavSnapshot);
-          }
-          useChatStore
-            .getState()
-            .clearThreadPendingCreate(result.createdThreadId);
-          const revert = {
-            ...result.failure,
-            navigationRestored: ownsThread,
-            threadId: result.createdThreadId,
-            restoredDraftText: currentInput.length > 0,
-            restoredDraftAttachments: currentAttachments.length,
-          };
-          if (!shouldWarnOnNavigationRevert(ownsThread, result.failure)) {
-            // Designed recovery from a stream failure that startStream already
-            // logged under result.failure.requestId while the user stayed on
-            // the provisional thread; draft text and attachments were restored.
-            logger.debug(
-              "Stream failed - reverted navigation store to pre-send state",
-              {
-                ...revert,
-                requestId: result.failure?.requestId,
-              },
-            );
-          } else {
-            // logger.warn(message, ...metadata) - "Chat" was being passed as
-            // the message with the real description silently dropped
-            // (metadata only keeps plain objects), so this reached the server
-            // as a bare "[client] Chat" with no useful detail.
-            logger.warn(
-              ownsThread
-                ? "Stream failed - reverted navigation store to pre-send state"
-                : "Stream failed after the active thread changed",
-              revert,
-            );
-          }
-        }
-      }
-
-      // Clear the draft after successful send
+      publishThreadUrl(result, updateUrl);
       if (result.success) {
-        logger.debug("Chat", "submitMessage completed, clearing draft");
-        await clearDraft(draftKey, logger);
-        logger.debug("Chat", "Draft cleared");
+        return;
       }
-    } else {
-      logger.debug("Chat", "submitMessage blocked");
-    }
-  }, [
-    logger,
-    draftKey,
-    navigationStore,
-    setNavigation,
-    setLeafMessageId,
-    navActiveThreadId,
-    navRootFolderId,
-    navSubFolderId,
-    replaceState,
-    publishThreadUrl,
-  ]);
 
-  /**
-   * Submit with explicit content - bypasses async state issues
-   * Used for voice input direct submit where we need to send immediately
-   */
-  const submitWithContent = useCallback(
-    async (content: string) => {
-      const currentAttachments = useChatInputStore.getState().attachments;
-      const currentImageSize = useChatInputStore.getState().imageSize;
-      const currentImageQuality = useChatInputStore.getState().imageQuality;
-      const currentMusicDuration = useChatInputStore.getState().musicDuration;
-
-      logger.debug("Chat", "submitWithContent called", {
-        contentLength: content.length,
-        attachmentsCount: currentAttachments?.length || 0,
-      });
-
-      if (isValidInput(content)) {
-        setInput(content);
-        if (canSendMediaRef.current?.(content, currentAttachments) === false) {
-          return;
+      const ownsComposer = ownsSendNavigation(
+        navigationStore.getState(),
+        original,
+        result.createdThreadId,
+      );
+      restoreDraft();
+      if (ownsComposer) {
+        composer.setIsSubmitting(false);
+      }
+      if (result.createdThreadId) {
+        if (ownsComposer) {
+          revertThread(result.createdThreadId, original);
         }
-        logger.debug("Chat", "submitWithContent calling sendMessage");
-
-        const preNavSnapshot = {
-          activeThreadId: navActiveThreadId,
-          currentRootFolderId: navRootFolderId,
-          currentSubFolderId: navSubFolderId,
+        useChatStore
+          .getState()
+          .clearThreadPendingCreate(result.createdThreadId);
+        const revert = {
+          ...result.failure,
+          navigationRestored: ownsComposer,
+          threadId: result.createdThreadId,
         };
-
-        const result = await sendMessageRef.current(
-          {
-            content,
-            attachments: currentAttachments,
-            imageSize: currentImageSize,
-            imageQuality: currentImageQuality,
-            musicDuration: currentMusicDuration,
-          },
-          (threadId, rootFolderId, subFolderId) => {
-            logger.debug("Chat", "Navigating to newly created thread", {
-              threadId,
-              rootFolderId,
-              subFolderId,
-            });
-            // Update store immediately
-            setNavigation({
-              activeThreadId: threadId,
-              currentRootFolderId: rootFolderId,
-              currentSubFolderId: subFolderId,
-            });
-            // New thread - clear ?message= since it starts fresh
-            setLeafMessageId(null);
-          },
-        );
-        publishThreadUrl(result, pushState);
-
-        if (!result.success) {
-          if (result.createdThreadId) {
-            if (
-              ownsSendNavigation(
-                navigationStore.getState(),
-                preNavSnapshot,
-                result.createdThreadId,
-              )
-            ) {
-              setNavigation(preNavSnapshot);
-            }
-            useChatStore
-              .getState()
-              .clearThreadPendingCreate(result.createdThreadId);
-          }
+        if (shouldWarnOnNavigationRevert(ownsComposer, result.failure)) {
+          logger.warn(
+            ownsComposer
+              ? "Stream failed - reverted navigation store to pre-send state"
+              : "Stream failed after the active thread changed",
+            revert,
+          );
+        } else {
+          logger.debug(
+            "Stream failed - reverted navigation store to pre-send state",
+            revert,
+          );
         }
-
-        if (result.success) {
-          await clearDraft(draftKey, logger);
-          // Clear input after send
-          setInput("");
-        }
-      } else {
-        logger.debug("Chat", "submitWithContent blocked");
       }
     },
     [
-      setInput,
-      logger,
+      adoptThread,
       draftKey,
+      logger,
       navigationStore,
-      setNavigation,
-      setLeafMessageId,
-      navActiveThreadId,
-      navRootFolderId,
-      navSubFolderId,
-      pushState,
       publishThreadUrl,
+      revertThread,
     ],
+  );
+
+  const submitMessage = useCallback(
+    (): Promise<void> => submitDraft(replaceState),
+    [replaceState, submitDraft],
+  );
+
+  const submitWithContent = useCallback(
+    async (content: string) => {
+      const composer = useChatInputStore.getState();
+      if (composer.draftKey === draftKey && isValidInput(content)) {
+        composer.setInput(content);
+        await submitDraft(pushState);
+      }
+    },
+    [draftKey, pushState, submitDraft],
   );
 
   /**
@@ -401,26 +282,22 @@ export function useInputHandlers({
    */
   const submitWithAudio = useCallback(
     async (audioFile: File) => {
+      const original = navigationStore.getState();
       if (canSendRef.current && !(await canSendRef.current(false))) {
         return;
       }
-      const currentAttachments = useChatInputStore.getState().attachments;
-
-      logger.debug("Chat", "submitWithAudio called", {
-        fileSize: audioFile.size,
-        fileType: audioFile.type,
-      });
-
+      const composer = useChatInputStore.getState();
+      if (
+        composer.draftKey !== draftKey ||
+        !ownsSendNavigation(navigationStore.getState(), original, null)
+      ) {
+        return;
+      }
+      const currentAttachments = composer.attachments;
       if (canSendMediaRef.current?.("", currentAttachments) === false) {
         return;
       }
-      logger.debug("Chat", "submitWithAudio calling sendMessage with audio");
-
-      const preNavSnapshot = {
-        activeThreadId: navActiveThreadId,
-        currentRootFolderId: navRootFolderId,
-        currentSubFolderId: navSubFolderId,
-      };
+      const restoreDraft = composer.consumeDraft(draftKey, false);
 
       const result = await sendMessageRef.current(
         {
@@ -429,45 +306,39 @@ export function useInputHandlers({
           attachments: currentAttachments,
         },
         (threadId, rootFolderId, subFolderId) => {
-          logger.debug("Chat", "Navigating to newly created thread", {
-            threadId,
-            rootFolderId,
-            subFolderId,
-          });
-          // Update store immediately
-          setNavigation({
-            activeThreadId: threadId,
-            currentRootFolderId: rootFolderId,
-            currentSubFolderId: subFolderId,
-          });
-          // New thread - clear ?message= since it starts fresh
-          setLeafMessageId(null);
+          if (!ownsSendNavigation(navigationStore.getState(), original, null)) {
+            return;
+          }
+          adoptThread(threadId, rootFolderId, subFolderId);
         },
       );
       publishThreadUrl(result, pushState);
-
       if (!result.success) {
+        restoreDraft();
+        if (
+          result.createdThreadId &&
+          ownsSendNavigation(
+            navigationStore.getState(),
+            original,
+            result.createdThreadId,
+          )
+        ) {
+          revertThread(result.createdThreadId, original);
+        }
         if (result.createdThreadId) {
-          setNavigation(preNavSnapshot);
           useChatStore
             .getState()
             .clearThreadPendingCreate(result.createdThreadId);
         }
       }
-      if (result.success) {
-        await clearDraft(draftKey, logger);
-      }
     },
     [
-      logger,
+      adoptThread,
       draftKey,
-      setNavigation,
-      setLeafMessageId,
-      navActiveThreadId,
-      navRootFolderId,
-      navSubFolderId,
-      pushState,
+      navigationStore,
       publishThreadUrl,
+      pushState,
+      revertThread,
     ],
   );
 

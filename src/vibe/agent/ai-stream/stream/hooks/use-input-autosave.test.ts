@@ -1,8 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { largeStorage } from "next-vibe/ui/lib/storage";
 
-import { loadDraftAttachments, saveDraftAttachments } from "./use-input-autosave";
+import {
+  loadDraftAttachments,
+  saveDraftAttachments,
+} from "./use-input-autosave";
 
 const UNREADABLE_FILE_TYPE = "application/x-unreadable-fixture";
 
@@ -26,12 +38,16 @@ class FixtureFileReader extends EventTarget {
 
 describe("draft attachment autosave", () => {
   const key = "chat-draft:test";
-  const originalReader = Object.getOwnPropertyDescriptor(globalThis, "FileReader");
+  const originalReader = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "FileReader",
+  );
   const logError = mock<(message: string, context?: LoggerMetadata) => void>();
+  const logInfo = mock<(message: string, context?: LoggerMetadata) => void>();
   const logger: EndpointLogger = {
     debug: () => undefined,
     error: logError,
-    info: () => undefined,
+    info: logInfo,
     vibe: () => undefined,
     warn: () => undefined,
     isDebugEnabled: false,
@@ -41,6 +57,7 @@ describe("draft attachment autosave", () => {
   beforeEach(() => {
     records.clear();
     logError.mockClear();
+    logInfo.mockClear();
     Object.defineProperty(globalThis, "FileReader", {
       configurable: true,
       value: FixtureFileReader,
@@ -76,9 +93,10 @@ describe("draft attachment autosave", () => {
     const saved = await loadDraftAttachments(key, logger);
     expect(saved.map((file) => file.name)).toEqual(["kept.txt"]);
     expect(await saved[0]?.text()).toBe("saved");
-    expect(logError.mock.calls).toEqual([
+    expect(logError).not.toHaveBeenCalled();
+    expect(logInfo.mock.calls).toEqual([
       [
-        "Chat draft attachment is unreadable",
+        OperationalOutcome.CHAT_ATTACHMENT_FILE_GONE,
         {
           stage: "file-read",
           errorName: "NotFoundError",
@@ -103,6 +121,7 @@ describe("draft attachment autosave", () => {
 
     const saved = await loadDraftAttachments(key, logger);
     expect(saved.map((file) => file.name)).toEqual(["previous.txt"]);
-    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logInfo).toHaveBeenCalledTimes(1);
+    expect(logError).not.toHaveBeenCalled();
   });
 });

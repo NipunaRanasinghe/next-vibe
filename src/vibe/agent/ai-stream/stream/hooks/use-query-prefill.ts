@@ -11,10 +11,7 @@
  * All of them are then stripped from the URL so a reload or a shared link
  * does not overwrite what the user did since.
  *
- * `q` works by writing the text as the new-thread draft (same key the
- * composer autosaves to). This runs in a layout effect of the page that
- * hosts the chat, so the write lands before the composer's passive
- * draft-load effect reads it - no change to the composer itself.
+ * `q` writes to the new-thread draft, whether or not its composer has mounted.
  */
 
 import type { DefaultFolderId } from "next-vibe/core/execution-context";
@@ -37,7 +34,8 @@ import {
 } from "../../../chat/settings/link-model";
 import { useProviderAvailability } from "../../../env-availability-store";
 import { useArrivalStore } from "../widget/selector/selector-onboarding/arrival-store";
-import { getDraftKey, saveDraft } from "./use-input-autosave";
+import { useChatInputStore } from "./input-store";
+import { getDraftKey } from "./use-input-autosave";
 
 /** Query param carrying the prompt to pre-fill. */
 export const PREFILL_QUERY_PARAM = "q";
@@ -121,11 +119,13 @@ export function useQueryPrefill({
     if (isNewThread && prefill !== null) {
       const text = prefill.trim().slice(0, PREFILL_MAX_LENGTH);
       if (text.length > 0) {
-        void saveDraft(
-          getDraftKey(activeThreadId, rootFolderId, subFolderId),
-          text,
-          logger,
-        );
+        useChatInputStore
+          .getState()
+          .prefillDraft(
+            getDraftKey(activeThreadId, rootFolderId, subFolderId),
+            text,
+            logger,
+          );
       }
     }
 

@@ -49,10 +49,8 @@ import { useApiQuery } from "next-vibe/unified-ui/hooks/use-api-query";
 import type { JSX } from "react";
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -113,13 +111,7 @@ import { RecordingInputArea } from "../hooks/recording-input-area";
 import { useAIStreamStore } from "../hooks/store";
 import { getUploadTooLargeMessage } from "../hooks/upload-limit";
 import { useAIStream } from "../hooks/use-ai-stream";
-import {
-  getDraftKey,
-  loadDraft,
-  loadDraftAttachments,
-  saveDraft,
-  saveDraftAttachments,
-} from "../hooks/use-input-autosave";
+import { getDraftKey } from "../hooks/use-input-autosave";
 import { useVoiceRecording } from "../hooks/use-voice-recording";
 import { useVoiceRuntimeState } from "../hooks/voice-mode/store";
 import { scopedTranslation as aiStreamScopedTranslation } from "../i18n";
@@ -146,10 +138,11 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
   const { initialSettingsData, initialSkillData } = bootContext;
   // Input store
   const input = useChatInputStore((s) => s.input);
-  const rawSetInput = useChatInputStore((s) => s.setInput);
+  const setInput = useChatInputStore((s) => s.setInput);
   const attachments = useChatInputStore((s) => s.attachments);
   const rawSetAttachments = useChatInputStore((s) => s.setAttachments);
   const inputRef = useChatInputStore((s) => s.inputRef);
+  const openDraft = useChatInputStore((s) => s.openDraft);
 
   // Navigation state
   const activeThreadId = useChatNavigationStore((s) => s.activeThreadId);
@@ -187,78 +180,21 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
     currentSubFolderId,
   );
 
-  // Load draft when navigation changes (thread/folder switch)
-  const draftKeyRef = useRef(draftKey);
-  const loggerRef = useRef(logger);
-  // Sync latest values before passive effects read them
   useLayoutEffect(() => {
-    draftKeyRef.current = draftKey;
-    loggerRef.current = logger;
-  }, [draftKey, logger]);
+    openDraft(draftKey, logger);
+  }, [draftKey, logger, openDraft]);
 
-  // Autosave draft text when input changes (skip saves triggered by draft loads)
-  const prevInputRef = useRef(input);
-  const skipNextInputSaveRef = useRef(false);
-  useEffect(() => {
-    if (skipNextInputSaveRef.current) {
-      skipNextInputSaveRef.current = false;
-      prevInputRef.current = input;
-      return;
-    }
-    if (prevInputRef.current !== input) {
-      prevInputRef.current = input;
-      void saveDraft(draftKeyRef.current, input, loggerRef.current);
-    }
-  }, [input]);
-
-  // Autosave draft attachments when they change (skip saves triggered by draft loads)
-  const prevAttachmentsRef = useRef(attachments);
-  const skipNextAttachmentsSaveRef = useRef(false);
-  useEffect(() => {
-    if (skipNextAttachmentsSaveRef.current) {
-      skipNextAttachmentsSaveRef.current = false;
-      prevAttachmentsRef.current = attachments;
-      return;
-    }
-    if (prevAttachmentsRef.current !== attachments) {
-      prevAttachmentsRef.current = attachments;
-      void saveDraftAttachments(
-        draftKeyRef.current,
-        attachments,
-        loggerRef.current,
-      );
-    }
-  }, [attachments]);
-
-  useEffect(() => {
-    const loadDraftForContext = async (): Promise<void> => {
-      const draft = await loadDraft(draftKey, logger);
-      const draftAttachments = await loadDraftAttachments(draftKey, logger);
-      // Skip the next autosave triggered by these resets - they are loads, not user edits
-      skipNextInputSaveRef.current = true;
-      skipNextAttachmentsSaveRef.current = true;
-      // Always reset on context switch - clear stale input from previous thread
-      rawSetInput(draft);
-      rawSetAttachments(draftAttachments);
-    };
-    void loadDraftForContext();
-  }, [draftKey, logger, rawSetInput, rawSetAttachments]);
-
-  // Draft-saving wrappers (inline save for immediate feedback on user action)
-  const setInput = useCallback(
-    (newInput: string) => {
-      rawSetInput(newInput);
-      void saveDraft(draftKey, newInput, logger);
-    },
-    [rawSetInput, draftKey, logger],
-  );
   const [attachmentRefusal, setAttachmentRefusal] = useState<{
     draftKey: string;
     uploadBytes: number;
   } | null>(null);
   const setAttachments = useCallback(
     (newAttachments: File[] | ((prev: File[]) => File[])) => {
-      const previous = useChatInputStore.getState().attachments;
+      const composer = useChatInputStore.getState();
+      if (composer.draftKey !== draftKey) {
+        return false;
+      }
+      const previous = composer.attachments;
       const updated =
         typeof newAttachments === "function"
           ? newAttachments(previous)
@@ -278,7 +214,6 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
       }
       setAttachmentRefusal(null);
       rawSetAttachments(updated);
-      void saveDraftAttachments(draftKey, updated, logger);
       return true;
     },
     [rawSetAttachments, draftKey, logger, currentRootFolderId],
@@ -607,7 +542,6 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
   // Input handlers
   const inputHandlers = useInputHandlers({
     sendMessage: sendMessageWithStreamNotify,
-    setInput,
     locale,
     logger,
     draftKey,

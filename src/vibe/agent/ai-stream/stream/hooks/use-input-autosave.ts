@@ -70,7 +70,7 @@ export async function saveDraft(
   logger: EndpointLogger,
 ): Promise<void> {
   try {
-    if (input.trim()) {
+    if (input) {
       await storage.setItem(storageKey, input, logger);
     } else {
       // Remove empty drafts to keep storage clean

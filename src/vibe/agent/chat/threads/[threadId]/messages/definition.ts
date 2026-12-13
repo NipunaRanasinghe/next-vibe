@@ -95,8 +95,8 @@ const { GET } = createEndpoint({
   events: {
     // ── message-created ──────────────────────────────────────────────────────
     // Framework merges the new message (upsert by id) and sets streamingState.
-    // onEvent: clear input store on confirmed user message; remove optimistic
-    // assistant placeholder when real server message arrives (same parentId).
+    // onEvent: remove the optimistic assistant placeholder when the real
+    // server message arrives (same parentId).
     // Also: persist the confirmed message to localStorage for incognito.
     "message-created": {
       remoteEvent: true,
@@ -144,9 +144,6 @@ const { GET } = createEndpoint({
         useChatStore.getState().clearThreadPendingCreate(threadId);
 
         if (arrived.role === ChatMessageRole.USER) {
-          const { useChatInputStore } =
-            await import("../../../../ai-stream/stream/hooks/input-store");
-          useChatInputStore.getState().reset();
           // When a queued user message is dequeued and re-confirmed, the optimistic
           // assistant placeholder that was added when the message was first sent
           // (parentId = arrived.id) must be removed - the real stream will add its
@@ -358,15 +355,9 @@ const { GET } = createEndpoint({
 
     // ── voice-transcribed ────────────────────────────────────────────────────
     // Framework merges the transcribed message content.
-    // onEvent: reset input store and clear draft.
     "voice-transcribed": {
       responseFields: { messages: ["id", "content", "metadata"] } as const,
       operation: "merge" as const,
-      onEvent: async () => {
-        const { useChatInputStore } =
-          await import("../../../../ai-stream/stream/hooks/input-store");
-        useChatInputStore.getState().reset();
-      },
     },
 
     // ── audio-chunk ──────────────────────────────────────────────────────────
