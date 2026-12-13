@@ -15,6 +15,11 @@ import { PaymentProvider } from "../enum";
 import { paymentEnv } from "../env";
 import type { WebhookEvent } from "../providers/types";
 import { getWhopCredentials } from "../providers/whop/config";
+import { paymentAccountingCaptureRetries } from "./capture-retry/db";
+import {
+  captureRetryDelayMs,
+  isAccountingCaptureEvent,
+} from "./capture-retry/policy";
 import { paymentAccountingEvidence, paymentAccountingPostings } from "./db";
 import {
   type AccountingEvidence,
@@ -26,6 +31,66 @@ import {
   type WhopMerchantEvidence,
 } from "./evidence";
 import { readStripeInvoiceLink } from "./stripe-links";
+
+/** Schedule a verified sale that needs Whop's account ledger to corroborate it. */
+export async function deferWhopSaleLedgerCapture(
+  body: string,
+  event: WebhookEvent,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const provider = PaymentProvider.WHOP;
+  if (
+    (event.type !== "checkout.session.completed" &&
+      event.type !== "invoice.paid") ||
+    !isAccountingCaptureEvent(provider, event.type, event.data)
+  ) {
+    return false;
+  }
+  const { environment, accountId } = getWhopCredentials();
+  const sale = readVerifiedWhopSaleScope(body);
+  if (
+    !sale ||
+    (accountId && sale.accountId !== accountId) ||
+    readVerifiedAccountingEvidence(body, provider, environment)
+  ) {
+    return false;
+  }
+
+  const [delivery] = await db
+    .select({ id: paymentWebhooks.id })
+    .from(paymentWebhooks)
+    .where(
+      and(
+        eq(paymentWebhooks.providerEventId, event.id),
+        eq(paymentWebhooks.processed, true),
+      ),
+    );
+  // An overlapping delivery may still be fulfilling the sale. Only the
+  // processed delivery is eligible for the accounting task.
+  if (!delivery) {
+    return true;
+  }
+  const table = paymentAccountingCaptureRetries;
+  await db
+    .insert(table)
+    .values({
+      provider,
+      providerEventId: event.id,
+      eventType: event.type,
+      eventData: event.data,
+      stage: "capture",
+      status: "pending",
+      lastOutcome: "scheduledLedgerCapture",
+      // Start on the existing first retry schedule while Whop posts the ledger.
+      nextAttemptAt: new Date(now.getTime() + captureRetryDelayMs(1)),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing({
+      target: [table.provider, table.providerEventId],
+    });
+  return true;
+}
 
 export async function captureVerifiedAccountingEvidence(
   provider: typeof paymentAccountingEvidence.$inferInsert.provider,

@@ -7,10 +7,13 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "next-vibe/database";
 import { pgliteReady } from "next-vibe/database/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { paymentWebhooks } from "../../db";
 import { PaymentProvider } from "../../enum";
 import type { WebhookEvent } from "../../providers/types";
+import * as whopConfig from "../../providers/whop/config";
+import { deferWhopSaleLedgerCapture } from "../capture";
 import { paymentAccountingCaptureRetries } from "./db";
 import { PaymentAccountingCaptureRepository } from "./repository";
 
@@ -51,6 +54,82 @@ describe("payment accounting capture retry rows", () => {
   afterAll(async () => {
     if (eventIds.length > 0) {
       await db.delete(table).where(inArray(table.providerEventId, eventIds));
+      await db
+        .delete(paymentWebhooks)
+        .where(inArray(paymentWebhooks.providerEventId, eventIds));
+    }
+  });
+
+  it("schedules corroboration only after delivery and preserves retry progress", async () => {
+    const delivery = event();
+    const credentials = vi.spyOn(whopConfig, "getWhopCredentials").mockReturnValue({
+      environment: "sandbox",
+      baseUrl: "https://whop.example.test/api/v1",
+      accountId: "biz_fixture",
+      apiKey: undefined,
+      webhookSecret: undefined,
+    });
+    const now = new Date("2026-12-10T11:46:00.000Z");
+    const money = (amount: string) => ({ amount, currency: "usd", decimals: 2 });
+    const payment = {
+      id: "pay_fixture",
+      status: "paid",
+      billing_reason: "one_time",
+      variant_id: "plan_fixture",
+      currency: "usd",
+      paid_at: now.toISOString(),
+      total: money("6.00"),
+      subtotal: money("6.00"),
+      tax_amount: null,
+    };
+    const body = (accountId: string, proceeds: string) =>
+      JSON.stringify({
+        id: "msg_fixture",
+        type: "payment.succeeded",
+        account_id: accountId,
+        data: { ...payment, amount_after_fees: money(proceeds) },
+      });
+    const needsLedger = body("biz_fixture", "5.51");
+    try {
+      await db.insert(paymentWebhooks).values({
+        providerEventId: delivery.id,
+        eventType: delivery.type,
+        processed: false,
+        data: needsLedger,
+      });
+      expect(await deferWhopSaleLedgerCapture(needsLedger, delivery, now)).toBe(true);
+      expect(await rows(delivery.id)).toEqual([]);
+      await db.update(paymentWebhooks)
+        .set({ processed: true })
+        .where(eq(paymentWebhooks.providerEventId, delivery.id));
+
+      expect(await deferWhopSaleLedgerCapture(body("biz_fixture", "6.00"), delivery, now)).toBe(false);
+      expect(await deferWhopSaleLedgerCapture(body("biz_other", "5.51"), delivery, now)).toBe(false);
+      expect(await rows(delivery.id)).toEqual([]);
+      expect(await deferWhopSaleLedgerCapture(needsLedger, delivery, now)).toBe(true);
+      expect((await rows(delivery.id))[0]).toMatchObject({
+        stage: "capture",
+        status: "pending",
+        attempts: 0,
+        lastOutcome: "scheduledLedgerCapture",
+        nextAttemptAt: new Date(now.getTime() + 10 * MINUTE),
+      });
+
+      const evidenceId = crypto.randomUUID();
+      await db.update(table)
+        .set({ stage: "post", evidenceId, attempts: 1, lastOutcome: "missingMapping" })
+        .where(eq(table.providerEventId, delivery.id));
+      expect(await deferWhopSaleLedgerCapture(needsLedger, delivery, new Date())).toBe(true);
+      expect(await rows(delivery.id)).toHaveLength(1);
+      expect((await rows(delivery.id))[0]).toMatchObject({
+        stage: "post",
+        evidenceId,
+        attempts: 1,
+        lastOutcome: "missingMapping",
+        nextAttemptAt: new Date(now.getTime() + 10 * MINUTE),
+      });
+    } finally {
+      credentials.mockRestore();
     }
   });
 

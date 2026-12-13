@@ -775,15 +775,24 @@ export class PaymentRepository {
     logger: EndpointLogger,
     locale: CountryLanguage,
   ): Promise<void> {
-    try {
-      const { PaymentAccountingCaptureRepository } =
-        await import("./accounting/capture-retry/repository");
-      if (
-        withheld ||
-        !(await PaymentAccountingCaptureRepository.captureEnabled())
-      ) {
+    const { PaymentAccountingCaptureRepository } =
+      await import("./accounting/capture-retry/repository");
+    if (
+      withheld ||
+      !(await PaymentAccountingCaptureRepository.captureEnabled())
+    ) {
+      return;
+    }
+    if (provider === PaymentProvider.WHOP) {
+      const { deferWhopSaleLedgerCapture } =
+        await import("./accounting/capture");
+      // Keep scheduling failures on the webhook failure path. The sender can
+      // redeliver the processed event until the retry row is durable.
+      if (await deferWhopSaleLedgerCapture(body, event)) {
         return;
       }
+    }
+    try {
       await PaymentAccountingCaptureRepository.captureOnDelivery(
         provider,
         body,
