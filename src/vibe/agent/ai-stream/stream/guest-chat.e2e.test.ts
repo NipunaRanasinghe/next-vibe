@@ -28,7 +28,6 @@ import { FREE_CREDIT_ALLOWANCE } from "@/products/constants";
 
 import { STORAGE_KEYS } from "../../chat/constants";
 import { formatSkillId } from "../../chat/slugify";
-import { scopedTranslation as threadsWidgetScopedTranslation } from "../../chat/threads/widget/i18n";
 import { scopedTranslation as consentScopedTranslation } from "../../models/uncensored-consent/i18n";
 import { UncensoredConsentRepository } from "../../models/uncensored-consent/repository";
 import { COMPANION_SKILLS, type SkillVariant } from "../../skills/config";
@@ -42,6 +41,7 @@ import {
 import { createE2EFreeGuest } from "../testing/e2e-credit-user";
 import streamEndpoints from "./definition";
 import { scopedTranslation } from "./i18n";
+import { scopedTranslation as sidebarScopedTranslation } from "./widget/chat-ui/sidebar/spaces/i18n";
 
 const endpoint = streamEndpoints.POST;
 /** Where a guest lands: /threads redirects a visitor to a fresh incognito chat. */
@@ -61,9 +61,9 @@ const TEST_TIMEOUT_MS = 300_000;
 const logger = createEndpointLogger(false, defaultLocale);
 const { t } = scopedTranslation.scopedT(defaultLocale);
 const { t: tSkills } = skillsScopedTranslation.scopedT(defaultLocale);
-const { t: tThreads } = threadsWidgetScopedTranslation.scopedT(defaultLocale);
 const { t: tCredits } = creditsScopedTranslation.scopedT(defaultLocale);
 const { t: tConsent } = consentScopedTranslation.scopedT(defaultLocale);
+const { t: tSidebar } = sidebarScopedTranslation.scopedT(defaultLocale);
 
 /** The skill a guest gets without choosing: the first companion. */
 const DEFAULT_SKILL = COMPANION_SKILLS[0];
@@ -191,10 +191,9 @@ describe("E2E: guest chat money path", () => {
       // A first-time guest starts on the full guest allowance — and sees it
       const startBalance = await leadBalance(leadId);
       expect(startBalance).toBe(FREE_CREDIT_ALLOWANCE.guest);
-      const creditsBar = page
-        .getByText(tThreads("components.credits.label"), { exact: true })
-        .locator("..")
-        .getByRole("progressbar");
+      const creditsBar = page.getByRole("progressbar", {
+        name: tSidebar("credits"),
+      });
 
       const { composer, call } = await sendThroughDevRestart(
         baseUrl,

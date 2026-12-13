@@ -21,10 +21,12 @@ import { describe, expect } from "vitest";
 
 import { ProductIds } from "@/products/repository-client";
 
+import { STORAGE_KEYS } from "../../chat/constants";
 import { chatMessages, chatThreads } from "../../chat/db";
-import { ChatMessageRole } from "../../chat/enum";
+import { ChatMessageRole, ThreadStreamingState } from "../../chat/enum";
 import { scopedTranslation as settingsScopedTranslation } from "../../chat/settings/i18n";
 import { ChatSettingsRepository } from "../../chat/settings/repository";
+import { stripThinking } from "../../chat/threads/[threadId]/messages/widget/details-display";
 import { ChatModelId } from "../models";
 import {
   sendThroughDevRestart,
@@ -37,7 +39,6 @@ import {
 } from "../testing/e2e-credit-user";
 import streamEndpoints from "./definition";
 import { scopedTranslation } from "./i18n";
-import { STORAGE_KEYS } from "../../chat/constants";
 
 const endpoint = streamEndpoints.POST;
 const NEW_THREAD_PAGE = "/threads/private/new";
@@ -143,7 +144,7 @@ describe("E2E: chat stream", () => {
     await waitVisibleThroughDevReload(page, page.getByText(PROMPT).first());
     await waitVisibleThroughDevReload(
       page,
-      page.getByText(/\bpong\b/i).first(),
+      page.getByText("pong", { exact: true }),
     );
 
     // Persisted: the thread belongs to the customer, the answer is stored
@@ -152,27 +153,34 @@ describe("E2E: chat stream", () => {
       .from(chatThreads)
       .where(eq(chatThreads.id, threadId));
     expect(thread?.userId).toBe(buyer.user.id);
-    await until("assistant answer and server timings persisted", async () => {
-      const rows = await db
-        .select({ content: chatMessages.content, metadata: chatMessages.metadata })
-        .from(chatMessages)
-        .where(
-          and(
-            eq(chatMessages.threadId, threadId),
-            eq(chatMessages.role, ChatMessageRole.ASSISTANT),
-          ),
-        );
-      const timing = rows.find((row) =>
-        /\bpong\b/i.test(row.content ?? "") && row.metadata?.turnTiming,
-      )?.metadata?.turnTiming;
-      if (!timing) {
-        return false;
-      }
-      expect(timing.phases.httpIntake).toBeTypeOf("number");
-      expect(timing.firstTextEmittedAtMs).toBeTypeOf("number");
-      expect(timing.steps[0]?.attempts[0]?.firstByteAtMs).toBeTypeOf("number");
-      return true;
+    await until("server finalized the turn", async () => {
+      const [current] = await db
+        .select({ streamingState: chatThreads.streamingState })
+        .from(chatThreads)
+        .where(eq(chatThreads.id, threadId));
+      return current?.streamingState === ThreadStreamingState.IDLE;
     });
+    const rows = await db
+      .select({ content: chatMessages.content, metadata: chatMessages.metadata })
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.threadId, threadId),
+          eq(chatMessages.role, ChatMessageRole.ASSISTANT),
+        ),
+      );
+    const answer = rows.find(
+      (row) => stripThinking(row.content ?? "") === "pong",
+    );
+    expect(answer, "assistant answer persisted").toBeDefined();
+    const timing = answer?.metadata?.turnTiming;
+    expect(
+      timing,
+      `stored pong metadata: ${JSON.stringify(answer?.metadata)}`,
+    ).toBeDefined();
+    expect(timing?.phases.httpIntake).toBeTypeOf("number");
+    expect(timing?.firstTextEmittedAtMs).toBeTypeOf("number");
+    expect(timing?.steps[0]?.attempts[0]?.firstByteAtMs).toBeTypeOf("number");
   });
 
   e2e.it("locks the composer the moment the balance runs out and never calls the AI", async ({ page, goto, context, loginAs, cleanup }) => {

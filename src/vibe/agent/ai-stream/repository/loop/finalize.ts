@@ -256,7 +256,10 @@ export async function billCompletedSteps(
       cacheWriteTokens: tokens.cacheWriteTokens,
       creditCost: turnCreditCost,
     };
-    await ctx.dbWriter.writeTokenMetadataOnly(messageId, metadata);
+    await ctx.dbWriter.writeTokenMetadataOnly(messageId, {
+      ...metadata,
+      turnTiming: state.p.timing?.snapshot(),
+    });
     ctx.dbWriter.emitTokensUpdated({
       ...metadata,
       messageId,
