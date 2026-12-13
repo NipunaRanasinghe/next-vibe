@@ -45,14 +45,17 @@ export function recordBilledProviderRequestIds(
 }
 
 /**
- * The generation id of the newest OpenRouter attempt of the current step
- * (known from its response headers, before the first chunk), or null.
+ * The current OpenRouter generation ID or the cached ID for an untracked call.
  */
 export function inFlightGenerationId(
   provider: LoopProvider,
   stepStartedAtMs: number | undefined,
+  untrackedId: string | null = null,
 ): string | null {
   return "generationAttempts" in provider
-    ? provider.generationAttempts.latestGenerationIdSince(stepStartedAtMs)
-    : null;
+    ? provider.generationAttempts.latestGenerationIdSince(
+        stepStartedAtMs,
+        untrackedId,
+      )
+    : untrackedId;
 }

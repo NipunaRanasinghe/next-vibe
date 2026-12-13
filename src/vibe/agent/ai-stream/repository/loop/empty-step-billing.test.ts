@@ -23,7 +23,11 @@ import { ThreadStreamingState } from "../../../chat/enum";
 import { ApiProvider, calculateCreditCost } from "../../../models/models";
 import { ChatModelId, getChatModelById } from "../../models";
 import { createNanoGPT } from "../../providers/nano-gpt";
-import { OpenRouterGenerationAttempts } from "../../providers/openrouter/generation-attempts";
+import {
+  type GenerationAttemptRecord,
+  OpenRouterGenerationAttempts,
+} from "../../providers/openrouter/generation-attempts";
+import { withBufferedToolCalls } from "../../providers/shared/tool-call-delta-buffer";
 import { scopedTranslation } from "../../stream/i18n";
 import {
   AbortReason,
@@ -31,8 +35,9 @@ import {
   StreamErrorType,
 } from "../core/constants";
 import * as stream from "../core/stream";
+import { readOpenRouterGenerationId } from "../errors/cut-off-cost";
 import { AbortErrorHandler } from "../errors/errors";
-import { billCompletedSteps, complete } from "./finalize";
+import { billCompletedSteps, complete, runAbortHandler } from "./finalize";
 import { stepProducedOutput } from "./helpers";
 import { StreamLoop } from "./loop";
 import type { StreamLoopParams } from "./state";
@@ -567,6 +572,158 @@ async function abortWith(
 }
 
 describe("cut-off step on abort", () => {
+  it("drops the cached original ID when an ID-less OpenRouter retry aborts", async () => {
+    const originalId = "gen-rejected-after-release";
+    const visible = "This text reached the user before the provider failed.";
+    const firstChunk = {
+      id: originalId,
+      provider: "Fixture",
+      choices: [{ index: 0, delta: { content: visible } }],
+    };
+    const failure = {
+      id: originalId,
+      provider: "Fixture",
+      choices: [],
+      error: { code: "malformed_tool_call", message: "Malformed tool call" },
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.02 },
+    };
+    const ended: GenerationAttemptRecord[] = [];
+    const replacementEnded = Promise.withResolvers<void>();
+    const attempts = new OpenRouterGenerationAttempts({
+      modelId: ChatModelId.GROK_4_7,
+      now: () => 1,
+      recorder: {
+        started: () => Promise.resolve(),
+        ended: (record): Promise<void> => {
+          ended.push({ ...record });
+          if (record.attempt === 2) {
+            replacementEnded.resolve();
+          }
+          return Promise.resolve();
+        },
+      },
+    });
+    const sdk = createOpenRouter({ apiKey: "fixture" });
+    const { loop, ctx, charges, billed } = setup(ChatModelId.GROK_4_7, "", {
+      chat: sdk.chat,
+      generationAttempts: attempts,
+    });
+    const deduct = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(
+      undefined,
+    );
+    const headers = { "content-type": "text/event-stream" };
+    const signal = loop.p.streamAbortController.signal;
+    const replies = [
+      new Response(
+        `data: ${JSON.stringify(firstChunk)}\n\ndata: ${JSON.stringify(failure)}\n\n`,
+        { headers: { ...headers, "x-generation-id": originalId } },
+      ),
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller): void {
+            signal.addEventListener("abort", () => controller.error(signal.reason), {
+              once: true,
+            });
+          },
+        }),
+        { headers },
+      ),
+    ].values();
+    const fetchImpl = attempts.scope(Object.assign(
+      (): Promise<Response> =>
+        Promise.resolve(replies.next().value ?? new Response(null, { status: 500 })),
+      { preconnect: fetch.preconnect },
+    ));
+    const url = "https://openrouter.ai/api/v1/chat/completions";
+    const init = { method: "POST", signal };
+    const guarded = withBufferedToolCalls(await fetchImpl(url, init), {
+      provider: "OpenRouter",
+      logger: loop.p.logger,
+      retry: {
+        replaceVisible: true,
+        signal: init.signal,
+        resend: () => fetchImpl(url, init),
+      },
+    });
+    const reader = guarded.body?.getReader();
+    const decoder = new TextDecoder();
+    expect(decoder.decode((await reader?.read())?.value)).toContain(visible);
+    ctx.stepPricingStartedAt = 1;
+    ctx.activeProviderRequestId = readOpenRouterGenerationId({
+      type: "raw",
+      rawValue: firstChunk,
+    });
+    expect(ctx.activeProviderRequestId).toBe(originalId);
+    expect(decoder.decode((await reader?.read())?.value)).toContain(
+      "malformed-tool-call",
+    );
+    // The replace marker rolls back the dropped answer. Any earlier content
+    // in the same assistant message is kept by the existing abort path.
+    ctx.currentAssistantMessageId = crypto.randomUUID();
+    ctx.currentAssistantContent = "Earlier content kept in the assistant message.";
+    ctx.stepHasAnswerText = true;
+    const error = new StreamAbortError(AbortReason.USER_CANCELLED);
+    loop.p.streamAbortController.abort(error);
+    await reader?.cancel();
+    await replacementEnded.promise;
+    await attempts.flush();
+    expect(ended).toEqual(expect.arrayContaining([
+      expect.objectContaining({ generationId: originalId, reportedCostUsd: 0.02 }),
+      expect.objectContaining({ attempt: 2, generationId: null, endedBy: "cancelled" }),
+    ]));
+    expect(attempts.latestGenerationIdSince(1)).toBeNull();
+
+    await runAbortHandler(loop, error);
+
+    expect(charges()).toBe(1);
+    expect(billed()).toBeGreaterThan(0);
+    const debit = deduct.mock.calls[0]?.[0];
+    expect(debit?.type).toBe("model");
+    expect(debit).not.toHaveProperty("providerJob");
+    expect(ctx.activeProviderRequestId).toBeNull();
+  });
+
+  it.each([false, true])(
+    "keeps the cached abort ID when the current request is untracked (OpenRouter: %s)",
+    async (openRouter) => {
+      const sdk = createOpenRouter({ apiKey: "fixture" });
+      const { loop, ctx, charges } = setup(
+        openRouter ? ChatModelId.GROK_4_7 : ChatModelId.GLM_5_3_UNCENSORED,
+        "",
+        openRouter
+          ? {
+              chat: sdk.chat,
+              generationAttempts: new OpenRouterGenerationAttempts({
+                modelId: ChatModelId.GROK_4_7,
+                recorder: {
+                  started: () => Promise.resolve(),
+                  ended: () => Promise.resolve(),
+                },
+              }),
+            }
+          : undefined,
+      );
+      const deduct = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(
+        undefined,
+      );
+      const cachedId = openRouter ? "gen-untracked-current" : "req-current";
+      ctx.activeProviderRequestId = cachedId;
+      ctx.currentAssistantMessageId = crypto.randomUUID();
+      ctx.currentAssistantContent = "Partial answer kept after a user stop.";
+      ctx.stepHasAnswerText = true;
+      const error = new StreamAbortError(AbortReason.USER_CANCELLED);
+      loop.p.streamAbortController.abort(error);
+      await runAbortHandler(loop, error);
+
+      expect(charges()).toBe(1);
+      expect(ctx.activeProviderRequestId).toBe(cachedId);
+      expect(deduct.mock.calls[0]?.[0]).toMatchObject({
+        type: "model",
+        providerJob: { providerJobId: cachedId },
+      });
+    },
+  );
+
   it("a provider stall during reasoning bills nothing", async () => {
     const { charges } = await abortWith(
       AbortReason.PROVIDER_STALL_TIMEOUT,

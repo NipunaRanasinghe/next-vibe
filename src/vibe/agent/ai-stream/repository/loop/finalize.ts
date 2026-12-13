@@ -284,12 +284,13 @@ export async function runAbortHandler(
   state: StreamLoopState,
   error: Error,
 ): Promise<{ wasHandled: boolean }> {
-  // The cut request's generation id from its response headers: known even
-  // when no chunk arrived, and it names a guard resend, not the attempt it
-  // replaced (a cut-off step is priced from that generation's stats).
-  state.p.ctx.activeProviderRequestId =
-    inFlightGenerationId(state.p.provider, state.p.ctx.stepPricingStartedAt) ??
-    state.p.ctx.activeProviderRequestId;
+  // The tracker can identify a resend before its first chunk. A tracked
+  // resend with no ID clears the earlier attempt's cached SDK ID.
+  state.p.ctx.activeProviderRequestId = inFlightGenerationId(
+    state.p.provider,
+    state.p.ctx.stepPricingStartedAt,
+    state.p.ctx.activeProviderRequestId,
+  );
   const completedCharge = await billCompletedSteps(state);
   if (state.p.nativeSession && state.p.streamAbortController.signal.aborted) {
     await state.p.ctx.dbWriter.flushAll();

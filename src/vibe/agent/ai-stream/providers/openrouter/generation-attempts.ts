@@ -261,17 +261,25 @@ export class OpenRouterGenerationAttempts {
   }
 
   /**
-   * Id of the newest attempt started at or after `sinceMs` (the step start)
-   * that no finished step billed yet: the request in flight.
+   * Generation ID of the in-flight chat request, if available.
+   * Use the cached SDK ID only when no chat attempt was tracked for the step.
    */
-  latestGenerationIdSince(sinceMs: number | undefined): string | null {
+  latestGenerationIdSince(
+    sinceMs: number | undefined,
+    untrackedId: string | null = null,
+  ): string | null {
+    let hasTrackedAttempt = false;
     for (let i = this.attempts.length - 1; i >= 0; i--) {
       const attempt = this.attempts[i];
       if (
         !attempt ||
-        (sinceMs !== undefined && attempt.startedAtMs < sinceMs) ||
-        isSuperseded(attempt)
+        attempt.chatRequest === null ||
+        (sinceMs !== undefined && attempt.startedAtMs < sinceMs)
       ) {
+        continue;
+      }
+      hasTrackedAttempt = true;
+      if (isSuperseded(attempt)) {
         continue;
       }
       if (attempt.taken) {
@@ -281,7 +289,7 @@ export class OpenRouterGenerationAttempts {
         return attempt.generationId;
       }
     }
-    return null;
+    return hasTrackedAttempt ? null : untrackedId;
   }
 
   /** Every body read and write started so far has settled (tests, shutdown). */
