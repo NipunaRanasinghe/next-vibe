@@ -272,13 +272,40 @@ describe("compression & pipeline builders", () => {
 
     const secondary = buildSecondaryLoadCmd("zstd -dc");
     expect(secondary).toContain("zstd -dc | docker load");
-    // Deploy work on the servers never competes with the live app's CPU.
+    // Shell-side transfer processes inherit the reduced CPU priority.
     expect(primary.startsWith(REMOTE_LOW_CPU_PRIORITY)).toBe(true);
     expect(secondary.startsWith(REMOTE_LOW_CPU_PRIORITY)).toBe(true);
     expect(secondary).not.toContain(":latest");
     expect(secondary).not.toContain(":rollback");
     expect(primary).not.toContain("rmi");
     expect(secondary).not.toContain("rmi");
+  });
+
+  it("reports failed image loads with host UTC times and skips retagging", () => {
+    const primary = buildPrimaryLoadCmd({
+      shaRef: "example.test/app:candidate",
+      refs: ["example.test/app:candidate", "example.test/app:latest"],
+      decompressCmd: "cat",
+    });
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `docker() {
+          case "$1" in
+            image) printf 'old-image\\n' ;;
+            load) cat >/dev/null; return 17 ;;
+            tag) printf 'tagging\\n' ;;
+          esac
+        }
+        ${primary}`,
+      ],
+      { input: "fixture image", encoding: "utf8" },
+    );
+    expect(result.status).toBe(17);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/Image load started at \d{4}-\d{2}-\d{2}T[\d:]+Z/u);
+    expect(result.stderr).toMatch(/Image load finished at \d{4}-\d{2}-\d{2}T[\d:]+Z \(exit 17\)/u);
   });
 
   it("builds a public SSH relay pipeline compatible with S2's restricted gunzip|docker load key", () => {
@@ -293,6 +320,8 @@ describe("compression & pipeline builders", () => {
     expect(relay.deltaActive).toBe(true);
     expect(relay.compression.codec).toBe("pigz");
     expect(relay.cmd).toContain(`set -o pipefail; ${REMOTE_LOW_CPU_PRIORITY} `);
+    expect(relay.cmd).toContain("Image relay started at %s");
+    expect(relay.cmd).toContain("Image relay finished at %s (exit %s)");
     expect(relay.cmd).toContain("python3 -c ");
     expect(relay.cmd).toContain(hex);
     expect(relay.cmd).toContain("| pigz -1 -c |");

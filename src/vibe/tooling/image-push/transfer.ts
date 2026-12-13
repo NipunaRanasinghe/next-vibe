@@ -471,15 +471,24 @@ export function buildSaveProducerPipeline(params: {
 }
 
 /**
- * Server-side deploy work (decompressing and loading the image, recompressing
- * it for the S1 -> S2 relay) runs next to the live app on a 4-vCPU box. At
- * normal priority it held the CPUs while the app's event loop waited runnable:
- * prod [EventLoop] High/Critical lag rows 12-07..12-11 fell inside deploy
- * windows (r1207m, r1208n, r1208o, r1210b, r1211e, r1211f) with the app's
- * container at 4-12% of the busy CPU. Lowest priority for the whole remote
- * shell; every pipeline stage inherits it.
+ * Decompression and relay compression run alongside the live app. Lower the
+ * remote shell's CPU priority for those processes. The Docker daemon handles
+ * image loading in its own service with its own CPU priority.
  */
 export const REMOTE_LOW_CPU_PRIORITY = "renice -n 19 -p $$ >/dev/null 2>&1;";
+
+/** Host UTC timings written beside normal transfer output, including failures. */
+function traceImageTransferPhase(
+  phase: "load" | "relay",
+  command: string,
+): string {
+  return (
+    `(printf 'Image ${phase} started at %s\\n' "$(date -u +%FT%TZ)" >&2; ` +
+    `${command}; transfer_status=$?; ` +
+    `printf 'Image ${phase} finished at %s (exit %s)\\n' "$(date -u +%FT%TZ)" "$transfer_status" >&2; ` +
+    `exit "$transfer_status")`
+  );
+}
 
 /** Remote load command for Server 1 (preserves `:rollback` and moves `:latest`). */
 export function buildPrimaryLoadCmd(params: {
@@ -498,7 +507,7 @@ export function buildPrimaryLoadCmd(params: {
   return (
     `${REMOTE_LOW_CPU_PRIORITY} ` +
     `previous=$(docker image inspect -f '{{.Id}}' ${shellQuote(latestRef)} 2>/dev/null) || previous=; ` +
-    `${decompressCmd} | docker load && ` +
+    `${traceImageTransferPhase("load", `${decompressCmd} | docker load`)} && ` +
     `next=$(docker image inspect -f '{{.Id}}' ${shellQuote(shaRef)}) && ` +
     `{ if [ -n "$previous" ] && [ "$previous" != "$next" ]; then docker tag "$previous" ${shellQuote(rollbackRef)}; fi; } && ${extraRefs
       .map((ref) => `docker tag ${shellQuote(shaRef)} ${shellQuote(ref)}`)
@@ -508,7 +517,7 @@ export function buildPrimaryLoadCmd(params: {
 
 /** Remote load command for Server 2 (never touches `:latest` / `:rollback`). */
 export function buildSecondaryLoadCmd(decompressCmd: string): string {
-  return `${REMOTE_LOW_CPU_PRIORITY} ${decompressCmd} | docker load`;
+  return `${REMOTE_LOW_CPU_PRIORITY} ${traceImageTransferPhase("load", `${decompressCmd} | docker load`)}`;
 }
 
 /**
@@ -549,7 +558,7 @@ export function buildSecondaryRelayCmd(params: {
   ].join(" ");
 
   return {
-    cmd: `set -o pipefail; ${REMOTE_LOW_CPU_PRIORITY} ${producer} | ${relaySsh}`,
+    cmd: `set -o pipefail; ${REMOTE_LOW_CPU_PRIORITY} ${traceImageTransferPhase("relay", `${producer} | ${relaySsh}`)}`,
     compression,
     deltaActive: validHexes.length > 0 && senderHasPython3,
   };
