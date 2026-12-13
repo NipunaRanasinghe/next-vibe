@@ -110,12 +110,23 @@ export function aimlapiImageSize(aspectRatio: string | undefined): {
   );
 }
 
+const moderationDetailsSchema = z
+  .object({ moderation_stage: z.string().optional() })
+  .nullish()
+  .catch(undefined);
+
 interface AimlapiImageResponse {
   data?: Array<{ url?: string | null; b64_json?: string | null }> | null;
   meta?: {
     usage?: { usd_spent?: number | null; credits_used?: number | null } | null;
   } | null;
-  error?: { name?: string; message?: string } | string | null;
+  error?: {
+    name?: string;
+    message?: string;
+    code?: string;
+    moderation_details?: z.infer<typeof moderationDetailsSchema>;
+  } | string | null;
+  moderation_details?: z.infer<typeof moderationDetailsSchema>;
   message?: string | string[];
 }
 
@@ -144,13 +155,16 @@ const aimlapiImageResponseSchema: z.ZodType<AimlapiImageResponse> = z.object({
   error: z
     .union([
       z.object({
-        name: z.string().optional(),
-        message: z.string().optional(),
+        name: z.string().optional().catch(undefined),
+        message: z.string().optional().catch(undefined),
+        code: z.string().optional().catch(undefined),
+        moderation_details: moderationDetailsSchema,
       }),
       z.string(),
     ])
     .nullable()
     .optional(),
+  moderation_details: moderationDetailsSchema,
   message: z.union([z.string(), z.array(z.string())]).optional(),
 });
 
@@ -218,6 +232,7 @@ async function referenceFile(
 async function buildAimlapiImageRequest(params: {
   providerModel: string;
   prompt: string;
+  safetyIdentifier: string;
   aspectRatio?: string;
   inputMediaUrl?: string;
   fetchImpl: typeof globalThis.fetch;
@@ -226,8 +241,14 @@ async function buildAimlapiImageRequest(params: {
   body: string | FormData;
   submittedSize: string;
 } | null> {
-  const { providerModel, prompt, aspectRatio, inputMediaUrl, fetchImpl } =
-    params;
+  const {
+    providerModel,
+    prompt,
+    safetyIdentifier,
+    aspectRatio,
+    inputMediaUrl,
+    fetchImpl,
+  } = params;
   const family = aimlapiImageFamily(providerModel);
   if (family === "gemini") {
     // No ratio and no reference: their default is 16:9, never what was asked.
@@ -237,6 +258,7 @@ async function buildAimlapiImageRequest(params: {
       body: JSON.stringify({
         model: providerModel,
         prompt,
+        safety_identifier: safetyIdentifier,
         resolution: "1K",
         ...(ratio ? { aspect_ratio: ratio } : {}),
         ...(inputMediaUrl ? { image_urls: [inputMediaUrl] } : {}),
@@ -252,6 +274,7 @@ async function buildAimlapiImageRequest(params: {
         body: JSON.stringify({
           model: providerModel,
           prompt,
+          safety_identifier: safetyIdentifier,
           size,
           response_format: "url",
         }),
@@ -265,6 +288,7 @@ async function buildAimlapiImageRequest(params: {
     const form = new FormData();
     form.append("model", providerModel);
     form.append("prompt", prompt);
+    form.append("safety_identifier", safetyIdentifier);
     form.append("size", size);
     form.append("response_format", "url");
     form.append("image", file);
@@ -276,6 +300,7 @@ async function buildAimlapiImageRequest(params: {
     body: JSON.stringify({
       model: providerModel,
       prompt,
+      safety_identifier: safetyIdentifier,
       size,
       response_format: "url",
     }),
@@ -286,6 +311,7 @@ async function buildAimlapiImageRequest(params: {
 export async function generateWithAimlapi(params: {
   providerModel: string;
   prompt: string;
+  safetyIdentifier: string;
   aspectRatio?: string;
   /** Reference image (data URI or URL); Gemini and GPT Image families only. */
   inputMediaUrl?: string;
@@ -306,6 +332,7 @@ export async function generateWithAimlapi(params: {
   const {
     providerModel,
     prompt,
+    safetyIdentifier,
     aspectRatio,
     inputMediaUrl,
     onProviderJobId,
@@ -330,6 +357,7 @@ export async function generateWithAimlapi(params: {
     const request = await buildAimlapiImageRequest({
       providerModel,
       prompt,
+      safetyIdentifier,
       aspectRatio,
       inputMediaUrl,
       fetchImpl,
@@ -384,14 +412,27 @@ export async function generateWithAimlapi(params: {
     }
     if (!response.ok || !data) {
       const errorMessage = errorTextOf(data, text);
-      const policyRefusal =
-        response.status === 400 && data
+      const error = data?.error;
+      const moderationStage =
+        data?.moderation_details?.moderation_stage ??
+        (typeof error === "object"
+          ? error?.moderation_details?.moderation_stage
+          : undefined);
+      const inputModeration =
+        response.status === 400 &&
+        typeof error === "object" &&
+        error?.code === "moderation_blocked" &&
+        moderationStage === "input";
+      const refusalKind = inputModeration
+        ? "inputModeration"
+        : response.status === 400 && data
           ? AIMLAPI_POLICY_REFUSALS.find(({ pattern }) =>
               pattern.test(errorMessage.trim()),
-            )
+            )?.kind
           : undefined;
-      if (policyRefusal) {
+      if (refusalKind) {
         const providerRequestId =
+          providerJobId ??
           /request id(?:\s*:\s*|\s+)([\w-]{1,128})(?:\.|\s|$)/i.exec(
             errorMessage,
           )?.[1] ?? null;
@@ -400,20 +441,26 @@ export async function generateWithAimlapi(params: {
           model: providerModel,
           size: submittedSize,
           providerJobId,
-          refusalKind: policyRefusal.kind,
+          refusalKind,
+          ...(inputModeration && {
+            moderationStage,
+            errorCode: "moderation_blocked",
+          }),
           providerRequestId,
           hasReference: Boolean(inputMediaUrl),
         };
-        if (seedream && policyRefusal.kind !== "safetySystem") {
+        if (
+          seedream &&
+          (refusalKind === "usagePolicy" || refusalKind === "copyrightOutput")
+        ) {
           logger.info(
-            policyRefusal.kind === "copyrightOutput"
+            refusalKind === "copyrightOutput"
               ? OperationalOutcome.AIMLAPI_SEEDREAM_COPYRIGHT_REFUSED
               : OperationalOutcome.AIMLAPI_SEEDREAM_USAGE_POLICY_REFUSED,
           );
         }
-        if (policyRefusal.kind === "safetySystem") {
-          // A vendor trace is still required for this gateway-level failure.
-          logger.error("[AIMLAPI Images] API error", evidence);
+        if (inputModeration || refusalKind === "safetySystem") {
+          logger.error("[AIMLAPI Images] Provider content refusal", evidence);
         } else {
           logger.info(
             OperationalOutcome.AIMLAPI_IMAGE_POLICY_REFUSED,
@@ -422,6 +469,7 @@ export async function generateWithAimlapi(params: {
         }
         return success({
           imageUrl: "",
+          providerJobId: providerRequestId ?? undefined,
           refusal: {
             kind: "contentPolicy",
             message: t("post.errors.providerPromptRejected"),

@@ -52,6 +52,7 @@ import { toStudioSettings } from "../media-studio/settings";
 import { ApiProvider, getRouteFailedJobFactor } from "../models/models";
 import { formatPromptChars } from "../models/prompt-limits";
 import { UncensoredConsentRepository } from "../models/uncensored-consent/repository";
+import { aimlapiSafetyIdentifier } from "../shared/aimlapi-safety-identifier";
 import {
   type MediaDownload,
   readDeliveredMedia,
@@ -745,6 +746,7 @@ export class VideoGenerationRepository {
           generationResult = await generateVideoWithAimlapi({
             providerModel: videoModel.providerModel,
             prompt: data.prompt,
+            safetyIdentifier: aimlapiSafetyIdentifier(user),
             durationSeconds,
             resolution,
             generateAudio: videoModel.generateAudio ?? false,

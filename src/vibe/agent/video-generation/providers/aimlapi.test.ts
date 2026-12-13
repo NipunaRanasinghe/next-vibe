@@ -63,16 +63,19 @@ const json = (body: object, status = 200): Response =>
 
 const logger = createEndpointLogger(false, "en-GLOBAL");
 
+const safetyIdentifier = "a".repeat(64);
 const baseParams: {
   providerModel: string;
   prompt: string;
   durationSeconds: number;
+  safetyIdentifier: string;
   resolution: string;
   locale: CountryLanguage;
 } = {
   providerModel: "aimlapi/seedance-2.5-flash-uncensored",
   prompt: "a red ball bouncing once",
   durationSeconds: 5,
+  safetyIdentifier,
   resolution: "480p",
   locale: "en-GLOBAL",
 };
@@ -125,6 +128,7 @@ describe("generateVideoWithAimlapi", () => {
         model: "aimlapi/seedance-2.5-flash-uncensored",
         prompt: "a red ball bouncing once",
         duration: 5,
+        safety_identifier: safetyIdentifier,
         generate_audio: false,
         resolution: "480p",
       },

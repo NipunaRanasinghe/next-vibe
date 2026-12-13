@@ -59,6 +59,7 @@ const json = (body: WidgetData, status = 200): Response =>
   });
 
 const logger = createEndpointLogger(false, "en-GLOBAL");
+const safetyIdentifier = "a".repeat(64);
 
 describe("aimlapiImageSize", () => {
   test("every offered ratio stays under the $0.024 price step", () => {
@@ -104,6 +105,7 @@ describe("generateWithAimlapi", () => {
       aspectRatio: "9:16",
       logger,
       locale: "en-GLOBAL",
+      safetyIdentifier,
       fetchImpl,
     });
     expect(result.success && result.data).toEqual({
@@ -116,6 +118,7 @@ describe("generateWithAimlapi", () => {
     expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
       model: "aimlapi/seedream-5.5-uncensored",
       prompt: "a red apple",
+      safety_identifier: safetyIdentifier,
       size: { width: 1088, height: 1920 },
       response_format: "url",
     });
@@ -130,6 +133,7 @@ describe("generateWithAimlapi", () => {
       prompt: "x",
       logger,
       locale: "en-GLOBAL",
+      safetyIdentifier,
       fetchImpl,
     });
     expect(!result.success && result.message).toContain(
@@ -161,6 +165,7 @@ describe("generateWithAimlapi", () => {
         prompt: "x",
         logger,
         locale: "en-GLOBAL",
+        safetyIdentifier,
         fetchImpl,
       } satisfies Parameters<typeof generateWithAimlapi>[0];
       const refusal = await generateWithAimlapi(params);
@@ -225,6 +230,7 @@ describe("generateWithAimlapi", () => {
         prompt: "fixture",
         logger,
         locale: "en-GLOBAL",
+        safetyIdentifier,
         fetchImpl,
       });
       expect(result).toMatchObject({
@@ -232,7 +238,7 @@ describe("generateWithAimlapi", () => {
         data: { imageUrl: "", refusal: { kind: "contentPolicy" } },
       });
       expect(error).toHaveBeenCalledWith(
-        "[AIMLAPI Images] API error",
+        "[AIMLAPI Images] Provider content refusal",
         expect.objectContaining({
           status: 400,
           model: "openai/gpt-image-2.6-flare",
@@ -240,6 +246,50 @@ describe("generateWithAimlapi", () => {
           providerRequestId: "fixture-flare_1",
         }),
       );
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  test("uses the input moderation code even when the vendor changes its wording", async () => {
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      const requestId = "fixture-input-refusal";
+      const body = {
+        error: { code: "moderation_blocked", message: "Input declined." },
+        moderation_details: { moderation_stage: "input" },
+      };
+      const { fetchImpl } = scriptedFetch([
+        Response.json(body, { status: 400, headers: { "x-request-id": requestId } }),
+        json({ ...body, moderation_details: { moderation_stage: "output" } }, 400),
+        json(body, 503),
+        json({ ...body, error: { code: "different_code" } }, 400),
+      ]);
+      const params = {
+        providerModel: "openai/gpt-image-2.6-flare",
+        prompt: "fixture",
+        safetyIdentifier,
+        logger,
+        locale: "en-GLOBAL",
+        fetchImpl,
+      } satisfies Parameters<typeof generateWithAimlapi>[0];
+      expect(await generateWithAimlapi(params)).toMatchObject({
+        success: true,
+        data: { imageUrl: "", refusal: { kind: "contentPolicy", message: expect.any(String) } },
+      });
+      expect(error).toHaveBeenCalledWith(
+        "[AIMLAPI Images] Provider content refusal",
+        expect.objectContaining({
+          status: 400,
+          refusalKind: "inputModeration",
+          moderationStage: "input",
+          errorCode: "moderation_blocked",
+          providerRequestId: requestId,
+        }),
+      );
+      for (let index = 0; index < 3; index++) {
+        expect((await generateWithAimlapi(params)).success).toBe(false);
+      }
     } finally {
       error.mockRestore();
     }
@@ -263,6 +313,7 @@ describe("generateWithAimlapi", () => {
         inputMediaUrl,
         logger,
         locale: "en-GLOBAL",
+        safetyIdentifier,
         fetchImpl,
       });
     const first = await run("16:9", undefined);
@@ -273,18 +324,21 @@ describe("generateWithAimlapi", () => {
       {
         model: "google/gemini-3.1-flash-image-preview",
         prompt: "a red apple",
+        safety_identifier: safetyIdentifier,
         resolution: "1K",
         aspect_ratio: "16:9",
       },
       {
         model: "google/gemini-3.1-flash-image-preview",
         prompt: "a red apple",
+        safety_identifier: safetyIdentifier,
         resolution: "1K",
         aspect_ratio: "1:1",
       },
       {
         model: "google/gemini-3.1-flash-image-preview",
         prompt: "a red apple",
+        safety_identifier: safetyIdentifier,
         resolution: "1K",
         image_urls: ["data:image/png;base64,AAAA"],
       },
@@ -315,6 +369,7 @@ describe("generateWithAimlapi", () => {
       aspectRatio: "3:2",
       logger,
       locale: "en-GLOBAL",
+      safetyIdentifier,
       fetchImpl,
     });
     expect(generated.success && generated.data.submittedSize).toBe(
@@ -323,6 +378,7 @@ describe("generateWithAimlapi", () => {
     expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
       model: "openai/gpt-image-2.6-flare",
       prompt: "a red apple",
+      safety_identifier: safetyIdentifier,
       size: "1536x1024",
       response_format: "url",
     });
@@ -333,6 +389,7 @@ describe("generateWithAimlapi", () => {
       inputMediaUrl: "https://example.com/apple.png",
       logger,
       locale: "en-GLOBAL",
+      safetyIdentifier,
       fetchImpl,
     });
     expect(edited.success && edited.data.imageUrl).toBe(
@@ -343,6 +400,7 @@ describe("generateWithAimlapi", () => {
     const form = calls[2]?.form;
     expect(form?.get("model")).toBe("openai/gpt-image-2.6-flare");
     expect(form?.get("prompt")).toBe("make it green");
+    expect(form?.get("safety_identifier")).toBe(safetyIdentifier);
     expect(form?.get("size")).toBe("1024x1024");
     const image = form?.get("image");
     expect(image instanceof File && image.type).toBe("image/png");
@@ -356,6 +414,7 @@ describe("generateWithAimlapi", () => {
       prompt: "x",
       logger,
       locale: "en-GLOBAL",
+      safetyIdentifier,
       fetchImpl,
     });
     expect(!result.success && result.message).toContain("AIMLAPI_API_KEY");

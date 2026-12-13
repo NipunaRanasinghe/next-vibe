@@ -589,6 +589,9 @@ export function parseFixtureRequestBody(
     ) {
       return { ...body, key: "[redacted]" };
     }
+    if (isJsonRecord(body) && Object.hasOwn(body, "safety_identifier")) {
+      return { ...body, safety_identifier: "[redacted]" };
+    }
     return body;
   } catch {
     return bodyStr;

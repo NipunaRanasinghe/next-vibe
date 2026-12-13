@@ -61,6 +61,7 @@ const COPYRIGHT_REFUSAL = /copyright restriction/i;
 interface AimlapiVideoBody {
   model: string;
   prompt: string;
+  safety_identifier: string;
   duration: number;
   resolution?: string;
   generate_audio?: boolean;
@@ -260,6 +261,7 @@ function usdSpentOf(body: AimlapiVideoResponse): number | undefined {
 export async function generateVideoWithAimlapi(params: {
   providerModel: string;
   prompt: string;
+  safetyIdentifier: string;
   durationSeconds: number;
   resolution?: string;
   generateAudio?: boolean;
@@ -281,6 +283,7 @@ export async function generateVideoWithAimlapi(params: {
   const {
     providerModel,
     prompt,
+    safetyIdentifier,
     durationSeconds,
     resolution,
     generateAudio,
@@ -313,6 +316,7 @@ export async function generateVideoWithAimlapi(params: {
   const body: AimlapiVideoBody = {
     model: providerModel,
     prompt,
+    safety_identifier: safetyIdentifier,
     duration: durationSeconds,
     ...aimlapiVideoMediaFields(providerModel, aspectRatio, frameReferences),
   };

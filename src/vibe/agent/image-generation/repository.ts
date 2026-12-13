@@ -79,6 +79,7 @@ import {
   type MediaProviderAttempt,
   recordMediaToolTiming,
 } from "../shared/media-tool-timing";
+import { aimlapiSafetyIdentifier } from "../shared/aimlapi-safety-identifier";
 import { normalizeProviderJobId } from "../shared/provider-job-id";
 import { NO_SKILL_ID } from "../skills/constants";
 import { buildFavoriteConfig } from "../skills/favorites/repository";
@@ -610,6 +611,7 @@ export class ImageGenerationRepository {
           generationResult = await generateWithAimlapi({
             providerModel: imageModel.providerModel,
             prompt: data.prompt,
+            safetyIdentifier: aimlapiSafetyIdentifier(user),
             aspectRatio,
             inputMediaUrl,
             onProviderJobId,

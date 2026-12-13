@@ -19,4 +19,13 @@ describe("fixture request bodies", () => {
       parseFixtureRequestBody(body, "https://example.test/modelslab.com"),
     ).toEqual({ key: "test-credential", prompt: "A red ball" });
   });
+
+  it("masks the caller pseudonym in recorded inference requests", () => {
+    expect(
+      parseFixtureRequestBody(
+        JSON.stringify({ safety_identifier: "a".repeat(64), prompt: "A red ball" }),
+        "https://api.aimlapi.com/v1/images/generations",
+      ),
+    ).toEqual({ safety_identifier: "[redacted]", prompt: "A red ball" });
+  });
 });
