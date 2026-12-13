@@ -97,6 +97,8 @@ export const endpointUiMetaSchema = z
     eligibility: z.strictObject({ endpoint: uiReadRefSchema }).optional(),
     emptyAction: emptyActionSchema.optional(),
     canvas: z.literal("workspace").optional(),
+    /** The endpoint widget renders failed read responses and its recovery action. */
+    readError: z.literal("widget").optional(),
     explain: z.record(uiIdSchema, keySchema).optional(),
   })
   .refine(({ preview, eligibility }) => !preview || Boolean(eligibility))

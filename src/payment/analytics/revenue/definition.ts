@@ -140,6 +140,7 @@ const { GET } = createEndpoint({
   ui: {
     kind: "dashboard",
     scope: "platform",
+    readError: "widget",
     answer: { steady: "widget.answer" },
   },
   options: { formOptions: { autoSubmit: true, debounceMs: 0 } },

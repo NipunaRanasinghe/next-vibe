@@ -45,6 +45,7 @@ const { GET } = createEndpoint({
   icon: "credit-card",
   category: "payments",
   subCategory: "Transactions",
+  ui: { readError: "widget" },
   tags: ["tags.payment" as const, "tags.stripe" as const, "tags.info" as const],
   allowedRoles: [UserRole.ADMIN, UserRole.AI_TOOL_OFF] as const,
 

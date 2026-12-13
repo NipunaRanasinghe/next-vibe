@@ -301,7 +301,9 @@ function ToolEndpointTemplate({
       needsEndpointArgument(endpoint, pathParams, values),
     pending:
       read?.isFetching && (read.isLoadingFresh || response?.success !== true),
-    allowReadRetry: read !== undefined,
+    allowReadRetry:
+      read !== undefined &&
+      !(ui.readError === "widget" && read.response?.success === false),
     readFailed,
     hasCachedData: showCache,
     cachedAt: showCache ? updatedAt : undefined,

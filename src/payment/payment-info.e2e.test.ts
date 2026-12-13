@@ -180,22 +180,50 @@ describe("Read-only account payments on Atlas", () => {
       expect(await page.locator(`[id="admin-tool-${segment}"]`).getByRole("textbox").count()).toBe(0);
       await capture(page, `account-payments-populated-${slug}`);
 
-      if (slug === "en") {
-        let failRead = true;
-        await page.route((requestUrl) => requestUrl.pathname === apiPath, async (route) => {
+      let failRead = true;
+      await page.route(
+        (requestUrl) => requestUrl.pathname === apiPath,
+        async (route) => {
           if (route.request().method() === "GET" && failRead) {
-            await route.fulfill({ status: 503, json: { success: false, message: "Fixture unavailable" } });
+            await route.fulfill({
+              status: 503,
+              json: { success: false, message: "Fixture unavailable" },
+            });
           } else {
             await route.continue();
           }
-        });
-        await page.goto(url, { waitUntil: "domcontentloaded" });
-        await page.getByText(t("get.summary.error"), { exact: true }).waitFor();
-        await capture(page, "account-payments-error-en");
-        failRead = false;
-        await page.getByRole("button", { name: t("get.summary.retry"), exact: true }).click();
-        await paid.waitFor({ timeout: 45_000 });
-      }
+        },
+      );
+      const [failedRead] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === apiPath &&
+            response.request().method() === "GET",
+        ),
+        page.goto(url, { waitUntil: "domcontentloaded" }),
+      ]);
+      expect(failedRead.status()).toBe(503);
+      const error = page.getByText(t("get.summary.error"), { exact: true });
+      await error.waitFor();
+      expect(await paid.isVisible()).toBe(false);
+      await capture(page, `account-payments-error-${slug}`);
+
+      failRead = false;
+      const retry = page.getByRole("button", {
+        name: t("get.summary.retry"),
+        exact: true,
+      });
+      const [retriedRead] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === apiPath &&
+            response.request().method() === "GET",
+        ),
+        retry.click(),
+      ]);
+      expect(retriedRead.status()).toBe(200);
+      await paid.waitFor({ timeout: 45_000 });
+      expect(await error.isVisible()).toBe(false);
     });
   }
 });

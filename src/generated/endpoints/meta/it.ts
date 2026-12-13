@@ -27536,6 +27536,7 @@ const chunk2: EndpointMeta[] = [
       kind: "dashboard",
       scope: "platform",
       answer: { steady: "widget.answer" },
+      readError: "widget",
     },
     title: "Incassi",
     titleShort: "Incassi",
@@ -29758,6 +29759,7 @@ const chunk2: EndpointMeta[] = [
     path: ["payment"],
     allowedRoles: ["enums.userRole.admin", "enums.userRole.aiToolOff"],
     aliases: [],
+    ui: { readError: "widget" },
     title: "I tuoi pagamenti",
     titleShort: "Pagamenti",
     description:
