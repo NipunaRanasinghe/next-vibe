@@ -69,7 +69,7 @@ export function upstreamHttpFailureClass(
 
 /** Our provider account, the provider's edge, or the model itself refused. */
 const UNAVAILABLE_PATTERN =
-  /requires more credits|can only afford|insufficient (balance|quota|funds)|\b403\b|forbidden|\bmodel_retired\b|model.{0,40}(not found|unavailable|does not exist)/i;
+  /requires more credits|can only afford|insufficient (balance|quota|funds)|\b403\b|forbidden|\bselected model provider denied access\b|\bmodel_retired\b|model.{0,40}(not found|unavailable|does not exist)/i;
 
 const API_CREDITS_PATTERN =
   /\binsufficient[ _-]+api[ _-]+credits?\b|"code"\s*:\s*"api_key_usd_limit"/i;

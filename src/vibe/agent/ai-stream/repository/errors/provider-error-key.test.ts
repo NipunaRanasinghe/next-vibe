@@ -230,6 +230,16 @@ describe("providerErrorTranslationKey", () => {
     ).toBeNull();
   });
 
+  it("classifies a Gab AI access denial inside a successful HTTP stream", () => {
+    expect(
+      providerErrorTranslationKey(
+        "The selected model provider denied access. Automatic retries cannot resolve this. Please contact Gab AI support.",
+        200,
+      ),
+    ).toBe("errors.modelUnavailable");
+    expect(providerErrorTranslationKey("Access denied", 200)).toBeNull();
+  });
+
   it("uses the status of an upstream attempt when its text is generic", () => {
     expect(providerErrorTranslationKey("Internal server error", 500)).toBe(
       "errors.providerBusy",
