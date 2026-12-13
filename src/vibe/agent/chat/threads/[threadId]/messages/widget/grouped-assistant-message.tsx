@@ -66,6 +66,7 @@ import {
 import { useMessageGroupName } from "./embedded-context";
 import { ErrorMessageBubble } from "./error-message-bubble";
 import { FileAttachments } from "./file-attachments";
+import { LoadingIndicator } from "./loading-indicator";
 import { MessageAuthorInfo } from "./message-author";
 import { type MessageGroup, sumGroupCreditCost } from "./message-grouping";
 import { StepsGroup } from "./steps-group";
@@ -76,6 +77,7 @@ type ConfirmationSender = (
 ) => Promise<SendMessageResult> | void;
 
 interface GroupedAssistantMessageProps {
+  showStreamProgress?: boolean;
   group: MessageGroup;
   locale: CountryLanguage;
   onAnswerAsModel: ((messageId: string) => void) | null;
@@ -1197,6 +1199,7 @@ function VariantToggle({
  */
 export const GroupedAssistantMessage = memo(function GroupedAssistantMessage({
   group,
+  showStreamProgress,
   locale,
   onAnswerAsModel,
   showAuthor,
@@ -1308,6 +1311,13 @@ export const GroupedAssistantMessage = memo(function GroupedAssistantMessage({
             platformOverride={platformOverride}
             rootFolderId={rootFolderId}
           />
+          {showStreamProgress && (
+            <LoadingIndicator
+              label={scopedTranslation
+                .scopedT(locale)
+                .t("generationProgress.thinking")}
+            />
+          )}
         </Div>
 
         {/* Actions - Fixed height container to maintain consistent spacing */}
