@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "OpenRouter : modèles non censurés et API | {{appName}}",
+    title: "Modèles sans censure OpenRouter et API ablitérées (2026)",
     description:
-      "Quels modèles OpenRouter sont non censurés ? 17 tunes roleplay, 0 ablitéré. Comparez OpenRouter aux API ablitérées, NanoGPT, Venice et {{appName}}.",
+      "OpenRouter propose 17 tunes roleplay et 0 modèle ablitéré. Comparez les API ablitérées actives, NanoGPT, Venice et {{appName}} sur les formats et les frais.",
     category: "Guide développeur",
     imageAlt:
       "Modèles non censurés sur OpenRouter et alternatives API ablitérées",

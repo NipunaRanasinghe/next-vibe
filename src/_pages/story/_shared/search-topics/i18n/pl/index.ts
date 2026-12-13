@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Otwórz czat AI bez cenzury",
     },
     guest: {
-      title: "Czat AI bez cenzury i bez konta",
+      title: "Czat AI bez cenzury i bez konta: darmowe kredyty",
       description:
-        "Wypróbuj AI bez cenzury, bez podawania e-maila ani karty. Sprawdź, jak działają kredyty gościa, gdzie zapisuje się czat incognito i kiedy przyda się konto.",
+        "Testuj modele AI bez cenzury w przeglądarce, bez maila i bez karty. Miesięczne kredyty dla gości i historia incognito zapisywana wyłącznie na tym urządzeniu.",
       heading: "Co zrobić, gdy skończą się kredyty gościa?",
       answer:
         "Kredyty dla gości odnawiają się co miesiąc. Możesz poczekać na kolejny pakiet lub założyć darmowe konto, żeby dostać dodatkowe kredyty. Historia incognito zostaje w tej przeglądarce.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Korzystaj z API LLM bez cenzury",
     },
     platforms: {
-      title: "Platformy AI bez cenzury: porównaj czat, API i ceny",
+      title: "Platformy AI bez cenzury (2026): ceny i API",
       description:
-        "Porównaj platformy AI bez cenzury pod kątem czatu dla gości, odgrywania ról i pracy z API. Sprawdź ceny, dostępne modele i zasady zapisywania danych.",
+        "Porównaj 14 platform AI bez cenzury: Venice, NanoGPT, OpenRouter, Janitor AI, narzędzia lokalne i {{appName}}. Aktualne ceny, filtry, prywatność i API.",
       heading: "Od której platformy zacząć?",
       answer:
-        "Do próby w przeglądarce wybierz usługę z czatem dla gości. Jeśli tworzysz aplikację, sprawdź identyfikatory modeli, rozliczenia i warunki dostępu do API. Do pracy lokalnej potrzebujesz modelu z wagami do pobrania.",
+        "Na szybki start w przeglądarce wybierz serwis z darmowymi kredytami dla gości. Jeśli integrujesz API, sprawdź ID modeli, cennik i obsługiwane formaty. Do pracy całkowicie lokalnej pobierz wagi do Ollama lub LM Studio.",
       link: "Porównaj platformy AI bez cenzury",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "Wan 3.0 od Alibaba zamienia tekst lub obraz w wideo z dźwiękiem, do 30 sekund. Sprawdź, jakie filtry działają w {{appName}} i ile kosztuje jeden klip.",
       heading: "Czy Wan 3.0 jest bez cenzury?",
       answer:
-        "Nie w {{appName}}. Wan 3.0 ma u nas poziom Otwarte: nie dokładamy własnego filtra, ale dostawca, który obsługuje model, nadal moderuje treści, a odrzucone zadanie nic nie kosztuje. Venice.ai oznacza własne warianty Wan 3.0 jako modele bez cenzury, ale my nie puszczamy Wan 3.0 przez Venice. Do treści dosadnych wybierz modele obrazów bez cenzury.",
+        "W {{appName}} nie. Wan 3.0 należy do poziomu Otwarte: nie dokładamy własnych filtrów, ale dostawca stosuje swoją moderację, a odrzucone zlecenie nic nie kosztuje. Do wideo bez cenzury w {{appName}} wybierz Seedance 2.5 Uncensored albo Seedance 2.5 Flash Uncensored, a do obrazów Lustify v8 lub Chroma.",
       link: "Wan 3.0: filtry i cena za klip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash bez cenzury? Filtry i cena",
+      title: "Seedance 2.5 Flash bez cenzury? Filtry i cennik",
       description:
-        "Seedance 2.5 Flash od ByteDance tworzy wideo z dźwiękiem z tekstu lub obrazu, do 30 sekund w 480p lub 720p. Zobacz, jakie filtry obowiązują i ile to kosztuje.",
+        "Seedance 2.5 Flash tworzy wideo z dźwiękiem do 30 s. Porównaj wersję Otwartą z Seedance 2.5 Uncensored i Flash Uncensored w {{appName}}.",
       heading: "Czy Seedance 2.5 Flash jest bez cenzury?",
       answer:
-        "Nie. Seedance 2.5 Flash działa przez Venice.ai i ma u nas poziom Otwarte. Nie dodajemy filtra, moderacja dostawcy nadal obowiązuje, a odrzucone zadanie nic nie kosztuje. Venice nie oznacza swoich wariantów Seedance jako modeli bez cenzury. Dosadnych filmów w {{appName}} na razie nie ma.",
+        "Zwykły Seedance 2.5 Flash działa w poziomie Otwarte: obowiązuje moderacja dostawcy, a odrzucona generacja nic nie kosztuje. Wideo bez cenzury w {{appName}} dają Seedance 2.5 Uncensored i Seedance 2.5 Flash Uncensored po jednorazowym potwierdzeniu 18+.",
       link: "Seedance 2.5 Flash: filtry i cena",
     },
     seedream45: {

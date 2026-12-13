@@ -464,10 +464,10 @@ export const translations: typeof enTranslations = {
   },
   hub: {
     meta: {
-      title: "अनसेंसर्ड AI: {{appName}} बनाम NanoGPT तुलना (2026)",
+      title: "बेस्ट अनसेंसर्ड AI प्लेटफ़ॉर्म की तुलना (2026)",
       category: "तुलना",
       description:
-        "अनसेंसर्ड AI की सीधी तुलना: {{appName}} बनाम NanoGPT में पे-एज़-यू-गो बनाम प्लान, abliterated मॉडल, प्राइवेसी, API और मीडिया। साफ बताया है कौन कहाँ बेहतर है।",
+        "14 अनसेंसर्ड AI प्लेटफ़ॉर्म की आमने-सामने तुलना: Venice, NanoGPT, OpenRouter, Janitor AI, Character.AI, FreedomGPT, लोकल टूल्स और {{appName}}।",
       imageAlt: "अनसेंसर्ड AI प्लेटफ़ॉर्म की आमने-सामने तुलना",
       keywords:
         "सबसे अच्छा अनसेंसर्ड AI, अनसेंसर्ड AI प्लेटफ़ॉर्म, अनसेंसर्ड AI चैट, बिना फ़िल्टर AI, best uncensored AI, uncensored AI chat, Venice AI alternative, Venice.ai review, NanoGPT, Janitor AI alternative, Character AI alternative, FreedomGPT, Gab AI, uncensored.ai, Kindroid, Nomi, CrushOn AI, SillyTavern, Ollama uncensored, LM Studio uncensored, abliterated मॉडल, NSFW AI चैट, {{appName}}",

@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Alternatif Venice AI: AI Tanpa Sensor Mirip Venice AI",
+    title: "Alternatif Venice AI (2026): Chat Tanpa Sensor & API",
     description:
-      "Alternatif Venice AI dibandingkan dari harga, privasi, filter, dan API: {{appName}}, NanoGPT, LM Studio, FreedomGPT, dan lainnya. Pilih AI tanpa sensor.",
+      "Bandingkan Venice AI ($18/bln Pro) dengan {{appName}} (mulai $8/bln), NanoGPT, FreedomGPT, dan app lokal. Harga asli, model abliterated, privasi, dan API.",
     category: "Perbandingan",
     imageAlt: "Alternatif Venice AI, dibandingkan berdampingan",
     keywords:

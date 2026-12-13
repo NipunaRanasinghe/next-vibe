@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "OpenRouter अनसेंसर्ड मॉडल और विकल्प | {{appName}}",
+    title: "OpenRouter अनसेंसर्ड मॉडल और Abliterated API विकल्प (2026)",
     description:
-      "OpenRouter पर कौन-से मॉडल अनसेंसर्ड हैं? 17 रोलप्ले ट्यून, 0 abliterated। OpenRouter की तुलना abliterated APIs, NanoGPT, Venice और {{appName}} से करें।",
+      "OpenRouter पर 17 रोलप्ले ट्यून हैं और 0 abliterated मॉडल। लाइव abliterated LLM APIs, NanoGPT, Venice और {{appName}} की फ़ॉर्मेट और फीस पर तुलना करें।",
     category: "डेवलपर गाइड",
     imageAlt: "OpenRouter अनसेंसर्ड मॉडल और abliterated API विकल्प",
     keywords:

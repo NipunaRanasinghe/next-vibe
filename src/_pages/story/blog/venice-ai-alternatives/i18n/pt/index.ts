@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Alternativas ao Venice AI: IA sem censura como a Venice",
+    title: "Alternativas ao Venice AI (2026): chat sem censura e API",
     description:
-      "Alternativas ao Venice AI comparadas em preço, privacidade, filtro e API: {{appName}}, NanoGPT, LM Studio, FreedomGPT e mais. Ache a sua IA sem censura.",
+      "Compare o Venice AI (US$ 18/mês Pro) com {{appName}} (a partir de US$ 8/mês), NanoGPT, FreedomGPT e apps locais. Preços, modelos abliterados, privacidade e API.",
     category: "Comparativo",
     imageAlt: "Alternativas ao Venice AI comparadas lado a lado",
     keywords:

@@ -475,10 +475,10 @@ export const translations: typeof enTranslations = {
   },
   hub: {
     meta: {
-      title: "AI bez cenzury: {{appName}} vs NanoGPT (porównanie 2026)",
+      title: "Porównanie platform AI bez cenzury (2026)",
       category: "Porównanie",
       description:
-        "AI bez cenzury: {{appName}} vs NanoGPT. Płatność za użycie kontra plany, modele abliterowane, prywatność, API i media. Zobacz, gdzie wygrywa każda strona.",
+        "Porównaj 14 platform AI bez cenzury: Venice, NanoGPT, OpenRouter, Janitor AI, Character.AI, FreedomGPT, aplikacje lokalne i {{appName}}. Ceny i filtry.",
       imageAlt: "Platformy AI bez cenzury porównane obok siebie",
       keywords:
         "AI bez cenzury, najlepsze AI bez cenzury, czat AI bez cenzury, AI bez filtrów, sztuczna inteligencja bez cenzury, chatbot bez cenzury, NSFW AI czat, alternatywa dla Character AI, Venice AI alternatywa, Venice AI opinie, NanoGPT, Janitor AI po polsku, Janitor AI alternatywa, FreedomGPT, Gab AI, uncensored.ai, Kindroid, Nomi, CrushOn AI, SillyTavern, Ollama bez cenzury, LM Studio bez cenzury, modele abliterowane, best uncensored AI, uncensored AI chat, {{appName}}",

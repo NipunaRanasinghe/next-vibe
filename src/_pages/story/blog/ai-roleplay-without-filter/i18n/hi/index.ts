@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "अनसेंसर्ड AI रोलप्ले: Character.AI का असली विकल्प",
+    title: "अनसेंसर्ड AI रोलप्ले: बिना फ़िल्टर ब्राउज़र में फ्री शुरू करें",
     description:
-      "अनसेंसर्ड AI रोलप्ले, बिना किसी इनकार के। डार्क सीन डार्क रहते हैं, किरदार किरदार में रहते हैं। मेमोरी, प्राइवेसी, हर जवाब की कीमत। फ़्री शुरू करें।",
+      "बिना किसी इनकार के ब्राउज़र में अनसेंसर्ड AI रोलप्ले। Venice Role Play, DeepSeek, UncensoredLM और Artemis की मेमोरी व कीमत देखें। बिना अकाउंट शुरू करें।",
     category: "गाइड",
     imageAlt: "{{appName}}: अनसेंसर्ड AI रोलप्ले",
     keywords:

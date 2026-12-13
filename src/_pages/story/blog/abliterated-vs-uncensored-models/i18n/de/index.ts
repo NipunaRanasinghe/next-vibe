@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Abliteriert vs. unzensiert: Was Abliteration am LLM ändert",
+    title: "Abliteriert vs. unzensiert: Was Abliteration bei KI ändert",
     description:
-      "Abliterierte LLMs erklärt: was Abliteration entfernt, ob die Qualität leidet, wie sicher die Modelle sind und wie du sie gratis ohne Anmeldung testest.",
+      "Was bedeutet abliteriert bei KI-Modellen? Wie Abliteration Verweigerungen kappt, was an Qualität bleibt und wie du abliterierte Modelle gratis im Browser testest.",
     category: "Modell-Ratgeber",
     imageAlt: "Drei Arten unzensierter KI-Modelle, erklärt",
     keywords:

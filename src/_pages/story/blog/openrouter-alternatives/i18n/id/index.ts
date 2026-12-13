@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Model Tanpa Sensor OpenRouter & Alternatif | {{appName}}",
+    title: "Model Tanpa Sensor OpenRouter & API Abliterated (2026)",
     description:
-      "Model OpenRouter mana yang tanpa sensor? 17 tune roleplay, 0 abliterated. Bandingkan OpenRouter dengan API abliterated, NanoGPT, Venice, dan {{appName}}.",
+      "OpenRouter punya 17 model roleplay dan 0 model abliterated. Bandingkan API abliterated aktif, NanoGPT, Venice, dan {{appName}} dari sisi format dan biaya.",
     category: "Panduan Developer",
     imageAlt: "Model tanpa sensor OpenRouter dan alternatif API abliterated",
     keywords:

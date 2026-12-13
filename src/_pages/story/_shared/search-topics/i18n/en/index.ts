@@ -11,9 +11,9 @@ export const translations = {
       link: "Open uncensored AI chat",
     },
     guest: {
-      title: "Uncensored AI Chat Without an Account",
+      title: "Uncensored AI Chat, No Sign-Up: Free Browser Credits",
       description:
-        "Try uncensored AI without an email or card. See how free guest credits work, where incognito chats are saved and when you need an account.",
+        "Chat with uncensored AI models now, no email or card needed. Start with monthly guest credits, keep incognito history on this device and upgrade anytime.",
       heading: "What happens when guest credits run out?",
       answer:
         "Guest credits renew monthly. If you run out, you can wait for the next allowance or create a free account for additional credits. Incognito history is saved in this browser.",
@@ -29,12 +29,12 @@ export const translations = {
       link: "Use the uncensored LLM API",
     },
     platforms: {
-      title: "Compare Uncensored AI Platforms: Chat, API and Price",
+      title: "Best Uncensored AI Platforms (2026): Price & API",
       description:
-        "Compare uncensored AI platforms for guest chat, roleplay and API use. Check account requirements, model choice, price and what each service stores.",
+        "Compare 14 uncensored AI platforms side by side: Venice, NanoGPT, OpenRouter, Janitor AI, local tools and {{appName}}. Real prices, filters, privacy and API.",
       heading: "Which service should I start with?",
       answer:
-        "For a browser trial, start with the rows that offer guest chat. If you are building an app, compare model IDs, billing and API access. For local use, check which models offer downloadable weights.",
+        "Start with a browser platform that offers free guest credits if you want to test models fast. Developers should compare model IDs, pricing and native API support. For full offline control, pick local weights in Ollama or LM Studio.",
       link: "Compare uncensored AI platforms",
     },
     gpt5: {
@@ -79,16 +79,16 @@ export const translations = {
         "Wan 3.0 by Alibaba turns text or an image into video with native audio, up to 30 seconds. See which filters apply on {{appName}} and what a clip costs.",
       heading: "Is Wan 3.0 uncensored?",
       answer:
-        "Not on {{appName}}. Wan 3.0 sits in our Open tier: we add no filter of our own, but the provider that serves it keeps its moderation, and a refused job costs nothing. Venice.ai flags its own Wan 3.0 variants as uncensored, but we do not route Wan 3.0 through Venice. For explicit work, use the uncensored image models.",
+        "Not on {{appName}}. Wan 3.0 sits in our Open tier: we add no filter of our own, but the host keeps its moderation, and a refused job costs nothing. For uncensored video on {{appName}}, switch to Seedance 2.5 Uncensored or Seedance 2.5 Flash Uncensored in the Uncensored tier, or use Lustify v8 and Chroma for images.",
       link: "Wan 3.0: filters and price per clip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash Uncensored? Filters and Price",
+      title: "Seedance 2.5 Flash Uncensored? Filters & Video Tier",
       description:
-        "Seedance 2.5 Flash by ByteDance makes video with audio from text or an image, up to 30 seconds at 480p or 720p. See which filters apply and the price.",
+        "Seedance 2.5 Flash by ByteDance makes video with audio up to 30s. Compare the Open tier with Seedance 2.5 Uncensored and Flash Uncensored on {{appName}}.",
       heading: "Is Seedance 2.5 Flash uncensored?",
       answer:
-        "No. Seedance 2.5 Flash runs through Venice.ai and sits in our Open tier. We add no filter, the provider's moderation still applies, and a refused job costs nothing. Venice does not flag its Seedance variants as uncensored. Explicit video is not on offer on {{appName}} today.",
+        "Standard Seedance 2.5 Flash sits in our Open tier: provider moderation still applies, and a refused job costs nothing. For uncensored video on {{appName}}, pick Seedance 2.5 Uncensored or Seedance 2.5 Flash Uncensored in our Uncensored tier after a one-time 18+ confirmation.",
       link: "Seedance 2.5 Flash: filters and price",
     },
     seedream45: {

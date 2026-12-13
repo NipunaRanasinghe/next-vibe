@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Abliterated LLM: abliteration मॉडल में क्या बदलता है",
+    title: "Abliterated बनाम अनसेंसर्ड मॉडल: असल फ़र्क क्या है",
     description:
-      "Abliterated LLM आसान भाषा में: abliteration क्या हटाता है, क्या क्वालिटी गिरती है, क्या ये सेफ़ हैं और बिना साइन-अप ऑनलाइन फ़्री में कैसे आज़माएँ।",
+      "Abliterated और अनसेंसर्ड LLM में क्या अंतर है: abliteration क्या हटाता है, क्वालिटी पर क्या असर पड़ता है और ब्राउज़र में फ्री कैसे आज़माएँ।",
     category: "मॉडल गाइड",
     imageAlt: "तीन तरह के अनसेंसर्ड AI मॉडल, आसान भाषा में",
     keywords:

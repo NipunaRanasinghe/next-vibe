@@ -474,10 +474,10 @@ export const translations: typeof enTranslations = {
   },
   hub: {
     meta: {
-      title: "Unzensierte KI: {{appName}} vs. NanoGPT im Vergleich (2026)",
+      title: "Unzensierte KI-Plattformen im Vergleich (2026)",
       category: "Vergleich",
       description:
-        "Unzensierte KI im Test: {{appName}} vs. NanoGPT bei Pay-as-you-go gegen Tarife, abliterierten Modellen, Datenschutz, API und Medien. Beide Seiten im Blick.",
+        "14 unzensierte KI-Plattformen im Vergleich: Venice, NanoGPT, OpenRouter, Janitor AI, Character.AI, FreedomGPT, lokale Tools und {{appName}}. Preise und Filter.",
       imageAlt: "Unzensierte KI-Plattformen im direkten Vergleich",
       keywords:
         "unzensierte KI, KI ohne Filter, KI ohne Zensur, beste unzensierte KI, unzensierter KI-Chat, KI Chat ohne Filter, NSFW KI Chat, Venice AI Alternative, Character AI Alternative ohne Filter, Janitor AI Alternative, abliterierte Modelle, best uncensored AI, uncensored AI chat, unfiltered AI, Venice AI alternative, Venice.ai review, NanoGPT, Janitor AI alternative, Character AI alternative, FreedomGPT, Gab AI, uncensored.ai, Kindroid, Nomi, CrushOn AI, SillyTavern, Ollama uncensored, LM Studio uncensored, abliterated models, NSFW AI chat, {{appName}}",

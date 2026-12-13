@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Ouvrir le chat IA sans censure",
     },
     guest: {
-      title: "Chat IA sans censure et sans compte",
+      title: "Chat IA sans censure ni compte : crédits gratuits",
       description:
-        "Essayez l’IA sans censure, sans adresse e-mail ni carte. Découvrez comment fonctionnent les crédits d’invité et où reste l’historique de vos échanges.",
+        "Testez des modèles IA sans censure dans le navigateur, sans e-mail ni carte. Crédits invité renouvelés chaque mois et historique incognito sur votre appareil.",
       heading: "Que faire si mes crédits d’invité sont épuisés ?",
       answer:
         "Les crédits d’invité se renouvellent chaque mois. Vous pouvez patienter ou ouvrir un compte gratuit pour obtenir des crédits supplémentaires. Votre historique incognito reste dans ce navigateur.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Utiliser l’API LLM sans censure",
     },
     platforms: {
-      title: "Comparatif des IA sans censure : chat, API et prix",
+      title: "Meilleures IA sans censure (2026) : prix et API",
       description:
-        "Comparez les plateformes d’IA sans censure selon le chat invité, le jeu de rôle et l’API. Vérifiez les prix, les modèles et les données conservées.",
+        "Comparez 14 plateformes d'IA sans censure : Venice, NanoGPT, OpenRouter, Janitor AI, outils locaux et {{appName}}. Prix réels, filtres, vie privée et API.",
       heading: "Par quelle plateforme commencer ?",
       answer:
-        "Pour un essai dans le navigateur, repérez les services qui acceptent les invités. Si vous développez une application, vérifiez les identifiants, la facturation et l’accès à l’API. Pour un usage local, cherchez des poids téléchargeables.",
+        "Pour tester vite dans le navigateur, privilégiez une plateforme avec crédits invité gratuits. Pour coder, vérifiez les ID de modèles, les tarifs et l'API native. Pour rester en local, tournez-vous vers Ollama ou LM Studio.",
       link: "Comparer les plateformes d’IA sans censure",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "Wan 3.0 d’Alibaba crée une vidéo avec son natif à partir d’un texte ou d’une image, jusqu’à 30 secondes. Filtres sur {{appName}} et prix d’un clip.",
       heading: "Wan 3.0 est-il sans censure ?",
       answer:
-        "Pas sur {{appName}}. Wan 3.0 fait partie de notre niveau Ouvert : nous n’ajoutons aucun filtre, mais le fournisseur qui l’héberge garde sa modération, et une tâche refusée ne coûte rien. Venice.ai présente ses propres variantes de Wan 3.0 comme non censurées, mais nous ne faisons pas passer Wan 3.0 par Venice. Pour du contenu explicite, utilisez les modèles d’image sans censure.",
+        "Pas sur {{appName}}. Wan 3.0 est au niveau Ouvert : nous n'ajoutons aucun filtre, mais l'hébergeur applique sa modération et une génération refusée ne coûte rien. Pour la vidéo sans censure sur {{appName}}, passez à Seedance 2.5 Uncensored ou Seedance 2.5 Flash Uncensored ; pour l'image, Lustify v8 ou Chroma.",
       link: "Wan 3.0 : filtres et prix par clip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash sans censure ? Filtres et prix",
+      title: "Seedance 2.5 Flash sans censure ? Filtres et tarif",
       description:
-        "Seedance 2.5 Flash, de ByteDance, crée des vidéos avec son à partir d’un texte ou d’une image, jusqu’à 30 secondes en 480p ou 720p. Filtres et prix détaillés.",
+        "Seedance 2.5 Flash génère de la vidéo avec son jusqu'à 30 s. Comparez la version Ouverte avec Seedance 2.5 Uncensored et Flash Uncensored sur {{appName}}.",
       heading: "Seedance 2.5 Flash est-il sans censure ?",
       answer:
-        "Non. Seedance 2.5 Flash passe par Venice.ai et fait partie de notre niveau Ouvert. Nous n’ajoutons aucun filtre, la modération du fournisseur s’applique toujours, et une tâche refusée ne coûte rien. Venice ne présente pas ses variantes de Seedance comme non censurées. {{appName}} ne propose pas de vidéo explicite pour l’instant.",
+        "Seedance 2.5 Flash standard reste au niveau Ouvert : la modération du fournisseur s'applique et un essai refusé est gratuit. Pour la vidéo sans censure sur {{appName}}, sélectionnez Seedance 2.5 Uncensored ou Seedance 2.5 Flash Uncensored après confirmation 18+.",
       link: "Seedance 2.5 Flash : filtres et prix",
     },
     seedream45: {

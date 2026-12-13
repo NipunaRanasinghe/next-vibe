@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Zum unzensierten KI-Chat",
     },
     guest: {
-      title: "Unzensiert chatten ohne Konto",
+      title: "Unzensierter KI-Chat ohne Konto: Gratis-Credits",
       description:
-        "Teste unzensierte KI ohne E-Mail oder Karte. Erfahre, wie das Gastguthaben funktioniert, wo der Verlauf bleibt und wann du ein Konto brauchst.",
+        "Starte sofort im Browser mit unzensierten KI-Modellen, ganz ohne E-Mail oder Karte. Mit monatlichem Gastguthaben und lokalem Inkognito-Verlauf im Browser.",
       heading: "Was passiert, wenn mein Gastguthaben aufgebraucht ist?",
       answer:
         "Dein Gastguthaben füllt sich jeden Monat neu auf. Du kannst darauf warten oder ein kostenloses Konto anlegen und bekommst zusätzliche Credits. Der Inkognito-Verlauf bleibt in diesem Browser.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Unzensierte Modelle per API aufrufen",
     },
     platforms: {
-      title: "Unzensierte KI im Vergleich: Chat, API und Preise",
+      title: "Unzensierte KI-Plattformen 2026: Preise & API",
       description:
-        "Vergleiche unzensierte KI-Plattformen für Gastchat, Rollenspiel und API. Prüfe, wo du ein Konto brauchst, was es kostet und wer deine Daten speichert.",
+        "14 unzensierte KI-Plattformen im direkten Vergleich: Venice, NanoGPT, OpenRouter, Janitor AI, lokale Tools und {{appName}}. Echte Preise, Filter und API.",
       heading: "Welche Plattform passt zu meinem Vorhaben?",
       answer:
-        "Zum Ausprobieren im Browser eignen sich Anbieter mit Gastzugang. Wenn du eine App entwickelst, prüfe Modell-IDs, Abrechnung und API-Zugang. Für den lokalen Betrieb brauchst du herunterladbare Modellgewichte.",
+        "Zum schnellen Testen im Browser wählst du einen Anbieter mit kostenlosem Gastguthaben. Für eigene Apps zählen Modell-IDs, Abrechnung und API-Unterstützung. Wer komplett lokal bleiben will, lädt offene Gewichte in Ollama oder LM Studio.",
       link: "Unzensierte KI-Plattformen vergleichen",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "Wan 3.0 von Alibaba macht aus Text oder einem Bild ein Video mit Ton, bis zu 30 Sekunden. Welche Filter bei {{appName}} greifen und was ein Clip kostet.",
       heading: "Ist Wan 3.0 unzensiert?",
       answer:
-        "Bei {{appName}} nicht. Wan 3.0 steht in unserer Stufe Offen: Wir setzen keinen eigenen Filter drauf, aber der Anbieter, der das Modell bereitstellt, moderiert weiter, und ein abgelehnter Auftrag kostet nichts. Venice.ai kennzeichnet eigene Wan-3.0-Varianten als unzensiert, doch wir leiten Wan 3.0 nicht über Venice. Für explizite Inhalte nimmst du die unzensierten Bildmodelle.",
+        "Bei {{appName}} nicht. Wan 3.0 läuft in der Stufe Offen: Wir legen keinen eigenen Filter drauf, der Hoster moderiert aber weiter, und abgelehnte Aufträge kosten nichts. Für unzensierte Videos wechselst du bei {{appName}} zu Seedance 2.5 Uncensored oder Seedance 2.5 Flash Uncensored, für Bilder zu Lustify v8 oder Chroma.",
       link: "Wan 3.0: Filter und Preis pro Clip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash unzensiert? Filter und Preis",
+      title: "Seedance 2.5 Flash unzensiert? Filter & Video-Stufe",
       description:
-        "Seedance 2.5 Flash von ByteDance erzeugt Videos mit Ton aus Text oder einem Bild, bis zu 30 Sekunden in 480p oder 720p. Hier stehen Filter und Preis.",
+        "Seedance 2.5 Flash erstellt Videos mit Ton bis 30 Sekunden. Vergleiche die Stufe Offen mit Seedance 2.5 Uncensored und Flash Uncensored bei {{appName}}.",
       heading: "Ist Seedance 2.5 Flash unzensiert?",
       answer:
-        "Nein. Seedance 2.5 Flash läuft über Venice.ai und steht in unserer Stufe Offen. Wir filtern nichts zusätzlich, die Moderation des Anbieters greift trotzdem, und ein abgelehnter Auftrag kostet nichts. Venice kennzeichnet seine Seedance-Varianten nicht als unzensiert. Explizite Videos gibt es bei {{appName}} derzeit nicht.",
+        "Das normale Seedance 2.5 Flash läuft in der Stufe Offen: Die Moderation des Anbieters greift weiter, abgelehnte Aufträge kosten nichts. Für unzensierte Videos wählst du bei {{appName}} nach einmaliger 18+-Bestätigung Seedance 2.5 Uncensored oder Seedance 2.5 Flash Uncensored.",
       link: "Seedance 2.5 Flash: Filter und Preis",
     },
     seedream45: {

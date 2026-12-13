@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Hranie rolí s AI bez cenzúry: náhrady za SillyTavern",
+    title: "Alternatívy k SillyTavern (2026): roleplay bez inštalácie",
     description:
-      "Porovnajte náhrady za SillyTavern na hranie rolí s AI bez cenzúry. Zistite, ktoré fungujú v prehliadači a ktoré si môžete nainštalovať k sebe.",
+      "Bez Node.js a Termuxu. Porovnaj alternatívy k SillyTavern pre AI roleplay bez cenzúry v prehliadači, na iPhone, v RisuAI, KoboldCpp a {{appName}}.",
     category: "Porovnanie",
     imageAlt: "Porovnanie online a lokálnych alternatív k SillyTavern",
     keywords:

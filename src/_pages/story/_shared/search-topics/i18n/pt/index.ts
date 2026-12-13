@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Abrir o chat de IA sem censura",
     },
     guest: {
-      title: "Chat de IA sem censura e sem conta",
+      title: "Chat IA sem censura e sem conta: créditos grátis",
       description:
-        "Teste a IA sem censura sem informar e-mail nem cartão. Veja como os créditos de visitante funcionam, onde o histórico fica salvo e quando criar uma conta.",
+        "Use modelos de IA sem censura direto no navegador, sem e-mail nem cartão. Comece com créditos mensais de visitante e histórico anônimo no seu aparelho.",
       heading: "O que faço se os créditos de visitante acabarem?",
       answer:
         "Os créditos de visitante são renovados todo mês. Você pode esperar pela renovação ou criar uma conta grátis para receber mais créditos. O histórico do modo anônimo fica neste navegador.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Usar a API de LLM sem censura",
     },
     platforms: {
-      title: "Compare IA sem censura: chat, API e preços",
+      title: "Melhores plataformas de IA sem censura (2026)",
       description:
-        "Compare plataformas de IA sem censura para conversar como visitante, interpretar personagens ou usar a API. Veja preços, modelos e dados que elas guardam.",
+        "Compare 14 plataformas de IA sem censura lado a lado: Venice, NanoGPT, OpenRouter, Janitor AI, apps locais e {{appName}}. Preços reais, filtros e API.",
       heading: "Por qual plataforma vale a pena começar?",
       answer:
-        "Para testar no navegador, procure uma opção com acesso de visitante. Para desenvolver um app, confira os IDs, a cobrança e o acesso à API. Para rodar localmente, busque modelos com pesos para baixar.",
+        "Para testar rápido no navegador, escolha uma plataforma com créditos gratuitos de visitante. Para criar apps, verifique IDs de modelos, preços e suporte à API. Para rodar offline no seu PC, use Ollama ou LM Studio.",
       link: "Comparar plataformas de IA sem censura",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "O Wan 3.0, da Alibaba, transforma texto ou imagem em vídeo com áudio nativo, de até 30 segundos. Veja os filtros no {{appName}} e quanto custa um clipe.",
       heading: "O Wan 3.0 é sem censura?",
       answer:
-        "No {{appName}}, não. O Wan 3.0 fica no nosso nível Abertos: não colocamos filtro nenhum, mas o provedor que roda o modelo mantém a própria moderação, e uma geração recusada não custa nada. O Venice.ai marca as próprias variantes do Wan 3.0 como sem censura, mas nós não passamos o Wan 3.0 pelo Venice. Para conteúdo explícito, use os modelos de imagem sem censura.",
+        "No {{appName}}, não. O Wan 3.0 fica no nível Abertos: não colocamos filtro próprio, mas o provedor mantém a moderação dele e um pedido recusado não custa nada. Para vídeo sem censura no {{appName}}, use Seedance 2.5 Uncensored ou Seedance 2.5 Flash Uncensored; para imagens, Lustify v8 ou Chroma.",
       link: "Wan 3.0: filtros e preço por clipe",
     },
     seedance25: {
       title: "Seedance 2.5 Flash sem censura? Filtros e preço",
       description:
-        "O Seedance 2.5 Flash, da ByteDance, cria vídeo com áudio a partir de texto ou de uma imagem, até 30 segundos em 480p ou 720p. Veja os filtros e o preço.",
+        "O Seedance 2.5 Flash da ByteDance cria vídeos com áudio de até 30 s. Compare a versão Aberta com Seedance 2.5 Uncensored e Flash Uncensored no {{appName}}.",
       heading: "O Seedance 2.5 Flash é sem censura?",
       answer:
-        "Não. O Seedance 2.5 Flash roda pelo Venice.ai e fica no nosso nível Abertos. Não colocamos filtro, a moderação do provedor continua valendo e uma geração recusada não custa nada. O Venice não marca as variantes do Seedance como sem censura. Hoje o {{appName}} não oferece vídeo explícito.",
+        "O Seedance 2.5 Flash padrão fica no nível Abertos: a moderação do provedor continua valendo e gerações recusadas não custam nada. Para vídeo sem censura no {{appName}}, selecione Seedance 2.5 Uncensored ou Seedance 2.5 Flash Uncensored após confirmar que tem 18+.",
       link: "Seedance 2.5 Flash: filtros e preço",
     },
     seedream45: {

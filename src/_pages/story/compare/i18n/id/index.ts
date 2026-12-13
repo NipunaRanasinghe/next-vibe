@@ -476,10 +476,10 @@ export const translations: typeof enTranslations = {
   },
   hub: {
     meta: {
-      title: "AI Tanpa Sensor: {{appName}} vs NanoGPT (2026)",
+      title: "Perbandingan Platform AI Tanpa Sensor (2026)",
       category: "Perbandingan",
       description:
-        "AI tanpa sensor dibandingkan: {{appName}} vs NanoGPT soal bayar per pakai vs paket, model abliterated, privasi, API, dan media. Keunggulan kedua sisi.",
+        "Bandingkan 14 platform AI tanpa sensor: Venice, NanoGPT, OpenRouter, Janitor AI, Character.AI, FreedomGPT, aplikasi lokal, dan {{appName}}. Harga dan filter.",
       imageAlt: "Platform AI tanpa sensor dibandingkan berdampingan",
       keywords:
         "AI tanpa sensor terbaik, platform AI tanpa sensor, chat AI tanpa sensor, best uncensored AI, uncensored AI chat, alternatif Venice AI, ulasan Venice.ai, NanoGPT, alternatif Janitor AI, alternatif Character AI, FreedomGPT, Gab AI, uncensored.ai, Kindroid, Nomi, CrushOn AI, SillyTavern, Ollama uncensored, LM Studio uncensored, model abliterated, chat AI NSFW, {{appName}}",

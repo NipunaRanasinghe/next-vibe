@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Roleplay AI Tanpa Sensor: Alternatif SillyTavern",
+    title: "Alternatif SillyTavern (2026): Roleplay Browser & Lokal",
     description:
-      "Bandingkan alternatif SillyTavern untuk roleplay AI tanpa sensor. Cek mana yang bisa langsung dipakai di browser dan mana yang bisa dipasang sendiri.",
+      "Tanpa pasang Node.js atau Termux. Bandingkan alternatif SillyTavern untuk roleplay AI tanpa sensor di browser dan iPhone, plus RisuAI, KoboldCpp, dan {{appName}}.",
     category: "Perbandingan",
     imageAlt: "Perbandingan alternatif SillyTavern, hosted dan lokal",
     keywords:

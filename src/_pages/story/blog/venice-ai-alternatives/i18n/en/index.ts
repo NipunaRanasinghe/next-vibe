@@ -1,8 +1,8 @@
 export const translations = {
   meta: {
-    title: "Venice AI Alternatives: Uncensored Sites Like Venice AI",
+    title: "Venice AI Alternatives (2026): Uncensored Chat & API",
     description:
-      "Venice AI alternatives compared on price, privacy, filter and API: {{appName}}, NanoGPT, LM Studio, FreedomGPT and more. Find your AI like Venice AI.",
+      "Compare Venice AI ($18/mo Pro) with {{appName}} (from $8/mo), NanoGPT, FreedomGPT and local runners. Real prices, abliterated models, privacy and API access.",
     category: "Comparison",
     imageAlt: "Venice AI alternatives, compared side by side",
     keywords:

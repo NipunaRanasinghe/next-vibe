@@ -1,8 +1,8 @@
 export const translations = {
   meta: {
-    title: "OpenRouter Uncensored Models & Alternatives | {{appName}}",
+    title: "OpenRouter Uncensored Models & Abliterated APIs (2026)",
     description:
-      "Which OpenRouter models are uncensored? 17 roleplay tunes, 0 abliterated. Compare OpenRouter with abliterated APIs, NanoGPT, Venice and {{appName}}.",
+      "OpenRouter carries 17 roleplay fine-tunes and 0 abliterated models. Compare live abliterated LLM APIs, NanoGPT, Venice and {{appName}} on format and fees.",
     category: "Developer Guide",
     imageAlt: "OpenRouter uncensored models and abliterated API alternatives",
     keywords:

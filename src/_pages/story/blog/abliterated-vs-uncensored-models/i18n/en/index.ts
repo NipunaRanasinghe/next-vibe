@@ -1,8 +1,8 @@
 export const translations = {
   meta: {
-    title: "Abliterated LLM: What Abliteration Changes vs Uncensored",
+    title: "Abliterated vs Uncensored Models: What Abliteration Does",
     description:
-      "Abliterated LLMs explained: what abliteration removes, whether quality drops, if the models are safe, and how to try one free online without sign-up.",
+      "Abliterated vs uncensored LLMs explained: what abliteration cuts out, how quality holds up, where worldview stays intact and how to test one free in browser.",
     category: "Model Guide",
     imageAlt: "Three kinds of uncensored AI model, explained",
     keywords:

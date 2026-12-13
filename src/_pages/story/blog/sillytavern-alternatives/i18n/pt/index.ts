@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "RPG com IA sem censura: alternativas ao SillyTavern",
+    title: "Alternativas ao SillyTavern (2026): roleplay no navegador",
     description:
-      "Compare alternativas ao SillyTavern para jogar RPG com IA sem censura. Veja o que roda no navegador e o que dá para instalar no seu computador.",
+      "Sem Node.js nem Termux. Compare alternativas ao SillyTavern para roleplay com IA sem censura no navegador e no iPhone, além de RisuAI, KoboldCpp e {{appName}}.",
     category: "Comparação",
     imageAlt: "Alternativas ao SillyTavern, hospedadas e locais, comparadas",
     keywords:

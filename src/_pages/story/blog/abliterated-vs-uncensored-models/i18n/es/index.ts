@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Modelos abliterados: qué cambia la abliteración en un LLM",
+    title: "Modelos abliterados vs. sin censura: qué cambia en un LLM",
     description:
-      "Modelos abliterados explicados: qué elimina la abliteración, si baja la calidad, si son seguros y cómo probar una IA abliterada gratis online sin registro.",
+      "Modelos abliterados frente a IA sin censura: qué corta la abliteración, si baja la calidad, qué sesgos quedan y cómo probar uno gratis en el navegador.",
     category: "Guía de modelos",
     imageAlt: "Los tres tipos de modelos de IA sin censura",
     keywords:

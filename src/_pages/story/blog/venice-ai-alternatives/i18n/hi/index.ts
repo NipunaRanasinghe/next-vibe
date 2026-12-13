@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Venice AI के विकल्प: Venice जैसे अनसेंसर्ड AI",
+    title: "Venice AI के विकल्प (2026): अनसेंसर्ड चैट और API",
     description:
-      "Venice AI के विकल्पों की तुलना कीमत, प्राइवेसी, फ़िल्टर और API पर: {{appName}}, NanoGPT, LM Studio, FreedomGPT और बाकी। अपने लिए Venice जैसा सही AI चुनें।",
+      "Venice AI ($18/माह Pro) की तुलना {{appName}} ($8/माह से), NanoGPT, FreedomGPT और लोकल टूल्स से करें। असली कीमत, abliterated मॉडल, प्राइवेसी और API।",
     category: "तुलना",
     imageAlt: "Venice AI के विकल्प, आमने-सामने तुलना",
     keywords:

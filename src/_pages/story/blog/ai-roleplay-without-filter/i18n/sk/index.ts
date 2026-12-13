@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Hranie rolí s AI bez cenzúry: alternatíva k Character.AI",
+    title: "AI roleplay bez cenzúry: bez filtrov, skús zadarmo",
     description:
-      "Hraj roly s AI bez cenzúry a bez odmietnutí. Postavy držia rolu aj v temných scénach. Porovnaj pamäť, súkromie a cenu za odpoveď. Začni zadarmo.",
+      "Hraj AI roleplay bez cenzúry a bez odmietnutí v prehliadači. Porovnaj Venice Role Play, DeepSeek, UncensoredLM a Artemis podľa pamäte a ceny. Bez účtu.",
     category: "Návod",
     imageAlt: "{{appName}}: hranie rolí s AI bez cenzúry",
     keywords:

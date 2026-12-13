@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Roleplay com IA sem censura: alternativa ao Character.AI",
+    title: "Roleplay IA sem censura: sem filtro, teste grátis online",
     description:
-      "Roleplay com IA sem censura e sem recusas. Cenas sombrias continuam sombrias. Memória, privacidade e preço por resposta. Comece grátis, sem conta.",
+      "Faça roleplay com IA sem censura e sem recusas no navegador. Compare Venice Role Play, DeepSeek, UncensoredLM e Artemis em memória e preço. Sem cadastro.",
     category: "Guia",
     imageAlt: "{{appName}}: roleplay com IA sem censura",
     keywords:

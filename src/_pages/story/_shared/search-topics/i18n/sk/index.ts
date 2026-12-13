@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Otvoriť AI čet bez cenzúry",
     },
     guest: {
-      title: "AI čet bez cenzúry a bez účtu",
+      title: "AI čet bez cenzúry a bez účtu: kredity zadarmo",
       description:
-        "Vyskúšajte AI bez cenzúry, bez zadania e-mailu či karty. Zistite, ako fungujú kredity pre hostí, kde zostane história četu a kedy sa hodí účet.",
+        "Vyskúšaj AI modely bez cenzúry priamo v prehliadači, bez e-mailu a karty. Mesačné kredity pre hostí a história v inkognito režime len v tomto zariadení.",
       heading: "Čo ak sa mi minú kredity pre hostí?",
       answer:
         "Kredity pre hostí sa obnovujú každý mesiac. Môžete počkať alebo si založiť bezplatný účet a získať ďalšie kredity. História inkognito zostáva v tomto prehliadači.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Použiť API pre LLM bez cenzúry",
     },
     platforms: {
-      title: "Porovnanie AI bez cenzúry: čet, API a ceny",
+      title: "Najlepšie AI platformy bez cenzúry (2026)",
       description:
-        "Porovnajte platformy AI bez cenzúry podľa četu pre hostí, hrania rolí a prístupu k API. Overte si ceny, ponuku modelov aj to, aké údaje uchovávajú.",
+        "Porovnaj 14 AI platforiem bez cenzúry: Venice, NanoGPT, OpenRouter, Janitor AI, lokálne nástroje a {{appName}}. Reálne ceny, filtre, súkromie a API.",
       heading: "Ktorú platformu vyskúšať ako prvú?",
       answer:
-        "Na vyskúšanie v prehliadači hľadajte čet pre hostí. Ak chystáte aplikáciu, skontrolujte ID modelov, účtovanie a prístup k API. Na lokálne spustenie vyberte model s váhami na stiahnutie.",
+        "Na rýchle vyskúšanie v prehliadači siahni po službe s kreditmi pre hostí zadarmo. Pre vývojárov rozhodujú ID modelov, ceny a podpora API. Ak chceš úplne lokálnu prevádzku, spusti modely cez Ollama alebo LM Studio.",
       link: "Porovnať platformy AI bez cenzúry",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "Wan 3.0 od Alibaba premení text alebo obrázok na video so zvukom dlhé až 30 sekúnd. Pozrite si, aké filtre platia na {{appName}} a koľko stojí jeden klip.",
       heading: "Je Wan 3.0 bez cenzúry?",
       answer:
-        "Na {{appName}} nie. Wan 3.0 patrí do našej úrovne Otvorené: vlastný filter nepridávame, no poskytovateľ, ktorý model prevádzkuje, si moderovanie ponecháva a zamietnutá úloha nič nestojí. Venice.ai označuje svoje varianty Wan 3.0 ako modely bez cenzúry, Wan 3.0 však cez Venice nesmerujeme. Na explicitný obsah použite obrazové modely bez cenzúry.",
+        "Na {{appName}} nie. Wan 3.0 je v úrovni Otvorené: nepridávame vlastný filter, ale poskytovateľ si drží moderovanie a zamietnutá úloha nič nestojí. Pre video bez cenzúry na {{appName}} prepni na Seedance 2.5 Uncensored alebo Seedance 2.5 Flash Uncensored, na obrázky použi Lustify v8 či Chroma.",
       link: "Wan 3.0: filtre a cena za klip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash bez cenzúry? Filtre a cena",
+      title: "Je Seedance 2.5 Flash bez cenzúry? Filtre a cena",
       description:
-        "Seedance 2.5 Flash od ByteDance vytvára video so zvukom z textu alebo obrázka, až 30 sekúnd v 480p alebo 720p. Pozrite si, aké filtre platia a koľko stojí.",
+        "Seedance 2.5 Flash tvorí video so zvukom do 30 s. Porovnaj Otvorenú verziu so Seedance 2.5 Uncensored a Flash Uncensored na {{appName}}.",
       heading: "Je Seedance 2.5 Flash bez cenzúry?",
       answer:
-        "Nie. Seedance 2.5 Flash beží cez Venice.ai a patrí do našej úrovne Otvorené. Žiadny filter nepridávame, moderovanie poskytovateľa však platí ďalej a zamietnutá úloha nič nestojí. Venice svoje varianty Seedance ako modely bez cenzúry neoznačuje. Explicitné video na {{appName}} zatiaľ neponúkame.",
+        "Bežný Seedance 2.5 Flash patrí do úrovne Otvorené: platí moderovanie poskytovateľa a zamietnutý pokus nič nestojí. Na video bez cenzúry vyber na {{appName}} Seedance 2.5 Uncensored alebo Seedance 2.5 Flash Uncensored po jednorazovom potvrdení 18+.",
       link: "Seedance 2.5 Flash: filtre a cena",
     },
     seedream45: {

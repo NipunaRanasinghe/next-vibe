@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Alternatívy k Venice AI: AI bez cenzúry ako Venice",
+    title: "Alternatívy k Venice AI (2026): čet bez cenzúry a API",
     description:
-      "Alternatívy k Venice AI porovnané podľa ceny, súkromia, filtra a API: {{appName}}, NanoGPT, LM Studio, FreedomGPT a ďalšie. Nájdi si svoju AI bez cenzúry.",
+      "Porovnaj Venice AI (18 $/mes. Pro) s {{appName}} (od 8 $/mes.), NanoGPT, FreedomGPT a lokálnym behom. Reálne ceny, abliterované modely, súkromie a API.",
     category: "Porovnanie",
     imageAlt: "Porovnanie alternatív k Venice AI",
     keywords:

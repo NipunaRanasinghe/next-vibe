@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Roleplay AI Tanpa Sensor: Alternatif Character.AI",
+    title: "Roleplay AI Tanpa Sensor: Tanpa Filter, Coba Gratis",
     description:
-      "Roleplay AI tanpa sensor, nol penolakan. Adegan gelap tetap gelap, tokoh tetap dalam peran. Memori, privasi, harga per balasan. Mulai gratis, tanpa akun.",
+      "Mainkan roleplay AI tanpa sensor dan tanpa penolakan di browser. Bandingkan Venice Role Play, DeepSeek, UncensoredLM, dan Artemis soal memori dan harga.",
     category: "Panduan",
     imageAlt: "{{appName}}: roleplay AI tanpa sensor",
     keywords:

@@ -13,9 +13,9 @@ export const translations: typeof enTranslations = {
       link: "Buka chat AI tanpa sensor",
     },
     guest: {
-      title: "Chat AI Tanpa Sensor Tanpa Akun",
+      title: "Chat AI Tanpa Sensor Tanpa Akun: Kredit Gratis",
       description:
-        "Coba AI tanpa sensor tanpa email atau kartu. Cari tahu kapan kredit tamu diisi ulang, di mana riwayat incognito tersimpan, dan kapan Anda perlu akun.",
+        "Coba model AI tanpa sensor langsung di browser tanpa email atau kartu. Mulai dengan kredit tamu bulanan dan simpan riwayat incognito hanya di perangkat ini.",
       heading: "Bagaimana jika kredit tamu habis?",
       answer:
         "Kredit tamu diisi ulang setiap bulan. Anda bisa menunggu jatah berikutnya atau membuat akun gratis untuk mendapat kredit tambahan. Riwayat incognito tersimpan di browser ini.",
@@ -31,12 +31,12 @@ export const translations: typeof enTranslations = {
       link: "Gunakan API LLM tanpa sensor",
     },
     platforms: {
-      title: "Perbandingan AI Tanpa Sensor: Chat, API, dan Harga",
+      title: "Platform AI Tanpa Sensor Terbaik (2026): Harga & API",
       description:
-        "Bandingkan layanan AI tanpa sensor untuk chat sebagai tamu, bermain peran, atau memakai API. Cek harga, pilihan model, dan data yang disimpan tiap layanan.",
+        "Bandingkan 14 platform AI tanpa sensor berdampingan: Venice, NanoGPT, OpenRouter, Janitor AI, app lokal, dan {{appName}}. Harga asli, filter, privasi, API.",
       heading: "Layanan mana yang sebaiknya dicoba dulu?",
       answer:
-        "Untuk mencoba langsung di browser, cari layanan dengan akses tamu. Jika ingin membuat aplikasi, cek ID model, penagihan, dan akses API. Untuk menjalankannya di komputer sendiri, cari model dengan bobot yang bisa diunduh.",
+        "Untuk mencoba cepat di browser, pilih layanan dengan kredit tamu gratis. Untuk membuat aplikasi, cek ID model, tarif, dan dukungan API. Untuk jalan penuh secara lokal, pakai bobot terbuka di Ollama atau LM Studio.",
       link: "Bandingkan layanan AI tanpa sensor",
     },
     gpt5: {
@@ -81,16 +81,16 @@ export const translations: typeof enTranslations = {
         "Wan 3.0 dari Alibaba mengubah teks atau gambar menjadi video dengan audio bawaan hingga 30 detik. Cek filter yang berlaku di {{appName}} dan harga satu klip.",
       heading: "Apakah Wan 3.0 tanpa sensor?",
       answer:
-        "Tidak di {{appName}}. Wan 3.0 ada di tier Open kami: kami tidak menambah filter sendiri, tetapi penyedia yang menjalankannya tetap memakai moderasinya, dan pekerjaan yang ditolak tidak dikenai biaya. Venice.ai menandai varian Wan 3.0 miliknya sebagai tanpa sensor, tetapi kami tidak menjalankan Wan 3.0 lewat Venice. Untuk konten eksplisit, pakai model gambar tanpa sensor.",
+        "Tidak di {{appName}}. Wan 3.0 berada di tier Open: kami tidak menambah filter sendiri, tetapi host tetap menerapkan moderasinya, dan tugas yang ditolak tidak dikenai biaya. Untuk video tanpa sensor di {{appName}}, pilih Seedance 2.5 Uncensored atau Seedance 2.5 Flash Uncensored; untuk gambar, pakai Lustify v8 atau Chroma.",
       link: "Wan 3.0: filter dan harga per klip",
     },
     seedance25: {
-      title: "Seedance 2.5 Flash Tanpa Sensor? Filter dan Harganya",
+      title: "Seedance 2.5 Flash Tanpa Sensor? Filter & Harganya",
       description:
-        "Seedance 2.5 Flash dari ByteDance membuat video beraudio dari teks atau gambar, hingga 30 detik dalam 480p atau 720p. Lihat filter yang berlaku dan harganya.",
+        "Seedance 2.5 Flash membuat video beraudio hingga 30 detik. Bandingkan tier Open dengan Seedance 2.5 Uncensored dan Flash Uncensored di {{appName}}.",
       heading: "Apakah Seedance 2.5 Flash tanpa sensor?",
       answer:
-        "Tidak. Seedance 2.5 Flash berjalan lewat Venice.ai dan ada di tier Open kami. Kami tidak menambah filter, moderasi penyedia tetap berlaku, dan pekerjaan yang ditolak tidak dikenai biaya. Venice tidak menandai varian Seedance miliknya sebagai tanpa sensor. Video eksplisit belum tersedia di {{appName}} saat ini.",
+        "Seedance 2.5 Flash standar berada di tier Open: moderasi penyedia tetap berlaku dan tugas yang ditolak tidak dikenai biaya. Untuk video tanpa sensor di {{appName}}, pilih Seedance 2.5 Uncensored atau Seedance 2.5 Flash Uncensored setelah konfirmasi 18+ satu kali.",
       link: "Seedance 2.5 Flash: filter dan harga",
     },
     seedream45: {

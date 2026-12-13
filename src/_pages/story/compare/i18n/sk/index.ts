@@ -477,10 +477,10 @@ export const translations: typeof enTranslations = {
   },
   hub: {
     meta: {
-      title: "AI bez cenzúry: {{appName}} vs NanoGPT (porovnanie 2026)",
+      title: "Porovnanie AI platforiem bez cenzúry (2026)",
       category: "Porovnanie",
       description:
-        "AI bez cenzúry: {{appName}} vs NanoGPT v platbe za použitie proti plánom, abliterovaných modeloch, súkromí, API a médiách. Jasné plusy oboch strán.",
+        "Porovnaj 14 AI platforiem bez cenzúry: Venice, NanoGPT, OpenRouter, Janitor AI, Character.AI, FreedomGPT, lokálne nástroje a {{appName}}. Ceny a filtre.",
       imageAlt: "Porovnanie platforiem AI bez cenzúry vedľa seba",
       keywords:
         "najlepšia AI bez cenzúry, platformy AI bez cenzúry, čet s AI bez filtrov, alternatíva k Venice AI, recenzia Venice.ai, NanoGPT, alternatíva k Janitor AI, alternatíva k Character.AI, FreedomGPT, Gab AI, uncensored.ai, Kindroid, Nomi, CrushOn AI, SillyTavern, Ollama bez cenzúry, LM Studio bez cenzúry, abliterované modely, abliterated models, NSFW AI čet, {{appName}}",
