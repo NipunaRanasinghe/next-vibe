@@ -6,6 +6,25 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Connexion distante",
   },
   widget: {
+    inferenceAccess: {
+      title: "Accès programmatique à distance",
+      unlocked:
+        "Ce compte n’est soumis à aucun plafond lié au délai d’attente.",
+      unavailable:
+        "Impossible de consulter le crédit disponible sur l’instance distante.",
+      idCheckRequired: "Vérification d’identité requise",
+      rejected: "Vérification d’identité refusée",
+      awaitingPayment: "En attente d’un nouveau paiement par carte",
+      capReached: "Quota épuisé",
+      waitingPeriod: "Délai d’attente en cours",
+      remaining: "Crédits restants",
+      unlockDate: "Déblocage automatique",
+      noUnlockDate: "Aucune date prévue",
+      fraud:
+        "Le fournisseur plafonne les dépenses programmatiques parce que des cartes volées ont servi à acheter des crédits.",
+      appeal: "Ouvrir le recours sur l’instance distante",
+      openStatus: "Voir le suivi de la vérification sur l’instance distante",
+    },
     loading: "Chargement de la connexion…",
     title: "Connexion distante",
     signInDescription:

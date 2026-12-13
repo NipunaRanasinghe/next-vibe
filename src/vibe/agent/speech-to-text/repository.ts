@@ -30,6 +30,8 @@ import { z } from "zod";
 import { protectedBalance } from "@/credits/anti-farming/spending";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { CreditRepository } from "@/credits/repository";
+import { CreditUsageChannel } from "@/credits/usage-channel";
+import { currentCreditUsageChannel } from "@/credits/usage-channel-context";
 import { formatCreditAmount } from "@/products/credit-money";
 
 import { createFixtureFetch } from "../ai-stream/testing/fetch-cache";
@@ -662,6 +664,27 @@ export class SpeechToTextRepository {
         modelOption,
         SpeechToTextRepository.MINIMUM_BALANCE_SECONDS,
       );
+      if (
+        !user.isPublic &&
+        currentCreditUsageChannel()?.channel === CreditUsageChannel.REMOTE
+      ) {
+        const access = await import("@/api-keys/unlock/remote-inference");
+        const restriction = await access.readRemoteInferenceRestriction(user);
+        const estimate = calculateSttCreditCost(
+          modelOption,
+          Math.max(
+            SpeechToTextRepository.MINIMUM_BALANCE_SECONDS,
+            (oggDurationMs ?? 0) / 1000,
+          ),
+        );
+        if (
+          restriction &&
+          (restriction.allowanceRemaining <= 0 ||
+            estimate > restriction.allowanceRemaining)
+        ) {
+          return access.remoteInferenceRefused(restriction, locale);
+        }
+      }
       const eligible = await protectedBalance(
         user.id,
         user.leadId,

@@ -15,23 +15,38 @@
 
 import "server-only";
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { JwtPrivatePayloadType } from "../../identity/auth/types";
-import { UserPermissionRole } from "../../identity/roles/enum";
 import { sendTestRequest } from "../../tooling/testing/testing-suite/send-test-request";
+import {
+  createTestUser,
+  deleteTestUser,
+} from "../../tooling/testing/testing-suite/test-users";
 import definitions from "./definition";
 
 const NONEXISTENT_INSTANCE = "does-not-exist-xyz";
 
-const customerUser: JwtPrivatePayloadType = {
-  id: "00000000-0000-0000-0000-000000000001",
-  leadId: "00000000-0000-0000-0000-000000000001",
-  roles: [UserPermissionRole.CUSTOMER],
-  isPublic: false,
-};
-
 describe("Remote Connection [instanceId]", () => {
+  let customerUser: JwtPrivatePayloadType;
+
+  beforeAll(async () => {
+    const result = await createTestUser(
+      `remote-status-${crypto.randomUUID()}@example.com`,
+    );
+    if (result.success) {
+      customerUser = result.data.user;
+    } else {
+      expect.unreachable(result.message);
+    }
+  });
+
+  afterAll(async () => {
+    if (customerUser) {
+      await deleteTestUser(customerUser.id);
+    }
+  });
+
   // ── RC-GET1 ────────────────────────────────────────────────────────────────
 
   it("RC-GET1: GET returns isConnected=false when no row exists for instance", async () => {
@@ -49,6 +64,7 @@ describe("Remote Connection [instanceId]", () => {
       false,
     );
     expect(result.data.remoteUrl, "RC-GET1: remoteUrl must be null").toBeNull();
+    expect(result.data.inferenceAccess).toBeNull();
   });
 
   // ── RC-GET2 ────────────────────────────────────────────────────────────────
@@ -69,6 +85,7 @@ describe("Remote Connection [instanceId]", () => {
     }
     expect(result.data.isConnected).toBe(false);
     expect(result.data.remoteUrl).toBeNull();
+    expect(result.data.inferenceAccess).toBeNull();
   });
 
   // ── RC-PAT1 ────────────────────────────────────────────────────────────────

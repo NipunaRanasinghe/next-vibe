@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/sk";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Over si totožnosť u poskytovateľa",
+    capTitle: "Limit kreditov u poskytovateľa",
+    idReason:
+      "Kredity sa kupovali aj ukradnutými kartami. Pripojený poskytovateľ potrebuje overiť tvoju totožnosť, kým vybaví túto požiadavku.",
+    capReason:
+      "Pripojený poskytovateľ dočasne obmedzuje čerpanie kreditov, aby zabránil podvodom s ukradnutými kartami. Z limitu ti na túto požiadavku nezostalo dosť kreditov.",
+    remaining: "V rámci limitu môžeš ešte minúť {{credits}} kreditov",
+    unlocks: "Limit sa zruší {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Odoslaním správy vyjadrujete súhlas s",
     link: "podmienkami používania",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automaticky podľa zostávajúceho limitu",
           label: "Model (iba CLI)",
           description:
             "Priamo vyberte model LLM. Platí iba v CLI. Na ostatných platformách použite favoriteId alebo skill. Rýchle: claude-haiku-4.5 a gemini-2.5-flash. Vyvážené: claude-sonnet-4.6 a gpt-5. Výkonný: claude-opus-4.7. Bezplatný: qwen3_235b-free.",
@@ -227,6 +239,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Neplatné údaje požiadavky ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} beží iba na tomto počítači, v bežnom chate. V režime inkognito ani cez vzdialené pripojenie ho nespustíš.",
+      noNativeQuota:
+        "Žiadny nainštalovaný agent nemá podľa aktuálnych údajov voľnú kapacitu. Obnov údaje o čerpaní alebo vyber model.",
       nativeAgentQuotaExhausted:
         "Limit tvojho predplatného pre {{model}} je vyčerpaný do {{resetsAt}}. Vyber iný model alebo počkaj na obnovenie.",
       modelAdminOnly:

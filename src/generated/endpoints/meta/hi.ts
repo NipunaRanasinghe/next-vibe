@@ -1497,7 +1497,7 @@ const chunk0: EndpointMeta[] = [
     title: "अपनी ID जाँच की दोबारा जाँच माँगें",
     titleShort: "दोबारा जाँच माँगें",
     description:
-      "ID जाँच नामंज़ूर हुई? बताइए कि हमें दोबारा क्यों देखना चाहिए। हमारी टीम का एक व्यक्ति इसे पढ़कर नतीजा ईमेल करता है।",
+      "हम पहचान की जाँच इसलिए करते हैं क्योंकि चोरी के कार्डों से क्रेडिट खरीदे गए हैं। अगर आपकी पहचान की जाँच मंज़ूर नहीं हुई, तो आप हमारी टीम के किसी सदस्य से फ़ैसले की समीक्षा करने को कह सकते हैं।",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1576,7 +1576,7 @@ const chunk0: EndpointMeta[] = [
     title: "ID जाँच से API खोलें",
     titleShort: "ID जाँच",
     description:
-      "अपने पासपोर्ट, पहचान पत्र या ड्राइविंग लाइसेंस की फ़ोटो भेजें। हम नाम को कार्ड पेमेंट वाले नाम से मिलाकर API खोल देते हैं।",
+      "हम पहचान की जाँच इसलिए करते हैं क्योंकि चोरी के कार्डों से क्रेडिट खरीदे गए हैं। हमारी AI सहायक थिया पहचान पत्र और सेल्फ़ी को कार्ड पेमेंट और कोड से जाँचती है, और फ़ैसले के बाद जाँच की मेलबॉक्स से फ़ोटो हटाने की प्रक्रिया शुरू होती है।",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1610,7 +1610,7 @@ const chunk0: EndpointMeta[] = [
     title: "जाँच के लिए ID",
     titleShort: "ID जाँच",
     description:
-      "कार्ड से खरीदने वालों की ID जाँच, जो इंतज़ार की अवधि ख़त्म होने से पहले पूरा API चाहते हैं। इमेज रिव्यू मेल में हैं।",
+      "पहचान की जाँच और अपील से चोरी के कार्डों से खरीद रोकने में मदद मिलती है। पहचान पत्र की फ़ोटो और सेल्फ़ी जाँच की मेलबॉक्स में मिलेंगी।",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1657,7 +1657,7 @@ const chunk0: EndpointMeta[] = [
     title: "ID जाँच पर फ़ैसला",
     titleShort: "फ़ैसला",
     description:
-      "ID जाँच मंज़ूर या नामंज़ूर करें। इमेज वाला रिव्यू मेल इसके तुरंत बाद डिलीट होता है।",
+      "पहचान की जाँच या अपील मंज़ूर या नामंज़ूर करें। फ़ैसला सेव करते ही सिस्टम ईमेल और उसके अटैचमेंट जाँच की मेलबॉक्स से हटाने की कोशिश करता है।",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57757,6 +57757,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57776,6 +57777,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

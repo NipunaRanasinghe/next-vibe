@@ -100,16 +100,17 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "API-Zugang per Ausweis freischalten",
       paymentRiskWhy:
-        "Nach einer Kartenzahlung müssen wir deine Identität prüfen. Der API-Zugang wird freigeschaltet, sobald wir deinen Ausweis geprüft oder deinem Einspruch stattgegeben haben. Den Chat kannst du wie gewohnt nutzen.",
+        "Mit gestohlenen Karten wurden Credits gekauft, deshalb brauchst du für die API eine erfolgreiche Ausweisprüfung oder einen bestätigten Einspruch. Hier im Chat kannst du weitermachen.",
       paymentRiskError:
-        "Nach einer Kartenzahlung müssen wir deine Identität prüfen. Wie es weitergeht, steht unter „API-Schlüssel“ auf {{url}}.",
+        "Um Käufe mit gestohlenen Karten zu verhindern, bitten wir dich um eine Ausweisprüfung unter {{url}}.",
       paymentRiskVerify: "Identitätsprüfung starten",
       paymentRiskSupport: "Hilfe bei der Identitätsprüfung anfragen",
       lockedTitle: "Deine API-Nutzung ist vorerst begrenzt",
-      why: "Mit gestohlenen Karten werden über die API KI-Credits leergeräumt, und jede Rückbuchung kostet uns obendrein eine Gebühr. Deshalb schalten per Karte bezahlte Credits die volle API erst {{days}} Tage nach deiner ersten Kartenzahlung frei, oder sofort, sobald wir deinen Ausweis geprüft haben.",
+      why: "Mit gestohlenen Karten wurden Credits gekauft, deshalb ist die API erst {{days}} Tage nach deiner ersten Kartenzahlung voll nutzbar. Mit einer erfolgreichen Ausweisprüfung geht es früher.",
       meanwhile:
-        "Bis zur Freigabe kannst du insgesamt {{cap}} Credits über die API nutzen. Im Chat gelten deine Credits wie gewohnt.",
-      usedInWindow: "{{spent}} von {{cap}} API-Credits verbraucht",
+        "Während der Wartezeit teilen sich die API und verbundene Instanzen ein Limit von {{cap}} Credits. Hier im Chat kannst du deine Credits weiter nutzen.",
+      usedInWindow:
+        "{{spent}} von {{cap}} Credits über die API und verbundene Instanzen verbraucht",
       trusted:
         "Dazu kommen {{credits}} Credits aus Krypto-Zahlungen oder Geschenken, die die API voll nutzen kann.",
       unlocksAt:
@@ -117,19 +118,19 @@ export const translations: typeof enTranslations = {
       remainingDays: "{{count}} Tage",
       remainingHours: "{{count}} Std.",
       whyNoId:
-        "Mit gestohlenen Karten werden über die API KI-Credits leergeräumt, und jede Rückbuchung kostet uns obendrein eine Gebühr. Deshalb schalten per Karte bezahlte Credits die volle API erst {{days}} Tage nach deiner ersten Kartenzahlung frei.",
+        "Mit gestohlenen Karten wurden Credits gekauft, deshalb ist die API erst {{days}} Tage nach deiner ersten Kartenzahlung voll nutzbar.",
       afterRefund:
         "Eine Zahlung auf diesem Konto wurde erstattet oder angefochten. Die volle API wird {{days}} Tage nach deiner nächsten Kartenzahlung freigeschaltet. Krypto-Zahlungen gelten sofort für die API.",
       rejectedHold:
         "Deine Ausweisprüfung wurde abgelehnt, deshalb schaltet sich dieses Konto nicht von selbst frei. Du kannst uns bitten, die Entscheidung zu überprüfen.",
       appealPending:
-        "Überprüfungsantrag am {{date}} gesendet. Jemand aus unserem Team liest ihn, meist innerhalb eines Werktags. Das Ergebnis bekommst du per E-Mail.",
+        "Du hast am {{date}} um eine erneute Prüfung gebeten. Jemand aus unserem Team liest deine Nachricht und schickt dir das Ergebnis per E-Mail.",
       appealRejected:
         "Wir haben deinen Antrag geprüft und können die API nicht freischalten.",
       appealRejectedReason:
         "Wir haben deinen Antrag geprüft und können die API nicht freischalten: {{reason}}.",
       appealHint:
-        "Du meinst, wir liegen falsch? Schreib uns in ein paar Sätzen, warum. Jeden Antrag liest ein Mensch aus unserem Team.",
+        "Haben wir etwas übersehen? Schreib uns, was wir wissen sollten, damit jemand aus unserem Team deinen Fall prüfen kann.",
       appealCta: "Überprüfung beantragen",
       appealLater:
         "Eine neue Überprüfung kannst du ab dem {{date}} beantragen.",
@@ -139,7 +140,7 @@ export const translations: typeof enTranslations = {
         "Schreib diesen Code von Hand auf einen Zettel. Mach dann ein Selfie, auf dem du deinen Ausweis und den Zettel hältst: Gesicht, Ausweis und Code müssen lesbar sein. Beispiel: ein Zettel mit {{example}} neben deinem Reisepass.",
       codeExpires: "Gültig bis {{date}}. Danach bekommst du einen neuen Code.",
       pending:
-        "Ausweisprüfung gesendet am {{date}}. Unsere KI-Assistentin Thea prüft sie, meist innerhalb eines Werktags. Das Ergebnis bekommst du per E-Mail.",
+        "Deine Ausweisprüfung ist am {{date}} eingegangen. Unsere KI-Assistentin Thea prüft sie und du bekommst das Ergebnis per E-Mail.",
       rejected: "Deine Ausweisprüfung wurde abgelehnt: {{reason}}.",
       verifyCta: "Jetzt per Ausweis freischalten",
       unlockedTitle: "Voller API-Zugang",
@@ -153,29 +154,39 @@ export const translations: typeof enTranslations = {
         admin: "Admin-Konto: nie begrenzt.",
       },
       loading: "API-Status wird geladen…",
+      remoteRiskError:
+        "Um Creditkäufe mit gestohlenen Karten zu verhindern, bittet dich der verbundene Anbieter um eine Ausweisprüfung unter {{url}}.",
+      remoteAllowanceError:
+        "Der verbundene Anbieter begrenzt den Verbrauch, um Käufe mit gestohlenen Karten zu verhindern, und die verbleibenden {{remaining}} Credits reichen für diese Anfrage nicht aus ({{url}}).",
+      remoteVerify: "Zur Ausweisprüfung",
+      remoteReviewPrivacy:
+        "Die KI-Assistentin Thea prüft deinen Ausweis und dein Selfie anhand deiner Kartenzahlung und deines Einmalcodes, und mit der Entscheidung startet die Löschung der Fotos aus dem Prüfpostfach.",
+      reviewPrivacy:
+        "Unsere KI-Assistentin Thea prüft deinen Ausweis und dein Selfie anhand deiner Kartenzahlung und deines Einmalcodes. Mit der Entscheidung startet die Löschung der Bilder aus dem Prüfpostfach, und du kannst die Entscheidung von einem Menschen prüfen lassen.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
     },
   },
   submit: {
     title: "API per Ausweisprüfung freischalten",
     titleShort: "Ausweisprüfung",
     description:
-      "Sende ein Foto deines Reisepasses, Personalausweises oder Führerscheins. Wir gleichen den Namen mit dem aus deiner Kartenzahlung ab und schalten die API frei.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Unsere KI-Assistentin Thea prüft Ausweis und Selfie anhand der Kartenzahlung und des Einmalcodes, und mit der Entscheidung startet die Löschung der Bilder aus dem Prüfpostfach.",
     intro:
-      "Sende ein Foto deines Reisepasses, Personalausweises oder Führerscheins. Wir gleichen den Namen mit dem aus deiner Kartenzahlung ab. Stimmen beide überein, ist die volle API sofort frei.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Schick uns ein Foto deines Reisepasses, Personalausweises oder Führerscheins und ein Selfie mit dem Dokument und dem Code.",
     privacy: {
       title: "Was mit deinem Foto passiert",
       aiReview:
-        "Das prüft unsere KI-Assistentin Thea, kein Mensch. Sie gleicht den Namen mit deiner Kartenzahlung und dein Gesicht mit dem Ausweisfoto ab, prüft den handgeschriebenen Code und entscheidet automatisch.",
+        "Unsere KI-Assistentin Thea gleicht den Namen auf dem Ausweis mit der Kartenzahlung ab, vergleicht dein Gesicht mit dem Ausweisfoto und prüft den handschriftlichen Code. Dann entscheidet Thea über die Freigabe.",
       provider:
-        "Dafür gehen die Bilder an unseren KI-Anbieter Anthropic (USA). Kein externer Ausweisdienst.",
+        "Für die KI-Prüfung verarbeitet Anthropic (USA) die Fotos und die Prüfdaten direkt oder über OpenRouter.",
       human:
-        "Abgelehnt? Beantrage hier eine Überprüfung, dann sieht sich ein Mensch die Entscheidung an.",
+        "Wenn Thea deine Prüfung ablehnt, kannst du die Entscheidung hier von einem Menschen überprüfen lassen.",
       noStorage:
-        "Das Foto landet nie in unserer App oder Datenbank. Es liegt nur in unserem Prüfpostfach, bis wir entschieden haben.",
+        "Die Bilder gehen in unser Prüfpostfach. In unserer Datenbank führen wir den Prüfvermerk.",
       deletion:
-        "Sobald Thea entschieden hat, löschen wir die Bilder, egal ob freigegeben oder nicht. Wir behalten die Entscheidung, ihr Datum, deine Einwilligung und einen Fingerabdruck (Hashwert) der Datei.",
+        "Mit der Entscheidung startet die Löschung der E-Mail mit deinen Bildern aus unserem Prüfpostfach. Wir behalten den Prüfvermerk und einen digitalen Fingerabdruck der Datei, um dieselbe Datei bei mehreren Konten zu erkennen.",
       redact:
-        "Die Ausweisnummer darfst du schwärzen. Lesbar sein müssen nur dein Name und dein Foto.",
+        "Du kannst die Ausweisnummer schwärzen. Lass Name, Foto, Dokumentart und Ablaufdatum sichtbar.",
       linkPrefix: "Alle Details:",
       link: "Datenschutzerklärung, Ausweisprüfung für die API",
     },
@@ -203,18 +214,18 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Ich willige ein, dass die KI-Assistentin Thea mein Ausweisfoto und meine Kartenzahlungsdaten prüft und automatisch entscheidet, ob mein API-Zugang freigeschaltet wird. Dafür verarbeitet der KI-Anbieter Anthropic (USA) die Bilder. Eine Überprüfung durch einen Menschen kann ich verlangen.",
+          "Ich willige ein, dass die KI-Assistentin Thea mein Ausweisfoto und meine Kartenzahlung prüft und über die Freigabe der API entscheidet. Anthropic (USA) verarbeitet die Bilder und Prüfdaten, und ich kann eine Prüfung durch einen Menschen verlangen.",
         description:
-          "Pflicht (Art. 6 Abs. 1 lit. a und Art. 22 Abs. 2 lit. c DSGVO). Wird direkt nach der Entscheidung gelöscht. Du kannst die Einwilligung jederzeit widerrufen.",
+          "Erforderlich nach Art. 6 Abs. 1 lit. a und Art. 22 Abs. 2 lit. c DSGVO. Du kannst deine Einwilligung jederzeit widerrufen.",
         validation: {
           required: "Setz den Haken, damit Thea deinen Ausweis prüfen darf.",
         },
       },
       biometricConsent: {
         label:
-          "Ich willige ein, dass Thea mein Gesicht auf dem Selfie mit dem Foto auf meinem Ausweis abgleicht. Dabei können biometrische Daten verarbeitet werden.",
+          "Ich willige ein, dass Thea mein Gesicht auf dem Selfie mit dem Ausweisfoto vergleicht. Dabei können biometrische Daten verarbeitet werden.",
         description:
-          "Pflicht, eigene Einwilligung (Art. 9 Abs. 2 lit. a DSGVO). Das Selfie wird direkt nach der Entscheidung gelöscht.",
+          "Gesonderte Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO. Mit der Entscheidung startet die Löschung des Selfies aus dem Prüfpostfach.",
         validation: {
           required:
             "Setz den Haken, damit Thea dein Selfie mit dem Ausweis abgleichen darf.",
@@ -233,9 +244,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Ausweisprüfung gesendet",
       description:
-        "Unsere KI-Assistentin prüft sie, meist innerhalb eines Werktags. Das Ergebnis bekommst du per E-Mail.",
+        "Unsere KI-Assistentin Thea prüft deine Bilder anhand deiner Kartenzahlung und des Codes. Das Ergebnis kommt per E-Mail.",
     },
-    done: "Angekommen. Unsere KI-Assistentin prüft deinen Ausweis, meist innerhalb eines Werktags, und du bekommst das Ergebnis per E-Mail. Deine Fotos löschen wir, sobald sie entschieden hat.",
+    done: "Danke für deine Bilder. Unsere KI-Assistentin Thea prüft sie anhand deiner Kartenzahlung und des Codes, und das Ergebnis kommt per E-Mail.",
     errors: {
       alreadyUnlocked:
         "Dein API-Zugang ist schon freigeschaltet. Keine Ausweisprüfung nötig.",
@@ -246,7 +257,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Das Selfie können wir nicht lesen. Sende ein JPG, PNG, WebP oder HEIC bis 8 MB.",
       mailFailed:
-        "Wir konnten deine Ausweisprüfung nicht zur Prüfung weiterleiten. Nichts wurde gespeichert. Versuch es in ein paar Minuten noch mal.",
+        "Wir konnten die Bilder nicht ans Prüfpostfach senden. Versuch es in ein paar Minuten noch einmal.",
       disabled:
         "Du kannst derzeit keinen Ausweis hochladen. Unter „API-Schlüssel“ erfährst du, wie es weitergeht.",
       useAppeal:
@@ -261,14 +272,14 @@ export const translations: typeof enTranslations = {
     title: "Überprüfung deiner Ausweisprüfung beantragen",
     titleShort: "Überprüfung beantragen",
     description:
-      "Ausweisprüfung abgelehnt? Sag uns, warum wir noch einmal hinschauen sollen. Ein Mensch aus unserem Team liest es und schickt dir das Ergebnis per E-Mail.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Wenn wir deinen Ausweis abgelehnt haben, kannst du die Entscheidung von jemandem aus unserem Team prüfen lassen.",
     intro:
-      "Sag uns, warum wir noch einmal hinschauen sollen, zum Beispiel wenn die Karte jemandem aus deinem Haushalt gehört. Ein Mensch aus unserem Team liest es, meist innerhalb eines Werktags.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Schreib uns, was wir wissen sollten, damit jemand aus unserem Team deinen Fall prüfen kann.",
     privacy: {
       decision:
-        "Deinen Antrag liest ein Mensch, der Betreiber des Dienstes, und entscheidet. Thea kann den Abgleich vorbereiten; dafür gehen die Bilder an unseren KI-Anbieter Anthropic (USA).",
+        "Über deinen Einspruch entscheidet jemand aus unserem Team. Neue Bilder dienen dazu, die Kartenzahlung zu prüfen, und unsere KI-Assistentin Thea kann beim Abgleich helfen.",
       deletion:
-        "Sobald entschieden ist, löschen wir die Fotos. Wir behalten die Entscheidung, ihr Datum, deine Einwilligung und einen Fingerabdruck (Hashwert) der Datei.",
+        "Mit der Entscheidung startet die Löschung neuer Bilder aus unserem Prüfpostfach. Wir behalten deine Nachricht und den Prüfvermerk sowie bei einem neuen Dokument den digitalen Fingerabdruck der Datei.",
     },
     fields: {
       message: {
@@ -292,7 +303,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Ich willige ein, dass unbottled.ai dieses Dokument und meine Kartenzahlungsdaten für meinen Überprüfungsantrag prüft. Die Entscheidung trifft ein Mensch; die KI-Assistentin Thea kann den Abgleich vorbereiten, deshalb verarbeitet auch der KI-Anbieter Anthropic (USA) die Bilder.",
+          "Ich willige ein, dass unbottled.ai meine neuen Bilder und meine Kartenzahlung für den Einspruch prüft. Ein Mensch entscheidet, und unsere KI-Assistentin Thea kann beim Abgleich mit Hilfe von Anthropic (USA) unterstützen.",
         description: "Nur nötig, wenn du ein Foto anhängst.",
       },
     },
@@ -308,9 +319,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Überprüfungsantrag gesendet",
       description:
-        "Jemand aus unserem Team liest ihn, meist innerhalb eines Werktags. Das Ergebnis bekommst du per E-Mail.",
+        "Jemand aus unserem Team liest deine Nachricht und schickt dir das Ergebnis per E-Mail.",
     },
-    done: "Angekommen. Jemand aus unserem Team liest deinen Antrag, meist innerhalb eines Werktags, und schickt dir das Ergebnis per E-Mail.",
+    done: "Danke, dass du uns deinen Fall geschildert hast. Jemand aus unserem Team prüft ihn und schickt dir das Ergebnis per E-Mail.",
     errors: {
       notRejected:
         "Eine Überprüfung ist nur nach einer abgelehnten Ausweisprüfung möglich.",
@@ -321,7 +332,7 @@ export const translations: typeof enTranslations = {
         "Fotos hochladen geht noch nicht. Sende deine Nachricht ohne Foto.",
       documentTypeRequired: "Wähle, welches Dokument auf dem Foto ist.",
       mailFailed:
-        "Wir konnten deinen Antrag nicht weitergeben. Nichts wurde gespeichert. Versuch es in ein paar Minuten noch mal.",
+        "Wir konnten deine Anfrage nicht ans Prüfpostfach senden. Versuch es in ein paar Minuten noch einmal.",
     },
   },
   review: {
@@ -329,7 +340,7 @@ export const translations: typeof enTranslations = {
       title: "Offene Ausweisprüfungen",
       titleShort: "Ausweisprüfungen",
       description:
-        "Ausweisprüfungen von Kartenkäufern, die die volle API schon vor Ende der Wartezeit wollen. Die Bilder liegen in der Prüf-Mail.",
+        "Ausweisprüfungen und Einsprüche helfen, Käufe mit gestohlenen Karten zu verhindern. Ausweisfotos und Selfies liegen im Prüfpostfach.",
       response: {
         pending: "Wartet auf Entscheidung",
       },
@@ -353,7 +364,7 @@ export const translations: typeof enTranslations = {
       title: "Über Ausweisprüfung entscheiden",
       titleShort: "Entscheiden",
       description:
-        "Ausweisprüfung freigeben oder ablehnen. Direkt danach wird die Prüf-Mail mit den Bildern gelöscht.",
+        "Genehmige oder lehne die Ausweisprüfung oder den Einspruch ab. Beim Speichern versucht das System, die Prüfmail samt Anhängen aus dem Prüfpostfach zu löschen.",
       fields: {
         verificationId: {
           label: "Ausweisprüfung",
@@ -384,9 +395,10 @@ export const translations: typeof enTranslations = {
         description: "Der Nutzer bekommt eine E-Mail mit dem Ergebnis.",
       },
       widget: {
-        deleted: "Die Prüf-Mail mit den Bildern ist gelöscht.",
+        deleted:
+          "Die Prüfmail samt Anhängen wurde aus dem Prüfpostfach gelöscht.",
         notDeleted:
-          "Die Prüf-Mail ließ sich nicht löschen. Lösch sie jetzt von Hand im Postfach.",
+          "Die Löschung aus dem Prüfpostfach ist unbestätigt. Lösche die Prüfmail dort von Hand.",
       },
       errors: {
         reasonRequired: "Wähle einen Grund für die Ablehnung.",
@@ -399,28 +411,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Dein API-Zugang ist freigeschaltet",
       greeting: "Hallo {{name}},",
-      body: "wir haben deinen Ausweis geprüft. Du kannst deine Credits jetzt vollständig über die API nutzen.",
+      body: "Deine Ausweisprüfung ist abgeschlossen. Du kannst jetzt alle deine Credits über die API nutzen.",
     },
     rejected: {
       subject: "Deine Ausweisprüfung hat nicht geklappt",
       greeting: "Hallo {{name}},",
-      body: "wir konnten deine Ausweisprüfung nicht freigeben: {{reason}}.",
+      body: "Wir konnten deine Ausweisprüfung nicht bestätigen, weil {{reason}}.",
       next: "Auf deiner Seite mit den API-Schlüsseln kannst du eine Überprüfung dieser Entscheidung beantragen. Im Chat funktionieren deine Credits weiter.",
     },
     appealApproved: {
       subject: "Dein API-Zugang ist freigeschaltet",
       greeting: "Hallo {{name}},",
-      body: "wir haben deinen Antrag geprüft. Du kannst deine Credits jetzt vollständig über die API nutzen.",
+      body: "Dein Einspruch war erfolgreich. Du kannst jetzt alle deine Credits über die API nutzen.",
     },
     appealRejected: {
       subject: "Dein Überprüfungsantrag wurde abgelehnt",
       greeting: "Hallo {{name}},",
-      body: "wir haben deinen Antrag geprüft und können deinen API-Zugang nicht freischalten.",
+      body: "Wir haben deinen Einspruch geprüft und konnten deinen API-Zugang nicht freigeben.",
       reason: "Grund: {{reason}}.",
       next: "Ab dem {{date}} kannst du auf deiner Seite mit den API-Schlüsseln einen neuen Antrag senden. Im Chat funktionieren deine Credits weiter.",
     },
     deleted:
-      "Das Foto deines Dokuments haben wir nach dieser Entscheidung gelöscht.",
+      "Nach der Entscheidung haben wir dein Ausweisfoto und dein Selfie aus unserem Prüfpostfach gelöscht.",
     link: "Deine API-Schlüssel: {{url}}",
+    idReview:
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Unsere KI-Assistentin Thea hat deinen Ausweis und dein Selfie anhand deiner Kartenzahlung und deines Einmalcodes geprüft.",
+    appealReview:
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Jemand aus unserem Team hat deinen Einspruch geprüft.",
+    appealPhotoReview:
+      "Neue Bilder haben wir zur Prüfung deiner Kartenzahlung verwendet.",
+    deletionUnconfirmed:
+      "Wir konnten die Löschung deines Ausweisfotos und deines Selfies aus unserem Prüfpostfach nicht bestätigen.",
   },
 };

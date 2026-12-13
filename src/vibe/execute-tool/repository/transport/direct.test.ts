@@ -4,22 +4,68 @@ import { makeHeadlessContext } from "next-vibe/core/execution-context";
 import { BEARER_LEAD_ID_SEPARATOR } from "@/env/constants";
 
 import { defaultLocale } from "../../../core/i18n/core/config";
-import { ErrorResponseTypes, fail } from "../../../core/route/response.schema";
+import {
+  ErrorResponseTypes,
+  fail,
+  type InferenceAccessRefusal,
+} from "../../../core/route/response.schema";
 import { createEndpointLogger } from "../../../logger/server";
 import { scopedTranslation } from "../../../platforms/ai/i18n";
 import type { ResolvedRelayContext } from "../../../realtime/core/relay-context";
 import { RemoteEventBridgeRepository } from "../../../realtime/remote-event-bridge/repository";
 import { RemoteConnectionRepository } from "../../../remote-connection/repository";
-import * as runEndpointRemoteModule from "../run-endpoint-remote";
 import {
   REMOTE_ORIGIN_INSTANCE_HEADER,
   REMOTE_TOOL_CONFIRMED_HEADER,
 } from "../../constants";
 import { ExecuteToolGuards } from "../guards";
+import * as runEndpointRemoteModule from "../run-endpoint-remote";
 import { callToolDirect } from "./direct";
 import { withDirectDispatchContext } from "./direct-context";
 
 describe("callToolDirect session rejection", () => {
+  it("preserves a structured remote inference refusal", async () => {
+    const inferenceAccess: InferenceAccessRefusal = {
+      reason: "id_check_required",
+      remainingCredits: 48.5,
+      unlocksAt: null,
+      verificationUrl: "https://peer.example.com/de-DE/user/api-keys?verify=1",
+    };
+    const body = {
+      success: false,
+      message: "Synthetic refusal",
+      errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+      inferenceAccess,
+    };
+    const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json(body, { status: 402 }),
+    );
+    try {
+      const { t } = scopedTranslation.scopedT(defaultLocale);
+      const result = await callToolDirect({
+        instanceId: "peer-a",
+        originInstanceId: undefined,
+        remoteUrl: "https://peer.example.com",
+        token: "fixture-token",
+        leadId: "lead-1",
+        toolName: "ai-stream",
+        input: {},
+        locale: defaultLocale,
+        logger: createEndpointLogger(false, defaultLocale),
+        t,
+        confirmed: false,
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.errorType).toEqual(ErrorResponseTypes.PAYMENT_REQUIRED);
+        expect(result.inferenceAccess).toEqual(inferenceAccess);
+        expect(body.message).toBe(result.message);
+      }
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("deactivates the connection once when a peer rejects a stale bearer with 403 User public", async () => {
     const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -167,7 +213,9 @@ describe("callToolDirect session rejection", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorType).toBe(ErrorResponseTypes.EXTERNAL_SERVICE_ERROR);
+        expect(result.errorType).toBe(
+          ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        );
       }
       expect(markSpy).not.toHaveBeenCalled();
       expect(warnSpy).toHaveBeenCalledWith(
@@ -231,9 +279,10 @@ describe("callToolDirect session rejection", () => {
         },
         resolvedRelayContext,
       });
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 10);
-      });
+      const deadline = Date.now() + 2_000;
+      while (!resolvedRelayContext.rejectedInstances?.has("peer-stale") && Date.now() < deadline) {
+        await Bun.sleep(10);
+      }
 
       expect(runRemoteSpy).toHaveBeenCalledTimes(1);
       expect(recordSpy).not.toHaveBeenCalled();
@@ -267,44 +316,44 @@ describe("callToolDirect session rejection", () => {
   });
 });
 
-describe("callToolDirect confirmation", () => {
-  const sentHeaders = async (confirmed: boolean): Promise<Headers> => {
-    const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: true, data: { result: { ok: true } } }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
-    const logger = createEndpointLogger(false, defaultLocale);
-    const { t } = scopedTranslation.scopedT(defaultLocale);
-    try {
-      await callToolDirect({
-        instanceId: "peer-c",
-        originInstanceId: undefined,
-        remoteUrl: "https://peer.example.com",
-        token: "valid-token",
-        leadId: "lead-3",
-        toolName: "support-ticket-admin-reply",
-        input: { ticketId: "T-1", body: "hello" },
-        locale: defaultLocale,
-        logger,
-        t,
-        confirmed,
-      });
-      const init = fetchSpy.mock.calls[0]?.[1];
-      return new Headers(init?.headers);
-    } finally {
-      fetchSpy.mockRestore();
-    }
-  };
+const sentHeaders = async (confirmed: boolean): Promise<Headers> => {
+  const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(
+      JSON.stringify({ success: true, data: { result: { ok: true } } }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  const logger = createEndpointLogger(false, defaultLocale);
+  const { t } = scopedTranslation.scopedT(defaultLocale);
+  try {
+    await callToolDirect({
+      instanceId: "peer-c",
+      originInstanceId: undefined,
+      remoteUrl: "https://peer.example.com",
+      token: "valid-token",
+      leadId: "lead-3",
+      toolName: "support-ticket-admin-reply",
+      input: { ticketId: "T-1", body: "hello" },
+      locale: defaultLocale,
+      logger,
+      t,
+      confirmed,
+    });
+    const init = fetchSpy.mock.calls[0]?.[1];
+    return new Headers(init?.headers);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+};
 
+describe("callToolDirect confirmation", () => {
   it("carries the caller's approval only when the caller cleared its gate", async () => {
     expect((await sentHeaders(true)).get(REMOTE_TOOL_CONFIRMED_HEADER)).toBe(
       "1",
     );
-    expect(
-      (await sentHeaders(false)).has(REMOTE_TOOL_CONFIRMED_HEADER),
-    ).toBe(false);
+    expect((await sentHeaders(false)).has(REMOTE_TOOL_CONFIRMED_HEADER)).toBe(
+      false,
+    );
   });
 });
 

@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/hi";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "प्रदाता के पास अपनी पहचान सत्यापित करें",
+    capTitle: "प्रदाता की क्रेडिट सीमा पूरी हो गई है",
+    idReason:
+      "चोरी के कार्डों से क्रेडिट खरीदे गए हैं। आपका जुड़ा हुआ प्रदाता इस अनुरोध को चलाने से पहले आपकी पहचान सत्यापित करेगा।",
+    capReason:
+      "चोरी के कार्डों से होने वाली धोखाधड़ी रोकने के लिए जुड़े हुए प्रदाता ने क्रेडिट खर्च पर कुछ समय के लिए सीमा लगाई है। इस अनुरोध के लिए उस सीमा में पर्याप्त क्रेडिट नहीं बचे हैं।",
+    remaining: "इस सीमा के भीतर बचे क्रेडिट: {{credits}}",
+    unlocks: "सीमा {{date}} को हटेगी",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "मैसेज भेजकर आप",
     link: "इस्तेमाल की शर्तें",
@@ -41,6 +52,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "बचे हुए कोटे के अनुसार चुनें",
           label: "मॉडल (सिर्फ़ CLI)",
           description:
             "LLM को सीधे बदलें। सिर्फ़ CLI पर, बाकी प्लेटफ़ॉर्म favoriteId या skill इस्तेमाल करते हैं। तेज़: claude-haiku-4.5, gemini-2.5-flash। संतुलित: claude-sonnet-4.6, gpt-5। ताकतवर: claude-opus-4.7। फ़्री: qwen3_235b-free।",
@@ -221,6 +233,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "रिक्वेस्ट डेटा गलत है ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} सिर्फ़ इसी मशीन पर, सामान्य चैट में चलता है। इन्कॉग्निटो या रिमोट कनेक्शन से यह उपलब्ध नहीं है।",
+      noNativeQuota:
+        "इंस्टॉल किए गए किसी भी एजेंट के लिए बचे हुए कोटे की पुष्टि नहीं हो सकी। इस्तेमाल के आँकड़े रीफ़्रेश करें या कोई मॉडल चुनें।",
       nativeAgentQuotaExhausted:
         "{{model}} की सब्सक्रिप्शन लिमिट {{resetsAt}} तक खत्म हो चुकी है। कोई दूसरा मॉडल चुनें या रीसेट होने तक रुकें।",
       modelAdminOnly: "{{model}} आपके अकाउंट पर उपलब्ध नहीं है। कोई दूसरा मॉडल चुनें।",

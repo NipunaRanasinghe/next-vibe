@@ -9,6 +9,7 @@ import {
   getOversizedUploadBytes,
   MAX_UPLOAD_BYTES,
 } from "next-vibe/core/route/body-limit";
+import type { InferenceAccessRefusal } from "next-vibe/core/route/response.schema";
 import { endpoints as cronIdEndpoints } from "next-vibe/tasks/cron/[id]/definition";
 import { Button } from "next-vibe/ui/components/button";
 import { Div } from "next-vibe/ui/components/div";
@@ -47,12 +48,7 @@ import { apiClient } from "next-vibe/unified-ui/hooks/store";
 import { useApiMutation } from "next-vibe/unified-ui/hooks/use-api-mutation";
 import { useApiQuery } from "next-vibe/unified-ui/hooks/use-api-query";
 import type { JSX } from "react";
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 
 import { formatCreditAmount } from "@/products/credit-money";
 
@@ -117,6 +113,7 @@ import { useVoiceRuntimeState } from "../hooks/voice-mode/store";
 import { scopedTranslation as aiStreamScopedTranslation } from "../i18n";
 import { TOUR_DATA_ATTRS } from "./chat-ui/data-attrs";
 import { GuestTermsNotice } from "./guest-terms-notice";
+import { InferenceAccessCard } from "./inference-access-card";
 import { assessMediaRequest, recommendMediaModel } from "./media-compatibility";
 import { OutOfCreditsCard, SignInToPostCard } from "./out-of-credits-card";
 import { Selector } from "./selector";
@@ -286,8 +283,29 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
   // Message operations
   const messageOps = useMessageOperations(messageOpsDeps);
 
-  // Forward sendMessage - streaming state is managed optimistically in useInputHandlers
-  const sendMessageWithStreamNotify = messageOps.sendMessage;
+  const [firstSendRefusal, setFirstSendRefusal] = useState<{
+    draftKey: string;
+    refusal: InferenceAccessRefusal;
+  } | null>(null);
+  const { sendMessage } = messageOps;
+  const sendMessageWithStreamNotify = useCallback<typeof sendMessage>(
+    async (params, onThreadCreated) => {
+      setFirstSendRefusal((current) =>
+        current?.draftKey === draftKey ? null : current,
+      );
+      const result = await sendMessage(params, onThreadCreated);
+      if (result.createdThreadId && result.failure?.inferenceAccess) {
+        // A refused first send rolls back its provisional thread. Keep the
+        // same card in the original composer where the draft is restored.
+        setFirstSendRefusal({
+          draftKey,
+          refusal: result.failure.inferenceAccess,
+        });
+      }
+      return result;
+    },
+    [draftKey, sendMessage],
+  );
 
   const stopGeneration = messageOps.stopGeneration;
 
@@ -762,6 +780,13 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
     >
       {/* Call mode indicator */}
       <CallModeIndicator show={ttsAutoplay} locale={locale} />
+
+      {firstSendRefusal?.draftKey === draftKey && (
+        <InferenceAccessCard
+          locale={locale}
+          refusal={firstSendRefusal.refusal}
+        />
+      )}
 
       {/* Send refused for lack of credits (402): the way forward, not an error */}
       {(creditRefusal || outOfCredits) && (

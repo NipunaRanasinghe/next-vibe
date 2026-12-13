@@ -9,6 +9,9 @@ import "server-only";
 
 import { and, eq, isNull } from "drizzle-orm";
 import { decodeJwt } from "jose";
+import { z } from "zod";
+
+import { apiUnlockStatusSchema } from "@/api-keys/unlock/schema";
 
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import {
@@ -21,7 +24,7 @@ import { db } from "../../database";
 import type { JwtPrivatePayloadType } from "../../identity/auth/types";
 import { UserPermissionRole } from "../../identity/roles/enum";
 import type { EndpointLogger } from "../../logger/types";
-import type { Platform } from "../../platforms/platforms";
+import { Platform } from "../../platforms/platforms";
 import { cronTaskOwnerScope } from "../cron-scope";
 import {
   invalidateRemoteCustomerAccess,
@@ -44,6 +47,12 @@ import type {
 } from "./definition";
 import definitions from "./definition";
 import { scopedTranslation } from "./i18n";
+import {
+  projectRemoteInferenceAccess,
+  type RemoteInferenceAccess,
+} from "./inference-access";
+
+const remoteUnlockResponseSchema = z.object({ status: apiUnlockStatusSchema });
 
 export class RemoteConnectionInstanceRepository {
   // ─── GET ────────────────────────────────────────────────────────────────────
@@ -52,6 +61,7 @@ export class RemoteConnectionInstanceRepository {
     user: JwtPrivatePayloadType,
     logger: EndpointLogger,
     instanceId: string,
+    locale: CountryLanguage,
   ): Promise<ResponseType<RemoteConnectionByIdGetResponseOutput>> {
     const [row] = await db
       .select(REMOTE_CONNECTION_METADATA_COLUMNS)
@@ -78,6 +88,7 @@ export class RemoteConnectionInstanceRepository {
         transportMode: null,
         remoteTransportMode: null,
         isInferenceProvider: null,
+        inferenceAccess: null,
         forceSystemProvider: null,
         syncScope: null,
       });
@@ -93,9 +104,51 @@ export class RemoteConnectionInstanceRepository {
       transportMode: row.transportMode ?? null,
       remoteTransportMode: row.remoteTransportMode ?? null,
       isInferenceProvider: row.isInferenceProvider,
+      inferenceAccess: row.isActive
+        ? await RemoteConnectionInstanceRepository.getInferenceAccess({
+            user,
+            logger,
+            instanceId,
+            locale,
+            remoteUrl: row.remoteUrl,
+          })
+        : null,
       forceSystemProvider: row.forceSystemProvider,
       syncScope: row.syncScope ?? null,
     });
+  }
+
+  private static async getInferenceAccess({
+    user,
+    logger,
+    instanceId,
+    locale,
+    remoteUrl,
+  }: {
+    user: JwtPrivatePayloadType;
+    logger: EndpointLogger;
+    instanceId: string;
+    locale: CountryLanguage;
+    remoteUrl: string;
+  }): Promise<RemoteInferenceAccess | null> {
+    const { default: apiUnlock } = await import("@/api-keys/unlock/definition");
+    const { runEndpointRemote } =
+      await import("../../execute-tool/repository/run-endpoint-remote");
+    const response = await runEndpointRemote({
+      definition: apiUnlock.GET,
+      instanceId,
+      user,
+      locale,
+      logger,
+      platform: Platform.NEXT_API,
+    });
+    if (!response.success) {
+      return null;
+    }
+    const parsed = remoteUnlockResponseSchema.safeParse(response.data);
+    return parsed.success
+      ? projectRemoteInferenceAccess(parsed.data.status, remoteUrl, locale)
+      : null;
   }
 
   // ─── PATCH ──────────────────────────────────────────────────────────────────

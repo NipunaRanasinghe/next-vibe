@@ -22,7 +22,11 @@ import "server-only";
 
 import { eq, inArray } from "drizzle-orm";
 import type { TranslatedKeyType } from "next-vibe/core/i18n/core/scoped-translation";
-import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
+import {
+  type ErrorResponseType,
+  ErrorResponseTypes,
+  fail,
+} from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import type { CoreTool } from "next-vibe/platforms/ai/tools-loader";
@@ -107,7 +111,7 @@ export function requestHoldCredits(params: {
 
 export type RequestHoldOutcome =
   /** Reserved: run the request with this cap (tighter when held elsewhere). */
-  | { kind: "granted"; cap: AffordableCap }
+  | { kind: "granted"; cap: AffordableCap; inferenceMaxOutputTokens?: number }
   /** Other requests of the pool hold the credits this one needs. */
   | {
       kind: "refused";
@@ -125,7 +129,11 @@ export type RequestHoldOutcome =
       holders: CreditHoldHolder[];
     }
   /** The hold could not be read or written (fail closed). */
-  | { kind: "failed"; message: TranslatedKeyType };
+  | {
+      kind: "failed";
+      message: TranslatedKeyType;
+      inferenceRefusal?: ErrorResponseType;
+    };
 
 /**
  * A native run renews its grant in chunks of at least this many credits, so
@@ -528,7 +536,11 @@ export class TurnCreditHolds {
       locale,
     );
     if (!result.success) {
-      return { kind: "failed", message: result.message };
+      return {
+        kind: "failed",
+        message: result.message,
+        inferenceRefusal: result.inferenceAccess ? result : undefined,
+      };
     }
     const { holdId, granted, available, spendable, reserved } = result.data;
     const holders = result.data.holders ?? [];
@@ -558,7 +570,14 @@ export class TurnCreditHolds {
       shrunk: false,
     };
     if (granted + 1e-9 >= desired) {
-      return { kind: "granted", cap: params.cap };
+      return {
+        kind: "granted",
+        cap: params.cap,
+        inferenceMaxOutputTokens:
+          result.data.inferenceLimited && params.cap.kind === "capped"
+            ? params.cap.maxOutputTokens
+            : undefined,
+      };
     }
     // Other in-flight requests of the pool hold the rest: this request runs
     // inside its own grant, never on credits another request reserved.
@@ -586,7 +605,14 @@ export class TurnCreditHolds {
       grantedCredits: granted,
       maxOutputTokens: cap.kind === "capped" ? cap.maxOutputTokens : null,
     });
-    return { kind: "granted", cap };
+    return {
+      kind: "granted",
+      cap,
+      inferenceMaxOutputTokens:
+        result.data.inferenceLimited && cap.kind === "capped"
+          ? cap.maxOutputTokens
+          : undefined,
+    };
   }
 
   /**

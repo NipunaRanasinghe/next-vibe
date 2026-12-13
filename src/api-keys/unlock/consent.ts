@@ -15,7 +15,7 @@
  * privacy policy section "ID check for the API" changes in substance, so each
  * stored consent points at the text the user actually agreed to.
  */
-export const API_UNLOCK_CONSENT_VERSION = "2026-12-04" as const;
+export const API_UNLOCK_CONSENT_VERSION = "2026-12-13" as const;
 
 /** Anchor of the privacy policy section the consent text links to. */
 export const API_ID_CHECK_PRIVACY_ANCHOR = "api-id-check" as const;

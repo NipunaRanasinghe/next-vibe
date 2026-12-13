@@ -25,6 +25,7 @@ import { getPreferredName } from "../../core/core-utils/path";
 import {
   ErrorResponseTypes,
   fail,
+  inferenceAccessRefusalSchema,
   type ResponseType,
   success,
 } from "../../core/route/response.schema";
@@ -1036,11 +1037,20 @@ export class RemoteDispatch {
         failedOutput && typeof failedOutput["errorCode"] === "number"
           ? failedOutput["errorCode"]
           : null;
+      const inferenceAccess = inferenceAccessRefusalSchema.safeParse(
+        failedOutput?.["inferenceAccess"],
+      );
+      const remoteErrorKey = failedOutput?.["errorKey"];
       const preservedErrorType =
         remoteErrorCode !== null
-          ? Object.values(ErrorResponseTypes).find(
+          ? (Object.values(ErrorResponseTypes).find(
+              (candidate) =>
+                candidate.errorCode === remoteErrorCode &&
+                candidate.errorKey === remoteErrorKey,
+            ) ??
+            Object.values(ErrorResponseTypes).find(
               (candidate) => candidate.errorCode === remoteErrorCode,
-            )
+            ))
           : undefined;
       return {
         kind: "return",
@@ -1053,6 +1063,9 @@ export class RemoteDispatch {
             : t("executeTool.post.errors.notFound.detail", { toolName }),
           errorType:
             preservedErrorType ?? ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+          inferenceAccess: inferenceAccess.success
+            ? inferenceAccess.data
+            : undefined,
         }),
       };
     }

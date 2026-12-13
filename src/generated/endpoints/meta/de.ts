@@ -1505,7 +1505,7 @@ const chunk0: EndpointMeta[] = [
     title: "Überprüfung deiner Ausweisprüfung beantragen",
     titleShort: "Überprüfung beantragen",
     description:
-      "Ausweisprüfung abgelehnt? Sag uns, warum wir noch einmal hinschauen sollen. Ein Mensch aus unserem Team liest es und schickt dir das Ergebnis per E-Mail.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Wenn wir deinen Ausweis abgelehnt haben, kannst du die Entscheidung von jemandem aus unserem Team prüfen lassen.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1584,7 +1584,7 @@ const chunk0: EndpointMeta[] = [
     title: "API per Ausweisprüfung freischalten",
     titleShort: "Ausweisprüfung",
     description:
-      "Sende ein Foto deines Reisepasses, Personalausweises oder Führerscheins. Wir gleichen den Namen mit dem aus deiner Kartenzahlung ab und schalten die API frei.",
+      "Wir prüfen Ausweise, weil mit gestohlenen Karten Credits gekauft wurden. Unsere KI-Assistentin Thea prüft Ausweis und Selfie anhand der Kartenzahlung und des Einmalcodes, und mit der Entscheidung startet die Löschung der Bilder aus dem Prüfpostfach.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1618,7 +1618,7 @@ const chunk0: EndpointMeta[] = [
     title: "Offene Ausweisprüfungen",
     titleShort: "Ausweisprüfungen",
     description:
-      "Ausweisprüfungen von Kartenkäufern, die die volle API schon vor Ende der Wartezeit wollen. Die Bilder liegen in der Prüf-Mail.",
+      "Ausweisprüfungen und Einsprüche helfen, Käufe mit gestohlenen Karten zu verhindern. Ausweisfotos und Selfies liegen im Prüfpostfach.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1665,7 +1665,7 @@ const chunk0: EndpointMeta[] = [
     title: "Über Ausweisprüfung entscheiden",
     titleShort: "Entscheiden",
     description:
-      "Ausweisprüfung freigeben oder ablehnen. Direkt danach wird die Prüf-Mail mit den Bildern gelöscht.",
+      "Genehmige oder lehne die Ausweisprüfung oder den Einspruch ab. Beim Speichern versucht das System, die Prüfmail samt Anhängen aus dem Prüfpostfach zu löschen.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57864,6 +57864,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57883,6 +57884,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

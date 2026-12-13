@@ -26,6 +26,7 @@ import { Platform } from "next-vibe/platforms/platforms";
 import { remoteConnections } from "next-vibe/remote-connection/db";
 import { z } from "zod";
 
+import { scopedTranslation as unlockTranslation } from "@/api-keys/unlock/i18n";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { DefaultFolderId } from "../../../../core/execution-context";
@@ -45,6 +46,10 @@ import type {
   AiStreamPostResponseOutput,
 } from "../../stream/definition";
 import type { AiStreamT } from "../../stream/i18n";
+import {
+  describeInferenceAccess,
+  inferenceVerificationUrl,
+} from "../../stream/inference-access";
 import { buildSystemPrompt } from "../../system-prompt/builder";
 import { createUserMessageWithAttachments } from "../intake/messages";
 import type { HeadlessAiStreamResult } from "../setup/setup";
@@ -451,6 +456,7 @@ export async function runRelayBranch(
 
   const skipLocalWrites = threadMirrorMode === "off";
   const localUserMessageId = data.userMessageId ?? crypto.randomUUID();
+  let insertedThread = false;
   if (!skipLocalWrites) {
     // Localized default title (same as any new chat) — the MODEL renames it
     // per-turn via the rename-thread fragment. "Remote Stream" was a hardcoded
@@ -463,7 +469,7 @@ export async function runRelayBranch(
     // NB: originInstanceId stays NULL on the CALLER — a non-null origin marks a
     // MIRROR (the relay guard above returns early for those). This IS the origin
     // (source) copy; the receiver stamps its own origin on the landing.
-    await db
+    const [inserted] = await db
       .insert(chatThreads)
       .values({
         id: localThreadId,
@@ -477,7 +483,9 @@ export async function runRelayBranch(
         loopInstanceId: viaLoopRouting ? remoteTarget.instanceId : null,
         streamingState: ThreadStreamingState.STREAMING,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: chatThreads.id });
+    insertedThread = inserted !== undefined;
     if (viaLoopRouting) {
       // The thread may pre-exist (created by an earlier local turn) — stamp
       // the routing decision onto it as well.
@@ -604,6 +612,52 @@ export async function runRelayBranch(
   });
 
   if (!relayResult.success) {
+    if (relayResult.inferenceAccess) {
+      if (insertedThread) {
+        await db
+          .update(chatThreads)
+          .set({ streamingState: ThreadStreamingState.IDLE })
+          .where(
+            and(
+              eq(chatThreads.id, localThreadId),
+              isNull(chatThreads.streamingRunId),
+            ),
+          );
+      }
+
+      const verificationUrl = inferenceVerificationUrl(
+        remoteTarget.remoteUrl,
+        locale,
+      );
+      if (!verificationUrl) {
+        return { ...relayResult, inferenceAccess: undefined };
+      }
+
+      const inferenceAccess = {
+        ...relayResult.inferenceAccess,
+        verificationUrl,
+      };
+      const description = describeInferenceAccess(inferenceAccess, locale);
+      const { t: unlockT } = unlockTranslation.scopedT(locale);
+      return {
+        ...relayResult,
+        inferenceAccess,
+        message: aiStreamT("inferenceAccess.text", {
+          details: [
+            description.title,
+            description.reason,
+            description.remaining,
+            description.unlocks,
+            unlockT("status.widget.remoteReviewPrivacy"),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          action: unlockT("status.widget.remoteVerify"),
+          url: verificationUrl,
+        }),
+      };
+    }
+
     // The remote host has no provider key for this model: take the loop back.
     // Undo the relay bookkeeping so the local loop starts from a clean thread
     // (it re-creates the user message and applies the remote's prompt/tools).

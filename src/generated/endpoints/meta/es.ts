@@ -1503,7 +1503,7 @@ const chunk0: EndpointMeta[] = [
     title: "Pide una revisión de tu verificación",
     titleShort: "Pedir revisión",
     description:
-      "¿Verificación rechazada? Cuéntanos por qué debemos mirarlo otra vez. Lo lee una persona de nuestro equipo y te envía el resultado por email.",
+      "Verificamos la identidad porque se han usado tarjetas robadas para comprar créditos. Si rechazamos tu verificación, puedes pedir que una persona de nuestro equipo revise la decisión.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1582,7 +1582,7 @@ const chunk0: EndpointMeta[] = [
     title: "Desbloquea la API verificando tu identidad",
     titleShort: "Verificación",
     description:
-      "Envía una foto de tu pasaporte, documento de identidad o permiso de conducir. Comparamos el nombre con el de tu pago con tarjeta y desbloqueamos la API.",
+      "Verificamos la identidad porque se han usado tarjetas robadas para comprar créditos. Nuestra asistente de IA Thea comprueba el documento y el selfi con el pago y el código, y la decisión inicia el borrado de las fotos del buzón de revisión.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1616,7 +1616,7 @@ const chunk0: EndpointMeta[] = [
     title: "Verificaciones por revisar",
     titleShort: "Verificaciones",
     description:
-      "Verificaciones de quienes pagaron con tarjeta y quieren la API completa antes de que acabe el periodo de espera. Las imágenes están en el correo de revisión.",
+      "Las verificaciones de identidad y las revisiones ayudan a evitar compras con tarjetas robadas. Las fotos y los selfis están en el buzón de revisión.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1663,7 +1663,7 @@ const chunk0: EndpointMeta[] = [
     title: "Decidir una verificación",
     titleShort: "Decidir",
     description:
-      "Aprueba o rechaza una verificación. Justo después se borra el correo de revisión con las imágenes.",
+      "Aprueba o rechaza la verificación o la solicitud de revisión. Al guardar la decisión, el sistema intenta borrar del buzón de revisión el correo y sus archivos adjuntos.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57922,6 +57922,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57941,6 +57942,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

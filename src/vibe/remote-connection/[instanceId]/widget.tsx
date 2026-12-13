@@ -24,12 +24,13 @@ import { Div } from "next-vibe/ui/components/div";
 import { Activity } from "next-vibe/ui/components/icons/Activity";
 import { AlertTriangle } from "next-vibe/ui/components/icons/AlertTriangle";
 import { ChevronLeft } from "next-vibe/ui/components/icons/ChevronLeft";
-import { ExternalLink } from "next-vibe/ui/components/icons/ExternalLink";
+import { ExternalLink as ExternalLinkIcon } from "next-vibe/ui/components/icons/ExternalLink";
 import { FolderOpen } from "next-vibe/ui/components/icons/FolderOpen";
 import { Pencil } from "next-vibe/ui/components/icons/Pencil";
 import { RefreshCw } from "next-vibe/ui/components/icons/RefreshCw";
 import { Terminal } from "next-vibe/ui/components/icons/Terminal";
 import { WifiOff } from "next-vibe/ui/components/icons/WifiOff";
+import { ExternalLink } from "next-vibe/ui/components/link";
 import { LoadingBlock } from "next-vibe/ui/components/loading-block";
 import { SectionGroup } from "next-vibe/ui/components/section-group";
 import { StatusPill } from "next-vibe/ui/components/status-pill";
@@ -42,8 +43,13 @@ import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { z } from "zod";
 
+import { ApiUnlockHold } from "@/api-keys/unlock/enum";
+import { scopedTranslation as unlockTranslation } from "@/api-keys/unlock/i18n";
+import { formatCreditAmount } from "@/products/credit-money";
+
 import { Methods } from "../../core/definition/enums";
 import { coreClientEnv } from "../../core/env-client";
+import { toIntlLocale } from "../../core/i18n/core/language-utils";
 import { VibeMode } from "../../env/env-util";
 import { UserPermissionRole } from "../../identity/roles/enum";
 import {
@@ -77,6 +83,7 @@ import syncProvidersDefinitions from "../sync/providers/definition";
 import type { default as definitionsType } from "./definition";
 import definitions from "./definition";
 import { scopedTranslation } from "./i18n";
+import type { RemoteInferenceAccess } from "./inference-access";
 
 // The widget is registered for all three methods; field shape varies per method.
 // We use the PATCH definition (most complete) for the shared prop type.
@@ -307,6 +314,93 @@ function SyncScopeViewSection({
 }
 
 // ─── View (GET) ───────────────────────────────────────────────────────────────
+
+function ProgrammaticAllowance({
+  access,
+}: {
+  access: RemoteInferenceAccess | null;
+}): JSX.Element {
+  const locale = useWidgetLocale();
+  const { t } = scopedTranslation.scopedT(locale);
+  const { t: tUnlock } = unlockTranslation.scopedT(locale);
+
+  if (!access || access.unlocked) {
+    return (
+      <SectionGroup title={t("widget.inferenceAccess.title")}>
+        <P className="m-0 text-sm text-muted-foreground">
+          {access
+            ? t("widget.inferenceAccess.unlocked")
+            : t("widget.inferenceAccess.unavailable")}
+        </P>
+      </SectionGroup>
+    );
+  }
+
+  const status =
+    access.hold === ApiUnlockHold.PAYMENT_RISK
+      ? t("widget.inferenceAccess.idCheckRequired")
+      : access.hold === ApiUnlockHold.REJECTED_CHECK
+        ? t("widget.inferenceAccess.rejected")
+        : access.hold === ApiUnlockHold.AWAITING_CARD_PAYMENT
+          ? t("widget.inferenceAccess.awaitingPayment")
+          : access.reason === "cap_reached"
+            ? t("widget.inferenceAccess.capReached")
+            : t("widget.inferenceAccess.waitingPeriod");
+  const action =
+    access.verificationAction === "verify"
+      ? tUnlock("status.widget.remoteVerify")
+      : access.verificationAction === "appeal"
+        ? t("widget.inferenceAccess.appeal")
+        : t("widget.inferenceAccess.openStatus");
+
+  return (
+    <SectionGroup title={t("widget.inferenceAccess.title")}>
+      <Div
+        data-testid="remote-inference-access"
+        className="flex flex-col gap-3"
+      >
+        <DetailGrid columns={2}>
+          <DetailField label={t("widget.statusSection")} value={status} />
+          <DetailField
+            label={t("widget.inferenceAccess.remaining")}
+            value={formatCreditAmount(access.remainingCredits, locale)}
+          />
+          <DetailField
+            label={t("widget.inferenceAccess.unlockDate")}
+            value={
+              access.unlocksAt
+                ? new Date(access.unlocksAt).toLocaleString(
+                    toIntlLocale(locale),
+                    {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    },
+                  )
+                : t("widget.inferenceAccess.noUnlockDate")
+            }
+          />
+        </DetailGrid>
+        <P className="m-0 text-sm text-muted-foreground">
+          {t("widget.inferenceAccess.fraud")}
+        </P>
+        {access.verificationAction === "verify" && (
+          <P className="m-0 text-sm text-muted-foreground">
+            {tUnlock("status.widget.remoteReviewPrivacy")}
+          </P>
+        )}
+        <ExternalLink
+          className="inline-flex min-h-11 items-center gap-2 self-start rounded-md border px-3 text-sm font-medium hover:bg-accent"
+          href={access.verificationUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLinkIcon className="h-4 w-4" />
+          {action}
+        </ExternalLink>
+      </Div>
+    </SectionGroup>
+  );
+}
 
 function ViewWidget({
   instanceId: instanceIdProp,
@@ -671,8 +765,10 @@ function ViewWidget({
         </DetailGrid>
       </SectionGroup>
 
+      <ProgrammaticAllowance access={status.inferenceAccess ?? null} />
+
       {/* ── Sync scope — per provider ──────────────────────────────────── */}
-      <SyncScopeViewSection syncScope={status.syncScope ?? null} />
+      {isAdmin && <SyncScopeViewSection syncScope={status.syncScope ?? null} />}
 
       {/* ── Behavior — admin only ──────────────────────────────────────── */}
       {isAdmin && (
@@ -719,7 +815,7 @@ function ViewWidget({
                   onClick={handleOpenCortex}
                   className="gap-1.5 text-xs h-7"
                 >
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLinkIcon className="h-3 w-3" />
                   {t("widget.cortexLink")}
                 </Button>
               </Div>
@@ -750,7 +846,7 @@ function ViewWidget({
                   onClick={handleOpenTerminals}
                   className="gap-1.5 text-xs h-7"
                 >
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLinkIcon className="h-3 w-3" />
                   {t("widget.sshLink")}
                 </Button>
               </Div>

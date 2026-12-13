@@ -6,6 +6,23 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Koneksi jarak jauh",
   },
   widget: {
+    inferenceAccess: {
+      title: "Akses terprogram di instans jarak jauh",
+      unlocked: "Akun ini bebas dari batas masa tunggu.",
+      unavailable: "Kuota akun di instans jarak jauh gagal dimuat.",
+      idCheckRequired: "Verifikasi identitas wajib",
+      rejected: "Verifikasi identitas ditolak",
+      awaitingPayment: "Menunggu pembayaran kartu baru",
+      capReached: "Kuota habis",
+      waitingPeriod: "Dalam masa tunggu",
+      remaining: "Sisa kredit",
+      unlockDate: "Pembukaan akses otomatis",
+      noUnlockDate: "Belum ada tanggal",
+      fraud:
+        "Penyedia membatasi pengeluaran terprogram karena kartu curian pernah dipakai untuk membeli kredit.",
+      appeal: "Ajukan banding di instans jarak jauh",
+      openStatus: "Lihat status verifikasi di instans jarak jauh",
+    },
     loading: "Memuat koneksi…",
     title: "Koneksi jarak jauh",
     signInDescription: "Masuk untuk mengatur koneksi jarak jauh",

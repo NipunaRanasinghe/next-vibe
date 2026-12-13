@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/pt";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Confirme a sua identidade com o fornecedor",
+    capTitle: "Atingiu o limite de créditos do fornecedor",
+    idReason:
+      "Foram usados cartões roubados para comprar créditos. O fornecedor ligado precisa de confirmar a sua identidade antes de processar este pedido.",
+    capReason:
+      "Para evitar fraudes com cartões roubados, o fornecedor ligado limita temporariamente os gastos em créditos. Os créditos disponíveis dentro do limite não chegam para este pedido.",
+    remaining: "Créditos ainda disponíveis dentro do limite: {{credits}}",
+    unlocks: "O limite termina a {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Ao enviar uma mensagem, você aceita os",
     link: "Termos de Serviço",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automático pela cota disponível",
           label: "Modelo (só na CLI)",
           description:
             "Escolha o LLM diretamente pela CLI. Nas outras plataformas, use favoriteId ou skill. Rápidos: claude-haiku-4.5, gemini-2.5-flash. Equilibrados: claude-sonnet-4.6, gpt-5. Maior capacidade: claude-opus-4.7. Grátis: qwen3_235b-free.",
@@ -227,6 +239,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Dados inválidos na solicitação ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} só roda nesta máquina, em um chat normal. Não funciona no modo anônimo nem por conexão remota.",
+      noNativeQuota:
+        "Nenhum agente instalado tem saldo de uso confirmado na assinatura. Atualize os dados de uso ou escolha um modelo.",
       nativeAgentQuotaExhausted:
         "O limite da sua assinatura para {{model}} acabou até {{resetsAt}}. Escolha outro modelo ou espere a renovação.",
       modelAdminOnly:

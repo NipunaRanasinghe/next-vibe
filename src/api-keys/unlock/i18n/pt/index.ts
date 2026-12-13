@@ -97,34 +97,35 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "Verifique sua identidade para usar a API",
       paymentRiskWhy:
-        "Precisamos confirmar sua identidade por causa de um pagamento com cartão. O acesso à API será liberado quando aprovarmos a verificação ou aceitarmos seu pedido de revisão. Você pode continuar usando o chat normalmente.",
+        "Já usaram cartões roubados para comprar créditos. Por isso, para usar a API, você precisa passar pela verificação de identidade ou ter seu pedido de revisão aprovado, e pode continuar usando o chat aqui.",
       paymentRiskError:
-        "Um pagamento com cartão exige verificação de identidade. Veja o próximo passo na página «Chaves de API», em {{url}}.",
+        "Para evitar compras de créditos com cartões roubados, confirme sua identidade em {{url}}.",
       paymentRiskVerify: "Iniciar verificação de identidade",
       paymentRiskSupport: "Pedir ajuda com a verificação",
       lockedTitle: "Seu uso da API está limitado por enquanto",
-      why: "Cartões roubados são usados para torrar créditos de IA pela API, e cada chargeback ainda nos custa uma taxa. Por isso, créditos pagos com cartão liberam a API completa {{days}} dias depois do seu primeiro pagamento com cartão, ou na hora, assim que verificarmos seu documento.",
+      why: "Já usaram cartões roubados para comprar créditos, por isso o acesso completo à API fica disponível {{days}} dias após o primeiro pagamento com cartão. Uma verificação de identidade aprovada libera o acesso mais cedo.",
       meanwhile:
-        "Durante a espera, você pode usar até {{cap}} créditos no total pela API. No chat, seus créditos continuam funcionando normalmente.",
-      usedInWindow: "{{spent}} de {{cap}} créditos de API usados",
+        "Enquanto você espera, a API e as instâncias conectadas compartilham um limite de {{cap}} créditos. Você pode continuar usando seus créditos no chat aqui.",
+      usedInWindow:
+        "{{spent}} de {{cap}} créditos usados pela API e pelas instâncias conectadas",
       trusted:
         "Mais {{credits}} créditos de pagamentos em cripto ou presentes, que a API pode usar sem limite.",
       unlocksAt: "Liberação automática em {{remaining}}, no dia {{date}}.",
       remainingDays: "{{count}} dias",
       remainingHours: "{{count}} hora(s)",
       whyNoId:
-        "Cartões roubados são usados para torrar créditos de IA pela API, e cada chargeback ainda nos custa uma taxa. Por isso, créditos pagos com cartão liberam a API completa {{days}} dias depois do seu primeiro pagamento com cartão.",
+        "Já usaram cartões roubados para comprar créditos, por isso o acesso completo à API fica disponível {{days}} dias após o primeiro pagamento com cartão.",
       afterRefund:
         "Um pagamento desta conta foi reembolsado ou contestado. A API completa é liberada {{days}} dias depois do seu próximo pagamento com cartão. Pagamentos em cripto valem na API na hora.",
       rejectedHold:
         "Como sua verificação foi recusada, esta conta não é liberada sozinha. Você pode pedir que a gente revise essa decisão.",
       appealPending:
-        "Pedido enviado em {{date}}. Uma pessoa da nossa equipe lê, geralmente em até um dia útil. Mandamos o resultado por e-mail.",
+        "Você pediu uma revisão em {{date}}. Uma pessoa da nossa equipe vai ler o pedido e enviar o resultado por e-mail.",
       appealRejected: "Analisamos seu pedido e não podemos liberar a API.",
       appealRejectedReason:
         "Analisamos seu pedido e não podemos liberar a API: {{reason}}.",
       appealHint:
-        "Acha que erramos? Conte o porquê em poucas frases. Cada pedido é lido por uma pessoa da nossa equipe.",
+        "Deixamos passar alguma coisa? Conte para a gente o que precisamos saber, e alguém de nossa equipe vai analisar seu caso.",
       appealCta: "Pedir revisão",
       appealLater: "Você pode pedir outra revisão a partir de {{date}}.",
       idCheckSoon: "A verificação de documento chega em breve.",
@@ -134,7 +135,7 @@ export const translations: typeof enTranslations = {
       codeExpires:
         "Válido até {{date}}. Depois disso você recebe um código novo.",
       pending:
-        "Verificação enviada em {{date}}. Nossa assistente de IA Thea analisa, normalmente em até um dia útil. Enviamos o resultado por e-mail.",
+        "Recebemos sua solicitação de verificação em {{date}}. Nossa assistente de IA Thea vai analisá-la, e vamos enviar o resultado por e-mail.",
       rejected: "Sua verificação de documento foi recusada: {{reason}}.",
       verifyCta: "Liberar agora com verificação de documento",
       unlockedTitle: "Acesso total à API",
@@ -148,28 +149,39 @@ export const translations: typeof enTranslations = {
         admin: "Conta de administrador: nunca tem limite.",
       },
       loading: "Carregando o status da sua API...",
+      remoteRiskError:
+        "Para evitar compras de créditos com cartões roubados, o provedor conectado pede que você confirme sua identidade em {{url}}.",
+      remoteAllowanceError:
+        "O provedor conectado limita o uso de créditos para evitar compras com cartões roubados, e os {{remaining}} créditos que restam nesse limite não cobrem esta solicitação ({{url}}).",
+      remoteVerify: "Abrir verificação de identidade",
+      remoteReviewPrivacy:
+        "A assistente de IA Thea confere seu documento e sua selfie com os dados do pagamento e do código de uso único, e a decisão inicia a exclusão das fotos da caixa de e-mail de verificação.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
+      reviewPrivacy:
+        "Nossa assistente de IA Thea confere seu documento e sua selfie com os dados do pagamento e do código de uso único. A decisão inicia a exclusão das fotos da nossa caixa de verificação, e você pode pedir uma revisão por uma pessoa da equipe.",
     },
   },
   submit: {
     title: "Libere a API com a verificação de documento",
     titleShort: "Verificar documento",
     description:
-      "Envie uma foto do seu passaporte, identidade ou carteira de motorista. Comparamos o nome com o do pagamento com cartão e liberamos a API.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Nossa assistente de IA Thea confere o documento e a selfie com os dados do pagamento e do código, e a decisão inicia a exclusão das fotos da nossa caixa de verificação.",
     intro:
-      "Envie uma foto do seu passaporte, identidade ou carteira de motorista. Comparamos o nome com o do seu pagamento com cartão. Se bater, a API completa é liberada na hora.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Envie uma foto do seu passaporte, da carteira de identidade ou da carteira de motorista e uma selfie com o documento e o código.",
     privacy: {
       title: "O que acontece com a sua foto",
       aiReview:
-        "Quem confere é a nossa assistente de IA Thea, não uma pessoa. Ela compara o nome com o seu pagamento com cartão e o seu rosto com a foto do documento, confere o código escrito à mão e decide automaticamente.",
+        "Nossa assistente de IA Thea confere o nome no documento com o do pagamento, compara seu rosto com a foto do documento e verifica o código escrito à mão. Depois ela decide se aprova a verificação.",
       provider:
-        "Para isso, as imagens vão para o nosso provedor de IA Anthropic (EUA). Nenhum serviço externo de verificação.",
-      human: "Recusado? Peça aqui uma revisão e uma pessoa analisa a decisão.",
+        "A Anthropic (EUA) processa as fotos e os dados da verificação por IA, diretamente ou por meio da OpenRouter.",
+      human:
+        "Se a Thea recusar a verificação, você pode pedir que uma pessoa revise a decisão nesta página.",
       noStorage:
-        "A foto nunca fica salva no app nem no banco de dados. Ela fica só na nossa caixa de análise até a decisão.",
+        "As fotos chegam à nossa caixa de e-mail de verificação. O registro da análise fica no banco de dados.",
       deletion:
-        "Apagamos as imagens assim que Thea decide, aprovado ou não. Guardamos a decisão, a data, o seu consentimento e uma impressão digital (hash) do arquivo.",
+        "A decisão inicia a exclusão do e-mail que contém as fotos da nossa caixa de verificação. Guardamos o registro e uma impressão digital do arquivo para identificar quando contas diferentes enviam o mesmo documento.",
       redact:
-        "Você pode cobrir o número do documento. Só precisamos ler seu nome e ver sua foto.",
+        "Você pode cobrir o número do documento. Deixe visíveis o nome, a foto, o tipo de documento e a data de validade.",
       linkPrefix: "Todos os detalhes:",
       link: "Política de privacidade, verificação de identidade para a API",
     },
@@ -197,9 +209,9 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Concordo que a assistente de IA Thea analise a foto do meu documento e os dados dos meus pagamentos com cartão e decida automaticamente se libera meu acesso à API. Para isso, o provedor de IA Anthropic (EUA) trata as imagens. Posso pedir uma revisão feita por uma pessoa.",
+          "Autorizo a assistente de IA Thea a verificar a foto do meu documento e os dados do pagamento e decidir se libera meu acesso à API. A Anthropic (EUA) processa as fotos e os dados da análise, e posso pedir que uma pessoa revise a decisão.",
         description:
-          "Obrigatório (art. 6, n.º 1, alínea a, e art. 22, n.º 2, alínea c, do GDPR). Apagado logo após a decisão. Você pode revogar o consentimento a qualquer momento.",
+          "Consentimento obrigatório nos termos dos arts. 6(1)(a) e 22(2)(c) do RGPD. Você pode retirar seu consentimento quando quiser.",
         validation: {
           required:
             "Marque a caixa para que Thea possa analisar seu documento.",
@@ -207,9 +219,9 @@ export const translations: typeof enTranslations = {
       },
       biometricConsent: {
         label:
-          "Concordo que Thea compare meu rosto na selfie com a foto do meu documento. Isso pode ser considerado dado biométrico.",
+          "Autorizo a Thea a comparar meu rosto na selfie com a foto do documento. A comparação pode envolver dados biométricos.",
         description:
-          "Obrigatório, consentimento separado (art. 9, n.º 2, alínea a, do GDPR). A selfie é apagada logo após a decisão.",
+          "É preciso um consentimento separado (art. 9(2)(a) do RGPD). A decisão inicia a exclusão da selfie da caixa de e-mail de verificação.",
         validation: {
           required:
             "Marque a caixa para que Thea possa comparar sua selfie com o documento.",
@@ -228,9 +240,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Documento enviado",
       description:
-        "Nossa assistente de IA analisa a verificação, normalmente em até um dia útil. Enviamos o resultado por e-mail.",
+        "Nossa assistente de IA Thea compara as fotos com os dados do pagamento e do código. Vamos enviar o resultado por e-mail.",
     },
-    done: "Recebido. Nossa assistente de IA analisa, normalmente em até um dia útil, e enviamos o resultado por e-mail. Suas fotos são apagadas assim que ela decide.",
+    done: "Valeu por enviar as fotos. Nossa assistente de IA Thea vai conferi-las com os dados do pagamento e do código, e vamos enviar o resultado por e-mail.",
     errors: {
       alreadyUnlocked:
         "Seu acesso à API já está liberado. Não precisa verificar documento.",
@@ -241,7 +253,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Não conseguimos ler a selfie. Envie JPG, PNG, WebP ou HEIC de até 8 MB.",
       mailFailed:
-        "Não conseguimos encaminhar seu documento para análise. Nada foi guardado. Tente de novo em alguns minutos.",
+        "Não conseguimos enviar suas fotos à caixa de e-mail de verificação. Tente de novo em alguns minutos.",
       disabled:
         "O envio do documento de identidade está indisponível no momento. Veja como prosseguir na página «Chaves de API».",
       useAppeal:
@@ -256,14 +268,14 @@ export const translations: typeof enTranslations = {
     title: "Peça a revisão da sua verificação",
     titleShort: "Pedir revisão",
     description:
-      "Verificação recusada? Conte por que devemos olhar de novo. Uma pessoa da nossa equipe lê e manda o resultado por e-mail.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Se recusamos a verificação, você pode pedir que alguém da nossa equipe revise a decisão.",
     intro:
-      "Conte por que devemos olhar de novo, por exemplo se o cartão é de alguém da sua casa. Uma pessoa da nossa equipe lê, geralmente em até um dia útil.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Conte para a gente o que precisamos saber, e alguém da nossa equipe vai avaliar seu pedido.",
     privacy: {
       decision:
-        "Uma pessoa, o operador do serviço, lê o seu pedido e decide. Thea pode preparar a comparação; para isso, as imagens vão para o nosso provedor de IA Anthropic (EUA).",
+        "Uma pessoa da nossa equipe decide sobre seu pedido de revisão. Se você enviar novas fotos, elas serão usadas para verificar o pagamento com cartão, e nossa assistente de IA Thea pode ajudar na comparação.",
       deletion:
-        "Apagamos as fotos assim que a decisão é tomada. Guardamos a decisão, a data, o seu consentimento e uma impressão digital (hash) do arquivo.",
+        "A decisão inicia a exclusão das novas fotos da nossa caixa de verificação. Guardamos sua mensagem e o registro da análise, incluindo uma impressão digital do arquivo se você enviar um novo documento.",
     },
     fields: {
       message: {
@@ -286,7 +298,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Concordo que a unbottled.ai analise este documento e os dados dos meus pagamentos com cartão para o meu pedido de revisão. A decisão é tomada por uma pessoa; a assistente de IA Thea pode preparar a comparação, por isso o provedor de IA Anthropic (EUA) também trata as imagens.",
+          "Autorizo a unbottled.ai a analisar minhas novas fotos e os dados do pagamento para atender ao meu pedido de revisão. Uma pessoa toma a decisão, e a assistente de IA Thea pode ajudar na comparação por meio da Anthropic (EUA).",
         description: "Obrigatório só se você anexar uma foto.",
       },
     },
@@ -302,9 +314,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Pedido enviado",
       description:
-        "Uma pessoa da nossa equipe lê, geralmente em até um dia útil. Mandamos o resultado por e-mail.",
+        "Uma pessoa da nossa equipe vai ler seu pedido e enviar o resultado por e-mail.",
     },
-    done: "Recebido. Uma pessoa da nossa equipe lê seu pedido, geralmente em até um dia útil, e manda o resultado por e-mail.",
+    done: "Agradecemos por contar o que aconteceu. Uma pessoa da nossa equipe vai avaliar seu pedido e enviar o resultado por e-mail.",
     errors: {
       notRejected:
         "Só dá para pedir revisão depois de uma verificação recusada.",
@@ -315,7 +327,7 @@ export const translations: typeof enTranslations = {
         "O envio de fotos ainda não está disponível. Mande sua mensagem sem foto.",
       documentTypeRequired: "Escolha qual documento aparece na foto.",
       mailFailed:
-        "Não conseguimos encaminhar seu pedido. Nada foi guardado. Tente de novo em alguns minutos.",
+        "Não conseguimos enviar seu pedido à caixa de e-mail de verificação. Tente de novo em alguns minutos.",
     },
   },
   review: {
@@ -323,7 +335,7 @@ export const translations: typeof enTranslations = {
       title: "Verificações para analisar",
       titleShort: "Verificações",
       description:
-        "Verificações de quem pagou com cartão e quer a API completa antes do fim do prazo de espera. As imagens estão no e-mail de análise.",
+        "Verificações de identidade e pedidos de revisão ajudam a evitar compras com cartões roubados. As fotos dos documentos e as selfies ficam na caixa de e-mail de verificação.",
       response: {
         pending: "Aguardando decisão",
       },
@@ -348,7 +360,7 @@ export const translations: typeof enTranslations = {
       title: "Decidir uma verificação",
       titleShort: "Decidir",
       description:
-        "Aprove ou recuse uma verificação. O e-mail de análise com as imagens é apagado logo em seguida.",
+        "Aprove ou recuse a verificação ou o pedido de revisão. Ao salvar a decisão, o sistema tenta apagar o e-mail e os anexos da caixa de verificação.",
       fields: {
         verificationId: {
           label: "Verificação",
@@ -379,9 +391,10 @@ export const translations: typeof enTranslations = {
         description: "O usuário recebe um e-mail com o resultado.",
       },
       widget: {
-        deleted: "O e-mail de análise com as imagens foi apagado.",
+        deleted:
+          "Apagamos o e-mail de revisão e seus anexos da caixa de verificação.",
         notDeleted:
-          "Não foi possível apagar o e-mail de análise. Apague agora mesmo, manualmente, na caixa de entrada.",
+          "Não conseguimos confirmar que o e-mail saiu da caixa de verificação. Apague-o manualmente nessa caixa.",
       },
       errors: {
         reasonRequired: "Escolha um motivo para a recusa.",
@@ -393,27 +406,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Seu acesso à API foi liberado",
       greeting: "Olá, {{name}},",
-      body: "verificamos seu documento. Agora você pode usar todos os seus créditos pela API.",
+      body: "Sua identidade foi verificada. Você já pode usar todos os seus créditos pela API.",
     },
     rejected: {
       subject: "Sua verificação de documento não foi aprovada",
       greeting: "Olá, {{name}},",
-      body: "não conseguimos aprovar sua verificação de documento: {{reason}}.",
+      body: "Não conseguimos aprovar a verificação porque {{reason}}.",
       next: "Na sua página de chaves de API você pode pedir que a gente revise essa decisão. Seus créditos continuam funcionando no chat.",
     },
     appealApproved: {
       subject: "Seu acesso à API está liberado",
       greeting: "Olá, {{name}},",
-      body: "analisamos seu pedido. Agora você pode usar todos os seus créditos pela API.",
+      body: "Aprovamos seu pedido de revisão. Você já pode usar todos os seus créditos pela API.",
     },
     appealRejected: {
       subject: "Seu pedido de revisão não foi aprovado",
       greeting: "Olá, {{name}},",
-      body: "analisamos seu pedido e não podemos liberar seu acesso à API.",
+      body: "Analisamos seu pedido de revisão e não conseguimos liberar seu acesso à API.",
       reason: "Motivo: {{reason}}.",
       next: "Você pode enviar outro pedido a partir de {{date}} na sua página de chaves de API. Seus créditos continuam funcionando no chat.",
     },
-    deleted: "Apagamos a foto do seu documento depois desta decisão.",
+    deleted:
+      "Depois da decisão, apagamos a foto do seu documento e a selfie da nossa caixa de verificação.",
     link: "Suas chaves de API: {{url}}",
+    idReview:
+      "Pedimos para confirmar a identidade porque já usaram cartões roubados para comprar créditos. Nossa assistente de IA Thea conferiu o documento e a selfie com os dados do pagamento e do código de uso único.",
+    appealReview:
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Uma pessoa da nossa equipe analisou seu pedido de revisão.",
+    appealPhotoReview:
+      "Usamos as novas fotos que você enviou para conferir o pagamento com cartão.",
+    deletionUnconfirmed:
+      "Não conseguimos confirmar a exclusão da foto do seu documento e da selfie da nossa caixa de verificação.",
   },
 };

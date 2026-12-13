@@ -98,34 +98,35 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "Potwierdź tożsamość, by korzystać z API",
       paymentRiskWhy:
-        "Po płatności kartą musimy sprawdzić Twoją tożsamość. Odblokujemy API, gdy potwierdzimy Twój dokument lub uwzględnimy odwołanie. Z czatu możesz nadal korzystać jak zwykle.",
+        "Zdarzało się, że ktoś kupował kredyty kradzioną kartą. Dlatego dostęp do API odblokujemy po potwierdzeniu tożsamości albo uznaniu odwołania, a z czatu możesz nadal korzystać.",
       paymentRiskError:
-        "Płatność kartą wymaga potwierdzenia tożsamości. Dalsze kroki znajdziesz na stronie „Klucze API” pod adresem {{url}}.",
+        "Żeby zapobiegać zakupom kredytów kradzionymi kartami, prosimy Cię o potwierdzenie tożsamości na stronie {{url}}.",
       paymentRiskVerify: "Rozpocznij weryfikację tożsamości",
       paymentRiskSupport: "Skontaktuj się z nami w sprawie weryfikacji",
       lockedTitle: "Na razie z API korzystasz w ograniczonym zakresie",
-      why: "Kradzionymi kartami opróżnia się kredyty AI przez API, a każde obciążenie zwrotne kosztuje nas dodatkowo opłatę. Dlatego kredyty opłacone kartą odblokowują pełne API {{days}} dni po twojej pierwszej płatności kartą albo od razu, gdy sprawdzimy twój dokument tożsamości.",
+      why: "Zdarzały się zakupy kredytów kradzionymi kartami, dlatego pełny dostęp do API otrzymasz po {{days}} dniach od pierwszej płatności kartą. Możesz odblokować go wcześniej, potwierdzając tożsamość.",
       meanwhile:
-        "W czasie oczekiwania możesz wydać przez API łącznie do {{cap}} kredytów. W czacie dalej korzystasz z kredytów jak zwykle.",
-      usedInWindow: "Wykorzystano {{spent}} z {{cap}} kredytów API",
+        "W czasie oczekiwania API i połączone instancje korzystają ze wspólnej puli kredytów ({{cap}}). Tutaj na czacie nadal możesz korzystać ze swoich kredytów.",
+      usedInWindow:
+        "API i połączone instancje wykorzystały {{spent}} z {{cap}} wspólnych kredytów",
       trusted:
         "Do tego {{credits}} kredytów z płatności kryptowalutami lub prezentów, które API może wykorzystać w całości.",
       unlocksAt: "Odblokuje się automatycznie {{date}} ({{remaining}}).",
       remainingDays: "pozostało dni: {{count}}",
       remainingHours: "pozostało godzin: {{count}}",
       whyNoId:
-        "Kradzionymi kartami opróżnia się kredyty AI przez API, a każde obciążenie zwrotne kosztuje nas dodatkowo opłatę. Dlatego kredyty opłacone kartą odblokowują pełne API {{days}} dni po twojej pierwszej płatności kartą.",
+        "Zdarzały się zakupy kredytów kradzionymi kartami, dlatego pełny dostęp do API otrzymasz po {{days}} dniach od pierwszej płatności kartą.",
       afterRefund:
         "Płatność na tym koncie została zwrócona albo zakwestionowana. Pełne API odblokuje się {{days}} dni po twojej następnej płatności kartą. Płatności kryptowalutą działają w API od razu.",
       rejectedHold:
         "Twoja weryfikacja została odrzucona, więc to konto nie odblokuje się samo. Możesz poprosić nas o ponowne sprawdzenie tej decyzji.",
       appealPending:
-        "Prośba wysłana {{date}}. Przeczyta ją człowiek z naszego zespołu, zwykle w ciągu jednego dnia roboczego. Wynik wyślemy ci mailem.",
+        "Odwołanie wpłynęło {{date}}. Ktoś z naszego zespołu je rozpatrzy i napisze do Ciebie z wynikiem.",
       appealRejected: "Sprawdziliśmy twoją prośbę i nie możemy odblokować API.",
       appealRejectedReason:
         "Sprawdziliśmy twoją prośbę i nie możemy odblokować API: {{reason}}.",
       appealHint:
-        "Uważasz, że się pomyliliśmy? Napisz w kilku zdaniach dlaczego. Każdą prośbę czyta człowiek z naszego zespołu.",
+        "Coś nam umknęło? Napisz, co powinniśmy wiedzieć, a ktoś z naszego zespołu wróci do Twojej sprawy.",
       appealCta: "Poproś o ponowne sprawdzenie",
       appealLater: "Kolejną prośbę możesz wysłać od {{date}}.",
       idCheckSoon: "Weryfikacja dokumentu już wkrótce.",
@@ -134,7 +135,7 @@ export const translations: typeof enTranslations = {
         "Napisz ten kod ręcznie na kartce. Potem zrób selfie, trzymając dokument i kartkę tak, żeby twarz, dokument i kod były czytelne. Przykład: kartka z napisem {{example}} obok paszportu.",
       codeExpires: "Ważny do {{date}}. Potem dostaniesz nowy kod.",
       pending:
-        "Weryfikacja wysłana {{date}}. Sprawdzi ją nasza asystentka AI Thea, zwykle w ciągu jednego dnia roboczego. Wynik wyślemy ci e-mailem.",
+        "Zgłoszenie wpłynęło {{date}}. Nasza asystentka AI Thea je sprawdzi, a wynik wyślemy Ci e-mailem.",
       rejected: "Twoja weryfikacja dokumentu została odrzucona: {{reason}}.",
       verifyCta: "Odblokuj teraz weryfikacją dokumentu",
       unlockedTitle: "Pełny dostęp do API",
@@ -148,29 +149,39 @@ export const translations: typeof enTranslations = {
         admin: "Konto administratora: bez ograniczeń.",
       },
       loading: "Wczytywanie statusu API…",
+      remoteRiskError:
+        "Żeby zapobiegać zakupom kredytów kradzionymi kartami, połączony dostawca prosi Cię o potwierdzenie tożsamości na stronie {{url}}.",
+      remoteAllowanceError:
+        "Połączony dostawca ogranicza zużycie kredytów, żeby zapobiegać zakupom kradzionymi kartami, a pozostała pula ({{remaining}}) nie wystarczy na to żądanie ({{url}}).",
+      remoteVerify: "Przejdź do weryfikacji",
+      remoteReviewPrivacy:
+        "Asystentka AI Thea sprawdza dokument i selfie na podstawie płatności kartą i kodu jednorazowego, a decyzja rozpoczyna usuwanie zdjęć ze skrzynki do weryfikacji.",
+      reviewPrivacy:
+        "Nasza asystentka AI Thea sprawdza dokument i selfie na podstawie płatności kartą i kodu jednorazowego. Po decyzji rozpoczyna się usuwanie zdjęć ze skrzynki do weryfikacji, a Ty możesz poprosić pracownika o ponowne rozpatrzenie sprawy.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
     },
   },
   submit: {
     title: "Odblokuj API weryfikacją dokumentu",
     titleShort: "Weryfikacja dokumentu",
     description:
-      "Wyślij zdjęcie paszportu, dowodu osobistego albo prawa jazdy. Porównamy imię i nazwisko z danymi z płatności kartą i odblokujemy API.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Nasza asystentka AI Thea sprawdza dokument i selfie na podstawie płatności kartą i jednorazowego kodu, a decyzja rozpoczyna usuwanie zdjęć ze skrzynki do weryfikacji.",
     intro:
-      "Wyślij zdjęcie paszportu, dowodu osobistego albo prawa jazdy. Porównamy imię i nazwisko z danymi z twojej płatności kartą. Jeśli się zgadzają, pełne API odblokuje się od razu.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Prześlij zdjęcie paszportu, dowodu osobistego lub prawa jazdy oraz selfie z dokumentem i kodem.",
     privacy: {
       title: "Co dzieje się z twoim zdjęciem",
       aiReview:
-        "Sprawdza je nasza asystentka AI Thea, nie człowiek. Porównuje imię i nazwisko z twoją płatnością kartą, a twarz ze zdjęciem w dokumencie, sprawdza odręczny kod i decyduje automatycznie.",
+        "Nasza asystentka AI Thea sprawdza, czy dane z dokumentu zgadzają się z danymi płatności kartą, porównuje twarz na selfie ze zdjęciem w dokumencie i odczytuje odręczny kod. Na tej podstawie podejmuje decyzję.",
       provider:
-        "W tym celu zdjęcia trafiają do naszego dostawcy AI, firmy Anthropic (USA). Bez zewnętrznych usług weryfikacji.",
+        "Dane do weryfikacji, w tym zdjęcia, przetwarza Anthropic (USA) bezpośrednio lub za pośrednictwem OpenRouter.",
       human:
-        "Odrzucone? Złóż tutaj wniosek o ponowne rozpatrzenie, a decyzję sprawdzi człowiek.",
+        "Jeśli Thea odrzuci weryfikację, możesz tutaj poprosić osobę z naszego zespołu o ponowne rozpatrzenie sprawy.",
       noStorage:
-        "Zdjęcie nigdy nie trafia do naszej aplikacji ani bazy danych. Leży tylko w naszej skrzynce do weryfikacji, dopóki nie podejmiemy decyzji.",
+        "Zdjęcia trafiają do naszej skrzynki do weryfikacji. W bazie danych zapisujemy przebieg weryfikacji.",
       deletion:
-        "Usuwamy je w chwili, gdy Thea podejmie decyzję, bez względu na wynik. Zachowujemy decyzję, jej datę, twoją zgodę i odcisk (skrót) pliku.",
+        "Decyzja uruchamia usuwanie e-maila ze zdjęciami ze skrzynki do weryfikacji. Zachowujemy zapis weryfikacji i cyfrowy odcisk dokumentu, żeby wykryć tę samą kopię pliku na kilku kontach.",
       redact:
-        "Możesz zakryć numer dokumentu. Czytelne muszą być tylko imię i nazwisko oraz zdjęcie.",
+        "Możesz zasłonić numer dokumentu. Zostaw widoczne imię i nazwisko, zdjęcie, rodzaj dokumentu i termin jego ważności.",
       linkPrefix: "Wszystkie szczegóły:",
       link: "Polityka prywatności, weryfikacja tożsamości dla API",
     },
@@ -198,18 +209,18 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Zgadzam się, żeby asystentka AI Thea sprawdziła zdjęcie mojego dokumentu i dane moich płatności kartą i automatycznie zdecydowała, czy odblokować mój dostęp do API. W tym celu zdjęcia przetwarza dostawca AI Anthropic (USA). Mogę poprosić o sprawdzenie przez człowieka.",
+          "Zgadzam się, by asystentka AI Thea sprawdziła zdjęcie mojego dokumentu i dane płatności kartą oraz zdecydowała o dostępie do API. Zdjęcia i dane do weryfikacji przetwarza Anthropic (USA), a o ponowne rozpatrzenie mogę poprosić osobę z zespołu.",
         description:
-          "Wymagane (art. 6 ust. 1 lit. a i art. 22 ust. 2 lit. c RODO). Usuwane zaraz po decyzji. Zgodę możesz w każdej chwili wycofać.",
+          "Zgoda jest wymagana na podstawie art. 6 ust. 1 lit. a i art. 22 ust. 2 lit. c RODO. Możesz ją wycofać w każdej chwili.",
         validation: {
           required: "Zaznacz pole, żeby Thea mogła sprawdzić twój dokument.",
         },
       },
       biometricConsent: {
         label:
-          "Zgadzam się, żeby Thea porównała moją twarz na selfie ze zdjęciem w moim dokumencie. Mogą to być dane biometryczne.",
+          "Zgadzam się, by Thea porównała moją twarz na selfie ze zdjęciem w dokumencie. Może się to wiązać z przetwarzaniem danych biometrycznych.",
         description:
-          "Wymagane, osobna zgoda (art. 9 ust. 2 lit. a RODO). Selfie usuwamy zaraz po decyzji.",
+          "Wymagana jest osobna zgoda (art. 9 ust. 2 lit. a RODO). Po decyzji rozpoczyna się usuwanie selfie ze skrzynki do weryfikacji.",
         validation: {
           required:
             "Zaznacz pole, żeby Thea mogła porównać selfie z dokumentem.",
@@ -228,9 +239,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Weryfikacja wysłana",
       description:
-        "Sprawdzi ją nasza asystentka AI, zwykle w ciągu jednego dnia roboczego. Wynik wyślemy ci e-mailem.",
+        "Nasza asystentka AI Thea sprawdzi zdjęcia na podstawie płatności kartą i kodu. Wynik wyślemy Ci e-mailem.",
     },
-    done: "Gotowe. Nasza asystentka AI sprawdzi dokument, zwykle w ciągu jednego dnia roboczego, a wynik wyślemy ci e-mailem. Zdjęcia usuwamy, gdy tylko podejmie decyzję.",
+    done: "Dziękujemy za zdjęcia. Nasza asystentka AI Thea sprawdzi je na podstawie płatności kartą i kodu, a wynik wyślemy Ci e-mailem.",
     errors: {
       alreadyUnlocked:
         "Twój dostęp do API jest już odblokowany. Weryfikacja nie jest potrzebna.",
@@ -241,7 +252,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Nie możemy odczytać selfie. Wyślij JPG, PNG, WebP lub HEIC do 8 MB.",
       mailFailed:
-        "Nie udało się przekazać twojej weryfikacji do sprawdzenia. Nic nie zostało zapisane. Spróbuj za kilka minut.",
+        "Nie udało się przesłać zdjęć do skrzynki do weryfikacji. Spróbuj ponownie za kilka minut.",
       disabled:
         "Przesłanie dokumentu tożsamości jest teraz niedostępne. Dalsze kroki znajdziesz na stronie „Klucze API”.",
       useAppeal:
@@ -256,14 +267,14 @@ export const translations: typeof enTranslations = {
     title: "Poproś o ponowne sprawdzenie weryfikacji",
     titleShort: "Ponowne sprawdzenie",
     description:
-      "Weryfikacja odrzucona? Napisz, dlaczego mamy spojrzeć jeszcze raz. Przeczyta to człowiek z naszego zespołu i wyśle ci wynik mailem.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Jeśli odrzuciliśmy zgłoszenie, możesz poprosić osobę z naszego zespołu o ponowne rozpatrzenie sprawy.",
     intro:
-      "Napisz, dlaczego mamy spojrzeć jeszcze raz, na przykład gdy karta należy do kogoś z twojego domu. Przeczyta to człowiek z naszego zespołu, zwykle w ciągu jednego dnia roboczego.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Napisz, co powinniśmy wiedzieć, a ktoś z naszego zespołu rozpatrzy Twoje odwołanie.",
     privacy: {
       decision:
-        "Twój wniosek czyta człowiek, czyli operator serwisu, i to on decyduje. Thea może przygotować porównanie; w tym celu zdjęcia trafiają do naszego dostawcy AI, firmy Anthropic (USA).",
+        "Odwołanie rozpatruje osoba z naszego zespołu. Nowe zdjęcia służą do sprawdzenia płatności kartą, a przy porównaniu może pomóc nasza asystentka AI Thea.",
       deletion:
-        "Zdjęcia usuwamy w chwili podjęcia decyzji. Zachowujemy decyzję, jej datę, twoją zgodę i odcisk (skrót) pliku.",
+        "Po decyzji rozpoczyna się usuwanie nowych zdjęć ze skrzynki do weryfikacji. Zachowujemy Twoją wiadomość i zapis weryfikacji, w tym cyfrowy odcisk pliku, jeśli prześlesz nowy dokument.",
     },
     fields: {
       message: {
@@ -286,7 +297,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Zgadzam się, żeby unbottled.ai sprawdziło ten dokument i dane moich płatności kartą na potrzeby mojego wniosku. Decyzję podejmuje człowiek; asystentka AI Thea może przygotować porównanie, więc zdjęcia przetwarza też dostawca AI Anthropic (USA).",
+          "Zgadzam się, by unbottled.ai sprawdziło moje nowe zdjęcia i dane płatności kartą na potrzeby odwołania. Decyzję podejmuje osoba z zespołu, a asystentka AI Thea może pomóc w sprawdzeniu danych za pośrednictwem Anthropic (USA).",
         description: "Wymagane tylko, gdy dodajesz zdjęcie.",
       },
     },
@@ -302,9 +313,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Prośba wysłana",
       description:
-        "Przeczyta ją człowiek z naszego zespołu, zwykle w ciągu jednego dnia roboczego. Wynik wyślemy ci mailem.",
+        "Ktoś z naszego zespołu przeczyta Twoją wiadomość i wyśle Ci wynik e-mailem.",
     },
-    done: "Mamy to. Człowiek z naszego zespołu przeczyta twoją prośbę, zwykle w ciągu jednego dnia roboczego, i wyśle ci wynik mailem.",
+    done: "Dziękujemy za opis sprawy. Ktoś z naszego zespołu rozpatrzy odwołanie i wyśle Ci wynik e-mailem.",
     errors: {
       notRejected:
         "O ponowne sprawdzenie można poprosić tylko po odrzuconej weryfikacji.",
@@ -315,7 +326,7 @@ export const translations: typeof enTranslations = {
         "Przesyłanie zdjęć nie jest jeszcze dostępne. Wyślij wiadomość bez zdjęcia.",
       documentTypeRequired: "Wybierz, jaki dokument jest na zdjęciu.",
       mailFailed:
-        "Nie udało się przekazać twojej prośby. Nic nie zostało zapisane. Spróbuj ponownie za kilka minut.",
+        "Nie udało się przesłać odwołania do skrzynki do weryfikacji. Spróbuj ponownie za kilka minut.",
     },
   },
   review: {
@@ -323,7 +334,7 @@ export const translations: typeof enTranslations = {
       title: "Weryfikacje do sprawdzenia",
       titleShort: "Weryfikacje",
       description:
-        "Weryfikacje od osób płacących kartą, które chcą pełnego API przed końcem okresu oczekiwania. Zdjęcia są w mailu do weryfikacji.",
+        "Weryfikacja dokumentów i odwołania pomagają ograniczyć zakupy kradzionymi kartami. Zdjęcia dokumentów i selfie są w skrzynce do weryfikacji.",
       response: {
         pending: "Czeka na decyzję",
       },
@@ -347,7 +358,7 @@ export const translations: typeof enTranslations = {
       title: "Rozstrzygnij weryfikację",
       titleShort: "Decyzja",
       description:
-        "Zatwierdź albo odrzuć weryfikację. Mail ze zdjęciami zostaje usunięty zaraz potem.",
+        "Zatwierdź lub odrzuć zgłoszenie bądź odwołanie. Zapisanie decyzji uruchamia próbę usunięcia wiadomości z załącznikami ze skrzynki do weryfikacji.",
       fields: {
         verificationId: {
           label: "Weryfikacja",
@@ -378,9 +389,10 @@ export const translations: typeof enTranslations = {
         description: "Użytkownik dostanie maila z wynikiem.",
       },
       widget: {
-        deleted: "Mail ze zdjęciami został usunięty.",
+        deleted:
+          "Usunęliśmy wiadomość i jej załączniki ze skrzynki do weryfikacji.",
         notDeleted:
-          "Nie udało się usunąć maila do weryfikacji. Usuń go teraz ręcznie ze skrzynki.",
+          "Usunięcie wiadomości ze skrzynki do weryfikacji nie zostało potwierdzone. Usuń ją ręcznie w tej skrzynce.",
       },
       errors: {
         reasonRequired: "Wybierz powód odrzucenia.",
@@ -393,27 +405,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Twój dostęp do API jest odblokowany",
       greeting: "Cześć {{name}},",
-      body: "Sprawdziliśmy twój dokument. Możesz teraz korzystać ze wszystkich kredytów przez API.",
+      body: "Potwierdziliśmy Twoją tożsamość. Możesz już korzystać ze wszystkich kredytów przez API.",
     },
     rejected: {
       subject: "Twoja weryfikacja nie przeszła",
       greeting: "Cześć {{name}},",
-      body: "Nie mogliśmy zatwierdzić twojej weryfikacji: {{reason}}.",
+      body: "Nie udało się potwierdzić Twojej tożsamości, ponieważ {{reason}}.",
       next: "Na stronie z kluczami API możesz poprosić o ponowne sprawdzenie tej decyzji. Twoje kredyty dalej działają w czacie.",
     },
     appealApproved: {
       subject: "Twój dostęp do API jest odblokowany",
       greeting: "Cześć {{name}},",
-      body: "Sprawdziliśmy twoją prośbę. Możesz teraz korzystać ze wszystkich kredytów przez API.",
+      body: "Uznaliśmy Twoje odwołanie. Możesz już korzystać ze wszystkich kredytów przez API.",
     },
     appealRejected: {
       subject: "Twoja prośba o ponowne sprawdzenie nie przeszła",
       greeting: "Cześć {{name}},",
-      body: "Sprawdziliśmy twoją prośbę i nie możemy odblokować dostępu do API.",
+      body: "Rozpatrzyliśmy Twoje odwołanie, ale nie mogliśmy odblokować dostępu do API.",
       reason: "Powód: {{reason}}.",
       next: "Kolejną prośbę możesz wysłać od {{date}} na stronie z kluczami API. Twoje kredyty dalej działają w czacie.",
     },
-    deleted: "Po tej decyzji usunęliśmy zdjęcie twojego dokumentu.",
+    deleted:
+      "Po decyzji usunęliśmy zdjęcie dokumentu i selfie z naszej skrzynki do weryfikacji.",
     link: "Twoje klucze API: {{url}}",
+    idReview:
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Nasza asystentka AI Thea sprawdziła dokument i selfie na podstawie płatności kartą i kodu jednorazowego.",
+    appealReview:
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Twoje odwołanie rozpatrzyła osoba z naszego zespołu.",
+    appealPhotoReview:
+      "Wykorzystaliśmy przesłane nowe zdjęcia, by sprawdzić płatność kartą.",
+    deletionUnconfirmed:
+      "Nie udało nam się potwierdzić usunięcia zdjęcia dokumentu i selfie z naszej skrzynki do weryfikacji.",
   },
 };

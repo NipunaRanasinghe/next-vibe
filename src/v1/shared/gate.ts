@@ -37,6 +37,7 @@ import {
 } from "@/api-keys/spend";
 import { ApiUnlockHold } from "@/api-keys/unlock/enum";
 import { scopedTranslation as unlockTranslation } from "@/api-keys/unlock/i18n";
+import { inferenceAccessRefusal } from "@/api-keys/unlock/remote-inference";
 import type { ApiUnlockDecision } from "@/api-keys/unlock/rules";
 import {
   apiUnlockConfig,
@@ -227,16 +228,27 @@ export function apiUnlockRequiredError(
   locale: CountryLanguage,
   t: V1T,
 ): V1Error {
-  const url = `${buildPublicOrigin(request)}/${locale}/${API_KEYS_PAGE_PATH}`;
+  const inferenceAccess = inferenceAccessRefusal(
+    unlock,
+    buildPublicOrigin(request),
+    locale,
+  );
+  const url = inferenceAccess.verificationUrl;
+  const { t: accessT } = unlockTranslation.scopedT(locale);
+  const privacy = accessT("status.widget.remoteReviewPrivacy");
   if (unlock.hold === ApiUnlockHold.PAYMENT_RISK) {
-    return v1Error(
-      402,
-      unlockTranslation
-        .scopedT(locale)
-        .t("status.widget.paymentRiskError", { url }),
-      "insufficient_quota",
-      "api_unlock_required",
-    );
+    return {
+      ...v1Error(
+        402,
+        accessT("status.widget.remoteErrorWithPrivacy", {
+          reason: accessT("status.widget.paymentRiskError", { url }),
+          privacy,
+        }),
+        "insufficient_quota",
+        "api_unlock_required",
+      ),
+      inferenceAccess,
+    };
   }
   const config = apiUnlockConfig();
   const formatDate = (date: Date): string =>
@@ -266,7 +278,17 @@ export function apiUnlockRequiredError(
           ...params,
           days: config.cardWaitDays,
         });
-  return v1Error(402, message, "insufficient_quota", "api_unlock_required");
+  const copy =
+    config.idCheckEnabled || unlock.hold === ApiUnlockHold.REJECTED_CHECK
+      ? accessT("status.widget.remoteErrorWithPrivacy", {
+          reason: message,
+          privacy,
+        })
+      : message;
+  return {
+    ...v1Error(402, copy, "insufficient_quota", "api_unlock_required"),
+    inferenceAccess,
+  };
 }
 
 export type StreamSlotGateResult =

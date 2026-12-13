@@ -43597,7 +43597,7 @@
     "toolName": "api-unlock-review",
     "title": "Offene Ausweisprüfungen",
     "titleShort": "Ausweisprüfungen",
-    "description": "Ausweisprüfungen von Kartenkäufern, die die volle API schon vor Ende der Wartezeit wollen. Die Bilder liegen in der Prüf-Mail.",
+    "description": "Ausweisprüfungen und Einsprüche helfen, Käufe mit gestohlenen Karten zu verhindern. Ausweisfotos und Selfies liegen im Prüfpostfach.",
     "fields": {
       "usage": {
         "response": true
@@ -44143,7 +44143,7 @@
     "toolName": "api-unlock-decide",
     "title": "Über Ausweisprüfung entscheiden",
     "titleShort": "Entscheiden",
-    "description": "Ausweisprüfung freigeben oder ablehnen. Direkt danach wird die Prüf-Mail mit den Bildern gelöscht.",
+    "description": "Genehmige oder lehne die Ausweisprüfung oder den Einspruch ab. Beim Speichern versucht das System, die Prüfmail samt Anhängen aus dem Prüfpostfach zu löschen.",
     "fields": {
       "usage": {
         "request": "data",
@@ -1039296,6 +1039296,298 @@
           },
           "schemaType": "primitive"
         },
+        "inferenceAccess": {
+          "type": "text",
+          "hidden": true,
+          "schema": {
+            "def": {
+              "type": "nullable",
+              "innerType": {
+                "def": {
+                  "type": "union",
+                  "options": [
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "unlocked": {
+                            "def": {
+                              "type": "literal",
+                              "values": [true]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "reason": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "enum",
+                                  "entries": {
+                                    "cap_reached": "cap_reached",
+                                    "id_check_required": "id_check_required"
+                                  }
+                                },
+                                "type": "enum",
+                                "enum": {
+                                  "cap_reached": "cap_reached",
+                                  "id_check_required": "id_check_required"
+                                },
+                                "options": ["cap_reached", "id_check_required"]
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "remainingCredits": {
+                            "def": {
+                              "type": "number",
+                              "checks": [{}]
+                            },
+                            "type": "number",
+                            "isFinite": true
+                          },
+                          "unlocksAt": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "string",
+                                  "format": "datetime",
+                                  "check": "string_format",
+                                  "offset": false,
+                                  "local": false,
+                                  "precision": null,
+                                  "pattern": {}
+                                },
+                                "type": "string"
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "verificationUrl": {
+                            "def": {
+                              "type": "string",
+                              "format": "url",
+                              "check": "string_format",
+                              "abort": false,
+                              "protocol": {}
+                            },
+                            "type": "string"
+                          },
+                          "unlocked": {
+                            "def": {
+                              "type": "literal",
+                              "values": [false]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "hold": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "enum",
+                                  "entries": {
+                                    "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                    "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                    "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                  }
+                                },
+                                "type": "enum",
+                                "enum": {
+                                  "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                },
+                                "options": [
+                                  "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment"
+                                ]
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "verificationAction": {
+                            "def": {
+                              "type": "enum",
+                              "entries": {
+                                "verify": "verify",
+                                "appeal": "appeal",
+                                "status": "status"
+                              }
+                            },
+                            "type": "enum",
+                            "enum": {
+                              "verify": "verify",
+                              "appeal": "appeal",
+                              "status": "status"
+                            },
+                            "options": ["verify", "appeal", "status"]
+                          }
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "discriminator": "unlocked",
+                  "inclusive": false
+                },
+                "type": "union",
+                "options": [
+                  {
+                    "def": {
+                      "type": "object",
+                      "shape": {
+                        "unlocked": {
+                          "def": {
+                            "type": "literal",
+                            "values": [true]
+                          },
+                          "type": "literal",
+                          "values": {}
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "def": {
+                      "type": "object",
+                      "shape": {
+                        "reason": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "enum",
+                                "entries": {
+                                  "cap_reached": "cap_reached",
+                                  "id_check_required": "id_check_required"
+                                }
+                              },
+                              "type": "enum",
+                              "enum": {
+                                "cap_reached": "cap_reached",
+                                "id_check_required": "id_check_required"
+                              },
+                              "options": ["cap_reached", "id_check_required"]
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "remainingCredits": {
+                          "def": {
+                            "type": "number",
+                            "checks": [{}]
+                          },
+                          "type": "number",
+                          "isFinite": true
+                        },
+                        "unlocksAt": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "string",
+                                "format": "datetime",
+                                "check": "string_format",
+                                "offset": false,
+                                "local": false,
+                                "precision": null,
+                                "pattern": {}
+                              },
+                              "type": "string"
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "verificationUrl": {
+                          "def": {
+                            "type": "string",
+                            "format": "url",
+                            "check": "string_format",
+                            "abort": false,
+                            "protocol": {}
+                          },
+                          "type": "string"
+                        },
+                        "unlocked": {
+                          "def": {
+                            "type": "literal",
+                            "values": [false]
+                          },
+                          "type": "literal",
+                          "values": {}
+                        },
+                        "hold": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "enum",
+                                "entries": {
+                                  "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                }
+                              },
+                              "type": "enum",
+                              "enum": {
+                                "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                              },
+                              "options": [
+                                "enums.unlockHold.paymentRisk",
+                                "enums.unlockHold.rejectedCheck",
+                                "enums.unlockHold.awaitingCardPayment"
+                              ]
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "verificationAction": {
+                          "def": {
+                            "type": "enum",
+                            "entries": {
+                              "verify": "verify",
+                              "appeal": "appeal",
+                              "status": "status"
+                            }
+                          },
+                          "type": "enum",
+                          "enum": {
+                            "verify": "verify",
+                            "appeal": "appeal",
+                            "status": "status"
+                          },
+                          "options": ["verify", "appeal", "status"]
+                        }
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "type": "nullable"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "forceSystemProvider": {
           "type": "text",
           "hidden": true,
@@ -1048025,6 +1048317,74 @@
                                 },
                                 "type": "optional"
                               },
+                              "inferenceAccess": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "object",
+                                      "shape": {
+                                        "reason": {
+                                          "def": {
+                                            "type": "enum",
+                                            "entries": {
+                                              "cap_reached": "cap_reached",
+                                              "id_check_required": "id_check_required"
+                                            }
+                                          },
+                                          "type": "enum",
+                                          "enum": {
+                                            "cap_reached": "cap_reached",
+                                            "id_check_required": "id_check_required"
+                                          },
+                                          "options": [
+                                            "cap_reached",
+                                            "id_check_required"
+                                          ]
+                                        },
+                                        "remainingCredits": {
+                                          "def": {
+                                            "type": "number",
+                                            "checks": [{}]
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        "unlocksAt": {
+                                          "def": {
+                                            "type": "nullable",
+                                            "innerType": {
+                                              "def": {
+                                                "type": "string",
+                                                "format": "datetime",
+                                                "check": "string_format",
+                                                "offset": false,
+                                                "local": false,
+                                                "precision": null,
+                                                "pattern": {}
+                                              },
+                                              "type": "string"
+                                            }
+                                          },
+                                          "type": "nullable"
+                                        },
+                                        "verificationUrl": {
+                                          "def": {
+                                            "type": "string",
+                                            "format": "url",
+                                            "check": "string_format",
+                                            "abort": false,
+                                            "protocol": {}
+                                          },
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "type": "object"
+                                  }
+                                },
+                                "type": "optional"
+                              },
                               "gone": {
                                 "def": {
                                   "type": "optional",
@@ -1048376,6 +1048736,74 @@
                                       "resetsAt": {
                                         "def": {
                                           "type": "string"
+                                        },
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "inferenceAccess": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "object",
+                                    "shape": {
+                                      "reason": {
+                                        "def": {
+                                          "type": "enum",
+                                          "entries": {
+                                            "cap_reached": "cap_reached",
+                                            "id_check_required": "id_check_required"
+                                          }
+                                        },
+                                        "type": "enum",
+                                        "enum": {
+                                          "cap_reached": "cap_reached",
+                                          "id_check_required": "id_check_required"
+                                        },
+                                        "options": [
+                                          "cap_reached",
+                                          "id_check_required"
+                                        ]
+                                      },
+                                      "remainingCredits": {
+                                        "def": {
+                                          "type": "number",
+                                          "checks": [{}]
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      "unlocksAt": {
+                                        "def": {
+                                          "type": "nullable",
+                                          "innerType": {
+                                            "def": {
+                                              "type": "string",
+                                              "format": "datetime",
+                                              "check": "string_format",
+                                              "offset": false,
+                                              "local": false,
+                                              "precision": null,
+                                              "pattern": {}
+                                            },
+                                            "type": "string"
+                                          }
+                                        },
+                                        "type": "nullable"
+                                      },
+                                      "verificationUrl": {
+                                        "def": {
+                                          "type": "string",
+                                          "format": "url",
+                                          "check": "string_format",
+                                          "abort": false,
+                                          "protocol": {}
                                         },
                                         "type": "string"
                                       }

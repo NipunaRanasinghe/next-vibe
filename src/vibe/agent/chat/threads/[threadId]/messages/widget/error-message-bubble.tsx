@@ -7,6 +7,7 @@ import { scopedTranslation as vibeScopedTranslation } from "next-vibe/core/i18n/
 import {
   type ErrorResponseType,
   ErrorResponseTypes,
+  inferenceAccessRefusalSchema,
 } from "next-vibe/core/route/response.schema";
 import { Button } from "next-vibe/ui/components/button";
 import { Div } from "next-vibe/ui/components/div";
@@ -28,7 +29,7 @@ import {
 } from "next-vibe/unified-ui/_shared/use-widget-context";
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
 import type { ContactRequest } from "@/contact/definition";
@@ -38,6 +39,7 @@ import { useUser } from "@/user/private/me/hooks";
 import { getChatModelForUser } from "../../../../../ai-stream/models";
 import { StreamErrorType } from "../../../../../ai-stream/repository/core/constants";
 import { scopedTranslation as streamScopedTranslation } from "../../../../../ai-stream/stream/i18n";
+import { InferenceAccessCard } from "../../../../../ai-stream/stream/widget/inference-access-card";
 import {
   getAttachmentMedia,
   recommendMediaModel,
@@ -65,6 +67,19 @@ const reportedErrorMessageIds = new Set<string>();
 
 /** Only report errors that just happened - old error rows in history are already known. */
 const ERROR_REPORT_MAX_AGE_MS = 10 * 60 * 1000;
+
+function parseErrorContent(content: string | null): ErrorResponseType | null {
+  try {
+    const schema = z.custom<ErrorResponseType>(
+      (value) =>
+        typeof value === "object" && value !== null && "message" in value,
+    );
+    const result = schema.safeParse(JSON.parse(content || "{}"));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
 
 function MediaRouteNotice({
   failedTurn,
@@ -182,6 +197,13 @@ export function ErrorMessageBubble({
   const followsPartial = followsPartialAnswer(message, messages);
   const canRetry = retryMessage !== null && failedUserMessageId !== null;
   const canContinue = continueAfterError !== null && followsPartial;
+  const errorData = useMemo(
+    () => parseErrorContent(message.content),
+    [message.content],
+  );
+  const inferenceAccess = inferenceAccessRefusalSchema.safeParse(
+    errorData?.inferenceAccess,
+  );
 
   // Report a freshly-rendered error bubble once - the user is looking at it.
   useEffect(() => {
@@ -189,6 +211,7 @@ export function ErrorMessageBubble({
     // REPETITION_LOOP = the loop guard stopped a model repeating itself (logged server-side)
     if (
       isStepLimit ||
+      inferenceAccess.success ||
       reportedErrorMessageIds.has(message.id) ||
       message.errorType === StreamErrorType.STREAM_INTERRUPTED ||
       message.errorType === StreamErrorType.REPETITION_LOOP
@@ -200,28 +223,13 @@ export function ErrorMessageBubble({
       return;
     }
     reportedErrorMessageIds.add(message.id);
-    let structuredErrorCode: number | undefined;
-    let structuredErrorKey: string | undefined;
+    const structuredErrorCode = errorData?.errorType?.errorCode;
+    const structuredErrorKey = errorData?.errorType?.errorKey;
     // What the user actually reads - without it the report is undiagnosable
-    let errorText = message.content ?? "";
-    try {
-      const errorResponseSchema = z.custom<ErrorResponseType>(
-        (v) => typeof v === "object" && v !== null,
-      );
-      const result = errorResponseSchema.safeParse(
-        JSON.parse(message.content || "{}"),
-      );
-      if (result.success) {
-        const parsed = result.data;
-        structuredErrorCode = parsed.errorType?.errorCode;
-        structuredErrorKey = parsed.errorType?.errorKey;
-        if (typeof parsed.message === "string") {
-          errorText = parsed.message;
-        }
-      }
-    } catch {
-      // Plain-text error content - no structured error type to extract
-    }
+    const errorText =
+      typeof errorData?.message === "string"
+        ? errorData.message
+        : (message.content ?? "");
     // Credit refusal (402) is an expected outcome rendered as a top-up card
     const isCreditRefusal =
       structuredErrorCode === ErrorResponseTypes.PAYMENT_REQUIRED.errorCode ||
@@ -312,14 +320,24 @@ export function ErrorMessageBubble({
   }, [
     canContinue,
     canRetry,
+    errorData,
     failedUserMessageId,
     followsPartial,
+    inferenceAccess.success,
     isStepLimit,
     logger,
     message,
     rootFolderId,
     user.isPublic,
   ]);
+
+  if (inferenceAccess.success) {
+    return (
+      <Div className={cn("flex items-start gap-3", group)}>
+        <InferenceAccessCard locale={locale} refusal={inferenceAccess.data} />
+      </Div>
+    );
+  }
 
   // The turn that failed: nearest user message up the parent chain. Retry
   // re-sends it through the same op as the user-message retry button.
@@ -450,38 +468,15 @@ export function ErrorMessageBubble({
     );
   }
 
-  let errorData: ErrorResponseType | null = null;
-  let displayContent: string;
+  let displayContent = errorData?.message ?? message.content ?? "";
   let errorTypeDisplay: string | null = null;
-
-  // Try to parse the message content as ErrorResponse JSON
-  try {
-    const errorResponseSchema = z.custom<ErrorResponseType>(
-      (v) => typeof v === "object" && v !== null && "message" in v,
-    );
-    const result = errorResponseSchema.safeParse(
-      JSON.parse(message.content || "{}"),
-    );
-    if (result.success) {
-      const parsed = result.data;
-      errorData = parsed;
-      displayContent = parsed.message;
-
-      if (parsed.errorType?.errorKey) {
-        errorTypeDisplay = vibeT(parsed.errorType.errorKey);
-      }
-
-      if (parsed.cause) {
-        const causeLabel = ts("errorFeedback.causeLabel");
-        const causeMessage = translateErrorRecursive(parsed.cause, causeLabel);
-        displayContent = `${displayContent}\n\n${causeLabel}: ${causeMessage}`;
-      }
-    } else {
-      displayContent = message.content ?? "";
-    }
-  } catch {
-    // Plain-text error content (e.g. a network failure message) - shown as-is
-    displayContent = message.content ?? "";
+  if (errorData?.errorType?.errorKey) {
+    errorTypeDisplay = vibeT(errorData.errorType.errorKey);
+  }
+  if (errorData?.cause) {
+    const causeLabel = ts("errorFeedback.causeLabel");
+    const causeMessage = translateErrorRecursive(errorData.cause, causeLabel);
+    displayContent = `${displayContent}\n\n${causeLabel}: ${causeMessage}`;
   }
 
   // Credit refusals (402) are not faults: offer the way forward instead of an

@@ -1495,7 +1495,7 @@ const chunk0: EndpointMeta[] = [
     title: "Request a review of your ID check",
     titleShort: "Request a review",
     description:
-      "ID check rejected? Tell us why we should look again. A person on our team reads it and emails you the result.",
+      "We check IDs because stolen cards have been used to buy credits. If we rejected your check, ask a person on our team to review the decision.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1574,7 +1574,7 @@ const chunk0: EndpointMeta[] = [
     title: "Unlock the API with an ID check",
     titleShort: "ID check",
     description:
-      "Send a photo of your passport, ID card or driving licence. We compare the name with the name on your card payment and unlock the API.",
+      "We check IDs because stolen cards have been used to buy credits. Our AI assistant Thea checks your ID and selfie against your card payment and one-time code, and the decision triggers removal of the photos from our review mailbox.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1608,7 +1608,7 @@ const chunk0: EndpointMeta[] = [
     title: "ID checks to review",
     titleShort: "ID checks",
     description:
-      "ID checks from card buyers who want the full API before the waiting period ends. The images are in the review mail.",
+      "ID checks and appeals help stop purchases made with stolen cards. Any ID photos and selfies are in the review mailbox.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1655,7 +1655,7 @@ const chunk0: EndpointMeta[] = [
     title: "Decide an ID check",
     titleShort: "Decide",
     description:
-      "Approve or reject an ID check. Deleting the review mail with the images happens right after.",
+      "Approve or reject an ID check or appeal. Saving the decision attempts to remove the review email and any attachments from the review mailbox.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57771,6 +57771,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57790,6 +57791,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

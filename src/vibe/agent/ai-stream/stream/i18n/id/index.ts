@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/id";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Verifikasi identitas Anda di penyedia",
+    capTitle: "Batas kredit di penyedia tercapai",
+    idReason:
+      "Kartu curian pernah digunakan untuk membeli kredit. Penyedia yang terhubung perlu memverifikasi identitas Anda sebelum memproses permintaan ini.",
+    capReason:
+      "Untuk mencegah penyalahgunaan kartu curian, penyedia yang terhubung membatasi pengeluaran kredit untuk sementara. Kredit yang masih bisa dipakai dalam batas ini tidak cukup untuk permintaan Anda.",
+    remaining: "Kredit yang masih bisa dipakai dalam batas ini: {{credits}}",
+    unlocks: "Batas berakhir pada {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Dengan mengirim pesan, Anda menyetujui",
     link: "Ketentuan Layanan",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Otomatis berdasarkan sisa kuota",
           label: "Model (khusus CLI)",
           description:
             "Pilih LLM secara langsung. Di luar CLI, gunakan favoriteId atau skill. Cepat: claude-haiku-4.5, gemini-2.5-flash. Seimbang: claude-sonnet-4.6, gpt-5. Kemampuan tinggi: claude-opus-4.7. Gratis: qwen3_235b-free.",
@@ -227,6 +239,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Data permintaan tidak valid ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} hanya berjalan di mesin ini, dalam chat biasa. Tidak tersedia di mode penyamaran atau lewat koneksi jarak jauh.",
+      noNativeQuota:
+        "Belum ada data terkini yang menunjukkan agen terpasang masih memiliki kuota. Perbarui data pemakaian atau pilih model.",
       nativeAgentQuotaExhausted:
         "Kuota langganan untuk {{model}} sudah habis sampai {{resetsAt}}. Pilih model lain atau tunggu sampai kuota pulih.",
       modelAdminOnly:

@@ -1501,7 +1501,7 @@ const chunk0: EndpointMeta[] = [
     title: "Poproś o ponowne sprawdzenie weryfikacji",
     titleShort: "Ponowne sprawdzenie",
     description:
-      "Weryfikacja odrzucona? Napisz, dlaczego mamy spojrzeć jeszcze raz. Przeczyta to człowiek z naszego zespołu i wyśle ci wynik mailem.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Jeśli odrzuciliśmy zgłoszenie, możesz poprosić osobę z naszego zespołu o ponowne rozpatrzenie sprawy.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1580,7 +1580,7 @@ const chunk0: EndpointMeta[] = [
     title: "Odblokuj API weryfikacją dokumentu",
     titleShort: "Weryfikacja dokumentu",
     description:
-      "Wyślij zdjęcie paszportu, dowodu osobistego albo prawa jazdy. Porównamy imię i nazwisko z danymi z płatności kartą i odblokujemy API.",
+      "Sprawdzamy dokumenty, bo zdarzały się zakupy kredytów kradzionymi kartami. Nasza asystentka AI Thea sprawdza dokument i selfie na podstawie płatności kartą i jednorazowego kodu, a decyzja rozpoczyna usuwanie zdjęć ze skrzynki do weryfikacji.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1614,7 +1614,7 @@ const chunk0: EndpointMeta[] = [
     title: "Weryfikacje do sprawdzenia",
     titleShort: "Weryfikacje",
     description:
-      "Weryfikacje od osób płacących kartą, które chcą pełnego API przed końcem okresu oczekiwania. Zdjęcia są w mailu do weryfikacji.",
+      "Weryfikacja dokumentów i odwołania pomagają ograniczyć zakupy kradzionymi kartami. Zdjęcia dokumentów i selfie są w skrzynce do weryfikacji.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1661,7 +1661,7 @@ const chunk0: EndpointMeta[] = [
     title: "Rozstrzygnij weryfikację",
     titleShort: "Decyzja",
     description:
-      "Zatwierdź albo odrzuć weryfikację. Mail ze zdjęciami zostaje usunięty zaraz potem.",
+      "Zatwierdź lub odrzuć zgłoszenie bądź odwołanie. Zapisanie decyzji uruchamia próbę usunięcia wiadomości z załącznikami ze skrzynki do weryfikacji.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57800,6 +57800,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57819,6 +57820,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

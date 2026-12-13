@@ -6,6 +6,23 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Połączenie zdalne",
   },
   widget: {
+    inferenceAccess: {
+      title: "Dostęp programowy na zdalnej instancji",
+      unlocked: "Tego konta nie obejmuje limit na czas oczekiwania.",
+      unavailable: "Nie udało się odczytać limitu konta na zdalnej instancji.",
+      idCheckRequired: "Wymagana weryfikacja tożsamości",
+      rejected: "Weryfikacja tożsamości odrzucona",
+      awaitingPayment: "Oczekiwanie na nową płatność kartą",
+      capReached: "Limit wyczerpany",
+      waitingPeriod: "Trwa okres oczekiwania",
+      remaining: "Pozostałe kredyty",
+      unlockDate: "Automatyczne odblokowanie",
+      noUnlockDate: "Brak wyznaczonego terminu",
+      fraud:
+        "Dostawca ogranicza wydatki programowe, bo do zakupu kredytów używano skradzionych kart.",
+      appeal: "Otwórz odwołanie na zdalnej instancji",
+      openStatus: "Sprawdź stan weryfikacji na zdalnej instancji",
+    },
     loading: "Wczytywanie połączenia…",
     title: "Połączenie zdalne",
     signInDescription: "Zaloguj się, aby skonfigurować połączenie zdalne",
@@ -59,7 +76,8 @@ export const translations: typeof enTranslations = {
       "Połączenie zostanie usunięte. Możesz je przywrócić w dowolnym momencie.",
     disconnectConfirmCancel: "Anuluj",
     disconnectConfirmProceed: "Rozłącz",
-    disconnectedDone: "Rozłączono. Możesz połączyć się ponownie w każdej chwili.",
+    disconnectedDone:
+      "Rozłączono. Możesz połączyć się ponownie w każdej chwili.",
     state: {
       noSyncRecorded: "Brak zapisanej synchronizacji",
       syncRecorded: "Zarejestrowano synchronizację",

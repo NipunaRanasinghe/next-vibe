@@ -1507,7 +1507,7 @@ const chunk0: EndpointMeta[] = [
     title: "Demander le réexamen de votre vérification",
     titleShort: "Demander un réexamen",
     description:
-      "Vérification refusée ? Dites-nous pourquoi nous devrions revoir notre décision. Une personne de notre équipe lit votre demande et vous envoie le résultat par e-mail.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Si votre vérification a été rejetée, vous pouvez demander à une personne de notre équipe de revoir la décision.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1586,7 +1586,7 @@ const chunk0: EndpointMeta[] = [
     title: "Débloquer l’API avec une vérification d’identité",
     titleShort: "Vérification d’identité",
     description:
-      "Envoyez une photo de votre passeport, carte d’identité ou permis de conduire. Nous comparons le nom avec celui de votre paiement par carte, puis débloquons l’API.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Notre assistante IA Thea vérifie votre pièce d’identité et votre selfie à partir du paiement et du code, puis la décision lance la suppression des photos de notre boîte de vérification.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1620,7 +1620,7 @@ const chunk0: EndpointMeta[] = [
     title: "Vérifications à examiner",
     titleShort: "Vérifications",
     description:
-      "Vérifications d’identité d’acheteurs par carte qui veulent l’API complète avant la fin du délai d’attente. Les images sont dans l’e-mail de vérification.",
+      "Les vérifications d’identité et les recours aident à empêcher les achats par carte volée. Les photos et les selfies sont dans la boîte de vérification.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1667,7 +1667,7 @@ const chunk0: EndpointMeta[] = [
     title: "Statuer sur une vérification",
     titleShort: "Statuer",
     description:
-      "Approuvez ou refusez une vérification. L’e-mail de vérification avec les images est supprimé juste après.",
+      "Validez ou rejetez la vérification ou le recours. Lorsque vous enregistrez la décision, le système essaie de supprimer le message et ses pièces jointes de la boîte de vérification.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57974,6 +57974,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57993,6 +57994,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

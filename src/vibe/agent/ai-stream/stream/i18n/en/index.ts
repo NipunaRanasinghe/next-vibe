@@ -2,6 +2,17 @@
 import { translations as modelTranslations } from "../../../../models/i18n/en";
 
 export const translations = {
+  inferenceAccess: {
+    idTitle: "Verify your identity to use this provider",
+    capTitle: "Remote credit limit reached",
+    idReason:
+      "Stolen cards have been used to buy credits. The connected provider requires an ID check before it can run this request.",
+    capReason:
+      "The connected provider temporarily limits credit spending to prevent abuse involving stolen cards. This request costs more than you can spend under that limit.",
+    remaining: "Credits left under this limit: {{credits}}",
+    unlocks: "Limit lifts {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "By sending a message, you agree to the",
     link: "Terms of Service",
@@ -41,6 +52,7 @@ export const translations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Auto (subscription quota)",
           label: "Model (CLI only)",
           description:
             "Override the LLM directly. CLI only — other platforms use favoriteId or skill instead. Fast: claude-haiku-4.5, gemini-2.5-flash. Balanced: claude-sonnet-4.6, gpt-5. Powerful: claude-opus-4.7. Free: qwen3_235b-free.",
@@ -222,6 +234,8 @@ export const translations = {
       invalidRequestData: "Invalid request data ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} runs only on this machine, in a regular chat. It is not available in incognito or over a remote connection.",
+      noNativeQuota:
+        "No installed native agent has a current quota reading with capacity left. Refresh subscription usage or choose a model.",
       nativeAgentQuotaExhausted:
         "{{model}} runs on your own subscription, and its limit is used up until {{resetsAt}}. Pick another model or wait for the reset.",
       modelAdminOnly:

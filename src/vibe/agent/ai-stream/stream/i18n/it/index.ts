@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/it";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Verifica la tua identità con il fornitore",
+    capTitle: "Hai raggiunto il limite di crediti del fornitore",
+    idReason:
+      "Sono state usate carte rubate per acquistare crediti. Il fornitore collegato deve verificare la tua identità prima di elaborare la richiesta.",
+    capReason:
+      "Per prevenire le frodi con carte rubate, il fornitore collegato limita per un periodo l’uso dei crediti. I crediti disponibili entro il limite non bastano per questa richiesta.",
+    remaining: "Crediti ancora utilizzabili entro il limite: {{credits}}",
+    unlocks: "Il limite scade il {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Inviando un messaggio, accetti le",
     link: "condizioni d’uso",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automatico in base alla quota residua",
           label: "Modello (solo CLI)",
           description:
             "Superare la LLM direttamente. CLI solo. altre piattaforme utilizzano favoriteId o abilità invece. Veloce: claude-haiku-4,5, gemini-2,5-flash. Equilibrato: claude-sonnet-4.6, gpt-5. Potente: claude-opus-4.7. Gratis: qwen3_235b-free.",
@@ -227,6 +239,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Dati di richiesta non validi ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} gira solo su questo computer, in una chat normale. Non è disponibile in incognito né tramite una connessione remota.",
+      noNativeQuota:
+        "Per nessun agente installato risulta una quota residua verificata. Aggiorna i dati di utilizzo o scegli un modello.",
       nativeAgentQuotaExhausted:
         "Il limite del tuo abbonamento per {{model}} è esaurito fino a {{resetsAt}}. Scegli un altro modello o aspetta il ripristino.",
       modelAdminOnly:

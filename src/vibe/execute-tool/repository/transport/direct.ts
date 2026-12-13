@@ -12,6 +12,7 @@ import {
   REQUEST_ID_HEADER_NAME,
 } from "@/env/constants";
 
+import { errorResponseSchema } from "../../../core/route/error-response.schema";
 import type { ResponseType } from "../../../core/route/response.schema";
 import {
   ErrorResponseTypes,
@@ -138,7 +139,12 @@ export async function callToolDirect(params: {
         let remoteErrorKey: string | undefined;
         let remoteCauseKey: string | undefined;
         try {
-          const parsedErr = RemoteErrorBodySchema.safeParse(await resp.json());
+          const errorBody = z.json().safeParse(await resp.json());
+          const structured = errorResponseSchema.safeParse(errorBody.data);
+          if (structured.success && structured.data.inferenceAccess) {
+            return structured.data;
+          }
+          const parsedErr = RemoteErrorBodySchema.safeParse(errorBody.data);
           if (parsedErr.success) {
             remoteMessage = parsedErr.data.message;
             remoteErrorKey = parsedErr.data.errorType?.errorKey;

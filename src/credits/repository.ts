@@ -284,6 +284,7 @@ export interface CreditHoldGrant {
   /** null = refused: available does not cover the request's minimum. */
   holdId: string | null;
   granted: number;
+  inferenceLimited?: boolean;
   /** Spendable credits not held by other in-flight requests of the pool. */
   available: number;
   /** Same locked snapshot used to decide this request's grant. */
@@ -3304,6 +3305,11 @@ export class CreditRepository {
     locale: CountryLanguage,
   ): Promise<ResponseType<CreditHoldGrant>> {
     const { user, model, settle, keepAlive, nativeRun } = params;
+    const remoteAccount =
+      !user.isPublic &&
+      currentCreditUsageChannel()?.channel === CreditUsageChannel.REMOTE
+        ? user
+        : null;
     const desired = roundHoldCredits(params.desired);
     const minimum = roundHoldCredits(Math.min(params.minimum, desired));
     const identifier = CreditRepository.identifierForUser(user);
@@ -3335,13 +3341,16 @@ export class CreditRepository {
       }
       const { pool, currentLeadId, freeAllowance } = spendingPool.data;
       const poolKey = freeTierPoolKey(pool);
+      const access = remoteAccount
+        ? await import("@/api-keys/unlock/remote-inference")
+        : undefined;
       const outcome = await db.transaction(async (tx) => {
         await CreditRepository.lockPoolHolds(tx, poolKey);
         const walletRun = nativeScope
           ? await lockNativeWalletRun(tx, nativeScope)
           : null;
         if (nativeScope && (!walletRun || walletRun.settledAt)) {
-          return { nativeRunUnavailable: true };
+          return { kind: "native-run-unavailable" } as const;
         }
         if (pool.relatedFreePool) {
           await lockRelatedFreePool(
@@ -3351,6 +3360,20 @@ export class CreditRepository {
           );
         }
         const now = new Date();
+        const remote =
+          remoteAccount && access
+            ? await access.readRemoteInferenceRestriction(
+                remoteAccount,
+                tx,
+                now,
+              )
+            : null;
+        if (remote && access && remote.allowanceRemaining <= 0) {
+          return {
+            kind: "remote-refusal",
+            error: access.remoteInferenceRefused(remote, locale),
+          } as const;
+        }
         const expiresAt = new Date(now.getTime() + CREDIT_HOLD_TTL_MS);
         if (settle) {
           await tx
@@ -3400,7 +3423,29 @@ export class CreditRepository {
             ),
           );
         const reserved = Number(held?.total ?? 0);
-        const available = Math.max(0, roundHoldCredits(spendable - reserved));
+        const walletAvailable = Math.max(
+          0,
+          roundHoldCredits(spendable - reserved),
+        );
+        const remoteAvailable = remote
+          ? Math.max(0, remote.allowanceRemaining - reserved)
+          : walletAvailable;
+        if (
+          remote &&
+          access &&
+          remoteAvailable < minimum &&
+          remoteAvailable <= walletAvailable
+        ) {
+          return {
+            kind: "remote-refusal",
+            error: access.remoteInferenceRefused(
+              remote,
+              locale,
+              remoteAvailable,
+            ),
+          } as const;
+        }
+        const available = Math.min(walletAvailable, remoteAvailable);
         const granted = Math.min(desired, available);
         if (desired <= 0 || granted + 1e-9 < minimum) {
           const holders =
@@ -3424,6 +3469,7 @@ export class CreditRepository {
                   .limit(REFUSAL_HOLDER_LIMIT)
               : [];
           return {
+            kind: "reservation" as const,
             holdId: null,
             granted: 0,
             available,
@@ -3452,14 +3498,19 @@ export class CreditRepository {
           await recordNativeWalletHold(tx, walletRun.runId, hold.id);
         }
         return {
+          kind: "reservation" as const,
           holdId: hold?.id ?? null,
           granted: hold ? granted : 0,
+          inferenceLimited: remote !== null,
           available,
           spendable,
           reserved,
         };
       });
-      if ("nativeRunUnavailable" in outcome) {
+      if (outcome.kind === "remote-refusal") {
+        return outcome.error;
+      }
+      if (outcome.kind === "native-run-unavailable") {
         return fail({
           message: t("errors.invalidIdentifier"),
           errorType: ErrorResponseTypes.CONFLICT,
@@ -3486,6 +3537,7 @@ export class CreditRepository {
         available: outcome.available,
         spendable: outcome.spendable,
         reserved: outcome.reserved,
+        inferenceLimited: outcome.inferenceLimited,
         ...("holders" in outcome
           ? {
               activeHolderCount: outcome.activeHolderCount,

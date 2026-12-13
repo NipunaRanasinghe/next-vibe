@@ -16,11 +16,12 @@ export const { GET, PATCH, DELETE, tools } = endpointsHandler({
   endpoint: definitions,
   [Methods.GET]: {
     email: undefined,
-    handler: ({ user, logger, urlPathParams }) =>
+    handler: ({ user, logger, locale, urlPathParams }) =>
       RemoteConnectionInstanceRepository.getConnectionById(
         user,
         logger,
         urlPathParams.instanceId,
+        locale,
       ),
   },
   [Methods.PATCH]: {

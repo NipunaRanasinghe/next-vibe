@@ -25,6 +25,7 @@ import {
 } from "../../unified-ui/_shared/utils-i18n";
 import { SyncScopeSchema, TransportModeSchema } from "../db";
 import { scopedTranslation } from "./i18n";
+import { remoteInferenceAccessSchema } from "./inference-access";
 
 const RemoteConnectionByIdWidget = lazyWidget(() =>
   import("./widget").then((m) => ({ default: m.RemoteConnectionByIdWidget })),
@@ -115,6 +116,11 @@ const { GET } = createEndpoint({
         hidden: true,
         schema: z.boolean().nullable(),
       }),
+      inferenceAccess: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        hidden: true,
+        schema: remoteInferenceAccessSchema.nullable(),
+      }),
       forceSystemProvider: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
         hidden: true,
@@ -189,6 +195,7 @@ const { GET } = createEndpoint({
         transportMode: "reverse-ws",
         remoteTransportMode: "direct-http",
         isInferenceProvider: false,
+        inferenceAccess: { unlocked: true },
         forceSystemProvider: false,
         syncScope: {
           memories: true,
@@ -208,6 +215,7 @@ const { GET } = createEndpoint({
         transportMode: null,
         remoteTransportMode: null,
         isInferenceProvider: null,
+        inferenceAccess: null,
         forceSystemProvider: null,
         syncScope: null,
       },

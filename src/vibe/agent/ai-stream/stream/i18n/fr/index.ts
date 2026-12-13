@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/fr";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Vérifiez votre identité auprès du fournisseur",
+    capTitle: "Plafond de crédits atteint chez le fournisseur",
+    idReason:
+      "Des cartes volées ont servi à acheter des crédits. Le fournisseur connecté doit vérifier votre identité avant de traiter cette demande.",
+    capReason:
+      "Pour limiter la fraude à la carte volée, le fournisseur connecté plafonne temporairement vos dépenses en crédits. Le solde disponible sous ce plafond ne suffit pas pour cette demande.",
+    remaining: "Crédits encore utilisables sous ce plafond : {{credits}}",
+    unlocks: "Levée du plafond le {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "En envoyant un message, vous acceptez les",
     link: "conditions d’utilisation",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automatique selon le quota disponible",
           label: "Modèle (CLI uniquement)",
           description:
             "Remplace directement le LLM. CLI uniquement : les autres plateformes utilisent favoriteId ou skill. Rapides : claude-haiku-4.5, gemini-2.5-flash. Équilibrés : claude-sonnet-4.6, gpt-5. Puissant : claude-opus-4.7. Gratuit : qwen3_235b-free.",
@@ -227,6 +239,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Données de requête invalides ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} tourne uniquement sur cette machine, dans un chat classique. Impossible en navigation privée ou via une connexion distante.",
+      noNativeQuota:
+        "Aucun agent installé ne dispose d’un quota restant confirmé. Actualisez les données d’utilisation ou choisissez un modèle.",
       nativeAgentQuotaExhausted:
         "Le quota de votre abonnement pour {{model}} est épuisé jusqu'à {{resetsAt}}. Choisissez un autre modèle ou attendez sa remise à zéro.",
       modelAdminOnly:

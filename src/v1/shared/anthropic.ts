@@ -55,8 +55,20 @@ export function anthropicErrorBody(
 /** V1ErrorRenderer for the Anthropic messages format. */
 export function anthropicErrorResponse(error: V1Error): StreamingResponse {
   const retryable = error.status === 429 || error.status >= 500;
+  const body = anthropicErrorBody(
+    anthropicErrorType(error.status),
+    error.message,
+  );
   return openAiJson(
-    anthropicErrorBody(anthropicErrorType(error.status), error.message),
+    {
+      ...body,
+      error: {
+        ...body.error,
+        ...(error.inferenceAccess
+          ? { inferenceAccess: error.inferenceAccess }
+          : {}),
+      },
+    },
     error.status,
     {
       ...error.headers,

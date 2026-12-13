@@ -98,35 +98,36 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "Verifica la tua identità per usare l’API",
       paymentRiskWhy:
-        "Dopo un pagamento con carta dobbiamo verificare la tua identità. Potrai usare l’API quando avremo convalidato il documento o accettato la richiesta di riesame. Puoi continuare a usare la chat come sempre.",
+        "Sono state usate carte rubate per acquistare crediti. Per usare l’API serve quindi una verifica d’identità approvata o un ricorso accolto, mentre qui puoi continuare a chattare.",
       paymentRiskError:
-        "Un pagamento con carta richiede la verifica dell’identità. Trovi le istruzioni nella pagina «Chiavi API» all’indirizzo {{url}}.",
+        "Per evitare acquisti di crediti con carte rubate, verifica la tua identità su {{url}}.",
       paymentRiskVerify: "Avvia la verifica dell’identità",
       paymentRiskSupport: "Contatta l’assistenza per la verifica",
       lockedTitle: "Per ora il tuo uso dell’API è limitato",
-      why: "Con le carte rubate si prosciugano crediti AI tramite l’API, e ogni storno ci costa pure una commissione. Per questo i crediti pagati con carta sbloccano l’API completa {{days}} giorni dopo il tuo primo pagamento con carta, oppure subito, appena abbiamo verificato la tua identità.",
+      why: "Sono state usate carte rubate per acquistare crediti, quindi l’API si sblocca del tutto {{days}} giorni dopo il primo pagamento con carta. Puoi usarla prima se la verifica d’identità viene approvata.",
       meanwhile:
-        "Durante l’attesa puoi usare fino a {{cap}} crediti in totale tramite l’API. In chat puoi continuare a usare i tuoi crediti come sempre.",
-      usedInWindow: "{{spent}} crediti API usati su {{cap}}",
+        "Durante l’attesa, l’API e le istanze collegate condividono un limite di {{cap}} crediti. Qui puoi continuare a usare i tuoi crediti in chat.",
+      usedInWindow:
+        "{{spent}} crediti su {{cap}} usati tra API e istanze collegate",
       trusted:
         "In più {{credits}} crediti da pagamenti in cripto o regali, che l’API può usare per intero.",
       unlocksAt: "Si sblocca da solo il {{date}} (mancano {{remaining}}).",
       remainingDays: "{{count}} giorni",
       remainingHours: "{{count}} h",
       whyNoId:
-        "Con le carte rubate si prosciugano crediti AI tramite l’API, e ogni storno ci costa pure una commissione. Per questo i crediti pagati con carta sbloccano l’API completa {{days}} giorni dopo il tuo primo pagamento con carta.",
+        "Sono state usate carte rubate per acquistare crediti, quindi l’API si sblocca del tutto {{days}} giorni dopo il primo pagamento con carta.",
       afterRefund:
         "Un pagamento su questo account è stato rimborsato o contestato. L’API completa si sblocca {{days}} giorni dopo il tuo prossimo pagamento con carta. I pagamenti in crypto valgono subito sull’API.",
       rejectedHold:
         "La tua verifica è stata respinta, quindi questo account non si sblocca da solo. Puoi chiederci di rivedere la decisione.",
       appealPending:
-        "Richiesta inviata il {{date}}. La legge una persona del nostro team, di solito entro un giorno lavorativo. Ti mandiamo l’esito via email.",
+        "Hai chiesto un riesame il {{date}}. Una persona del nostro team leggerà la richiesta e ti scriverà per comunicarti l’esito.",
       appealRejected:
         "Abbiamo esaminato la tua richiesta e non possiamo sbloccare l’API.",
       appealRejectedReason:
         "Abbiamo esaminato la tua richiesta e non possiamo sbloccare l’API: {{reason}}.",
       appealHint:
-        "Pensi che abbiamo sbagliato? Spiegaci perché in poche frasi. Ogni richiesta la legge una persona del nostro team.",
+        "Ci è sfuggito qualcosa? Spiegaci cosa dobbiamo sapere e una persona del nostro team riesaminerà il tuo caso.",
       appealCta: "Chiedi una revisione",
       appealLater: "Puoi chiedere una nuova revisione dal {{date}}.",
       idCheckSoon: "La verifica dell’identità arriva presto.",
@@ -135,7 +136,7 @@ export const translations: typeof enTranslations = {
         "Scrivi questo codice a mano su un foglietto. Poi scatta un selfie tenendo il documento e il foglietto, con viso, documento e codice leggibili. Esempio: un foglietto con scritto {{example}} accanto al tuo passaporto.",
       codeExpires: "Valido fino al {{date}}. Dopo ricevi un nuovo codice.",
       pending:
-        "Verifica inviata il {{date}}. La esamina la nostra assistente IA Thea, di solito entro un giorno lavorativo. Ti inviamo l’esito via e-mail.",
+        "Hai inviato la verifica il {{date}}. La nostra assistente IA Thea se ne occupa e ti comunicheremo l’esito via e-mail.",
       rejected: "La tua verifica dell’identità è stata respinta: {{reason}}.",
       verifyCta: "Sblocca ora con la verifica dell’identità",
       unlockedTitle: "Accesso API completo",
@@ -149,29 +150,39 @@ export const translations: typeof enTranslations = {
         admin: "Account amministratore: mai limitato.",
       },
       loading: "Caricamento dello stato API…",
+      remoteRiskError:
+        "Per evitare acquisti di crediti con carte rubate, il fornitore collegato ti chiede di verificare la tua identità su {{url}}.",
+      remoteAllowanceError:
+        "Il fornitore collegato limita l’uso dei crediti per evitare acquisti con carte rubate e i {{remaining}} crediti che ti restano non bastano per questa richiesta ({{url}}).",
+      remoteVerify: "Apri la verifica d’identità",
+      remoteReviewPrivacy:
+        "L’assistente IA Thea verifica il documento e il selfie usando il pagamento con carta e il codice monouso, e la decisione avvia la cancellazione delle foto dalla casella di verifica.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
+      reviewPrivacy:
+        "La nostra assistente IA Thea verifica il documento e il selfie usando il pagamento con carta e il codice monouso. La decisione avvia la cancellazione delle foto dalla nostra casella di verifica, e puoi chiedere a una persona di riesaminare il caso.",
     },
   },
   submit: {
     title: "Sblocca l’API con la verifica dell’identità",
     titleShort: "Verifica identità",
     description:
-      "Invia una foto del passaporto, della carta d’identità o della patente. Confrontiamo il nome con quello del tuo pagamento con carta e sblocchiamo l’API.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. La nostra assistente IA Thea verifica il documento e il selfie usando il pagamento con carta e il codice, e la decisione avvia la cancellazione delle foto dalla casella di verifica.",
     intro:
-      "Invia una foto del passaporto, della carta d’identità o della patente. Confrontiamo il nome con quello del tuo pagamento con carta. Se coincidono, l’API completa si sblocca subito.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. Invia una foto del passaporto, della carta d’identità o della patente e un selfie in cui mostri il documento e il codice.",
     privacy: {
       title: "Che fine fa la tua foto",
       aiReview:
-        "La controlla la nostra assistente IA Thea, non una persona. Confronta il nome con il tuo pagamento con carta e il tuo volto con la foto del documento, controlla il codice scritto a mano e decide in automatico.",
+        "La nostra assistente IA Thea confronta il nome sul documento con quello riportato nel pagamento, confronta il tuo volto con la foto del documento e verifica il codice scritto a mano. Poi decide se approvare la verifica.",
       provider:
-        "Per questo le immagini vanno al nostro fornitore IA Anthropic (USA). Nessun servizio esterno di verifica.",
+        "Anthropic (USA) elabora le foto e i dati per il controllo con l’IA, direttamente o tramite OpenRouter.",
       human:
-        "Respinta? Chiedi qui un riesame e una persona esaminerà la decisione.",
+        "Se Thea respinge la verifica, puoi chiedere qui che una persona riesamini la decisione.",
       noStorage:
-        "La foto non viene mai salvata nella nostra app o nel nostro database. Resta solo nella nostra casella di revisione finché non decidiamo.",
+        "Le foto arrivano nella nostra casella di verifica. Nel database conserviamo il fascicolo della verifica.",
       deletion:
-        "Le cancelliamo appena Thea decide, che l’esito sia positivo o no. Conserviamo la decisione, la data, il tuo consenso e un’impronta (hash) del file.",
+        "La decisione avvia la cancellazione dell’e-mail con le foto dalla nostra casella di verifica. Conserviamo il fascicolo e un’impronta digitale del file per rilevare quando più account inviano lo stesso documento.",
       redact:
-        "Puoi oscurare il numero del documento. Ci basta che si leggano il tuo nome e la tua foto.",
+        "Puoi oscurare il numero del documento. Lascia visibili il nome, la foto, il tipo di documento e la data di scadenza.",
       linkPrefix: "Tutti i dettagli:",
       link: "Informativa sulla privacy, verifica dell’identità per l’API",
     },
@@ -199,9 +210,9 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Acconsento che l’assistente IA Thea esamini la foto del mio documento e i dati dei miei pagamenti con carta e decida in automatico se sbloccare il mio accesso all’API. Per questo il fornitore IA Anthropic (USA) tratta le immagini. Posso chiedere un riesame da parte di una persona.",
+          "Acconsento che l’assistente IA Thea esamini la foto del mio documento e i dati del pagamento con carta e decida se sbloccare il mio accesso all’API. Anthropic (USA) elabora le foto e i dati di verifica e posso chiedere a una persona di riesaminare la decisione.",
         description:
-          "Obbligatorio (art. 6, par. 1, lett. a e art. 22, par. 2, lett. c GDPR). Cancellato subito dopo la decisione. Puoi revocare il consenso in qualsiasi momento.",
+          "Consenso obbligatorio ai sensi degli articoli 6, paragrafo 1, lettera a, e 22, paragrafo 2, lettera c, del GDPR. Puoi revocarlo quando vuoi.",
         validation: {
           required:
             "Spunta la casella perché Thea possa esaminare il tuo documento.",
@@ -209,9 +220,9 @@ export const translations: typeof enTranslations = {
       },
       biometricConsent: {
         label:
-          "Acconsento che Thea confronti il mio volto nel selfie con la foto del mio documento. Può trattarsi di dati biometrici.",
+          "Acconsento che Thea confronti il mio volto nel selfie con la foto sul documento. Il confronto può comportare il trattamento di dati biometrici.",
         description:
-          "Obbligatorio, consenso separato (art. 9, par. 2, lett. a GDPR). Il selfie viene cancellato subito dopo la decisione.",
+          "Serve un consenso distinto (articolo 9, paragrafo 2, lettera a, del GDPR). La decisione avvia la cancellazione del selfie dalla casella di verifica.",
         validation: {
           required:
             "Spunta la casella perché Thea possa confrontare il selfie con il documento.",
@@ -230,9 +241,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Verifica inviata",
       description:
-        "La esamina la nostra assistente IA, di solito entro un giorno lavorativo. Ti inviamo l’esito via e-mail.",
+        "La nostra assistente IA Thea verifica le foto usando il pagamento con carta e il codice. Ti comunicheremo l’esito via e-mail.",
     },
-    done: "Ricevuto. La nostra assistente IA lo esamina, di solito entro un giorno lavorativo, e ti inviamo l’esito via e-mail. Le tue foto vengono cancellate appena decide.",
+    done: "Grazie per aver inviato le foto. La nostra assistente IA Thea le verifica usando il pagamento con carta e il codice, poi ti comunicheremo l’esito via e-mail.",
     errors: {
       alreadyUnlocked:
         "Il tuo accesso API è già sbloccato. Nessuna verifica necessaria.",
@@ -243,7 +254,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Non riusciamo a leggere il selfie. Invia un JPG, PNG, WebP o HEIC fino a 8 MB.",
       mailFailed:
-        "Non siamo riusciti a inoltrare la tua verifica. Non è stato conservato nulla. Riprova tra qualche minuto.",
+        "Non siamo riusciti a inviare le foto alla casella di verifica. Riprova tra qualche minuto.",
       disabled:
         "Al momento non puoi caricare un documento d’identità. Trovi le istruzioni nella pagina «Chiavi API».",
       useAppeal:
@@ -258,14 +269,14 @@ export const translations: typeof enTranslations = {
     title: "Chiedi la revisione della tua verifica",
     titleShort: "Chiedi revisione",
     description:
-      "Verifica respinta? Spiegaci perché dovremmo guardare di nuovo. La legge una persona del nostro team e ti manda l’esito via email.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. Se abbiamo respinto la tua verifica, puoi chiedere che una persona del nostro team riesamini la decisione.",
     intro:
-      "Spiegaci perché dovremmo guardare di nuovo, per esempio se la carta è di qualcuno che vive con te. La legge una persona del nostro team, di solito entro un giorno lavorativo.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. Dicci cosa dobbiamo sapere e una persona del nostro team esaminerà la richiesta.",
     privacy: {
       decision:
-        "La tua richiesta la legge una persona, il gestore del servizio, che decide. Thea può preparare il confronto; per questo le immagini vanno al nostro fornitore IA Anthropic (USA).",
+        "Una persona del nostro team decide sul ricorso. Se invii nuove foto, le usiamo per controllare il pagamento con carta e la nostra assistente IA Thea può aiutare nel confronto.",
       deletion:
-        "Cancelliamo le foto appena viene presa la decisione. Conserviamo la decisione, la data, il tuo consenso e un’impronta (hash) del file.",
+        "La decisione avvia la cancellazione delle nuove foto dalla casella di verifica. Conserviamo il tuo messaggio e il fascicolo, inclusa un’impronta digitale del file se hai inviato un nuovo documento.",
     },
     fields: {
       message: {
@@ -289,7 +300,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Acconsento che unbottled.ai esamini questo documento e i dati dei miei pagamenti con carta per la mia richiesta di riesame. La decisione la prende una persona; l’assistente IA Thea può preparare il confronto, quindi anche il fornitore IA Anthropic (USA) tratta le immagini.",
+          "Acconsento che unbottled.ai esamini le mie nuove foto e i dati del pagamento con carta per il mio ricorso. La decisione spetta a una persona e l’assistente IA Thea può aiutare nel confronto tramite Anthropic (USA).",
         description: "Serve solo se aggiungi una foto.",
       },
     },
@@ -305,9 +316,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Richiesta inviata",
       description:
-        "La legge una persona del nostro team, di solito entro un giorno lavorativo. Ti mandiamo l’esito via email.",
+        "Una persona del nostro team leggerà la tua richiesta e ti invierà l’esito via e-mail.",
     },
-    done: "Ricevuta. Una persona del nostro team legge la tua richiesta, di solito entro un giorno lavorativo, e ti manda l’esito via email.",
+    done: "Grazie per averci spiegato cos’è successo. Una persona del nostro team esaminerà il ricorso e ti comunicherà l’esito via e-mail.",
     errors: {
       notRejected:
         "Puoi chiedere una revisione solo dopo una verifica respinta.",
@@ -318,7 +329,7 @@ export const translations: typeof enTranslations = {
         "Il caricamento delle foto non è ancora disponibile. Invia il messaggio senza foto.",
       documentTypeRequired: "Scegli quale documento compare nella foto.",
       mailFailed:
-        "Non siamo riusciti a inoltrare la tua richiesta. Non abbiamo conservato nulla. Riprova tra qualche minuto.",
+        "Non siamo riusciti a inviare la richiesta alla casella di verifica. Riprova tra qualche minuto.",
     },
   },
   review: {
@@ -326,7 +337,7 @@ export const translations: typeof enTranslations = {
       title: "Verifiche da esaminare",
       titleShort: "Verifiche",
       description:
-        "Verifiche dell’identità di chi ha pagato con carta e vuole l’API completa prima della fine del periodo di attesa. Le immagini sono nell’email di revisione.",
+        "Verifiche d’identità e ricorsi aiutano a prevenire gli acquisti con carte rubate. Le foto dei documenti e i selfie sono nella casella di verifica.",
       response: {
         pending: "In attesa di decisione",
       },
@@ -350,7 +361,7 @@ export const translations: typeof enTranslations = {
       title: "Decidi una verifica",
       titleShort: "Decidi",
       description:
-        "Approva o respingi una verifica. Subito dopo viene cancellata l’email di revisione con le immagini.",
+        "Approva o respingi la verifica o il ricorso. Salvando la decisione, il sistema tenta di cancellare dalla casella di verifica l’e-mail e gli eventuali allegati.",
       fields: {
         verificationId: {
           label: "Verifica identità",
@@ -381,9 +392,10 @@ export const translations: typeof enTranslations = {
         description: "L’utente riceve un’email con l’esito.",
       },
       widget: {
-        deleted: "L’email di revisione con le immagini è stata cancellata.",
+        deleted:
+          "Abbiamo cancellato l’e-mail di verifica e gli eventuali allegati dalla casella di verifica.",
         notDeleted:
-          "Non è stato possibile cancellare l’email di revisione. Cancellala subito a mano dalla casella.",
+          "La cancellazione dalla casella di verifica non è stata confermata. Cancella l’e-mail a mano in quella casella.",
       },
       errors: {
         reasonRequired: "Scegli un motivo per il rifiuto.",
@@ -395,28 +407,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Il tuo accesso API è sbloccato",
       greeting: "Ciao {{name}},",
-      body: "Abbiamo verificato la tua identità. Ora puoi usare tutti i tuoi crediti tramite l’API.",
+      body: "La tua verifica d’identità è stata approvata. Ora puoi usare tutti i tuoi crediti tramite l’API.",
     },
     rejected: {
       subject: "La tua verifica dell’identità non è andata a buon fine",
       greeting: "Ciao {{name}},",
-      body: "non abbiamo potuto approvare la tua verifica dell’identità: {{reason}}.",
+      body: "Non abbiamo potuto approvare la tua verifica d’identità perché {{reason}}.",
       next: "Puoi chiedere un riesame dalla pagina delle chiavi API. In chat puoi continuare a usare i tuoi crediti.",
     },
     appealApproved: {
       subject: "Il tuo accesso API è sbloccato",
       greeting: "Ciao {{name}},",
-      body: "Abbiamo esaminato la tua richiesta. Ora puoi usare tutti i tuoi crediti tramite l’API.",
+      body: "Abbiamo accolto il tuo ricorso. Ora puoi usare tutti i tuoi crediti tramite l’API.",
     },
     appealRejected: {
       subject: "La tua richiesta di revisione non è andata a buon fine",
       greeting: "Ciao {{name}},",
-      body: "abbiamo esaminato la tua richiesta e non possiamo sbloccare il tuo accesso API.",
+      body: "Abbiamo esaminato il tuo ricorso e non abbiamo potuto sbloccare il tuo accesso all’API.",
       reason: "Motivo: {{reason}}.",
       next: "Puoi inviare una nuova richiesta dalla pagina delle chiavi API a partire dal {{date}}. In chat puoi continuare a usare i tuoi crediti.",
     },
     deleted:
-      "Dopo questa decisione abbiamo cancellato la foto del tuo documento.",
+      "Dopo la decisione abbiamo cancellato la foto del documento e il selfie dalla nostra casella di verifica.",
     link: "Le tue chiavi API: {{url}}",
+    idReview:
+      "Chiediamo di verificare l’identità perché sono state usate carte rubate per acquistare crediti. La nostra assistente IA Thea ha verificato il documento e il selfie usando il pagamento con carta e il codice monouso.",
+    appealReview:
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. Una persona del nostro team ha esaminato il tuo ricorso.",
+    appealPhotoReview:
+      "Abbiamo usato le nuove foto che hai inviato per controllare il pagamento con carta.",
+    deletionUnconfirmed:
+      "Non abbiamo potuto confermare la cancellazione della foto del documento e del selfie dalla nostra casella di verifica.",
   },
 };

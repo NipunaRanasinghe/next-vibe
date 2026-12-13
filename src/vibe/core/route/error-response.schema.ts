@@ -14,6 +14,7 @@ import type { VibeTranslationKey } from "../i18n/shared";
 import {
   allowanceRefusalSchema,
   ErrorResponseTypes,
+  inferenceAccessRefusalSchema,
   translatedMessageSchema,
 } from "./response.schema";
 
@@ -27,6 +28,7 @@ export const errorResponseSchema = z.object({
   publicRoleDenial: z.literal(true).optional(),
   emailConfirmationFailed: z.literal(true).optional(),
   allowance: allowanceRefusalSchema.optional(),
+  inferenceAccess: inferenceAccessRefusalSchema.optional(),
   gone: z.literal(true).optional(),
   errorType: z.object({
     errorKey: z.custom<VibeTranslationKey>(

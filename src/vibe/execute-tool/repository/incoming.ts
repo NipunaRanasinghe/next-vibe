@@ -86,6 +86,9 @@ export async function emitToolResult(
         message: "message" in result ? result.message : "Tool execution failed",
         errorKey: result.errorType.errorKey,
         errorCode: result.errorType.errorCode,
+        ...(result.inferenceAccess
+          ? { inferenceAccess: result.inferenceAccess }
+          : {}),
       };
   const hint = result.success
     ? undefined

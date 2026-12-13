@@ -5,16 +5,20 @@ import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { Platform } from "next-vibe/platforms/platforms";
 import { Button } from "next-vibe/ui/components/button";
 import { Div } from "next-vibe/ui/components/div";
+import { EmptyBlock } from "next-vibe/ui/components/empty-block";
 import { BookOpen } from "next-vibe/ui/components/icons/BookOpen";
 import { Check } from "next-vibe/ui/components/icons/Check";
 import { Key } from "next-vibe/ui/components/icons/Key";
 import { LogIn } from "next-vibe/ui/components/icons/LogIn";
 import { UserPlus } from "next-vibe/ui/components/icons/UserPlus";
 import { Link } from "next-vibe/ui/components/link";
+import { LoadingBlock } from "next-vibe/ui/components/loading-block";
 import { Span } from "next-vibe/ui/components/span";
 import { H1, P } from "next-vibe/ui/components/typography";
 import { useLogger } from "next-vibe/ui/hooks/use-logger";
+import { useSearchParams } from "next-vibe/ui/hooks/use-navigation";
 import { cn } from "next-vibe/unified-ui/_shared/cn";
+import { useEndpoint } from "next-vibe/unified-ui/hooks/use-endpoint";
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
 import type { JSX } from "react";
 
@@ -24,6 +28,11 @@ import {
 } from "@/_pages/story/constants";
 import { API_DOCS_PATH, API_KEYS_PAGE_PATH } from "@/api-keys/constants";
 import apiKeysEndpoints from "@/api-keys/definition";
+import { scopedTranslation as apiKeysT } from "@/api-keys/i18n";
+import appealEndpoints from "@/api-keys/unlock/appeal/definition";
+import unlockEndpoints from "@/api-keys/unlock/definition";
+import { scopedTranslation as unlockT } from "@/api-keys/unlock/i18n";
+import { getApiVerificationAction } from "@/api-keys/unlock/verification-action";
 
 import { scopedTranslation as pageT } from "./i18n";
 
@@ -34,6 +43,71 @@ export interface ApiKeysPageClientProps {
   platform: Platform;
   modelCount: number;
   subPrice: string;
+}
+
+function ApiKeysVerification({
+  locale,
+  user,
+  platform,
+}: Pick<ApiKeysPageClientProps, "locale" | "user" | "platform">): JSX.Element {
+  const logger = useLogger();
+  const { t } = unlockT.scopedT(locale);
+  const { t: tKeys } = apiKeysT.scopedT(locale);
+  const read = useEndpoint(
+    { GET: unlockEndpoints.GET },
+    { read: { queryOptions: { staleTime: 0 } } },
+    logger,
+    user,
+  ).read;
+  const action = read.data ? getApiVerificationAction(read.data.status) : null;
+  const pageProps = { logger, locale, user, platform };
+
+  return (
+    <Div className="flex flex-col gap-3">
+      <Link
+        href={`/${locale}/${API_KEYS_PAGE_PATH}`}
+        className="self-start text-sm font-medium text-primary hover:underline"
+      >
+        {tKeys("list.title")}
+      </Link>
+      <H1 className="m-0 text-xl font-semibold lg:text-xl">
+        {action === "verify"
+          ? t("submit.title")
+          : action === "appeal"
+            ? t("appeal.title")
+            : t("status.title")}
+      </H1>
+      {action === "verify" ? (
+        <EndpointsPage
+          {...pageProps}
+          endpoint={unlockEndpoints}
+          forceMethod="POST"
+        />
+      ) : action === "appeal" ? (
+        <EndpointsPage
+          {...pageProps}
+          endpoint={appealEndpoints}
+          forceMethod="POST"
+        />
+      ) : action === "status" ? (
+        <EndpointsPage
+          {...pageProps}
+          endpoint={unlockEndpoints}
+          forceMethod="GET"
+        />
+      ) : read.error ? (
+        <EmptyBlock
+          title={t("errors.server.title")}
+          action={{
+            label: tKeys("widget.retry"),
+            onClick: () => void read.refetch(),
+          }}
+        />
+      ) : (
+        <LoadingBlock message={t("status.widget.loading")} />
+      )}
+    </Div>
+  );
 }
 
 export function ApiKeysPageClient({
@@ -47,9 +121,12 @@ export function ApiKeysPageClient({
   const logger = useLogger();
   const { t } = pageT.scopedT(locale);
   const docsHref = `/${locale}/${API_DOCS_PATH}`;
+  const verify = useSearchParams()?.get("verify") === "1";
 
   if (!isAuthenticated) {
-    const callbackUrl = encodeURIComponent(`/${locale}/${API_KEYS_PAGE_PATH}`);
+    const callbackUrl = encodeURIComponent(
+      `/${locale}/${API_KEYS_PAGE_PATH}${verify ? "?verify=1" : ""}`,
+    );
     return (
       <Div className={cn(SITE_CONTAINER, "bg-background py-16 sm:py-24")}>
         <Div className="mx-auto flex max-w-md flex-col items-center gap-6 rounded-xl border bg-card p-6 text-center shadow-sm sm:p-8">
@@ -113,16 +190,26 @@ export function ApiKeysPageClient({
           "flex flex-col gap-2 py-6 sm:py-10",
         )}
       >
-        <H1 className="sr-only">{t("title")}</H1>
-        <EndpointsPage
-          urlNavigation
-          logger={logger}
-          endpoint={apiKeysEndpoints}
-          forceMethod="GET"
-          user={user}
-          locale={locale}
-          platform={platform}
-        />
+        {verify ? (
+          <ApiKeysVerification
+            locale={locale}
+            user={user}
+            platform={platform}
+          />
+        ) : (
+          <>
+            <H1 className="sr-only">{t("title")}</H1>
+            <EndpointsPage
+              urlNavigation
+              logger={logger}
+              endpoint={apiKeysEndpoints}
+              forceMethod="GET"
+              user={user}
+              locale={locale}
+              platform={platform}
+            />
+          </>
+        )}
       </Div>
     </Div>
   );

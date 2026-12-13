@@ -6,6 +6,24 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Fernverbindung",
   },
   widget: {
+    inferenceAccess: {
+      title: "Programmgesteuerter Zugriff auf der Gegenstelle",
+      unlocked: "Für dieses Konto gilt kein Limit aus der Wartezeit.",
+      unavailable:
+        "Das Kontingent ließ sich auf der Gegenstelle nicht abrufen.",
+      idCheckRequired: "Identitätsprüfung erforderlich",
+      rejected: "Identitätsprüfung abgelehnt",
+      awaitingPayment: "Neue Kartenzahlung ausstehend",
+      capReached: "Kontingent ausgeschöpft",
+      waitingPeriod: "Wartezeit läuft",
+      remaining: "Verbleibende Credits",
+      unlockDate: "Automatische Freischaltung",
+      noUnlockDate: "Kein Termin vorgesehen",
+      fraud:
+        "Der Anbieter begrenzt programmgesteuerte Ausgaben, weil bereits Credits mit gestohlenen Karten gekauft wurden.",
+      appeal: "Einspruch auf der Gegenstelle öffnen",
+      openStatus: "Prüfstatus auf der Gegenstelle ansehen",
+    },
     loading: "Verbindung wird geladen …",
     title: "Fernverbindung",
     signInDescription:

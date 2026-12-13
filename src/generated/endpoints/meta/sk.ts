@@ -1502,7 +1502,7 @@ const chunk0: EndpointMeta[] = [
     title: "Požiadaj o preskúmanie overenia dokladu",
     titleShort: "Požiadať o preskúmanie",
     description:
-      "Overenie zamietnuté? Napíš nám, prečo by sme sa mali pozrieť znova. Prečíta to človek z nášho tímu a výsledok ti pošle e-mailom.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Ak sme overenie zamietli, môžeš požiadať niekoho z nášho tímu, aby ho preskúmal.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1581,7 +1581,7 @@ const chunk0: EndpointMeta[] = [
     title: "Odomkni API overením dokladu",
     titleShort: "Overenie dokladu",
     description:
-      "Pošli fotku cestovného pasu, občianskeho alebo vodičského preukazu. Porovnáme meno s menom pri platbe kartou a odomkneme API.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Naša asistentka AI Thea skontroluje doklad a selfie podľa platby kartou a kódu, pričom rozhodnutie spustí mazanie fotiek z poštovej schránky na overovanie.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1615,7 +1615,7 @@ const chunk0: EndpointMeta[] = [
     title: "Doklady na kontrolu",
     titleShort: "Overenia dokladov",
     description:
-      "Overenia od zákazníkov, ktorí platili kartou a chcú celé API pred koncom čakacej doby. Obrázky sú v e-maile na kontrolu.",
+      "Overovanie dokladov a odvolania pomáhajú brániť nákupom ukradnutými kartami. Fotky dokladov a selfie sú v schránke na overovanie.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1662,7 +1662,7 @@ const chunk0: EndpointMeta[] = [
     title: "Rozhodnúť o overení",
     titleShort: "Rozhodnúť",
     description:
-      "Schváľ alebo zamietni overenie dokladu. E-mail s obrázkami sa hneď potom zmaže.",
+      "Schváľ alebo zamietni overenie či odvolanie. Pri uložení rozhodnutia sa systém pokúsi vymazať e-mail aj s prílohami zo schránky na overovanie.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57823,6 +57823,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57842,6 +57843,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

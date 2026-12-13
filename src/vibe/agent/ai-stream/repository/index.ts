@@ -906,6 +906,19 @@ export class AiStreamRepository {
   > {
     const { data } = params;
     if (
+      currentCreditUsageChannel()?.channel === CreditUsageChannel.REMOTE &&
+      data.executionContext.mode === "local" &&
+      !params.user.isPublic
+    ) {
+      const access = await import("@/api-keys/unlock/remote-inference");
+      const restriction = await access.readRemoteInferenceRestriction(
+        params.user,
+      );
+      if (restriction && restriction.allowanceRemaining <= 0) {
+        return access.remoteInferenceRefused(restriction, params.locale);
+      }
+    }
+    if (
       !params.awaitResult &&
       !params.onConfirmationAccepted &&
       data.executionContext.mode === "local" &&

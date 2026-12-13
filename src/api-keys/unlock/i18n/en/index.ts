@@ -93,34 +93,35 @@ export const translations = {
     widget: {
       paymentRiskTitle: "Verify your identity to use the API",
       paymentRiskWhy:
-        "We need to verify your identity after a card payment. API access requires an approved ID check or appeal. You can still use chat as usual.",
+        "Stolen cards have been used to buy credits, so we need to approve an ID check or appeal before you can use the API. You can keep using chat here.",
       paymentRiskError:
-        "A card payment requires an identity check. See what to do next in API Keys at {{url}}.",
+        "To prevent credit purchases with stolen cards, verify your identity at {{url}}.",
       paymentRiskVerify: "Start an ID check",
       paymentRiskSupport: "Contact support about verification",
       lockedTitle: "Your API use is limited for now",
-      why: "Stolen cards get used to drain AI credits through the API, and every chargeback costs us a fee on top. So credits paid by card unlock the full API {{days}} days after your first card payment, or right away once we have checked your ID.",
+      why: "Stolen cards have been used to buy credits, so full API access opens {{days}} days after your first card payment. You can unlock it sooner with an approved ID check.",
       meanwhile:
-        "You can spend up to {{cap}} credits on the API in total while you wait. Your credits still work in chat.",
-      usedInWindow: "{{spent}} of {{cap}} API credits used",
+        "While you wait, the API and connected instances share one allowance of {{cap}} credits. You can still use your credits in chat here.",
+      usedInWindow:
+        "{{spent}} of {{cap}} credits used across the API and connected instances",
       trusted:
         "Plus {{credits}} credits from crypto payments or gifts that the API can use in full.",
       unlocksAt: "Unlocks on its own in {{remaining}}, on {{date}}.",
       remainingDays: "{{count}} days",
       remainingHours: "{{count}} hours",
       whyNoId:
-        "Stolen cards get used to drain AI credits through the API, and every chargeback costs us a fee on top. So credits paid by card unlock the full API {{days}} days after your first card payment.",
+        "Stolen cards have been used to buy credits, so full API access opens {{days}} days after your first card payment.",
       afterRefund:
         "A payment on this account was refunded or disputed. The full API unlocks {{days}} days after your next card payment. Crypto payments work on the API right away.",
       rejectedHold:
         "Because your ID check was rejected, this account does not unlock on its own. You can ask us to review that decision.",
       appealPending:
-        "Review request sent on {{date}}. A person on our team reads it, usually within one working day. We email you the result.",
+        "You asked for a review on {{date}}. A person on our team reads your request and emails you the result.",
       appealRejected: "We reviewed your request and could not unlock the API.",
       appealRejectedReason:
         "We reviewed your request and could not unlock the API: {{reason}}.",
       appealHint:
-        "Think we got it wrong? Tell us why in a few sentences. A person on our team reads every request.",
+        "Think we missed something? Tell us why and a person on our team will take another look.",
       appealCta: "Request a review",
       appealLater: "You can request another review from {{date}}.",
       idCheckSoon: "ID verification coming soon.",
@@ -129,7 +130,7 @@ export const translations = {
         "Write this code by hand on a slip of paper. Then take a selfie holding your ID document and the slip, with your face, the document and the code all readable. Example: a slip that says {{example}}, held next to your passport.",
       codeExpires: "Valid until {{date}}. After that you get a new code.",
       pending:
-        "ID check sent on {{date}}. Our AI assistant Thea reviews it, usually within one working day. We email you the result.",
+        "You sent your ID check on {{date}}. Our AI assistant Thea reviews it, and we’ll email you the result.",
       rejected: "Your ID check was rejected: {{reason}}.",
       verifyCta: "Unlock now with an ID check",
       unlockedTitle: "Full API access",
@@ -143,29 +144,39 @@ export const translations = {
         admin: "Admin account: never limited.",
       },
       loading: "Loading your API status...",
+      remoteRiskError:
+        "To prevent credit purchases with stolen cards, the connected provider asks you to verify your identity at {{url}}.",
+      remoteAllowanceError:
+        "The connected provider limits credit use to prevent purchases with stolen cards, and the {{remaining}} credits left won’t cover this request ({{url}}).",
+      remoteVerify: "Open ID check",
+      remoteReviewPrivacy:
+        "Thea, the AI assistant, checks your ID and selfie against your card payment and one-time code, and the decision starts removal of your photos from the review mailbox.",
+      reviewPrivacy:
+        "Our AI assistant Thea checks your ID and selfie against your card payment and one-time code. The decision triggers removal of the photos from our review mailbox, and you can ask for a human review.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
     },
   },
   submit: {
     title: "Unlock the API with an ID check",
     titleShort: "ID check",
     description:
-      "Send a photo of your passport, ID card or driving licence. We compare the name with the name on your card payment and unlock the API.",
+      "We check IDs because stolen cards have been used to buy credits. Our AI assistant Thea checks your ID and selfie against your card payment and one-time code, and the decision triggers removal of the photos from our review mailbox.",
     intro:
-      "Send a photo of your passport, ID card or driving licence. We compare the name with the name on your card payment. If they match, the full API unlocks right away.",
+      "We check IDs because stolen cards have been used to buy credits. Send a photo of your passport, ID card or driving licence and a selfie with the document and code.",
     privacy: {
       title: "What happens with your photo",
       aiReview:
-        "Our AI assistant Thea checks it, not a person. Thea compares the name with your card payment and your face with the document photo, checks the handwritten code and decides automatically.",
+        "Our AI assistant Thea compares the name on your ID with the name on your card payment, matches your face to the ID photo and checks the handwritten code. Thea approves or rejects the check.",
       provider:
-        "For this the images go to our AI provider Anthropic (USA). No outside ID verification service.",
+        "Anthropic (US) processes the photos and review details for the AI check, directly or through OpenRouter.",
       human:
-        "Rejected? Request a review on this page and a person looks at the decision.",
+        "If Thea rejects your check, you can ask for a review by a person on this page.",
       noStorage:
-        "The photo is never saved in our app or database. It exists only in our review mailbox until we decide.",
+        "We receive your photos in our review mailbox and keep the review record in our database.",
       deletion:
-        "We delete them the moment Thea decides, approved or not. We keep the decision, its date, your consent and a fingerprint (hash) of the file.",
+        "The decision triggers deletion of the email with your photos from our review mailbox. We keep the review record and a fingerprint of the document file to spot repeat uploads across accounts.",
       redact:
-        "You may black out the document number. We only need your name and your photo to be readable.",
+        "You can cover the document number. Keep the name, photo, document type and expiry date visible.",
       linkPrefix: "All details:",
       link: "Privacy policy, ID check for the API",
     },
@@ -193,18 +204,18 @@ export const translations = {
       },
       consent: {
         label:
-          "I agree that the AI assistant Thea checks my document photo and my card payment details and decides automatically whether my API access is unlocked. For this the images are processed by the AI provider Anthropic (USA). I can ask for a review by a person.",
+          "I agree to let the AI assistant Thea check my ID photo and card payment details and decide whether to unlock my API access. Anthropic (US) processes the photos and review details, and I can ask for a human review.",
         description:
-          "Required (Art. 6(1)(a) and Art. 22(2)(c) GDPR). Deleted right after the decision. You can withdraw your consent at any time.",
+          "Required (Art. 6(1)(a) and Art. 22(2)(c) GDPR). You can withdraw your consent at any time.",
         validation: {
           required: "Tick the box so Thea may check your document.",
         },
       },
       biometricConsent: {
         label:
-          "I agree that Thea compares my face on the selfie with the photo on my document. This can count as biometric data.",
+          "I agree to let Thea compare my face in the selfie with my ID photo. This can involve biometric data.",
         description:
-          "Required, separate consent (Art. 9(2)(a) GDPR). The selfie is deleted right after the decision.",
+          "Required separately (Art. 9(2)(a) GDPR). The decision triggers removal of the selfie from our review mailbox.",
         validation: {
           required:
             "Tick the box so Thea may compare your selfie with the document.",
@@ -223,9 +234,9 @@ export const translations = {
     success: {
       title: "ID check sent",
       description:
-        "Our AI assistant reviews it, usually within one working day. We email you the result.",
+        "Our AI assistant Thea reviews your photos against your card payment and code. We’ll email you the result.",
     },
-    done: "Got it. Our AI assistant checks it, usually within one working day, and we email you the result. Your photos are deleted as soon as it decides.",
+    done: "Thanks for sending your photos. Our AI assistant Thea checks them against your card payment and code, and we’ll email you the result.",
     errors: {
       alreadyUnlocked:
         "Your API access is already unlocked. No ID check needed.",
@@ -236,7 +247,7 @@ export const translations = {
       badSelfie:
         "We could not read the selfie. Send a JPG, PNG, WebP or HEIC up to 8 MB.",
       mailFailed:
-        "We could not pass your ID check on for review. Nothing was kept. Try again in a few minutes.",
+        "We couldn’t send your photos to our review mailbox. Try again in a few minutes.",
       disabled:
         "ID uploads are currently unavailable. Open API Keys to see what you can do next.",
       useAppeal:
@@ -251,14 +262,14 @@ export const translations = {
     title: "Request a review of your ID check",
     titleShort: "Request a review",
     description:
-      "ID check rejected? Tell us why we should look again. A person on our team reads it and emails you the result.",
+      "We check IDs because stolen cards have been used to buy credits. If we rejected your check, ask a person on our team to review the decision.",
     intro:
-      "Tell us why we should look again, for example if the card belongs to someone in your household. A person on our team reads it, usually within one working day.",
+      "We check IDs because stolen cards have been used to buy credits. Tell us what we should know, and a person on our team will review your request.",
     privacy: {
       decision:
-        "A person, the operator of the service, reads your request and decides. Thea may prepare the comparison; for that the images go to our AI provider Anthropic (USA).",
+        "A person on our team decides your appeal. If you send new photos, they’re used to review the card payment, and our AI assistant Thea may help with the comparison.",
       deletion:
-        "We delete the photos the moment the decision is made. We keep the decision, its date, your consent and a fingerprint (hash) of the file.",
+        "The decision triggers removal of any new photos from our review mailbox. We keep your message and the review record, including a file fingerprint if you send a new document.",
     },
     fields: {
       message: {
@@ -281,7 +292,7 @@ export const translations = {
       },
       consent: {
         label:
-          "I agree that unbottled.ai checks this document and my card payment details for my review request. A person makes the decision; the AI assistant Thea may prepare the comparison, so the images are also processed by the AI provider Anthropic (USA).",
+          "I agree to let unbottled.ai review my new photos and card payment details for my appeal. A person decides, and our AI assistant Thea may help with the comparison using Anthropic (US).",
         description: "Required only if you add a photo.",
       },
     },
@@ -297,9 +308,9 @@ export const translations = {
     success: {
       title: "Review request sent",
       description:
-        "A person on our team reads it, usually within one working day. We email you the result.",
+        "A person on our team will read your request and email you the result.",
     },
-    done: "Got it. A person on our team reads your request, usually within one working day, and emails you the result.",
+    done: "Thanks for telling us what happened. A person on our team will review your request and email you the result.",
     errors: {
       notRejected: "A review is only possible after a rejected ID check.",
       alreadyPending:
@@ -309,7 +320,7 @@ export const translations = {
         "Photo uploads are not available yet. Send your message without a photo.",
       documentTypeRequired: "Pick which document is in the photo.",
       mailFailed:
-        "We could not pass your request on. Nothing was kept. Try again in a few minutes.",
+        "We couldn’t send your request to our review mailbox. Try again in a few minutes.",
     },
   },
   review: {
@@ -317,7 +328,7 @@ export const translations = {
       title: "ID checks to review",
       titleShort: "ID checks",
       description:
-        "ID checks from card buyers who want the full API before the waiting period ends. The images are in the review mail.",
+        "ID checks and appeals help stop purchases made with stolen cards. Any ID photos and selfies are in the review mailbox.",
       response: {
         pending: "Waiting for a decision",
       },
@@ -341,7 +352,7 @@ export const translations = {
       title: "Decide an ID check",
       titleShort: "Decide",
       description:
-        "Approve or reject an ID check. Deleting the review mail with the images happens right after.",
+        "Approve or reject an ID check or appeal. Saving the decision attempts to remove the review email and any attachments from the review mailbox.",
       fields: {
         verificationId: {
           label: "ID check",
@@ -372,9 +383,10 @@ export const translations = {
         description: "The user gets an email with the result.",
       },
       widget: {
-        deleted: "The review mail with the images is deleted.",
+        deleted:
+          "We deleted the review email and any attachments from the review mailbox.",
         notDeleted:
-          "The review mail could not be deleted. Delete it from the mailbox by hand now.",
+          "We couldn’t confirm deletion from the review mailbox. Delete the review email there by hand.",
       },
       errors: {
         reasonRequired: "Pick a reason for the rejection.",
@@ -386,27 +398,36 @@ export const translations = {
     approved: {
       subject: "Your API access is unlocked",
       greeting: "Hi {{name}},",
-      body: "we checked your ID. You can now use all your credits through the API.",
+      body: "Your ID check passed. You can now use all your credits through the API.",
     },
     rejected: {
       subject: "Your ID check did not go through",
       greeting: "Hi {{name}},",
-      body: "we could not approve your ID check: {{reason}}.",
+      body: "We couldn’t approve your ID check because {{reason}}.",
       next: "You can ask us to review this decision on your API keys page. Your credits keep working in the chat.",
     },
     appealApproved: {
       subject: "Your API access is unlocked",
       greeting: "Hi {{name}},",
-      body: "we reviewed your request. You can now use all your credits through the API.",
+      body: "We approved your appeal. You can now use all your credits through the API.",
     },
     appealRejected: {
       subject: "Your review request did not go through",
       greeting: "Hi {{name}},",
-      body: "we reviewed your request and could not unlock your API access.",
+      body: "We reviewed your appeal and couldn’t unlock your API access.",
       reason: "Reason: {{reason}}.",
       next: "You can send another request from {{date}} on your API keys page. Your credits keep working in the chat.",
     },
-    deleted: "We deleted your document photo after this decision.",
+    deleted:
+      "We deleted your ID photo and selfie from our review mailbox after the decision.",
     link: "Your API keys: {{url}}",
+    idReview:
+      "We ask for an ID check because stolen cards have been used to buy credits. Our AI assistant Thea compared your ID and selfie with your card payment details and one-time code.",
+    appealReview:
+      "We check IDs because stolen cards have been used to buy credits. A person on our team reviewed your appeal.",
+    appealPhotoReview:
+      "We used the new photos you sent to review your card payment.",
+    deletionUnconfirmed:
+      "We couldn’t confirm removal of your ID photo and selfie from our review mailbox.",
   },
 };

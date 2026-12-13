@@ -900,12 +900,24 @@ describe("unlock chain on the real DB", () => {
       const blocked = await keyGate(key, buyer.user, { chargeable: false });
       expect(blocked).toMatchObject({
         ok: false,
-        error: { status: 402, code: "api_unlock_required" },
+        error: {
+          status: 402,
+          code: "api_unlock_required",
+          inferenceAccess: {
+            reason: "id_check_required",
+            remainingCredits: 0,
+            unlocksAt: null,
+            verificationUrl: `http://localhost/${defaultLocale}/user/api-keys?verify=1`,
+          },
+        },
       });
       if (!blocked.ok) {
         expect(blocked.error.message).toBe(
-          t("status.widget.paymentRiskError", {
-            url: `http://localhost/${defaultLocale}/user/api-keys`,
+          t("status.widget.remoteErrorWithPrivacy", {
+            reason: t("status.widget.paymentRiskError", {
+              url: `http://localhost/${defaultLocale}/user/api-keys?verify=1`,
+            }),
+            privacy: t("status.widget.remoteReviewPrivacy"),
           }),
         );
       }

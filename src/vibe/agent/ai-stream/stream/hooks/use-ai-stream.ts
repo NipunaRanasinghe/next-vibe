@@ -14,6 +14,7 @@
 import { MAX_UPLOAD_BYTES } from "next-vibe/core/route/body-limit";
 import {
   ErrorResponseTypes,
+  type InferenceAccessRefusal,
   type ResponseType,
 } from "next-vibe/core/route/response.schema";
 import {
@@ -103,6 +104,7 @@ export interface StreamFailure {
   requestId?: string;
   errorKey?: string;
   errorCode?: number;
+  inferenceAccess?: InferenceAccessRefusal;
 }
 
 export interface UseAIStreamReturn {
@@ -765,6 +767,35 @@ export function useAIStream(): UseAIStreamReturn {
           // an unexplained failure (prod 144a8e15 / 309fded7: a Stop during
           // the attachment upload logged two rollback warnings).
           onFailure?.({ stage: "user-cancel", requestId: attempt.requestId });
+          return false;
+        }
+        if (result.inferenceAccess) {
+          onFailure?.({
+            stage: "server-rejection",
+            requestId: attempt.requestId,
+            errorKey: result.errorType.errorKey,
+            errorCode: result.errorType.errorCode,
+            inferenceAccess: result.inferenceAccess,
+          });
+          useAIStreamStore.getState().setCreditRefusal(false);
+          if (data.threadId) {
+            addErrorMessageToChat(
+              data.threadId,
+              data.rootFolderId,
+              JSON.stringify(result),
+              "HTTP_ERROR",
+              null,
+              null,
+              logger,
+              undefined,
+              data.userMessageId ?? null,
+            );
+          }
+          logger.info("Remote inference request refused", {
+            requestId: attempt.requestId,
+            threadId: data.threadId,
+            reason: result.inferenceAccess.reason,
+          });
           return false;
         }
         // mutateAsync resolves with the full ErrorResponseType on non-success

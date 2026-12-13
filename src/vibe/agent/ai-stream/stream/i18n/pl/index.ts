@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/pl";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Potwierdź tożsamość u dostawcy",
+    capTitle: "Limit kredytów u dostawcy został osiągnięty",
+    idReason:
+      "Skradzionych kart używano do kupowania kredytów. Połączony dostawca sprawdzi Twoją tożsamość, zanim obsłuży to żądanie.",
+    capReason:
+      "Połączony dostawca tymczasowo ogranicza wydawanie kredytów, by zapobiegać nadużyciom z użyciem skradzionych kart. Pozostały limit jest za niski na to żądanie.",
+    remaining: "Do wykorzystania w ramach limitu: {{credits}} kredytów",
+    unlocks: "Limit wygasa {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Wysyłając wiadomość, akceptujesz",
     link: "regulamin",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automatycznie według dostępnego limitu",
           label: "Model (tylko CLI)",
           description:
             "Bezpośrednie nadpisanie LLM. Tylko przez CLI – inne platformy używają favoriteId lub skill. Szybki: claude-haiku-4.5, gemini-2.5-flash. Zbalansowany: claude-sonnet-4.6, gpt-5. Potężny: claude-opus-4.7. Darmowy: qwen3_235b-free.",
@@ -511,6 +523,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Nieprawidłowe dane żądania ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} działa tylko na tym komputerze, w zwykłym czacie. Nie zadziała w trybie incognito ani przez połączenie zdalne.",
+      noNativeQuota:
+        "Żaden z zainstalowanych agentów nie ma potwierdzonego zapasu w limicie subskrypcji. Odśwież dane o zużyciu lub wybierz model.",
       nativeAgentQuotaExhausted:
         "Limit subskrypcji dla {{model}} wyczerpał się do {{resetsAt}}. Wybierz inny model albo poczekaj na odnowienie.",
       modelAdminOnly:

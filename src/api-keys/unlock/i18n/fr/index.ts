@@ -98,35 +98,36 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "Vérifiez votre identité pour accéder à l’API",
       paymentRiskWhy:
-        "À la suite d’un paiement par carte, nous devons vérifier votre identité. Vous pourrez utiliser l’API une fois votre justificatif validé ou votre recours accepté. Le chat reste disponible comme d’habitude.",
+        "Des cartes volées ont servi à acheter des crédits. Pour utiliser l’API, il faut donc une vérification d’identité validée ou un recours accepté, et vous pouvez continuer à utiliser le chat ici.",
       paymentRiskError:
-        "Un paiement par carte nécessite une vérification d’identité. Consultez la marche à suivre dans « Clés API » sur {{url}}.",
+        "Pour éviter les achats de crédits avec des cartes volées, vérifiez votre identité sur {{url}}.",
       paymentRiskVerify: "Lancer la vérification d’identité",
       paymentRiskSupport: "Contacter l’assistance au sujet de la vérification",
       lockedTitle: "Votre usage de l’API est limité pour l’instant",
-      why: "Des cartes volées servent à vider des crédits d’IA via l’API, et chaque rétrofacturation nous coûte des frais en plus. C’est pourquoi les crédits payés par carte débloquent l’API complète {{days}} jours après votre premier paiement par carte, ou immédiatement une fois votre identité vérifiée.",
+      why: "Des cartes volées ont servi à acheter des crédits, c’est pourquoi l’accès complet à l’API s’ouvre {{days}} jours après votre premier paiement par carte. Vous pouvez l’obtenir plus tôt en faisant valider votre identité.",
       meanwhile:
-        "Pendant l’attente, vous pouvez utiliser jusqu’à {{cap}} crédits au total sur l’API. Vos crédits restent utilisables dans le chat.",
-      usedInWindow: "{{spent}} crédits API utilisés sur {{cap}}",
+        "Pendant l’attente, l’API et les instances connectées se partagent un quota de {{cap}} crédits. Vos crédits restent utilisables ici dans le chat.",
+      usedInWindow:
+        "{{spent}} crédits utilisés sur {{cap}} via l’API et les instances connectées",
       trusted:
         "En plus, {{credits}} crédits issus de paiements crypto ou de cadeaux, que l’API peut utiliser sans limite.",
       unlocksAt: "Déblocage automatique le {{date}} (encore {{remaining}}).",
       remainingDays: "{{count}} jours",
       remainingHours: "{{count}} h",
       whyNoId:
-        "Des cartes volées servent à vider des crédits d’IA via l’API, et chaque rétrofacturation nous coûte des frais en plus. C’est pourquoi les crédits payés par carte débloquent l’API complète {{days}} jours après votre premier paiement par carte.",
+        "Des cartes volées ont servi à acheter des crédits, c’est pourquoi l’accès complet à l’API s’ouvre {{days}} jours après votre premier paiement par carte.",
       afterRefund:
         "Un paiement sur ce compte a été remboursé ou contesté. L’API complète se débloque {{days}} jours après votre prochain paiement par carte. Les paiements en crypto fonctionnent tout de suite sur l’API.",
       rejectedHold:
         "Votre vérification a été refusée, ce compte ne se débloque donc pas tout seul. Vous pouvez nous demander de réexaminer cette décision.",
       appealPending:
-        "Demande envoyée le {{date}}. Une personne de notre équipe la lit, en général sous un jour ouvré. Nous vous envoyons le résultat par e-mail.",
+        "Vous avez demandé un réexamen le {{date}}. Une personne de notre équipe lira votre demande et vous écrira pour vous donner le résultat.",
       appealRejected:
         "Nous avons examiné votre demande et ne pouvons pas débloquer l’API.",
       appealRejectedReason:
         "Nous avons examiné votre demande et ne pouvons pas débloquer l’API : {{reason}}.",
       appealHint:
-        "Vous pensez que nous nous sommes trompés ? Expliquez-nous pourquoi en quelques phrases. Chaque demande est lue par une personne de notre équipe.",
+        "Un élément nous a échappé ? Dites-nous ce qu’il faut prendre en compte et quelqu’un de notre équipe reprendra votre dossier.",
       appealCta: "Demander un réexamen",
       appealLater:
         "Vous pourrez demander un nouveau réexamen à partir du {{date}}.",
@@ -137,7 +138,7 @@ export const translations: typeof enTranslations = {
       codeExpires:
         "Valable jusqu’au {{date}}. Ensuite, vous recevez un nouveau code.",
       pending:
-        "Vérification envoyée le {{date}}. Notre assistante IA Thea l’examine, en général sous un jour ouvré. Nous vous envoyons le résultat par e-mail.",
+        "Vous avez envoyé votre demande de vérification le {{date}}. Notre assistante IA Thea l’examine et nous vous écrirons pour vous donner le résultat.",
       rejected: "Votre vérification d’identité a été refusée : {{reason}}.",
       verifyCta: "Débloquer maintenant avec une pièce d’identité",
       unlockedTitle: "Accès API complet",
@@ -151,29 +152,39 @@ export const translations: typeof enTranslations = {
         admin: "Compte administrateur : jamais limité.",
       },
       loading: "Chargement de votre statut API…",
+      remoteRiskError:
+        "Pour éviter les achats de crédits avec des cartes volées, le fournisseur connecté vous demande de vérifier votre identité sur {{url}}.",
+      remoteAllowanceError:
+        "Le fournisseur connecté limite l’utilisation des crédits pour éviter les achats par carte volée, et il vous reste {{remaining}} crédits, ce qui ne suffit pas pour cette demande ({{url}}).",
+      remoteVerify: "Ouvrir la vérification d’identité",
+      remoteReviewPrivacy:
+        "L’assistante IA Thea vérifie votre pièce d’identité et votre selfie à partir du paiement par carte et du code à usage unique, puis la décision lance la suppression des photos de la boîte de vérification.",
+      reviewPrivacy:
+        "Notre assistante IA Thea vérifie votre pièce d’identité et votre selfie à partir du paiement par carte et de votre code à usage unique. La décision lance la suppression des photos de notre boîte de vérification, et vous pouvez demander l’avis d’une personne.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
     },
   },
   submit: {
     title: "Débloquer l’API avec une vérification d’identité",
     titleShort: "Vérification d’identité",
     description:
-      "Envoyez une photo de votre passeport, carte d’identité ou permis de conduire. Nous comparons le nom avec celui de votre paiement par carte, puis débloquons l’API.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Notre assistante IA Thea vérifie votre pièce d’identité et votre selfie à partir du paiement et du code, puis la décision lance la suppression des photos de notre boîte de vérification.",
     intro:
-      "Envoyez une photo de votre passeport, carte d’identité ou permis de conduire. Nous comparons le nom avec celui de votre paiement par carte. S’ils correspondent, l’API complète se débloque aussitôt.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Envoyez une photo de votre passeport, de votre carte d’identité ou de votre permis de conduire, ainsi qu’un selfie où vous tenez la pièce et le code.",
     privacy: {
       title: "Ce que devient votre photo",
       aiReview:
-        "C’est notre assistante IA Thea qui la vérifie, pas une personne. Elle compare le nom avec votre paiement par carte et votre visage avec la photo du document, contrôle le code manuscrit et décide automatiquement.",
+        "Notre assistante IA Thea compare le nom sur la pièce d’identité à celui du paiement par carte, compare votre visage à la photo de la pièce et vérifie le code manuscrit. Elle décide ensuite si la vérification peut être validée.",
       provider:
-        "Pour cela, les images sont envoyées à notre fournisseur d’IA Anthropic (États-Unis). Aucun service d’identité externe.",
+        "Anthropic (États-Unis) traite les photos et les éléments du dossier pour la vérification par IA, directement ou via OpenRouter.",
       human:
-        "Refusée ? Demandez ici un réexamen, et une personne examinera la décision.",
+        "Si Thea rejette votre vérification, vous pouvez demander ici à une personne de réexaminer la décision.",
       noStorage:
-        "La photo n’est jamais enregistrée dans notre application ni dans notre base de données. Elle reste uniquement dans notre boîte de vérification jusqu’à notre décision.",
+        "Les photos arrivent dans notre boîte de vérification et le dossier de vérification est conservé dans notre base de données.",
       deletion:
-        "Nous les supprimons dès que Thea a décidé, favorablement ou non. Nous gardons la décision, sa date, votre consentement et une empreinte (hachage) du fichier.",
+        "La décision lance la suppression de l’e-mail contenant vos photos de notre boîte de vérification. Nous gardons le dossier et une empreinte numérique du fichier pour repérer les envois du même document par plusieurs comptes.",
       redact:
-        "Vous pouvez masquer le numéro du document. Seuls votre nom et votre photo doivent être lisibles.",
+        "Vous pouvez masquer le numéro du document. Laissez visibles le nom, la photo, le type de pièce et sa date d’expiration.",
       linkPrefix: "Tous les détails :",
       link: "Politique de confidentialité, vérification d’identité pour l’API",
     },
@@ -201,9 +212,9 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "J’accepte que l’assistante IA Thea examine la photo de mon document et les données de mes paiements par carte, et décide automatiquement si mon accès à l’API est débloqué. Pour cela, le fournisseur d’IA Anthropic (États-Unis) traite les images. Je peux demander un réexamen par une personne.",
+          "J’accepte que l’assistante IA Thea examine la photo de ma pièce d’identité et les informations du paiement, puis décide de mon accès à l’API. Anthropic (États-Unis) traite les photos et les éléments du dossier, et je peux demander le réexamen de la décision par une personne.",
         description:
-          "Obligatoire (art. 6.1.a et art. 22, par. 2, point c) du RGPD). Supprimé juste après la décision. Vous pouvez retirer votre consentement à tout moment.",
+          "Consentement requis (articles 6, paragraphe 1, point a, et 22, paragraphe 2, point c, du RGPD). Vous pouvez le retirer à tout moment.",
         validation: {
           required:
             "Cochez la case pour que Thea puisse examiner votre document.",
@@ -211,9 +222,9 @@ export const translations: typeof enTranslations = {
       },
       biometricConsent: {
         label:
-          "J’accepte que Thea compare mon visage sur le selfie avec la photo de mon document. Il peut s’agir de données biométriques.",
+          "J’accepte que Thea compare mon visage sur le selfie à la photo de ma pièce d’identité. Cette comparaison peut impliquer des données biométriques.",
         description:
-          "Obligatoire, consentement distinct (art. 9, par. 2, point a) du RGPD). Le selfie est supprimé juste après la décision.",
+          "Consentement distinct requis (article 9, paragraphe 2, point a, du RGPD). La décision lance la suppression du selfie de la boîte de vérification.",
         validation: {
           required:
             "Cochez la case pour que Thea puisse comparer votre selfie avec le document.",
@@ -232,9 +243,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Vérification envoyée",
       description:
-        "Notre assistante IA l’examine, en général sous un jour ouvré. Nous vous envoyons le résultat par e-mail.",
+        "Notre assistante IA Thea vérifie vos photos à partir du paiement et du code. Nous vous enverrons le résultat par e-mail.",
     },
-    done: "C’est reçu. Notre assistante IA l’examine, en général sous un jour ouvré, et nous vous envoyons le résultat par e-mail. Vos photos sont supprimées dès qu’elle a décidé.",
+    done: "Merci pour vos photos. Notre assistante IA Thea les vérifie à partir du paiement et du code, puis nous vous enverrons le résultat par e-mail.",
     errors: {
       alreadyUnlocked:
         "Votre accès API est déjà débloqué. Aucune vérification nécessaire.",
@@ -245,7 +256,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Nous n’arrivons pas à lire le selfie. Envoyez un JPG, PNG, WebP ou HEIC de 8 Mo maximum.",
       mailFailed:
-        "Impossible de transmettre votre vérification pour examen. Rien n’a été conservé. Réessayez dans quelques minutes.",
+        "Vos photos n’ont pas pu être envoyées à la boîte de vérification. Réessayez dans quelques minutes.",
       disabled:
         "L’envoi de justificatifs d’identité est temporairement indisponible. Consultez la marche à suivre dans « Clés API ».",
       useAppeal:
@@ -260,14 +271,14 @@ export const translations: typeof enTranslations = {
     title: "Demander le réexamen de votre vérification",
     titleShort: "Demander un réexamen",
     description:
-      "Vérification refusée ? Dites-nous pourquoi nous devrions revoir notre décision. Une personne de notre équipe lit votre demande et vous envoie le résultat par e-mail.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Si votre vérification a été rejetée, vous pouvez demander à une personne de notre équipe de revoir la décision.",
     intro:
-      "Dites-nous pourquoi nous devrions revoir notre décision, par exemple si la carte appartient à une personne de votre foyer. Une personne de notre équipe la lit, en général sous un jour ouvré.",
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Dites-nous ce qu’il faut prendre en compte et une personne de notre équipe examinera votre demande.",
     privacy: {
       decision:
-        "Une personne, l’exploitant du service, lit votre demande et décide. Thea peut préparer la comparaison ; pour cela, les images sont envoyées à notre fournisseur d’IA Anthropic (États-Unis).",
+        "Une personne de notre équipe statue sur votre recours. Si vous envoyez de nouvelles photos, elles servent à vérifier le paiement par carte et notre assistante IA Thea peut aider à la comparaison.",
       deletion:
-        "Nous supprimons les photos dès que la décision est prise. Nous gardons la décision, sa date, votre consentement et une empreinte (hachage) du fichier.",
+        "La décision lance la suppression des nouvelles photos de notre boîte de vérification. Nous gardons votre message et le dossier, avec une empreinte numérique du fichier si vous avez envoyé une nouvelle pièce.",
     },
     fields: {
       message: {
@@ -291,7 +302,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "J’accepte qu’unbottled.ai examine ce document et les données de mes paiements par carte pour ma demande de réexamen. La décision est prise par une personne ; l’assistante IA Thea peut préparer la comparaison, les images sont donc aussi traitées par le fournisseur d’IA Anthropic (États-Unis).",
+          "J’accepte qu’unbottled.ai examine mes nouvelles photos et les informations de paiement pour mon recours. Une personne prend la décision et l’assistante IA Thea peut aider à la comparaison via Anthropic (États-Unis).",
         description: "Obligatoire uniquement si vous ajoutez une photo.",
       },
     },
@@ -307,9 +318,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Demande envoyée",
       description:
-        "Une personne de notre équipe la lit, en général sous un jour ouvré. Nous vous envoyons le résultat par e-mail.",
+        "Une personne de notre équipe lira votre demande et vous enverra le résultat par e-mail.",
     },
-    done: "C’est noté. Une personne de notre équipe lit votre demande, en général sous un jour ouvré, et vous envoie le résultat par e-mail.",
+    done: "Merci de nous avoir expliqué la situation. Une personne de notre équipe examinera votre recours et vous écrira pour vous donner le résultat.",
     errors: {
       notRejected:
         "Un réexamen n’est possible qu’après une vérification refusée.",
@@ -321,7 +332,7 @@ export const translations: typeof enTranslations = {
         "L’envoi de photos n’est pas encore disponible. Envoyez votre message sans photo.",
       documentTypeRequired: "Choisissez le document visible sur la photo.",
       mailFailed:
-        "Nous n’avons pas pu transmettre votre demande. Rien n’a été conservé. Réessayez dans quelques minutes.",
+        "Votre demande n’a pas pu être envoyée à la boîte de vérification. Réessayez dans quelques minutes.",
     },
   },
   review: {
@@ -329,7 +340,7 @@ export const translations: typeof enTranslations = {
       title: "Vérifications à examiner",
       titleShort: "Vérifications",
       description:
-        "Vérifications d’identité d’acheteurs par carte qui veulent l’API complète avant la fin du délai d’attente. Les images sont dans l’e-mail de vérification.",
+        "Les vérifications d’identité et les recours aident à empêcher les achats par carte volée. Les photos et les selfies sont dans la boîte de vérification.",
       response: {
         pending: "En attente de décision",
       },
@@ -354,7 +365,7 @@ export const translations: typeof enTranslations = {
       title: "Statuer sur une vérification",
       titleShort: "Statuer",
       description:
-        "Approuvez ou refusez une vérification. L’e-mail de vérification avec les images est supprimé juste après.",
+        "Validez ou rejetez la vérification ou le recours. Lorsque vous enregistrez la décision, le système essaie de supprimer le message et ses pièces jointes de la boîte de vérification.",
       fields: {
         verificationId: {
           label: "Vérification d’identité",
@@ -386,9 +397,10 @@ export const translations: typeof enTranslations = {
         description: "L’utilisateur reçoit un e-mail avec le résultat.",
       },
       widget: {
-        deleted: "L’e-mail de vérification avec les images est supprimé.",
+        deleted:
+          "Le message de vérification et ses pièces jointes ont été supprimés de la boîte de vérification.",
         notDeleted:
-          "Impossible de supprimer l’e-mail de vérification. Supprimez-le vous-même de la boîte dès maintenant.",
+          "La suppression du message de la boîte de vérification reste à confirmer. Supprimez-le manuellement dans cette boîte.",
       },
       errors: {
         reasonRequired: "Choisissez un motif de refus.",
@@ -400,28 +412,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Votre accès API est débloqué",
       greeting: "Bonjour {{name}},",
-      body: "Nous avons vérifié votre pièce d’identité. Vous pouvez maintenant utiliser tous vos crédits sur l’API.",
+      body: "Votre vérification d’identité est validée. Vous pouvez utiliser tous vos crédits via l’API.",
     },
     rejected: {
       subject: "Votre vérification d’identité n’a pas abouti",
       greeting: "Bonjour {{name}},",
-      body: "Nous n’avons pas pu valider votre vérification d’identité : {{reason}}.",
+      body: "Nous n’avons pas pu valider votre vérification d’identité car {{reason}}.",
       next: "Sur votre page des clés API, vous pouvez nous demander de réexaminer cette décision. Vos crédits fonctionnent toujours dans le chat.",
     },
     appealApproved: {
       subject: "Votre accès API est débloqué",
       greeting: "Bonjour {{name}},",
-      body: "Nous avons examiné votre demande. Vous pouvez maintenant utiliser tous vos crédits sur l’API.",
+      body: "Votre recours a été accepté. Vous pouvez utiliser tous vos crédits via l’API.",
     },
     appealRejected: {
       subject: "Votre demande de réexamen n’a pas abouti",
       greeting: "Bonjour {{name}},",
-      body: "Nous avons examiné votre demande et ne pouvons pas débloquer votre accès API.",
+      body: "Nous avons examiné votre recours et n’avons pas pu ouvrir votre accès à l’API.",
       reason: "Motif : {{reason}}.",
       next: "Vous pourrez envoyer une nouvelle demande à partir du {{date}} sur votre page des clés API. Vos crédits fonctionnent toujours dans le chat.",
     },
     deleted:
-      "Nous avons supprimé la photo de votre document après cette décision.",
+      "Après la décision, nous avons supprimé la photo de votre pièce d’identité et votre selfie de notre boîte de vérification.",
     link: "Vos clés API : {{url}}",
+    idReview:
+      "Nous demandons une vérification d’identité parce que des cartes volées ont servi à acheter des crédits. Notre assistante IA Thea a vérifié votre pièce d’identité et votre selfie à partir du paiement par carte et du code à usage unique.",
+    appealReview:
+      "Nous vérifions les pièces d’identité parce que des cartes volées ont servi à acheter des crédits. Une personne de notre équipe a examiné votre recours.",
+    appealPhotoReview:
+      "Les nouvelles photos que vous avez envoyées ont servi à vérifier le paiement par carte.",
+    deletionUnconfirmed:
+      "Nous n’avons pas pu confirmer la suppression de la photo de votre pièce d’identité et de votre selfie de notre boîte de vérification.",
   },
 };

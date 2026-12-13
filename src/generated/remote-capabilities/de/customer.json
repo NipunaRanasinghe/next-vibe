@@ -669445,6 +669445,298 @@
           },
           "schemaType": "primitive"
         },
+        "inferenceAccess": {
+          "type": "text",
+          "hidden": true,
+          "schema": {
+            "def": {
+              "type": "nullable",
+              "innerType": {
+                "def": {
+                  "type": "union",
+                  "options": [
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "unlocked": {
+                            "def": {
+                              "type": "literal",
+                              "values": [true]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "def": {
+                        "type": "object",
+                        "shape": {
+                          "reason": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "enum",
+                                  "entries": {
+                                    "cap_reached": "cap_reached",
+                                    "id_check_required": "id_check_required"
+                                  }
+                                },
+                                "type": "enum",
+                                "enum": {
+                                  "cap_reached": "cap_reached",
+                                  "id_check_required": "id_check_required"
+                                },
+                                "options": ["cap_reached", "id_check_required"]
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "remainingCredits": {
+                            "def": {
+                              "type": "number",
+                              "checks": [{}]
+                            },
+                            "type": "number",
+                            "isFinite": true
+                          },
+                          "unlocksAt": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "string",
+                                  "format": "datetime",
+                                  "check": "string_format",
+                                  "offset": false,
+                                  "local": false,
+                                  "precision": null,
+                                  "pattern": {}
+                                },
+                                "type": "string"
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "verificationUrl": {
+                            "def": {
+                              "type": "string",
+                              "format": "url",
+                              "check": "string_format",
+                              "abort": false,
+                              "protocol": {}
+                            },
+                            "type": "string"
+                          },
+                          "unlocked": {
+                            "def": {
+                              "type": "literal",
+                              "values": [false]
+                            },
+                            "type": "literal",
+                            "values": {}
+                          },
+                          "hold": {
+                            "def": {
+                              "type": "nullable",
+                              "innerType": {
+                                "def": {
+                                  "type": "enum",
+                                  "entries": {
+                                    "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                    "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                    "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                  }
+                                },
+                                "type": "enum",
+                                "enum": {
+                                  "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                },
+                                "options": [
+                                  "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment"
+                                ]
+                              }
+                            },
+                            "type": "nullable"
+                          },
+                          "verificationAction": {
+                            "def": {
+                              "type": "enum",
+                              "entries": {
+                                "verify": "verify",
+                                "appeal": "appeal",
+                                "status": "status"
+                              }
+                            },
+                            "type": "enum",
+                            "enum": {
+                              "verify": "verify",
+                              "appeal": "appeal",
+                              "status": "status"
+                            },
+                            "options": ["verify", "appeal", "status"]
+                          }
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ],
+                  "discriminator": "unlocked",
+                  "inclusive": false
+                },
+                "type": "union",
+                "options": [
+                  {
+                    "def": {
+                      "type": "object",
+                      "shape": {
+                        "unlocked": {
+                          "def": {
+                            "type": "literal",
+                            "values": [true]
+                          },
+                          "type": "literal",
+                          "values": {}
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "def": {
+                      "type": "object",
+                      "shape": {
+                        "reason": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "enum",
+                                "entries": {
+                                  "cap_reached": "cap_reached",
+                                  "id_check_required": "id_check_required"
+                                }
+                              },
+                              "type": "enum",
+                              "enum": {
+                                "cap_reached": "cap_reached",
+                                "id_check_required": "id_check_required"
+                              },
+                              "options": ["cap_reached", "id_check_required"]
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "remainingCredits": {
+                          "def": {
+                            "type": "number",
+                            "checks": [{}]
+                          },
+                          "type": "number",
+                          "isFinite": true
+                        },
+                        "unlocksAt": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "string",
+                                "format": "datetime",
+                                "check": "string_format",
+                                "offset": false,
+                                "local": false,
+                                "precision": null,
+                                "pattern": {}
+                              },
+                              "type": "string"
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "verificationUrl": {
+                          "def": {
+                            "type": "string",
+                            "format": "url",
+                            "check": "string_format",
+                            "abort": false,
+                            "protocol": {}
+                          },
+                          "type": "string"
+                        },
+                        "unlocked": {
+                          "def": {
+                            "type": "literal",
+                            "values": [false]
+                          },
+                          "type": "literal",
+                          "values": {}
+                        },
+                        "hold": {
+                          "def": {
+                            "type": "nullable",
+                            "innerType": {
+                              "def": {
+                                "type": "enum",
+                                "entries": {
+                                  "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                  "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                  "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                                }
+                              },
+                              "type": "enum",
+                              "enum": {
+                                "enums.unlockHold.paymentRisk": "enums.unlockHold.paymentRisk",
+                                "enums.unlockHold.rejectedCheck": "enums.unlockHold.rejectedCheck",
+                                "enums.unlockHold.awaitingCardPayment": "enums.unlockHold.awaitingCardPayment"
+                              },
+                              "options": [
+                                "enums.unlockHold.paymentRisk",
+                                "enums.unlockHold.rejectedCheck",
+                                "enums.unlockHold.awaitingCardPayment"
+                              ]
+                            }
+                          },
+                          "type": "nullable"
+                        },
+                        "verificationAction": {
+                          "def": {
+                            "type": "enum",
+                            "entries": {
+                              "verify": "verify",
+                              "appeal": "appeal",
+                              "status": "status"
+                            }
+                          },
+                          "type": "enum",
+                          "enum": {
+                            "verify": "verify",
+                            "appeal": "appeal",
+                            "status": "status"
+                          },
+                          "options": ["verify", "appeal", "status"]
+                        }
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "type": "nullable"
+          },
+          "usage": {
+            "response": true
+          },
+          "schemaType": "primitive"
+        },
         "forceSystemProvider": {
           "type": "text",
           "hidden": true,

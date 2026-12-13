@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/de";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Der Anbieter braucht einen Identitätsnachweis",
+    capTitle: "Guthabenlimit beim Anbieter erreicht",
+    idReason:
+      "Mit gestohlenen Karten wurde Guthaben gekauft. Der verbundene Anbieter bearbeitet deine Anfrage erst nach einer Identitätsprüfung.",
+    capReason:
+      "Zum Schutz vor Missbrauch mit gestohlenen Karten begrenzt der verbundene Anbieter vorübergehend den Verbrauch. Für diese Anfrage reicht dein verfügbares Guthaben unter dem Limit nicht aus.",
+    remaining: "Unter dem Limit verfügbar: {{credits}} Credits",
+    unlocks: "Das Limit entfällt am {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Mit dem Absenden einer Nachricht akzeptierst du die",
     link: "Nutzungsbedingungen",
@@ -43,6 +54,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automatisch nach Kontingent",
           label: "Modell (nur CLI)",
           description:
             "LLM direkt überschreiben. Nur per CLI – andere Plattformen nutzen favoriteId oder skill. Schnell: claude-haiku-4.5, gemini-2.5-flash. Ausgewogen: claude-sonnet-4.6, gpt-5. Leistungsstark: claude-opus-4.7. Kostenlos: qwen3_235b-free.",
@@ -518,6 +530,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Ungültige Anforderungsdaten ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} läuft nur auf diesem Rechner und nur in normalen Chats. Im Inkognito-Modus und über eine Remote-Verbindung ist es gesperrt.",
+      noNativeQuota:
+        "Für keinen installierten Agenten ist ein aktuelles Restkontingent bekannt. Aktualisiere die Verbrauchsdaten oder wähle ein Modell.",
       nativeAgentQuotaExhausted:
         "Das Abo-Kontingent für {{model}} ist bis {{resetsAt}} aufgebraucht. Wählen Sie ein anderes Modell oder warten Sie, bis es zurückgesetzt wird.",
       modelAdminOnly:

@@ -4,6 +4,24 @@ export const translations = {
     remoteConnection: "Remote Connection",
   },
   widget: {
+    inferenceAccess: {
+      title: "Remote programmatic access",
+      unlocked: "No waiting-period limit on this account.",
+      unavailable:
+        "Couldn’t read this account’s allowance from the remote instance.",
+      idCheckRequired: "ID check required",
+      rejected: "ID check rejected",
+      awaitingPayment: "Waiting for a new card payment",
+      capReached: "Allowance used up",
+      waitingPeriod: "Waiting period",
+      remaining: "Credits left",
+      unlockDate: "Automatic unlock",
+      noUnlockDate: "No scheduled date",
+      fraud:
+        "The provider limits programmatic spending because stolen cards have been used to buy credits.",
+      appeal: "Open appeal on the remote instance",
+      openStatus: "View ID check status on the remote instance",
+    },
     loading: "Loading connection…",
     title: "Remote Connection",
     signInDescription: "Sign in to configure your remote connection",

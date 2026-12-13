@@ -6,6 +6,24 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Conexão remota",
   },
   widget: {
+    inferenceAccess: {
+      title: "Acesso programático remoto",
+      unlocked: "O limite do período de espera não se aplica a esta conta.",
+      unavailable:
+        "Não foi possível consultar a cota da conta na instância remota.",
+      idCheckRequired: "Verificação de identidade obrigatória",
+      rejected: "Verificação de identidade recusada",
+      awaitingPayment: "Aguardando um novo pagamento com cartão",
+      capReached: "Cota esgotada",
+      waitingPeriod: "Período de espera em andamento",
+      remaining: "Créditos restantes",
+      unlockDate: "Desbloqueio automático",
+      noUnlockDate: "Sem data prevista",
+      fraud:
+        "O provedor limita os gastos programáticos porque cartões roubados já foram usados para comprar créditos.",
+      appeal: "Abrir recurso na instância remota",
+      openStatus: "Consultar o status da verificação na instância remota",
+    },
     loading: "Carregando conexão…",
     title: "Conexão remota",
     signInDescription: "Entre na sua conta para configurar a conexão remota",

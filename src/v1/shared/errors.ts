@@ -9,7 +9,10 @@ import {
   explicitUpstreamHttpStatus,
   providerErrorTranslationKey,
 } from "next-vibe/agent/ai-stream/repository/errors/provider-error-key";
-import type { StreamingResponse } from "next-vibe/core/route/response.schema";
+import type {
+  InferenceAccessRefusal,
+  StreamingResponse,
+} from "next-vibe/core/route/response.schema";
 import {
   HANDLED_OUTCOME_HEADER,
   HANDLED_OUTCOME_PROVIDER_ACCOUNT_HOLD,
@@ -35,6 +38,7 @@ export interface V1Error {
   code: string | null;
   param: string | null;
   headers: Record<string, string>;
+  inferenceAccess?: InferenceAccessRefusal;
 }
 
 export function v1Error(
@@ -155,7 +159,8 @@ export function upstreamErrorClass(error: Error | undefined): string {
     return `upstream_http_${apiError.statusCode}`;
   }
   if (StreamProviderError.isInstance(error)) {
-    const status = error.statusCode ?? explicitUpstreamHttpStatus(error.message);
+    const status =
+      error.statusCode ?? explicitUpstreamHttpStatus(error.message);
     if (status !== undefined) {
       return `upstream_stream_http_${status}`;
     }

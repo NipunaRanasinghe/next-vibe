@@ -3,6 +3,17 @@ import { translations as modelTranslations } from "../../../../models/i18n/es";
 import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
+  inferenceAccess: {
+    idTitle: "Verifica tu identidad con el proveedor",
+    capTitle: "Has alcanzado el límite de créditos del proveedor",
+    idReason:
+      "Se han usado tarjetas robadas para comprar créditos. El proveedor conectado necesita verificar tu identidad antes de procesar esta solicitud.",
+    capReason:
+      "El proveedor conectado limita temporalmente el gasto de créditos para prevenir el fraude con tarjetas robadas. Los créditos disponibles dentro del límite no cubren esta solicitud.",
+    remaining: "Créditos disponibles dentro del límite: {{credits}}",
+    unlocks: "El límite se levanta el {{date}}",
+    text: "{{details}}\n{{action}}\n{{url}}",
+  },
   guestTerms: {
     before: "Al enviar un mensaje, aceptas las",
     link: "condiciones de uso",
@@ -42,6 +53,7 @@ export const translations: typeof enTranslations = {
           placeholder: "thea-cheap",
         },
         model: {
+          auto: "Automático según la cuota disponible",
           label: "Modelo (sólo CLI)",
           description:
             "Anule el LLM directamente. CLI sólo. otras plataformas utilizan favoriteId o habilidad en su lugar. Rápido: claude-haiku-4.5, gemini-2.5-flash. Equilibrado: claude-sonnet-4.6, gpt-5. Potente: claude-opus-4.7. Gratis: qwen3_235b-free.",
@@ -226,6 +238,8 @@ export const translations: typeof enTranslations = {
       invalidRequestData: "Datos de solicitud inválidos ({{issue}})",
       nativeAgentLocalOnly:
         "{{model}} solo funciona en este equipo y en chats normales. No está disponible en incógnito ni a través de una conexión remota.",
+      noNativeQuota:
+        "Ningún agente instalado tiene una cuota disponible confirmada. Actualiza los datos de uso o elige un modelo.",
       nativeAgentQuotaExhausted:
         "Tu suscripción para {{model}} agotó su límite hasta {{resetsAt}}. Elige otro modelo o espera a que se renueve.",
       modelAdminOnly:

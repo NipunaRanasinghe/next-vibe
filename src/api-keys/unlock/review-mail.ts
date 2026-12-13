@@ -161,8 +161,8 @@ export function buildReviewMailLines(params: ReviewMailParams): string[] {
   const appeal = params.kind === ApiVerificationKind.APPEAL;
   return [
     appeal
-      ? `Appeal ${short} against a rejected API unlock ID check. Read the message, compare any new document with the card holder names below, then decide.`
-      : `ID check ${short} for API unlock. Compare the name on the document with the card holder names below, then decide.`,
+      ? `Appeal ${short} of an API ID check used to stop credit purchases with stolen cards. The human reviewer reads the message, checks any new photos against the payment details and code, and decides.`
+      : `ID check ${short} to stop credit purchases with stolen cards. Thea compares the name on the document with the card holder names below, matches the face in the selfie and checks the code before deciding.`,
     `Account: ${params.email} (name on account: ${params.accountName}), created ${params.accountCreatedAt.toISOString().slice(0, 10)}, user ${params.userId}`,
     ...(appeal
       ? [
@@ -196,9 +196,12 @@ export function buildReviewMailLines(params: ReviewMailParams): string[] {
     appeal
       ? `Reject (account stays limited, next appeal possible in 7 days): vibe --hermes --thea api-unlock-decide --verificationId=${short} --decision=enums.decision.reject [--rejectReason=enums.rejectReason.other]`
       : `Reject: vibe --hermes --thea api-unlock-decide --verificationId=${short} --decision=enums.decision.reject --rejectReason=enums.rejectReason.nameMismatch (or unreadable, notAnId, expired, other)`,
-    params.document
-      ? "The decision triggers cleanup of this mailbox. Do not forward this mail or save the attachments anywhere."
-      : "The decision triggers cleanup of this mailbox.",
+    ...(params.document
+      ? [
+          "Keep the attachments in the review mailbox for this check.",
+          "The decision attempts to remove this mail and its attachments from the review mailbox. If cleanup fails, delete the message there yourself.",
+        ]
+      : ["The decision triggers cleanup of this mailbox."]),
   ];
 }
 
@@ -272,8 +275,7 @@ export async function sendDecisionMail(
       | typeof ApiVerificationStatus.APPROVED
       | typeof ApiVerificationStatus.REJECTED;
     reason: string | null;
-    /** Mailbox deletion was confirmed for a review with a document. */
-    documentDeleted: boolean;
+    documentCleanup: "noDocument" | "confirmed" | "unconfirmed";
     /** Rejected appeals: when the next appeal is possible, formatted. */
     nextAppealAt: string | null;
     url: string;
@@ -283,15 +285,19 @@ export async function sendDecisionMail(
 ): Promise<void> {
   const approved = params.status === ApiVerificationStatus.APPROVED;
   const appeal = params.kind === ApiVerificationKind.APPEAL;
-  const deleted = params.documentDeleted ? [t("mail.deleted")] : [];
-  const link = t("mail.link", { url: params.url });
-  const lines = appeal
+  const cleanup =
+    params.documentCleanup === "noDocument"
+      ? []
+      : [
+          params.documentCleanup === "confirmed"
+            ? t("mail.deleted")
+            : t("mail.deletionUnconfirmed"),
+        ];
+  const resultLines = appeal
     ? approved
       ? [
           t("mail.appealApproved.greeting", { name: params.name }),
           t("mail.appealApproved.body"),
-          ...deleted,
-          link,
         ]
       : [
           t("mail.appealRejected.greeting", { name: params.name }),
@@ -300,23 +306,26 @@ export async function sendDecisionMail(
             ? [t("mail.appealRejected.reason", { reason: params.reason })]
             : []),
           t("mail.appealRejected.next", { date: params.nextAppealAt ?? "" }),
-          ...deleted,
-          link,
         ]
     : approved
       ? [
           t("mail.approved.greeting", { name: params.name }),
           t("mail.approved.body"),
-          ...deleted,
-          link,
         ]
       : [
           t("mail.rejected.greeting", { name: params.name }),
           t("mail.rejected.body", { reason: params.reason ?? "" }),
           t("mail.rejected.next"),
-          ...deleted,
-          link,
         ];
+  const lines = [
+    ...resultLines,
+    appeal ? t("mail.appealReview") : t("mail.idReview"),
+    ...(appeal && params.documentCleanup !== "noDocument"
+      ? [t("mail.appealPhotoReview")]
+      : []),
+    ...cleanup,
+    t("mail.link", { url: params.url }),
+  ];
   const subject = appeal
     ? approved
       ? t("mail.appealApproved.subject")

@@ -744,7 +744,12 @@ export class ApiUnlockRepository {
             kind: target.kind,
             status,
             reason: data.rejectReason ? userT(data.rejectReason) : null,
-            documentDeleted: row.documentType !== null && documentDeleted,
+            documentCleanup:
+              row.documentType === null
+                ? "noDocument"
+                : documentDeleted
+                  ? "confirmed"
+                  : "unconfirmed",
             nextAppealAt,
             url: `${buildPublicOrigin(request)}/${account.locale}/${API_KEYS_PAGE_PATH}`,
           },

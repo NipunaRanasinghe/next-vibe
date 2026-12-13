@@ -1503,7 +1503,7 @@ const chunk0: EndpointMeta[] = [
     title: "Peça a revisão da sua verificação",
     titleShort: "Pedir revisão",
     description:
-      "Verificação recusada? Conte por que devemos olhar de novo. Uma pessoa da nossa equipe lê e manda o resultado por e-mail.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Se recusamos a verificação, você pode pedir que alguém da nossa equipe revise a decisão.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1582,7 +1582,7 @@ const chunk0: EndpointMeta[] = [
     title: "Libere a API com a verificação de documento",
     titleShort: "Verificar documento",
     description:
-      "Envie uma foto do seu passaporte, identidade ou carteira de motorista. Comparamos o nome com o do pagamento com cartão e liberamos a API.",
+      "Verificamos documentos porque já usaram cartões roubados para comprar créditos. Nossa assistente de IA Thea confere o documento e a selfie com os dados do pagamento e do código, e a decisão inicia a exclusão das fotos da nossa caixa de verificação.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1616,7 +1616,7 @@ const chunk0: EndpointMeta[] = [
     title: "Verificações para analisar",
     titleShort: "Verificações",
     description:
-      "Verificações de quem pagou com cartão e quer a API completa antes do fim do prazo de espera. As imagens estão no e-mail de análise.",
+      "Verificações de identidade e pedidos de revisão ajudam a evitar compras com cartões roubados. As fotos dos documentos e as selfies ficam na caixa de e-mail de verificação.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1663,7 +1663,7 @@ const chunk0: EndpointMeta[] = [
     title: "Decidir uma verificação",
     titleShort: "Decidir",
     description:
-      "Aprove ou recuse uma verificação. O e-mail de análise com as imagens é apagado logo em seguida.",
+      "Aprove ou recuse a verificação ou o pedido de revisão. Ao salvar a decisão, o sistema tenta apagar o e-mail e os anexos da caixa de verificação.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57895,6 +57895,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57914,6 +57915,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

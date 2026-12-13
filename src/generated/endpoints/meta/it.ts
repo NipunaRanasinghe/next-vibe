@@ -1502,7 +1502,7 @@ const chunk0: EndpointMeta[] = [
     title: "Chiedi la revisione della tua verifica",
     titleShort: "Chiedi revisione",
     description:
-      "Verifica respinta? Spiegaci perché dovremmo guardare di nuovo. La legge una persona del nostro team e ti manda l’esito via email.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. Se abbiamo respinto la tua verifica, puoi chiedere che una persona del nostro team riesamini la decisione.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1581,7 +1581,7 @@ const chunk0: EndpointMeta[] = [
     title: "Sblocca l’API con la verifica dell’identità",
     titleShort: "Verifica identità",
     description:
-      "Invia una foto del passaporto, della carta d’identità o della patente. Confrontiamo il nome con quello del tuo pagamento con carta e sblocchiamo l’API.",
+      "Verifichiamo i documenti perché sono state usate carte rubate per acquistare crediti. La nostra assistente IA Thea verifica il documento e il selfie usando il pagamento con carta e il codice, e la decisione avvia la cancellazione delle foto dalla casella di verifica.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1615,7 +1615,7 @@ const chunk0: EndpointMeta[] = [
     title: "Verifiche da esaminare",
     titleShort: "Verifiche",
     description:
-      "Verifiche dell’identità di chi ha pagato con carta e vuole l’API completa prima della fine del periodo di attesa. Le immagini sono nell’email di revisione.",
+      "Verifiche d’identità e ricorsi aiutano a prevenire gli acquisti con carte rubate. Le foto dei documenti e i selfie sono nella casella di verifica.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1662,7 +1662,7 @@ const chunk0: EndpointMeta[] = [
     title: "Decidi una verifica",
     titleShort: "Decidi",
     description:
-      "Approva o respingi una verifica. Subito dopo viene cancellata l’email di revisione con le immagini.",
+      "Approva o respingi la verifica o il ricorso. Salvando la decisione, il sistema tenta di cancellare dalla casella di verifica l’e-mail e gli eventuali allegati.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57933,6 +57933,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57952,6 +57953,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },

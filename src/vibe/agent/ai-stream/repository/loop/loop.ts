@@ -301,6 +301,7 @@ export class StreamLoop implements StreamLoopState {
   /** Content length at the last repetition check (checks every few chars). */
   private answerLoopCheckedAt = 0;
   private taskDispatchStop: StreamAbortError | null = null;
+  private inferenceRefusal: ErrorResponseType | undefined;
 
   /** Messages of the most recent model request (initial, then each
    *  prepareStep result) - sized in the log on a context-length overflow. */
@@ -445,8 +446,15 @@ export class StreamLoop implements StreamLoopState {
    * takes the wallet to 0 (deductCreditsForModelUsage), the rest is logged as
    * counted shortfall (OperationalOutcome.MODEL_CHARGE_OVER_BALANCE).
    */
-  private stepOutputBudget(inputTokens: number): number | undefined {
-    return stepOutputTokenLimit(this.p.modelConfig, inputTokens);
+  private stepOutputBudget(
+    inputTokens: number,
+    inferenceLimit?: number,
+  ): number | undefined {
+    const modelLimit = stepOutputTokenLimit(this.p.modelConfig, inputTokens);
+    if (inferenceLimit === undefined) {
+      return modelLimit;
+    }
+    return Math.min(modelLimit ?? inferenceLimit, inferenceLimit);
   }
 
   /** Price a follow-up using the last reported prompt size to correct underestimates. */
@@ -556,8 +564,21 @@ export class StreamLoop implements StreamLoopState {
       .reserve({ inputTokens, cap, budgetModel })
       .finally(() => endHold?.());
     if (held.kind !== "granted") {
-      const { ctx, logger, modelConfig, threadId } = this.p;
+      const { ctx, logger, modelConfig, threadId, user } = this.p;
       if (held.kind === "failed") {
+        if (held.inferenceRefusal) {
+          this.inferenceRefusal = held.inferenceRefusal;
+          await ctx.dbWriter.emitErrorMessage({
+            threadId,
+            user,
+            content: held.message,
+            error: held.inferenceRefusal,
+            errorType: StreamErrorType.STREAM_ERROR,
+            parentId: ctx.lastParentId,
+            sequenceId: ctx.lastSequenceId,
+          });
+          return null;
+        }
         logger.warn("[AI Stream] Credit hold unavailable - ending loop", {
           model: modelConfig.id,
           threadId,
@@ -599,7 +620,10 @@ export class StreamLoop implements StreamLoopState {
     if (!(await this.canDispatchFollowup())) {
       return null;
     }
-    const maxOutputTokens = this.stepOutputBudget(inputTokens);
+    const maxOutputTokens = this.stepOutputBudget(
+      inputTokens,
+      held.inferenceMaxOutputTokens,
+    );
     this.lastPromptStep = stepNumber;
     this.lastPromptMessages = messages;
     return { ...prepared, messages, maxOutputTokens };
@@ -774,6 +798,7 @@ export class StreamLoop implements StreamLoopState {
     // What the refusal below reports: the turn budget, or less when other
     // in-flight requests of the pool hold part of it.
     let spendableCredits = remainingCredits;
+    let inferenceMaxOutputTokens: number | undefined;
     let poolRefusal:
       | Extract<RequestHoldOutcome, { kind: "refused" }>
       | undefined;
@@ -803,10 +828,12 @@ export class StreamLoop implements StreamLoopState {
         : await this.creditHolds.reserve({ inputTokens, cap, budgetModel });
       endHold?.();
       if (held.kind === "failed") {
-        const error = fail({
-          message: held.message,
-          errorType: ErrorResponseTypes.INTERNAL_ERROR,
-        });
+        const error =
+          held.inferenceRefusal ??
+          fail({
+            message: held.message,
+            errorType: ErrorResponseTypes.INTERNAL_ERROR,
+          });
         await ctx.dbWriter.emitErrorMessage({
           threadId,
           user,
@@ -824,6 +851,7 @@ export class StreamLoop implements StreamLoopState {
         spendableCredits = Math.min(remainingCredits, held.availableCredits);
       } else {
         cap = held.cap;
+        inferenceMaxOutputTokens = held.inferenceMaxOutputTokens;
       }
     }
     if (cap.kind === "unaffordable") {
@@ -984,10 +1012,10 @@ export class StreamLoop implements StreamLoopState {
     await this.runInner(
       languageModel,
       messages,
-      this.stepOutputBudget(inputTokens),
+      this.stepOutputBudget(inputTokens, inferenceMaxOutputTokens),
       setPhase,
     );
-    return undefined;
+    return this.inferenceRefusal;
   }
 
   /**

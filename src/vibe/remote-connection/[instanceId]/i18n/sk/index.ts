@@ -6,6 +6,23 @@ export const translations: typeof enTranslations = {
     remoteConnection: "Vzdialené pripojenie",
   },
   widget: {
+    inferenceAccess: {
+      title: "Programový prístup na vzdialenej inštancii",
+      unlocked: "Na tento účet sa nevzťahuje limit počas čakacej lehoty.",
+      unavailable: "Nepodarilo sa zistiť limit účtu na vzdialenej inštancii.",
+      idCheckRequired: "Vyžaduje sa overenie totožnosti",
+      rejected: "Overenie totožnosti bolo zamietnuté",
+      awaitingPayment: "Čaká sa na novú platbu kartou",
+      capReached: "Limit je vyčerpaný",
+      waitingPeriod: "Plynie čakacia lehota",
+      remaining: "Zostávajúce kredity",
+      unlockDate: "Automatické odblokovanie",
+      noUnlockDate: "Bez určeného dátumu",
+      fraud:
+        "Poskytovateľ obmedzuje programové čerpanie kreditov, pretože na ich nákup boli použité ukradnuté karty.",
+      appeal: "Otvoriť odvolanie na vzdialenej inštancii",
+      openStatus: "Zobraziť stav overenia na vzdialenej inštancii",
+    },
     loading: "Načítava sa pripojenie…",
     title: "Vzdialené pripojenie",
     signInDescription: "Ak chceš nastaviť vzdialené pripojenie, prihlás sa.",

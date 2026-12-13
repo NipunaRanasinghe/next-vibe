@@ -34,6 +34,8 @@ import {
   CREDIT_HOLD_KEEPALIVE_MS,
   CreditRepository,
 } from "@/credits/repository";
+import { CreditUsageChannel } from "@/credits/usage-channel";
+import { currentCreditUsageChannel } from "@/credits/usage-channel-context";
 import { CREDIT_VALUE_USD } from "@/products/constants";
 
 import { parseStorageFileRef } from "../chat/storage/storage-url";
@@ -226,6 +228,22 @@ export async function checkMediaBalance(
   options?: { reserve?: boolean },
 ): Promise<ResponseType<MediaBalanceCheckResult>> {
   const { t: tCredits } = creditsScopedTranslation.scopedT(locale);
+
+  if (
+    !user.isPublic &&
+    (!options?.reserve || model === undefined) &&
+    currentCreditUsageChannel()?.channel === CreditUsageChannel.REMOTE
+  ) {
+    const access = await import("@/api-keys/unlock/remote-inference");
+    const restriction = await access.readRemoteInferenceRestriction(user);
+    if (
+      restriction &&
+      (restriction.allowanceRemaining <= 0 ||
+        creditCost > restriction.allowanceRemaining)
+    ) {
+      return access.remoteInferenceRefused(restriction, locale);
+    }
+  }
 
   const balanceResult = await CreditRepository.getBalance(
     user,

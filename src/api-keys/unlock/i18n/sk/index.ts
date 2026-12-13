@@ -95,34 +95,35 @@ export const translations: typeof enTranslations = {
     widget: {
       paymentRiskTitle: "Overte si totožnosť a získajte prístup k API",
       paymentRiskWhy:
-        "Po platbe kartou potrebujeme overiť vašu totožnosť. API môžete používať, keď schválime overenie alebo vyhovieme žiadosti o prehodnotenie. Chat môžete ďalej používať ako doteraz.",
+        "Na nákup kreditov sa použili ukradnuté karty, preto na prístup k API potrebuješ schválené overenie totožnosti alebo úspešné odvolanie. Chat môžeš ďalej používať.",
       paymentRiskError:
-        "Pri platbe kartou je potrebné overiť vašu totožnosť. Ďalší postup nájdete na stránke Kľúče API na adrese {{url}}.",
+        "Aby sme zabránili nákupom kreditov ukradnutými kartami, over si totožnosť na {{url}}.",
       paymentRiskVerify: "Spustiť overenie totožnosti",
       paymentRiskSupport: "Požiadať podporu o pomoc s overením",
       lockedTitle: "Používanie API máš zatiaľ obmedzené",
-      why: "Kradnuté karty sa zneužívajú na míňanie kreditov cez API a každá spätná platba nás navyše stojí poplatok. Preto sa kredity zaplatené kartou odomknú pre celé API {{days}} dní po tvojej prvej platbe kartou, alebo hneď, ako overíme tvoj doklad.",
+      why: "Na nákup kreditov sa použili ukradnuté karty, preto sa API naplno sprístupní po {{days}} dňoch od prvej platby kartou. Skôr ho odomkne úspešné overenie totožnosti.",
       meanwhile:
-        "Počas čakania môžeš cez API minúť spolu najviac {{cap}} kreditov. V chate ich môžeš používať ako doteraz.",
-      usedInWindow: "Cez API minutých {{spent}} z {{cap}} kreditov",
+        "Počas čakania sa API a pripojené inštancie delia o limit {{cap}} kreditov. V tomto chate môžeš kredity používať ďalej.",
+      usedInWindow:
+        "API a pripojené inštancie minuli {{spent}} z {{cap}} kreditov",
       trusted:
         "K tomu máš {{credits}} kreditov z kryptoplatieb alebo darčekov, ktoré API môže využiť naplno.",
       unlocksAt: "Samo sa odomkne o {{remaining}}, {{date}}.",
       remainingDays: "{{count}} d.",
       remainingHours: "{{count}} h",
       whyNoId:
-        "Kradnuté karty sa zneužívajú na míňanie kreditov cez API a každá spätná platba nás navyše stojí poplatok. Preto sa kredity zaplatené kartou odomknú pre celé API {{days}} dní po tvojej prvej platbe kartou.",
+        "Na nákup kreditov sa použili ukradnuté karty, preto sa API naplno sprístupní po {{days}} dňoch od prvej platby kartou.",
       afterRefund:
         "Platba na tomto účte bola vrátená alebo napadnutá. Celé API sa odomkne {{days}} dní po tvojej ďalšej platbe kartou. Platby kryptomenou fungujú v API hneď.",
       rejectedHold:
         "Tvoje overenie bolo zamietnuté, takže sa tento účet sám neodomkne. Môžeš nás požiadať, aby sme rozhodnutie preskúmali.",
       appealPending:
-        "Žiadosť odoslaná {{date}}. Prečíta ju človek z nášho tímu, zvyčajne do jedného pracovného dňa. Výsledok ti pošleme e-mailom.",
+        "Žiadosť o preskúmanie sme dostali {{date}}. Prečíta si ju niekto z nášho tímu a výsledok ti pošle e-mailom.",
       appealRejected: "Tvoju žiadosť sme preskúmali a API odomknúť nemôžeme.",
       appealRejectedReason:
         "Tvoju žiadosť sme preskúmali a API odomknúť nemôžeme: {{reason}}.",
       appealHint:
-        "Myslíš si, že sme sa pomýlili? Napíš nám v pár vetách prečo. Každú žiadosť číta človek z nášho tímu.",
+        "Prehliadli sme niečo? Napíš nám, čo by sme mali vedieť, a niekto z nášho tímu sa na to pozrie.",
       appealCta: "Požiadať o preskúmanie",
       appealLater: "Ďalšiu žiadosť o preskúmanie môžeš poslať od {{date}}.",
       idCheckSoon: "Overenie dokladu už čoskoro.",
@@ -131,7 +132,7 @@ export const translations: typeof enTranslations = {
         "Napíš tento kód rukou na papierik. Potom si urob selfie, na ktorom držíš doklad aj papierik, a tvár, doklad aj kód sú čitateľné. Príklad: papierik s nápisom {{example}} vedľa pasu.",
       codeExpires: "Platí do {{date}}. Potom dostaneš nový kód.",
       pending:
-        "Overenie odoslané {{date}}. Skontroluje ho naša AI asistentka Thea, zvyčajne do jedného pracovného dňa. Výsledok ti pošleme e-mailom.",
+        "Žiadosť o overenie sme dostali {{date}}. Skontroluje ju naša asistentka AI Thea a výsledok ti pošleme e-mailom.",
       rejected: "Tvoje overenie dokladu bolo zamietnuté: {{reason}}.",
       verifyCta: "Odomknúť hneď overením dokladu",
       unlockedTitle: "Plný prístup k API",
@@ -145,29 +146,39 @@ export const translations: typeof enTranslations = {
         admin: "Účet správcu: bez obmedzení.",
       },
       loading: "Načítava sa stav API...",
+      remoteRiskError:
+        "Aby pripojený poskytovateľ zabránil nákupom kreditov ukradnutými kartami, žiada ťa o overenie totožnosti na {{url}}.",
+      remoteAllowanceError:
+        "Pripojený poskytovateľ obmedzuje čerpanie kreditov, aby zabránil nákupom ukradnutými kartami, a zvyšok limitu ({{remaining}} kreditov) na túto požiadavku nestačí ({{url}}).",
+      remoteVerify: "Prejsť na overenie totožnosti",
+      remoteReviewPrivacy:
+        "Asistentka AI Thea overí doklad a selfie podľa platby kartou a jednorazového kódu a rozhodnutím sa spúšťa mazanie fotiek z poštovej schránky na overovanie.",
+      remoteErrorWithPrivacy: "{{reason}} {{privacy}}",
+      reviewPrivacy:
+        "Naša asistentka AI Thea overí doklad a selfie podľa platby kartou a jednorazového kódu. Rozhodnutím sa spúšťa mazanie fotiek zo schránky na overovanie a môžeš požiadať, aby prípad posúdil človek.",
     },
   },
   submit: {
     title: "Odomkni API overením dokladu",
     titleShort: "Overenie dokladu",
     description:
-      "Pošli fotku cestovného pasu, občianskeho alebo vodičského preukazu. Porovnáme meno s menom pri platbe kartou a odomkneme API.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Naša asistentka AI Thea skontroluje doklad a selfie podľa platby kartou a kódu, pričom rozhodnutie spustí mazanie fotiek z poštovej schránky na overovanie.",
     intro:
-      "Pošli fotku cestovného pasu, občianskeho alebo vodičského preukazu. Porovnáme meno s menom pri platbe kartou. Ak sa zhodujú, celé API sa odomkne hneď.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Pošli fotku pasu, občianskeho alebo vodičského preukazu a selfie, na ktorej držíš doklad aj kód.",
     privacy: {
       title: "Čo sa stane s tvojou fotkou",
       aiReview:
-        "Kontroluje ju naša AI asistentka Thea, nie človek. Porovná meno s tvojou platbou kartou a tvoju tvár s fotkou na doklade, skontroluje ručne napísaný kód a rozhodne automaticky.",
+        "Naša asistentka AI Thea porovná meno na doklade s menom pri platbe kartou, tvár na selfie s fotkou na doklade a overí rukou napísaný kód. Potom rozhodne o schválení alebo zamietnutí.",
       provider:
-        "Na to idú obrázky k nášmu poskytovateľovi AI, spoločnosti Anthropic (USA). Žiadna externá služba na overovanie.",
+        "Pri overovaní pomocou AI spracúva fotky a podklady spoločnosť Anthropic (USA), priamo alebo cez OpenRouter.",
       human:
-        "Zamietnuté? Požiadaj tu o preskúmanie a rozhodnutie si pozrie človek.",
+        "Ak Thea overenie zamietne, na tejto stránke môžeš požiadať, aby rozhodnutie preskúmal človek.",
       noStorage:
-        "Fotku nikdy neukladáme v aplikácii ani v databáze. Je iba v našej schránke na kontrolu, kým nerozhodneme.",
+        "Fotky dostaneme do poštovej schránky na overovanie. V databáze vedieme záznam o overení.",
       deletion:
-        "Zmažeme ich hneď, ako Thea rozhodne, či ich schváli alebo nie. Uchováme rozhodnutie, jeho dátum, tvoj súhlas a odtlačok (hash) súboru.",
+        "Rozhodnutie spustí mazanie e-mailu s fotkami z našej schránky na overovanie. Uchováme záznam a digitálny odtlačok súboru, aby sme zistili, keď ten istý súbor príde z viacerých účtov.",
       redact:
-        "Číslo dokladu môžeš začierniť. Potrebujeme len čitateľné meno a fotku.",
+        "Číslo dokladu môžeš zakryť. Meno, fotku, typ dokladu a dátum skončenia platnosti nechaj viditeľné.",
       linkPrefix: "Všetky podrobnosti:",
       link: "Zásady ochrany osobných údajov, overenie totožnosti pre API",
     },
@@ -195,9 +206,9 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Súhlasím, aby AI asistentka Thea skontrolovala fotku môjho dokladu a údaje o mojich platbách kartou a automaticky rozhodla, či odomkne môj prístup k API. Na to obrázky spracuje poskytovateľ AI Anthropic (USA). Môžem požiadať o preskúmanie človekom.",
+          "Súhlasím, aby asistentka AI Thea skontrolovala fotku môjho dokladu a údaje o platbe kartou a rozhodla o prístupe k API. Fotky a údaje na overenie spracúva Anthropic (USA) a o preskúmanie môžem požiadať človeka.",
         description:
-          "Povinné (čl. 6 ods. 1 písm. a) a čl. 22 ods. 2 písm. c) GDPR). Maže sa hneď po rozhodnutí. Súhlas môžeš kedykoľvek odvolať.",
+          "Povinný súhlas podľa čl. 6 ods. 1 písm. a) a čl. 22 ods. 2 písm. c) GDPR. Súhlas môžeš kedykoľvek odvolať.",
         validation: {
           required:
             "Zaškrtni políčko, aby Thea mohla skontrolovať tvoj doklad.",
@@ -205,9 +216,9 @@ export const translations: typeof enTranslations = {
       },
       biometricConsent: {
         label:
-          "Súhlasím, aby Thea porovnala moju tvár na selfie s fotkou na mojom doklade. Môže ísť o biometrické údaje.",
+          "Súhlasím, aby Thea porovnala moju tvár na selfie s fotkou na doklade. Porovnanie môže zahŕňať spracovanie biometrických údajov.",
         description:
-          "Povinné, samostatný súhlas (čl. 9 ods. 2 písm. a) GDPR). Selfie zmažeme hneď po rozhodnutí.",
+          "Vyžaduje sa samostatný súhlas podľa čl. 9 ods. 2 písm. a) GDPR. Rozhodnutie spustí mazanie selfie zo schránky na overovanie.",
         validation: {
           required:
             "Zaškrtni políčko, aby Thea mohla porovnať tvoje selfie s dokladom.",
@@ -226,9 +237,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Doklad odoslaný",
       description:
-        "Skontroluje ju naša AI asistentka, zvyčajne do jedného pracovného dňa. Výsledok ti pošleme e-mailom.",
+        "Naša asistentka AI Thea skontroluje fotky podľa platby kartou a kódu. Výsledok ti pošleme e-mailom.",
     },
-    done: "Prijaté. Naša AI asistentka doklad skontroluje, zvyčajne do jedného pracovného dňa, a výsledok ti pošleme e-mailom. Fotky zmažeme hneď, ako rozhodne.",
+    done: "Ďakujeme za fotky. Naša asistentka AI Thea ich skontroluje podľa platby kartou a kódu a výsledok ti pošleme e-mailom.",
     errors: {
       alreadyUnlocked: "Prístup k API už máš odomknutý. Overenie netreba.",
       alreadyPending:
@@ -238,7 +249,7 @@ export const translations: typeof enTranslations = {
       badSelfie:
         "Selfie sa nedá prečítať. Pošli JPG, PNG, WebP alebo HEIC do 8 MB.",
       mailFailed:
-        "Doklad sa nepodarilo odovzdať na kontrolu. Nič sme neuložili. Skús to znova o pár minút.",
+        "Fotky sa nepodarilo poslať do schránky na overovanie. Skús to o pár minút znova.",
       disabled:
         "Doklad totožnosti teraz nemôžete nahrať. Ďalší postup nájdete na stránke Kľúče API.",
       useAppeal:
@@ -253,14 +264,14 @@ export const translations: typeof enTranslations = {
     title: "Požiadaj o preskúmanie overenia dokladu",
     titleShort: "Požiadať o preskúmanie",
     description:
-      "Overenie zamietnuté? Napíš nám, prečo by sme sa mali pozrieť znova. Prečíta to človek z nášho tímu a výsledok ti pošle e-mailom.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Ak sme overenie zamietli, môžeš požiadať niekoho z nášho tímu, aby ho preskúmal.",
     intro:
-      "Napíš nám, prečo by sme sa mali pozrieť znova, napríklad ak karta patrí niekomu z tvojej domácnosti. Prečíta to človek z nášho tímu, zvyčajne do jedného pracovného dňa.",
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Napíš, čo by sme mali vedieť, a niekto z nášho tímu žiadosť posúdi.",
     privacy: {
       decision:
-        "Tvoju žiadosť prečíta človek, prevádzkovateľ služby, a rozhodne. Thea môže pripraviť porovnanie; na to idú obrázky k nášmu poskytovateľovi AI, spoločnosti Anthropic (USA).",
+        "O odvolaní rozhoduje človek z nášho tímu. Nové fotky slúžia na overenie platby kartou a pri porovnaní môže pomôcť naša asistentka AI Thea.",
       deletion:
-        "Fotky zmažeme hneď po rozhodnutí. Uchováme rozhodnutie, jeho dátum, tvoj súhlas a odtlačok (hash) súboru.",
+        "Rozhodnutie spustí mazanie nových fotiek zo schránky na overovanie. Uchováme tvoju správu a záznam o overení vrátane digitálneho odtlačku súboru, ak pošleš nový doklad.",
     },
     fields: {
       message: {
@@ -283,7 +294,7 @@ export const translations: typeof enTranslations = {
       },
       consent: {
         label:
-          "Súhlasím, aby unbottled.ai skontrolovalo tento doklad a údaje o mojich platbách kartou pre moju žiadosť o preskúmanie. Rozhoduje človek; AI asistentka Thea môže pripraviť porovnanie, preto obrázky spracuje aj poskytovateľ AI Anthropic (USA).",
+          "Súhlasím, aby unbottled.ai pri odvolaní skontroloval moje nové fotky a údaje o platbe kartou. Rozhoduje človek a asistentka AI Thea môže pri porovnaní pomôcť prostredníctvom Anthropic (USA).",
         description: "Povinné, len ak pridáš fotku.",
       },
     },
@@ -299,9 +310,9 @@ export const translations: typeof enTranslations = {
     success: {
       title: "Žiadosť odoslaná",
       description:
-        "Prečíta ju človek z nášho tímu, zvyčajne do jedného pracovného dňa. Výsledok ti pošleme e-mailom.",
+        "Niekto z nášho tímu si prečíta tvoju žiadosť a výsledok ti pošle e-mailom.",
     },
-    done: "Máme ju. Človek z nášho tímu prečíta tvoju žiadosť, zvyčajne do jedného pracovného dňa, a výsledok ti pošle e-mailom.",
+    done: "Ďakujeme za vysvetlenie. Niekto z nášho tímu žiadosť posúdi a výsledok ti pošle e-mailom.",
     errors: {
       notRejected: "O preskúmanie môžeš požiadať len po zamietnutom overení.",
       alreadyPending:
@@ -311,7 +322,7 @@ export const translations: typeof enTranslations = {
         "Nahrávanie fotiek zatiaľ nie je dostupné. Pošli správu bez fotky.",
       documentTypeRequired: "Vyber, aký doklad je na fotke.",
       mailFailed:
-        "Tvoju žiadosť sa nepodarilo odovzdať. Nič sme si neuložili. Skús to znova o pár minút.",
+        "Žiadosť sa nepodarilo poslať do schránky na overovanie. Skús to o pár minút znova.",
     },
   },
   review: {
@@ -319,7 +330,7 @@ export const translations: typeof enTranslations = {
       title: "Doklady na kontrolu",
       titleShort: "Overenia dokladov",
       description:
-        "Overenia od zákazníkov, ktorí platili kartou a chcú celé API pred koncom čakacej doby. Obrázky sú v e-maile na kontrolu.",
+        "Overovanie dokladov a odvolania pomáhajú brániť nákupom ukradnutými kartami. Fotky dokladov a selfie sú v schránke na overovanie.",
       response: {
         pending: "Čaká na rozhodnutie",
       },
@@ -343,7 +354,7 @@ export const translations: typeof enTranslations = {
       title: "Rozhodnúť o overení",
       titleShort: "Rozhodnúť",
       description:
-        "Schváľ alebo zamietni overenie dokladu. E-mail s obrázkami sa hneď potom zmaže.",
+        "Schváľ alebo zamietni overenie či odvolanie. Pri uložení rozhodnutia sa systém pokúsi vymazať e-mail aj s prílohami zo schránky na overovanie.",
       fields: {
         verificationId: {
           label: "Overenie dokladu",
@@ -374,9 +385,9 @@ export const translations: typeof enTranslations = {
         description: "Používateľ dostane e-mail s výsledkom.",
       },
       widget: {
-        deleted: "E-mail s obrázkami je zmazaný.",
+        deleted: "E-mail aj prílohy sme vymazali zo schránky na overovanie.",
         notDeleted:
-          "E-mail na kontrolu sa nepodarilo zmazať. Zmaž ho zo schránky ručne, hneď teraz.",
+          "Vymazanie e-mailu zo schránky na overovanie sa nepotvrdilo. Vymaž ho tam ručne.",
       },
       errors: {
         reasonRequired: "Vyber dôvod zamietnutia.",
@@ -388,27 +399,36 @@ export const translations: typeof enTranslations = {
     approved: {
       subject: "Prístup k API máš odomknutý",
       greeting: "Ahoj {{name}},",
-      body: "overili sme tvoj doklad. Cez API môžeš teraz využiť všetky svoje kredity.",
+      body: "Overenie totožnosti je schválené. Cez API môžeš používať všetky svoje kredity.",
     },
     rejected: {
       subject: "Overenie dokladu neprešlo",
       greeting: "Ahoj {{name}},",
-      body: "tvoje overenie dokladu sme nemohli schváliť: {{reason}}.",
+      body: "Overenie totožnosti sme nemohli schváliť, lebo {{reason}}.",
       next: "Na stránke s API kľúčmi nás môžeš požiadať o preskúmanie tohto rozhodnutia. Kredity ti v chate fungujú ďalej.",
     },
     appealApproved: {
       subject: "Tvoj prístup k API je odomknutý",
       greeting: "Ahoj {{name}},",
-      body: "preskúmali sme tvoju žiadosť. Cez API môžeš teraz využiť všetky svoje kredity.",
+      body: "Tvoje odvolanie sme schválili. Cez API môžeš používať všetky svoje kredity.",
     },
     appealRejected: {
       subject: "Tvoja žiadosť o preskúmanie neprešla",
       greeting: "Ahoj {{name}},",
-      body: "preskúmali sme tvoju žiadosť a prístup k API odomknúť nemôžeme.",
+      body: "Tvoje odvolanie sme preskúmali, ale prístup k API sme nemohli odomknúť.",
       reason: "Dôvod: {{reason}}.",
       next: "Ďalšiu žiadosť môžeš poslať od {{date}} na stránke s API kľúčmi. Kredity ti v chate fungujú ďalej.",
     },
-    deleted: "Fotku tvojho dokladu sme po rozhodnutí zmazali.",
+    deleted:
+      "Po rozhodnutí sme fotku dokladu aj selfie vymazali z našej schránky na overovanie.",
     link: "Tvoje kľúče API: {{url}}",
+    idReview:
+      "O overenie totožnosti žiadame, lebo na nákup kreditov sa použili ukradnuté karty. Naša asistentka AI Thea skontrolovala doklad a selfie podľa platby kartou a jednorazového kódu.",
+    appealReview:
+      "Doklady overujeme, lebo na nákup kreditov sa použili ukradnuté karty. Tvoje odvolanie preskúmal človek z nášho tímu.",
+    appealPhotoReview:
+      "Nové fotky, ktoré si poslal, sme použili na overenie platby kartou.",
+    deletionUnconfirmed:
+      "Vymazanie fotky dokladu a selfie z našej schránky na overovanie sa nám nepodarilo potvrdiť.",
   },
 };

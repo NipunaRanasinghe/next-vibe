@@ -227,6 +227,11 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
           <P className="m-0 text-sm font-medium">{unlockLine}</P>
         </>
       )}
+      {status.idCheckEnabled && !rejectedHold && !pending && (
+        <P className="m-0 text-sm text-muted-foreground">
+          {t("status.widget.reviewPrivacy")}
+        </P>
+      )}
       {pending && verification && (
         <P
           data-testid="api-unlock-pending"

@@ -17,10 +17,12 @@ import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { remoteConnections } from "next-vibe/remote-connection/db";
 import { createElement } from "react";
 
 import { creditTransactions, creditWallets } from "@/credits/db";
 import { CreditTransactionType } from "@/credits/enum";
+import { CreditUsageChannel } from "@/credits/usage-channel";
 import {
   paymentDisputes,
   paymentRefunds,
@@ -106,9 +108,10 @@ async function loadApiUnlockFacts(
   isAdmin: boolean,
   requirement: PaymentRiskRequirement,
   now: Date,
+  reader: Pick<typeof db, "select"> = db,
 ): Promise<ApiUnlockFacts> {
   const { elevated, manualRequiredAt } = requirement;
-  const [verification] = await db
+  const [verification] = await reader
     .select({ status: apiUnlockVerifications.status })
     .from(apiUnlockVerifications)
     .where(
@@ -149,7 +152,7 @@ async function loadApiUnlockFacts(
   ) {
     return facts;
   }
-  const [cardRow] = await db
+  const [cardRow] = await reader
     .select({
       firstAt: sql<Date | null>`min(${paymentTransactions.createdAt})`,
       // A refunded transaction carries its refund time in updatedAt.
@@ -166,7 +169,7 @@ async function loadApiUnlockFacts(
         ]),
       ),
     );
-  const [refund] = await db
+  const [refund] = await reader
     .select({ at: sql<Date | null>`max(${paymentRefunds.createdAt})` })
     .from(paymentRefunds)
     .where(
@@ -179,7 +182,7 @@ async function loadApiUnlockFacts(
         ]),
       ),
     );
-  const [dispute] = await db
+  const [dispute] = await reader
     .select({ at: sql<Date | null>`max(${paymentDisputes.createdAt})` })
     .from(paymentDisputes)
     .where(eq(paymentDisputes.userId, userId));
@@ -192,7 +195,7 @@ async function loadApiUnlockFacts(
   let firstCardPaymentAfterRefundAt: Date | null = null;
   if (lastRefundOrDisputeAt) {
     // The next card purchase after a refund starts a fresh waiting period.
-    const [after] = await db
+    const [after] = await reader
       .select({
         at: sql<Date | null>`min(${paymentTransactions.createdAt})`,
       })
@@ -218,7 +221,7 @@ async function loadApiUnlockFacts(
     return facts;
   }
 
-  const cryptoSessions = db
+  const cryptoSessions = reader
     .select({
       ref: sql<string>`unnest(array[${paymentTransactions.providerSessionId}, ${paymentTransactions.providerPaymentIntentId}, ${paymentTransactions.id}::text])`,
     })
@@ -230,7 +233,7 @@ async function loadApiUnlockFacts(
         eq(paymentTransactions.status, PaymentStatus.SUCCEEDED),
       ),
     );
-  const [trusted] = await db
+  const [trusted] = await reader
     .select({
       credits: sql<string | null>`sum(${creditTransactions.amount})`,
     })
@@ -249,18 +252,25 @@ async function loadApiUnlockFacts(
   return {
     ...facts,
     trustedCredits: Number(trusted?.credits ?? 0),
-    ...(await loadApiSpend(userId, windowStart)),
+    ...(await loadApiSpend(
+      userId,
+      windowStart,
+      Number(trusted?.credits ?? 0) > 0,
+      reader,
+    )),
   };
 }
 
 async function loadApiSpend(
   userId: string,
   windowStart: Date,
+  countTrustedSpend: boolean,
+  reader: Pick<typeof db, "select">,
 ): Promise<Pick<ApiUnlockFacts, "apiSpentTotal" | "apiSpentInWindow">> {
   // Key counters cover older usage formats and debits on shared wallets. For
   // keys that predate the window, only attributed debits in the window count.
   // The legacy daily counter also covers spend on a complete day in the window.
-  const attributedSpend = db
+  const attributedSpend = reader
     .select({
       amount: sql<number>`coalesce(sum(-${creditTransactions.amount}), 0)`,
     })
@@ -273,7 +283,7 @@ async function loadApiSpend(
         sql`${creditTransactions.metadata}->>'apiKeyId' = ${userApiKeys.id}::text`,
       ),
     );
-  const [spend] = await db
+  const [spend] = await reader
     .select({
       total: sql<string | null>`sum(${userApiKeys.spentTotal})`,
       inWindow: sql<string | null>`sum(case
@@ -286,9 +296,42 @@ async function loadApiSpend(
     })
     .from(userApiKeys)
     .where(eq(userApiKeys.userId, userId));
+  // Remote inference has no API key. The ledger records the connection and
+  // payer, including free debits drawn from shared lead wallets. The wallet
+  // still identifies prior paid usage after a connection is removed.
+  const ownedConnections = reader
+    .select({ id: sql<string>`${remoteConnections.id}::text` })
+    .from(remoteConnections)
+    .where(eq(remoteConnections.userId, userId));
+  const inWindow = sql`${creditTransactions.createdAt} >= ${windowStart.toISOString()}::timestamp`;
+  const [remote] = await reader
+    .select({
+      total: sql<string | null>`sum(-${creditTransactions.amount})`,
+      inWindow: sql<
+        string | null
+      >`sum(-${creditTransactions.amount}) filter (where ${inWindow})`,
+    })
+    .from(creditTransactions)
+    .innerJoin(creditWallets, eq(creditTransactions.walletId, creditWallets.id))
+    .where(
+      and(
+        eq(creditTransactions.type, CreditTransactionType.USAGE),
+        sql`${creditTransactions.amount} < 0`,
+        sql`${creditTransactions.metadata}->>'channel' = ${CreditUsageChannel.REMOTE}`,
+        countTrustedSpend ? undefined : inWindow,
+        or(
+          eq(creditWallets.userId, userId),
+          inArray(
+            sql<string>`${creditTransactions.metadata}->>'remoteConnectionId'`,
+            ownedConnections,
+          ),
+        ),
+      ),
+    );
   return {
-    apiSpentTotal: Number(spend?.total ?? 0),
-    apiSpentInWindow: Number(spend?.inWindow ?? 0),
+    apiSpentTotal: Number(spend?.total ?? 0) + Number(remote?.total ?? 0),
+    apiSpentInWindow:
+      Number(spend?.inWindow ?? 0) + Number(remote?.inWindow ?? 0),
   };
 }
 
@@ -296,8 +339,9 @@ export async function getApiUnlockDecision(
   userId: string,
   isAdmin: boolean,
   now: Date = new Date(),
+  reader: Pick<typeof db, "select"> = db,
 ): Promise<{ decision: ApiUnlockDecision; facts: ApiUnlockFacts | null }> {
-  const requirement = await loadPaymentRiskRequirement(userId);
+  const requirement = await loadPaymentRiskRequirement(userId, reader);
   const { elevated } = requirement;
   const cached = unlockedCache.get(userId);
   if (
@@ -311,7 +355,13 @@ export async function getApiUnlockDecision(
   if (elevated) {
     unlockedCache.delete(userId);
   }
-  const facts = await loadApiUnlockFacts(userId, isAdmin, requirement, now);
+  const facts = await loadApiUnlockFacts(
+    userId,
+    isAdmin,
+    requirement,
+    now,
+    reader,
+  );
   const decision = decideApiUnlock(facts, apiUnlockConfig(), now);
   if (!elevated && decision.unlocked) {
     unlockedCache.set(userId, { at: now.getTime(), decision });

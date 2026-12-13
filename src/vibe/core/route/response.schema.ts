@@ -31,6 +31,7 @@ export function fail({
   publicRoleDenial,
   emailConfirmationFailed,
   allowance,
+  inferenceAccess,
   gone,
 }: {
   message: TranslatedKeyType;
@@ -50,6 +51,7 @@ export function fail({
   emailConfirmationFailed?: true;
   /** A daily allowance refused the request (see AllowanceRefusal). */
   allowance?: AllowanceRefusal;
+  inferenceAccess?: InferenceAccessRefusal;
   /** The resource was deleted for good (see ErrorResponseType.gone). */
   gone?: true;
 }): ErrorResponseType {
@@ -62,6 +64,7 @@ export function fail({
     ...(publicRoleDenial ? { publicRoleDenial } : {}),
     ...(emailConfirmationFailed ? { emailConfirmationFailed } : {}),
     ...(allowance ? { allowance } : {}),
+    ...(inferenceAccess ? { inferenceAccess } : {}),
     ...(gone ? { gone } : {}),
   };
 }
@@ -365,6 +368,8 @@ export type ErrorResponseType<
   emailConfirmationFailed?: true;
   /** A daily allowance refused the request: what is left and when it resets. */
   allowance?: AllowanceRefusal;
+  /** Shared card-payment restriction on programmatic inference. */
+  inferenceAccess?: InferenceAccessRefusal;
   /**
    * The 404 names something this server deleted for good, not something that
    * may still appear (a new thread the stream has not written yet). Clients
@@ -402,6 +407,17 @@ export const allowanceRefusalSchema = z.object({
  * ErrorResponseType must stay assignable to WidgetData.
  */
 export type AllowanceRefusal = z.infer<typeof allowanceRefusalSchema>;
+
+export const inferenceAccessRefusalSchema = z.object({
+  reason: z.enum(["cap_reached", "id_check_required"]),
+  remainingCredits: z.number().nonnegative(),
+  unlocksAt: z.iso.datetime().nullable(),
+  verificationUrl: z.url({ protocol: /^https?$/ }),
+});
+
+export type InferenceAccessRefusal = z.infer<
+  typeof inferenceAccessRefusalSchema
+>;
 
 export interface SuccessResponseType<TResponseData> {
   success: true;

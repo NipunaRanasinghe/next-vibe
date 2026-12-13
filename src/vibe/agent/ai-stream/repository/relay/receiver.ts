@@ -647,10 +647,7 @@ export async function runWsProviderStream(params: {
     );
 
     if (!result.success) {
-      return fail({
-        message: result.message,
-        errorType: result.errorType ?? ErrorResponseTypes.INTERNAL_ERROR,
-      });
+      return result;
     }
 
     // 7. Return the FULL turn summary. headless:true statically returns

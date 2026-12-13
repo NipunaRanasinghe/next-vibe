@@ -2,6 +2,7 @@ import { expect, it, mock, spyOn } from "bun:test";
 
 import { makeHeadlessContext } from "../../core/execution-context";
 import { defaultLocale } from "../../core/i18n/core/config";
+import { ErrorResponseTypes } from "../../core/route/response.schema";
 import type { JwtPrivatePayloadType } from "../../identity/auth/types";
 import { UserPermissionRole } from "../../identity/roles/enum";
 import { OperationalOutcome } from "../../logger/operational-outcomes";
@@ -15,6 +16,7 @@ import { PendingCalls } from "./pending-calls";
 import { RemoteDispatch } from "./remote";
 import { ResultSignals } from "./result-signals";
 import * as remoteEvents from "./transport/events";
+import type { PendingCallResult } from "./types-dispatch";
 
 const user: JwtPrivatePayloadType = {
   isPublic: false,
@@ -23,15 +25,18 @@ const user: JwtPrivatePayloadType = {
   roles: [UserPermissionRole.CUSTOMER],
 };
 
-it.each(["caller closes", "peer responds"])(
+it.each(["caller closes", "peer responds", "peer reports a cap"])(
   "settles a remote AI WAIT on the first real event when %s",
   async (event) => {
     const controller = new AbortController();
     const emitted = Promise.withResolvers<string>();
-    const reply = Promise.withResolvers<{
-      status: "completed";
-      output: { fixture: boolean };
-    }>();
+    const reply = Promise.withResolvers<PendingCallResult>();
+    const inferenceAccess = {
+      reason: "cap_reached",
+      remainingCredits: 1.25,
+      unlocksAt: "2026-12-21T12:00:00.000Z",
+      verificationUrl: "https://example.test/de-DE/user/api-keys?verify=1",
+    };
     const cancel = mock();
     const lookup = spyOn(
       RemoteConnectionRepository,
@@ -104,19 +109,41 @@ it.each(["caller closes", "peer responds"])(
           logger,
           "fixture-peer",
         );
-      } else {
+      } else if (event === "peer responds") {
         reply.resolve({ status: "completed", output: { fixture: true } });
+      } else {
+        reply.resolve({
+          status: "failed",
+          output: {
+            message: "Synthetic refusal",
+            ...ErrorResponseTypes.PAYMENT_REQUIRED,
+            inferenceAccess,
+          },
+        });
       }
-      expect(await dispatch).toMatchObject({
+      const result = await dispatch;
+      expect(result).toMatchObject({
         kind: "return",
         value: { success: event === "peer responds" },
       });
+      if (event === "peer reports a cap") {
+        expect(result).toMatchObject({
+          kind: "return",
+          value: {
+            errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+            inferenceAccess,
+          },
+        });
+      }
       expect(cancel).toHaveBeenCalledTimes(1);
       expect(PendingCalls.get(id)).toBeNull();
       // A stopped caller is counted, never warned (prod 06544f31).
-      expect(info.mock.calls.some(
-        ([message]) => message === OperationalOutcome.REMOTE_WAIT_CALLER_CANCELLED,
-      )).toBe(event === "caller closes");
+      expect(
+        info.mock.calls.some(
+          ([message]) =>
+            message === OperationalOutcome.REMOTE_WAIT_CALLER_CANCELLED,
+        ),
+      ).toBe(event === "caller closes");
       expect(warn).not.toHaveBeenCalled();
       // A call that finished is never cancelled on the peer, even if the
       // caller aborts afterwards.
@@ -168,7 +195,11 @@ it("tells a model the instance it named is not connected and counts it", async (
         resolvedModelId: null,
         platform: Platform.AI,
       },
-      data: { toolName: "tool-help", callbackMode: CallbackMode.WAIT, input: {} },
+      data: {
+        toolName: "tool-help",
+        callbackMode: CallbackMode.WAIT,
+        input: {},
+      },
       input: {},
       instanceId: "local",
     });

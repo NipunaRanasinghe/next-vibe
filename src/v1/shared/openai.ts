@@ -65,12 +65,22 @@ export function openAiError(
 
 /** V1ErrorRenderer for the OpenAI formats (chat completions, responses, models). */
 export function openAiErrorResponse(error: V1Error): StreamingResponse {
-  return openAiError(
-    error.status,
+  const body = openAiErrorBody(
     error.message,
     error.type,
     error.code,
     error.param,
+  );
+  return openAiJson(
+    {
+      error: {
+        ...body.error,
+        ...(error.inferenceAccess
+          ? { inferenceAccess: error.inferenceAccess }
+          : {}),
+      },
+    },
+    error.status,
     error.headers,
   );
 }

@@ -17,8 +17,9 @@ export interface PaymentRiskRequirement {
 /** Read both sources in one snapshot before reusing a cached unlock. */
 export async function loadPaymentRiskRequirement(
   userId: string,
+  reader: Pick<typeof db, "select"> = db,
 ): Promise<PaymentRiskRequirement> {
-  const latestManual = db
+  const latestManual = reader
     .select({
       threshold: sql<
         number | null
@@ -32,7 +33,7 @@ export async function loadPaymentRiskRequirement(
       desc(paymentRiskIdCheckEvents.id),
     )
     .limit(1);
-  const elevatedPayment = db
+  const elevatedPayment = reader
     .select({ id: paymentRiskAssessments.paymentTransactionId })
     .from(paymentTransactions)
     .innerJoin(
@@ -48,7 +49,7 @@ export async function loadPaymentRiskRequirement(
         ]),
       ),
     );
-  const [row] = await db
+  const [row] = await reader
     .select({
       manualMs: sql<number | null>`(${latestManual})`,
       scored: exists(elevatedPayment),

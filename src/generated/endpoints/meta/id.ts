@@ -1504,7 +1504,7 @@ const chunk0: EndpointMeta[] = [
     title: "Minta peninjauan verifikasi identitasmu",
     titleShort: "Minta peninjauan",
     description:
-      "Verifikasi ditolak? Ceritakan kenapa kami perlu melihat lagi. Seseorang dari tim kami membacanya dan mengirim hasilnya lewat email.",
+      "Kami memeriksa identitas karena kartu curian pernah digunakan untuk membeli kredit. Jika verifikasi ditolak, Anda bisa meminta anggota tim kami meninjau keputusannya.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1583,7 +1583,7 @@ const chunk0: EndpointMeta[] = [
     title: "Buka akses API dengan verifikasi identitas",
     titleShort: "Verifikasi identitas",
     description:
-      "Kirim foto paspor, kartu identitas, atau SIM Anda. Kami mencocokkan namanya dengan nama pada pembayaran kartu, lalu membuka akses API.",
+      "Kami memeriksa identitas karena kartu curian pernah digunakan untuk membeli kredit. Asisten AI kami, Thea, memeriksa dokumen dan swafoto dengan data pembayaran kartu dan kode, lalu keputusannya memicu penghapusan foto dari kotak masuk verifikasi.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1617,7 +1617,7 @@ const chunk0: EndpointMeta[] = [
     title: "Verifikasi identitas untuk diperiksa",
     titleShort: "Verifikasi",
     description:
-      "Verifikasi dari pembeli dengan kartu yang ingin akses API penuh sebelum masa tunggu selesai. Gambarnya ada di email pemeriksaan.",
+      "Verifikasi identitas dan banding membantu mencegah pembelian dengan kartu curian. Foto dokumen dan swafoto ada di kotak masuk verifikasi.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -1664,7 +1664,7 @@ const chunk0: EndpointMeta[] = [
     title: "Putuskan verifikasi",
     titleShort: "Putuskan",
     description:
-      "Setujui atau tolak verifikasi identitas. Email pemeriksaan beserta gambarnya langsung dihapus sesudahnya.",
+      "Setujui atau tolak verifikasi identitas atau banding. Saat keputusan disimpan, sistem mencoba menghapus email beserta lampirannya dari kotak masuk verifikasi.",
     icon: "shield",
     category: "account",
     subCategory: "",
@@ -57824,6 +57824,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: "reverse-ws",
           remoteTransportMode: "direct-http",
           isInferenceProvider: false,
+          inferenceAccess: { unlocked: true },
           forceSystemProvider: false,
           syncScope: {
             memories: true,
@@ -57843,6 +57844,7 @@ const chunk5: EndpointMeta[] = [
           transportMode: null,
           remoteTransportMode: null,
           isInferenceProvider: null,
+          inferenceAccess: null,
           forceSystemProvider: null,
           syncScope: null,
         },
