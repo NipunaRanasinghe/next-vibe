@@ -2,6 +2,7 @@ import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import { ErrorResponseTypes, fail } from "next-vibe/core/route/response.schema";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { smsEnv } from "../env";
 import { scopedTranslation } from "../i18n";
@@ -13,39 +14,38 @@ import type {
 } from "../utils";
 import { SmsProviders } from "../utils";
 
-// Define interfaces for MessageBird responses
-interface MessageBirdErrorItem {
-  description?: string;
-  message?: string;
-}
+const messageBirdErrorResponseSchema = z.object({
+  errors: z
+    .array(
+      z.object({
+        description: z.string().optional(),
+        message: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
 
-interface MessageBirdErrorResponse {
-  errors?: MessageBirdErrorItem[];
-}
+const messageBirdSuccessResponseSchema = z.object({
+  id: z.string(),
+  status: z.string().optional(),
+  parts: z.number().optional(),
+  price: z
+    .object({
+      amount: z.number().optional(),
+      currency: z.string().optional(),
+    })
+    .optional(),
+  reference: z.string().optional(),
+  createdDatetime: z.string().optional(),
+  recipients: z
+    .object({
+      items: z.array(z.object({ recipient: z.string().optional() })).optional(),
+    })
+    .optional(),
+  gateway: z.string().optional(),
+});
 
-interface MessageBirdPrice {
-  amount?: number;
-  currency?: string;
-}
-
-interface MessageBirdRecipientItem {
-  recipient?: string;
-}
-
-interface MessageBirdRecipients {
-  items?: MessageBirdRecipientItem[];
-}
-
-interface MessageBirdSuccessResponse {
-  id: string;
-  status?: string;
-  parts?: number;
-  price?: MessageBirdPrice;
-  reference?: string;
-  createdDatetime?: string;
-  recipients?: MessageBirdRecipients;
-  gateway?: string;
-}
+type MessageBirdErrorResponse = z.infer<typeof messageBirdErrorResponseSchema>;
 
 /**
  * Creates a MessageBird provider for SMS sending
@@ -182,7 +182,12 @@ export function getMessageBirdProvider(): SmsProvider {
           // eslint-disable-next-line i18next/no-literal-string
           const failedToParseMsg = "Failed to parse error response";
           try {
-            errorData = (await response.json()) as MessageBirdErrorResponse;
+            const parsedError = messageBirdErrorResponseSchema.safeParse(
+              await response.json(),
+            );
+            errorData = parsedError.success
+              ? parsedError.data
+              : { errors: [{ description: failedToParseMsg }] };
           } catch {
             errorData = {
               errors: [{ description: failedToParseMsg }],
@@ -211,7 +216,19 @@ export function getMessageBirdProvider(): SmsProvider {
         }
 
         // Parse successful response
-        const data = (await response.json()) as MessageBirdSuccessResponse;
+        const parsedData = messageBirdSuccessResponseSchema.safeParse(
+          await response.json(),
+        );
+        if (!parsedData.success) {
+          return fail({
+            message: t("sms.error.delivery_failed", {
+              phoneNumber: params.to,
+              error: t("sms.error.unknown_error"),
+            }),
+            errorType: ErrorResponseTypes.SMS_ERROR,
+          });
+        }
+        const data = parsedData.data;
 
         // Extract cost information if available
         // Cost is calculated directly when needed in the response

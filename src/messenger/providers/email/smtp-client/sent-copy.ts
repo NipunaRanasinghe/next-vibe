@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Buffer } from "node:buffer";
+import { buffer as streamToBuffer } from "node:stream/consumers";
 
 import { createTransport } from "nodemailer";
 
@@ -35,5 +36,5 @@ export async function buildSentCopy(msg: {
     attachments: preparedLogo.attachments,
     text: resolvePlainText(msg.html, msg.text),
   });
-  return Buffer.isBuffer(message) ? message : Buffer.from(String(message));
+  return Buffer.isBuffer(message) ? message : await streamToBuffer(message);
 }

@@ -326,7 +326,7 @@ export async function dev(
 
       if (rolesCreated.length > 0) {
         logger.debug(
-          `Created roles: ${rolesCreated.map((r) => `${r.role}`).join(", ")}`,
+          `Created roles: ${rolesCreated.map((r) => r.role).join(", ")}`,
         );
       }
     } catch (roleError) {
@@ -483,7 +483,7 @@ export async function test(
             updatedAt: new Date(),
             userRoles: [],
             roles: [],
-          } as StandardUserType;
+          };
         }
         return userResponse.data;
       } catch (error) {
@@ -505,7 +505,7 @@ export async function test(
           updatedAt: new Date(),
           userRoles: [],
           roles: [],
-        } as StandardUserType;
+        };
       }
     }),
   );

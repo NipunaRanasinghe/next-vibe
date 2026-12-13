@@ -125,7 +125,7 @@ export function EmailsListContainer({
   const value = useWidgetValue<typeof definition.GET>();
   const messagesT = messagesScopedTranslation.scopedT(locale).t;
   const { push: navigate, pop } = useWidgetNavigation();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.GET>();
   const onSubmit = useWidgetOnSubmit();
 
   const onPick = usePickerCallback<EmailItem>();
@@ -165,7 +165,7 @@ export function EmailsListContainer({
   );
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleStats = useCallback((): void => {
@@ -207,7 +207,7 @@ export function EmailsListContainer({
   );
 
   const handleTypeFilter = useCallback(
-    (typeVal: string): void => {
+    (typeVal: typeof MessageTypeFilterValue): void => {
       form.setValue("filters.type", typeVal);
       if (onSubmit) {
         onSubmit();
@@ -217,7 +217,7 @@ export function EmailsListContainer({
   );
 
   const handleChannelFilter = useCallback(
-    (channelVal: string): void => {
+    (channelVal: typeof MessengerChannelFilterValue): void => {
       form.setValue("filters.channel", channelVal);
       if (onSubmit) {
         onSubmit();

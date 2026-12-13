@@ -28,6 +28,7 @@ import React from "react";
 import {
   CHANNEL_TO_PROVIDERS,
   MessageChannel,
+  MessengerProvider,
   MessengerProviderOptions,
 } from "../enum";
 import messengerAccountsListDefinition from "../list/definition";
@@ -107,7 +108,7 @@ export function MessengerAccountCreateContainer({
 }: CustomWidgetProps): React.JSX.Element {
   const children = field.children;
   const t = useWidgetTranslation<typeof definition.POST>();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.POST>();
   const { push: navigate } = useWidgetNavigation();
   const data = useWidgetValue<typeof definition.POST>();
 
@@ -118,19 +119,19 @@ export function MessengerAccountCreateContainer({
     }
   }, [createdId, navigate]);
 
-  const channel = form.watch("channel") ?? "";
-  const provider = form.watch("provider") ?? "";
+  const channel = form.watch("channel");
+  const provider = form.watch("provider");
   const isEmail = channel === MessageChannel.EMAIL;
   const isSms = channel === MessageChannel.SMS;
   const isWhatsapp = channel === MessageChannel.WHATSAPP;
   const isTelegram = channel === MessageChannel.TELEGRAM;
-  const isSmtp = isEmail && provider === "enums.provider.smtp";
-  const isApiProvider = channel !== "" && !isSmtp;
+  const isSmtp = isEmail && provider === MessengerProvider.SMTP;
+  const isApiProvider = Boolean(channel) && !isSmtp;
 
   const validProviders = channel ? CHANNEL_TO_PROVIDERS[channel] : undefined;
   const filteredProviderOptions = validProviders
     ? MessengerProviderOptions.filter((opt) =>
-        (validProviders as readonly string[]).includes(String(opt.value)),
+        validProviders.includes(opt.value),
       )
     : MessengerProviderOptions;
 

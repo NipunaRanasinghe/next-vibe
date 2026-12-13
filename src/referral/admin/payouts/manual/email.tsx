@@ -89,7 +89,8 @@ export const manualPayoutEmailTemplate: EmailTemplateDefinition<
   schema: emailPropsSchema,
   component: ManualPayoutEmail,
   exampleProps: { amountCents: 5000, currency: PayoutCurrency.BTC },
-  render: async ({ requestData, responseData, t }) => {
+  render: async (params) => {
+    const { requestData, responseData } = params;
     if (!requestData.sendEmail || responseData.alreadyRecorded) {
       return success<EmailRenderSkip>({
         skip: true,
@@ -110,7 +111,7 @@ export const manualPayoutEmailTemplate: EmailTemplateDefinition<
       .limit(1);
     if (!recipient) {
       return fail({
-        message: t("admin.payouts.manual.userNotFound"),
+        message: params.t("admin.payouts.manual.userNotFound"),
         errorType: ErrorResponseTypes.NOT_FOUND,
       });
     }

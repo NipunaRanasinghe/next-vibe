@@ -227,12 +227,12 @@ export class UserViewRepository {
     ]);
 
     return {
-      totalThreads: Number(threadCounts?.total ?? 0),
-      activeThreads: Number(threadCounts?.active ?? 0),
-      archivedThreads: Number(threadCounts?.archived ?? 0),
-      totalMessages: Number(messageCounts?.total ?? 0),
-      userMessages: Number(messageCounts?.user ?? 0),
-      aiMessages: Number(messageCounts?.ai ?? 0),
+      totalThreads: threadCounts?.total ?? 0,
+      activeThreads: threadCounts?.active ?? 0,
+      archivedThreads: threadCounts?.archived ?? 0,
+      totalMessages: messageCounts?.total ?? 0,
+      userMessages: messageCounts?.user ?? 0,
+      aiMessages: messageCounts?.ai ?? 0,
       lastActivityAt: messageCounts?.lastAt ?? null,
     };
   }
@@ -323,11 +323,11 @@ export class UserViewRepository {
     }
 
     return {
-      currentBalance: roundMoney(Number(wallet?.balance ?? 0)),
+      currentBalance: roundMoney(wallet?.balance ?? 0),
       freeCreditsRemaining: roundMoney(Number(freeResult?.total ?? 0)),
-      totalCreditsEarned: roundMoney(Number(totals?.earned ?? 0)),
-      totalCreditsSpent: roundMoney(Number(totals?.spent ?? 0)),
-      totalCreditsPurchased: roundMoney(Number(totals?.purchased ?? 0)),
+      totalCreditsEarned: roundMoney(totals?.earned ?? 0),
+      totalCreditsSpent: roundMoney(totals?.spent ?? 0),
+      totalCreditsPurchased: roundMoney(totals?.purchased ?? 0),
       freePeriodStart: wallet?.freePeriodStart ?? null,
       freePeriodId: wallet?.freePeriodId ?? null,
       subscriptionCredits: roundMoney(subscriptionCredits),
@@ -407,12 +407,12 @@ export class UserViewRepository {
 
     const status = subscription?.status ?? null;
     return {
-      totalPaidUsd: roundMoney(Number(paymentRow?.paidUsd ?? 0)),
-      totalRefundedUsd: roundMoney(Number(refundRow?.refundedUsd ?? 0)),
-      totalPayments: Number(paymentRow?.total ?? 0),
-      successfulPayments: Number(paymentRow?.succeeded ?? 0),
-      failedPayments: Number(paymentRow?.failed ?? 0),
-      pendingPayments: Number(paymentRow?.pending ?? 0),
+      totalPaidUsd: roundMoney(paymentRow?.paidUsd ?? 0),
+      totalRefundedUsd: roundMoney(refundRow?.refundedUsd ?? 0),
+      totalPayments: paymentRow?.total ?? 0,
+      successfulPayments: paymentRow?.succeeded ?? 0,
+      failedPayments: paymentRow?.failed ?? 0,
+      pendingPayments: paymentRow?.pending ?? 0,
       firstPaymentAt: paymentRow?.firstAt ?? null,
       lastPaymentAt: paymentRow?.lastAt ?? null,
       stripeCustomerId,
@@ -454,7 +454,7 @@ export class UserViewRepository {
       createdAt: r.createdAt,
       amount: Number(r.amount),
       currency: r.currency,
-      amountUsd: roundMoney(Number(r.amountUsd)),
+      amountUsd: roundMoney(r.amountUsd),
       status: r.status,
       provider: r.provider,
       mode: r.mode,
@@ -537,13 +537,13 @@ export class UserViewRepository {
     ]);
 
     return {
-      totalReferrals: Number(signups?.total ?? 0),
-      payingReferrals: Number(signups?.paying ?? 0),
-      activeReferralCodes: Number(codes?.count ?? 0),
+      totalReferrals: signups?.total ?? 0,
+      payingReferrals: signups?.paying ?? 0,
+      activeReferralCodes: codes?.count ?? 0,
       earnings: earnings.map((e) => ({
         currency: e.currency,
-        amountCents: Number(e.amountCents),
-        count: Number(e.count),
+        amountCents: e.amountCents,
+        count: e.count,
       })),
     };
   }
@@ -595,7 +595,7 @@ export class UserViewRepository {
       id: r.id,
       email: r.email,
       createdAt: r.createdAt,
-      totalPaidUsd: roundMoney(Number(r.totalPaidUsd)),
+      totalPaidUsd: roundMoney(r.totalPaidUsd),
     }));
   }
 
@@ -652,8 +652,8 @@ export class UserViewRepository {
         .where(eq(customSkills.userId, userId)),
     ]);
     return {
-      favoritesCount: Number(favorites?.count ?? 0),
-      customSkillsCount: Number(skills?.count ?? 0),
+      favoritesCount: favorites?.count ?? 0,
+      customSkillsCount: skills?.count ?? 0,
     };
   }
 
@@ -772,7 +772,7 @@ export class UserViewRepository {
       lastMessageSent: messageRow?.lastAt ?? null,
       lastPayment: paymentRow?.lastAt ?? null,
       lastCreditUsage: usageRows[0]?.lastAt ?? null,
-      activeSessions: Number(sessionRow?.active ?? 0),
+      activeSessions: sessionRow?.active ?? 0,
     };
   }
 
@@ -882,7 +882,7 @@ export class UserViewRepository {
     const results = await db
       .select({
         modelId: creditTransactions.modelId,
-        totalCreditsSpent: sql<number>`ABS(SUM(${creditTransactions.amount}))`,
+        totalCreditsSpent: sql<number>`COALESCE(ABS(SUM(${creditTransactions.amount})), 0)::float8`,
         messageCount: count(),
       })
       .from(creditTransactions)
@@ -898,7 +898,7 @@ export class UserViewRepository {
 
     return results.map((r) => ({
       modelId: r.modelId ?? "unknown",
-      totalCreditsSpent: Number(r.totalCreditsSpent) || 0,
+      totalCreditsSpent: r.totalCreditsSpent || 0,
       messageCount: r.messageCount,
     }));
   }

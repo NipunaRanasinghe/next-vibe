@@ -50,14 +50,14 @@ export class EmailHandlingRepository {
                 data.user.isPublic ? undefined : data.user.id,
               );
 
-              const { t: templateT } =
+              const templateScoped =
                 emailData.template.scopedTranslation.scopedT(data.locale);
               const resolved = await emailData.template.render({
                 user: data.user,
                 urlPathParams: data.urlPathParams,
                 requestData: data.requestData,
                 responseData: data.responseData,
-                t: templateT,
+                t: (key, params) => templateScoped.t(key, params),
                 locale: data.locale,
                 logger,
                 tracking,
@@ -136,9 +136,7 @@ export class EmailHandlingRepository {
                 logger.debug("Email sent successfully", {
                   recipient: toEmail,
                   subject,
-                  messageId: String(
-                    emailSendResult.data.result.messageId ?? "",
-                  ),
+                  messageId: emailSendResult.data.result.messageId ?? "",
                 });
               } else {
                 logger.error("Failed to send email", {

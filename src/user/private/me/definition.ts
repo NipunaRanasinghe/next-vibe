@@ -21,7 +21,7 @@ import {
   Methods,
   WidgetType,
 } from "next-vibe/core/definition/enums";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { CountryLanguageValues } from "next-vibe/core/i18n/core/config";
 import { UserRole, UserRoleDB } from "next-vibe/identity/roles/enum";
 import { customWidgetObject } from "next-vibe/unified-ui/_shared/utils";
 import {
@@ -117,7 +117,7 @@ const { GET } = createEndpoint({
       locale: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
         label: "get.response.locale" as const,
-        schema: z.string() as z.ZodType<CountryLanguage>,
+        schema: z.enum(CountryLanguageValues),
       }),
       isActive: responseField(scopedTranslation, {
         type: WidgetType.BADGE,
@@ -742,7 +742,7 @@ const { POST } = createEndpoint({
               .max(60)
               .regex(
                 /^[a-z0-9-]*$/,
-                "update.fields.creatorSlug.validation.invalid" as never,
+                "update.fields.creatorSlug.validation.invalid",
               )
               .optional()
               .nullable(),
@@ -858,7 +858,7 @@ const { POST } = createEndpoint({
           locale: responseField(scopedTranslation, {
             type: WidgetType.TEXT,
             label: "update.response.locale" as const,
-            schema: z.string() as z.ZodType<CountryLanguage>,
+            schema: z.enum(CountryLanguageValues),
           }),
           isActive: responseField(scopedTranslation, {
             type: WidgetType.BADGE,

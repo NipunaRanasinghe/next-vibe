@@ -5,6 +5,7 @@
 
 import "server-only";
 
+import type { HeaderValue } from "mailparser";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import {
   ErrorResponseTypes,
@@ -13,6 +14,7 @@ import {
 } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { createImap } from "@/messenger/providers/email/imap-client/safe-imap";
 
@@ -71,6 +73,49 @@ interface ImapMessageStruct {
   lines?: number;
   md5?: string;
   partID?: string;
+}
+
+const imapStructSchema = z.looseObject({
+  disposition: z
+    .looseObject({
+      type: z.string().optional(),
+      params: z.record(z.string(), z.string()).optional(),
+    })
+    .optional(),
+});
+
+const imapStructArrayOrSingleSchema = z.union([
+  imapStructSchema,
+  z.array(imapStructSchema.catch({})),
+]);
+
+function formatHeaderValue(value: HeaderValue): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    const parts: string[] = [];
+    for (const item of value) {
+      if (typeof item === "string") {
+        parts.push(item);
+      } else if ("text" in item && typeof item.text === "string") {
+        parts.push(item.text);
+      } else if (typeof item.value === "string") {
+        parts.push(item.value);
+      }
+    }
+    return parts.join(", ");
+  }
+  if ("text" in value && typeof value.text === "string") {
+    return value.text;
+  }
+  if ("value" in value && typeof value.value === "string") {
+    return value.value;
+  }
+  return "";
 }
 
 /**
@@ -478,8 +523,17 @@ export class ImapConnectionRepository {
                     });
                   });
 
-                  msg.once("attributes", (attrs) => {
-                    attributes = attrs as typeof attributes;
+                  msg.on("attributes", (attrs) => {
+                    const parsedStruct =
+                      imapStructArrayOrSingleSchema.safeParse(attrs.struct);
+                    attributes = {
+                      uid: attrs.uid,
+                      size: attrs.size,
+                      flags: attrs.flags,
+                      struct: parsedStruct.success
+                        ? parsedStruct.data
+                        : undefined,
+                    };
                   });
 
                   msg.once("end", () => {
@@ -501,9 +555,7 @@ export class ImapConnectionRepository {
 
                         const headers: Record<string, string> = {};
                         parsed.headers.forEach((value, key) => {
-                          headers[key] = Array.isArray(value)
-                            ? value.join(", ")
-                            : String(value);
+                          headers[key] = formatHeaderValue(value);
                         });
 
                         messageList.push({

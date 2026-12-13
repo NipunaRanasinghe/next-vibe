@@ -36,8 +36,8 @@ export const dbReportQueryRunner: ReportQueryRunner = {
     const result = await db.execute(
       sql`SELECT to_regclass(${`public.${table}`}) AS name`,
     );
-    const row = result.rows[0] as { name: string | null } | undefined;
-    return Boolean(row?.name);
+    const row = result.rows[0];
+    return Boolean(row && "name" in row && row.name);
   },
   rows: async (query, since) => {
     const result = await db.execute(
@@ -51,7 +51,11 @@ export const dbReportQueryRunner: ReportQueryRunner = {
             ? value
             : value === null || value === undefined
               ? null
-              : String(value);
+              : typeof value === "boolean" || typeof value === "bigint"
+                ? String(value)
+                : value instanceof Date
+                  ? value.toISOString()
+                  : JSON.stringify(value);
       }
       return out;
     });

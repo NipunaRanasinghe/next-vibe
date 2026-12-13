@@ -351,7 +351,7 @@ export function useNewsletterManager(
         subscriptionEndpoint.create.form.reset({
           email: emailToUse,
         });
-        subscriptionEndpoint.create.submitForm();
+        void subscriptionEndpoint.create.submitForm();
       }
     },
     [
@@ -387,7 +387,7 @@ export function useNewsletterManager(
         unsubscribeEndpoint.create.form.reset({
           email: emailToUse,
         });
-        unsubscribeEndpoint.create.submitForm();
+        void unsubscribeEndpoint.create.submitForm();
         setShowConfirmUnsubscribe(false);
       }
     },

@@ -167,7 +167,9 @@ export const newsletterUnsubscribeEmailTemplate: EmailTemplateDefinition<
   exampleProps: {
     email: "max@example.com",
   },
-  render: ({ requestData, locale, t, user }) => {
+  render: (params) => {
+    const { requestData, locale, user } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     try {
       return success({
         toEmail: requestData.email,
@@ -333,7 +335,9 @@ export const adminNewsletterUnsubscribeEmailTemplate: EmailTemplateDefinition<
   exampleProps: {
     unsubscribedEmail: "unsubscribed@example.com",
   },
-  render: ({ requestData, locale, t, user }) => {
+  render: (params) => {
+    const { requestData, locale, user } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const { t: configT } = configScopedTranslation.scopedT(locale);
     try {
       return success({

@@ -312,7 +312,7 @@ export class UserProfileRepository {
               verificationRequired: false,
               lastUpdated: now,
             },
-            nextSteps: [t("update.success.nextSteps") as string],
+            nextSteps: [t("update.success.nextSteps")],
           },
         });
       }

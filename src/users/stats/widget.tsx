@@ -274,7 +274,9 @@ export function UsersStatsContainer({
         }
         submit();
       }}
-      onRefresh={() => endpointMutations?.read?.refetch?.()}
+      onRefresh={() => {
+        void endpointMutations?.read?.refetch?.();
+      }}
       isLoading={endpointMutations?.read?.isLoading === true}
       filters={chips}
       onClearFilters={clearFilters}
@@ -330,7 +332,9 @@ export function UsersStatsContainer({
               title={t("errors.server.title")}
               action={{
                 label: t("analytics.chart.refresh"),
-                onClick: () => endpointMutations?.read?.refetch?.(),
+                onClick: () => {
+                  void endpointMutations?.read?.refetch?.();
+                },
               }}
             />
             {formAlert}

@@ -773,7 +773,7 @@ export class ReferralRepository {
           .limit(limit)
           .offset(offset),
         db
-          .select({ count: sql<number>`count(*)` })
+          .select({ count: sql<number>`count(*)::int` })
           .from(referralEarnings)
           .where(where),
       ]);
@@ -792,7 +792,7 @@ export class ReferralRepository {
           createdAt: e.createdAt,
         })),
         platformWide: userId === null,
-        totalCount: Number(countResult?.count || 0),
+        totalCount: countResult?.count || 0,
       });
     } catch (error) {
       logger.error("Failed to get referral earnings", parseError(error));
@@ -1457,7 +1457,7 @@ export class ReferralRepository {
       return success({
         earnedCredits: {
           ...balanceResult.data,
-          pending: Number(pendingResult?.total ?? 0),
+          pending: pendingResult?.total ?? 0,
         },
         payoutHistory: history.map((p) => ({
           id: p.id,
@@ -2003,7 +2003,7 @@ export class ReferralRepository {
         .offset(offset);
 
       const [countResult] = await db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(payoutRequests)
         .innerJoin(users, eq(payoutRequests.userId, users.id))
         .where(whereClause);
@@ -2023,7 +2023,7 @@ export class ReferralRepository {
           createdAt: r.createdAt.toISOString(),
           processedAt: r.processedAt?.toISOString() ?? null,
         })),
-        totalCount: Number(countResult?.count || 0),
+        totalCount: countResult?.count || 0,
       });
     } catch (error) {
       logger.error("Failed to list payout requests", parseError(error));

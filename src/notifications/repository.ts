@@ -76,6 +76,7 @@ function resolveCopy(
         body: t("templates.contractNotice.body", vars),
       };
     case NotificationType.CONTRACT_ENDING:
+    default:
       return {
         title: t("templates.contractEnding.title", vars),
         body: t("templates.contractEnding.body", vars),
@@ -151,7 +152,9 @@ export class NotificationsRepository {
       const [totals] = await db
         .select({
           total: count(),
-          unread: sql<number>`count(*) filter (where ${notifications.read} = false)`,
+          unread: sql<
+            string | number
+          >`count(*) filter (where ${notifications.read} = false)`,
         })
         .from(notifications)
         .where(eq(notifications.userId, user.id));

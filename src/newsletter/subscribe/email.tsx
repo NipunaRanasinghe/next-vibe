@@ -280,7 +280,9 @@ export const newsletterWelcomeEmailTemplate: EmailTemplateDefinition<
     userId: "example-user-id-123",
     confirmationToken: "example-confirmation-token",
   },
-  render: async ({ requestData, responseData, locale, t }) => {
+  render: async (params) => {
+    const { requestData, responseData, locale } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const { t: configT } = configScopedTranslation.scopedT(locale);
     try {
       // Server-side lookup: the token goes to the mailbox only, never the API response
@@ -503,7 +505,9 @@ export const adminNewsletterSubscribeEmailTemplate: EmailTemplateDefinition<
     subscriberEmail: "subscriber@example.com",
     subscriberName: "Max Mustermann",
   },
-  render: ({ requestData, locale, t, user }) => {
+  render: (params) => {
+    const { requestData, locale, user } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const { t: globalT } = configScopedTranslation.scopedT(locale);
     try {
       return success({

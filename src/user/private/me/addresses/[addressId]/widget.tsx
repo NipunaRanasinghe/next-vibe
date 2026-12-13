@@ -85,7 +85,7 @@ export function UserAddressPatchContainer({
 
   useEffect(() => {
     if (!address || !form || prefilledId.current === address.id) {
-      return;
+      return undefined;
     }
     const load = new AbortController();
     // The mutation renderer also seeds the path parameter on mount. Apply

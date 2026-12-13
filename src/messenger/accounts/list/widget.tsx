@@ -162,7 +162,7 @@ export function MessengerAccountsListContainer(): React.JSX.Element {
   const { endpointMutations } = useWidgetContext();
   const { push: navigate, pop } = useWidgetNavigation();
   const locale = useWidgetLocale();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.GET>();
   const t = useWidgetTranslation<typeof definition.GET>();
   const enumT = accountsScopedTranslation.scopedT(locale).t;
   const onSubmit = useWidgetOnSubmit();
@@ -218,7 +218,7 @@ export function MessengerAccountsListContainer(): React.JSX.Element {
   }, [navigate]);
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleGraphs = useCallback((): void => {
@@ -231,7 +231,7 @@ export function MessengerAccountsListContainer(): React.JSX.Element {
   }, [navigate]);
 
   const handleChannelTab = useCallback(
-    (value: string): void => {
+    (value: typeof MessengerChannelFilterValue): void => {
       form.setValue("channel", value);
       if (onSubmit) {
         onSubmit();

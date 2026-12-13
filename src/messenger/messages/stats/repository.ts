@@ -253,10 +253,10 @@ export class EmailStatsRepository {
       emailsWithUserId: basicStats?.emailsWithUserId ?? 0,
       emailsWithLeadId: basicStats?.emailsWithLeadId ?? 0,
       emailsWithErrors: basicStats?.emailsWithErrors ?? 0,
-      averageRetryCount: Number(basicStats?.averageRetryCount) || 0,
+      averageRetryCount: basicStats?.averageRetryCount ?? 0,
       maxRetryCount: basicStats?.maxRetryCount ?? 0,
-      averageProcessingTime: Number(basicStats?.averageProcessingTime) || 0,
-      averageDeliveryTime: Number(basicStats?.averageDeliveryTime) || 0,
+      averageProcessingTime: basicStats?.averageProcessingTime ?? 0,
+      averageDeliveryTime: basicStats?.averageDeliveryTime ?? 0,
     };
 
     // Calculate rates
@@ -360,13 +360,13 @@ export class EmailStatsRepository {
   /**
    * Helper function to transform historical results to chart data
    */
-  private static transformToHistoricalData(
-    results: Array<{ period: string; [key: string]: number | string }>,
-    field: string,
+  private static transformToHistoricalData<K extends string>(
+    results: Array<{ period: string } & Record<K, number>>,
+    field: K,
   ): HistoricalDataPointType[] {
     return results.map((item) => ({
       date: new Date(item.period),
-      value: (item[field] as number) || 0,
+      value: item[field] || 0,
       label: undefined,
     }));
   }

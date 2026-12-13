@@ -261,15 +261,15 @@ export async function queryCodeMetrics(
     ownerEmail: row.owner_email,
     ownerName: row.owner_name,
     createdAt: new Date(row.created_at),
-    clicks: Number(row.clicks),
-    leads: Number(row.leads),
-    signups: Number(row.signups),
-    payers: Number(row.payers),
-    revenueCents: Number(row.revenue_cents),
-    commissionCents: Number(row.commission_cents),
-    pendingCents: Number(row.pending_cents),
-    confirmedCents: Number(row.confirmed_cents),
-    ownerPaidCents: Number(row.owner_paid_cents),
+    clicks: row.clicks,
+    leads: row.leads,
+    signups: row.signups,
+    payers: row.payers,
+    revenueCents: row.revenue_cents,
+    commissionCents: row.commission_cents,
+    pendingCents: row.pending_cents,
+    confirmedCents: row.confirmed_cents,
+    ownerPaidCents: row.owner_paid_cents,
   }));
 }
 
@@ -321,16 +321,16 @@ export async function queryTotals(
   `);
   const row = rows[0];
   return {
-    clicks: Number(row?.clicks ?? 0),
-    leads: Number(row?.leads ?? 0),
-    signups: Number(row?.signups ?? 0),
-    payers: Number(row?.payers ?? 0),
-    revenueCents: Number(row?.revenue_cents ?? 0),
-    commissionCents: Number(row?.commission_cents ?? 0),
-    pendingCents: Number(row?.pending_cents ?? 0),
-    confirmedCents: Number(row?.confirmed_cents ?? 0),
-    canceledCents: Number(row?.canceled_cents ?? 0),
-    payoutsPaidCents: Number(row?.paid_cents ?? 0),
+    clicks: row?.clicks ?? 0,
+    leads: row?.leads ?? 0,
+    signups: row?.signups ?? 0,
+    payers: row?.payers ?? 0,
+    revenueCents: row?.revenue_cents ?? 0,
+    commissionCents: row?.commission_cents ?? 0,
+    pendingCents: row?.pending_cents ?? 0,
+    confirmedCents: row?.confirmed_cents ?? 0,
+    canceledCents: row?.canceled_cents ?? 0,
+    payoutsPaidCents: row?.paid_cents ?? 0,
   };
 }
 
@@ -381,7 +381,7 @@ export async function querySeries(
     commission: [],
   };
   for (const row of rows) {
-    result[row.metric].push({ bucket: row.bucket, value: Number(row.value) });
+    result[row.metric].push({ bucket: row.bucket, value: row.value });
   }
   return result;
 }
@@ -426,8 +426,8 @@ export async function queryPayoutStates(
   `);
   return rows.map((row) => ({
     status: row.status,
-    count: Number(row.count),
-    amountCents: Number(row.cents),
+    count: row.count,
+    amountCents: row.cents,
   }));
 }
 
@@ -496,15 +496,15 @@ export async function queryReferredUsers(
     LIMIT ${limit}
   `);
   return {
-    total: Number(rows[0]?.total ?? 0),
+    total: rows[0]?.total ?? 0,
     rows: rows.map((row) => ({
       userId: row.user_id,
       email: row.email,
       name: row.name,
       signedUpAt: new Date(row.signed_up_at),
-      payments: Number(row.payments),
-      revenueCents: Number(row.revenue_cents),
-      commissionCents: Number(row.commission_cents),
+      payments: row.payments,
+      revenueCents: row.revenue_cents,
+      commissionCents: row.commission_cents,
       lastPaymentAt: row.last_payment_at ? new Date(row.last_payment_at) : null,
     })),
   };
@@ -542,11 +542,11 @@ export async function queryEarningsByLevel(
     GROUP BY 1 ORDER BY 1
   `);
   return rows.map((row) => ({
-    level: Number(row.level),
-    count: Number(row.count),
-    pendingCents: Number(row.pending),
-    confirmedCents: Number(row.confirmed),
-    canceledCents: Number(row.canceled),
+    level: row.level,
+    count: row.count,
+    pendingCents: row.pending,
+    confirmedCents: row.confirmed,
+    canceledCents: row.canceled,
   }));
 }
 
@@ -610,20 +610,20 @@ export async function queryPartnerBalances(
     FROM users u WHERE u.id IN (${ids})
   `);
   for (const row of rows) {
-    const confirmed = Number(row.confirmed);
-    const paid = Number(row.paid);
-    const open = Number(row.open);
-    const earnedWallet = Number(row.earned_wallet);
+    const confirmed = row.confirmed;
+    const paid = row.paid;
+    const open = row.open;
+    const earnedWallet = row.earned_wallet;
     result.set(row.user_id, {
       confirmedCents: confirmed,
-      pendingCents: Number(row.pending),
+      pendingCents: row.pending,
       paidOutCents: paid,
       openPayoutCents: open,
       availableCents: Math.max(0, earnedWallet),
       // Approved payouts already took their credits off the EARNED packs.
-      freeCents: earnedWallet - Number(row.reserved),
-      referredUsers: Number(row.referred),
-      codes: Number(row.codes),
+      freeCents: earnedWallet - row.reserved,
+      referredUsers: row.referred,
+      codes: row.codes,
     });
   }
   return result;
@@ -677,8 +677,8 @@ export async function queryCodeHeader(
     code: row.code,
     label: row.label,
     isActive: row.is_active,
-    bonusCredits: Number(row.bonus),
-    currentUses: Number(row.uses),
+    bonusCredits: row.bonus,
+    currentUses: row.uses,
     createdAt: new Date(row.created_at),
     ownerUserId: row.owner_user_id,
     ownerEmail: row.owner_email,
@@ -715,7 +715,7 @@ export async function queryOwnerPayouts(
   `);
   return rows.map((row) => ({
     id: row.id,
-    amountCents: Number(row.amount_cents),
+    amountCents: row.amount_cents,
     currency: row.currency,
     status: row.status,
     createdAt: new Date(row.created_at),
@@ -762,8 +762,8 @@ export async function queryPayoutSummary(
   `);
   return rows.map((row) => ({
     status: row.status,
-    count: Number(row.count),
-    amountCents: Number(row.cents),
+    count: row.count,
+    amountCents: row.cents,
   }));
 }
 
@@ -834,9 +834,9 @@ export async function queryOpenRequestGroups(
   `);
   return rows.map((row) => ({
     userId: row.user_id,
-    amountCents: Number(row.amount_cents),
+    amountCents: row.amount_cents,
     currency: row.currency,
     walletAddress: row.wallet_address,
-    count: Number(row.count),
+    count: row.count,
   }));
 }

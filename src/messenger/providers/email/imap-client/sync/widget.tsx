@@ -36,7 +36,7 @@ export function ImapSyncContainer({
   const children = field.children;
   const t = useWidgetTranslation<typeof definition.POST>();
   const result = useWidgetValue<typeof definition.POST>();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.POST>();
   const user = useWidgetUser();
   const logger = useWidgetLogger();
 

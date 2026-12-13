@@ -230,7 +230,7 @@ export class UserByIdRepository {
 
       const referralBy = referralRecord[0] ?? null;
       const [firstReferralCount] = referralCountResult;
-      const totalReferrals = Number(firstReferralCount?.cnt ?? 0);
+      const totalReferrals = firstReferralCount?.cnt ?? 0;
 
       const nativeEarnings = new Map<
         string,
@@ -276,19 +276,17 @@ export class UserByIdRepository {
 
       // Favorites + skills counts
       const [firstFavorites] = favoritesResult;
-      const favoritesCount = Number(firstFavorites?.cnt ?? 0);
+      const favoritesCount = firstFavorites?.cnt ?? 0;
       const [firstSkills] = skillsResult;
-      const customSkillsCount = Number(firstSkills?.cnt ?? 0);
+      const customSkillsCount = firstSkills?.cnt ?? 0;
       const [paymentSummary] = paymentsCountResult;
-      const paymentsCount = Number(paymentSummary?.cnt ?? 0);
-      const totalPaidUsd = roundMoney(
-        Number(paymentSummary?.totalPaidUsd ?? 0),
-      );
+      const paymentsCount = paymentSummary?.cnt ?? 0;
+      const totalPaidUsd = roundMoney(paymentSummary?.totalPaidUsd ?? 0);
       const lastPaymentAt = paymentSummary?.lastPaymentAt ?? null;
       const [creditSummary] = creditEntriesCountResult;
-      const creditEntriesCount = Number(creditSummary?.cnt ?? 0);
+      const creditEntriesCount = creditSummary?.cnt ?? 0;
       const lastCreditActivityAt = creditSummary?.lastCreditActivityAt ?? null;
-      const threadsCount = Number(threadsCountResult[0]?.cnt ?? 0);
+      const threadsCount = threadsCountResult[0]?.cnt ?? 0;
       const [latestSubscription] = subscriptionResult;
 
       // Free-allowance tier (user pool base, + newsletter bonus; see FREE_CREDIT_ALLOWANCE)

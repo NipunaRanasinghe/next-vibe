@@ -1074,9 +1074,7 @@ export function MeUpdateWidget({ field }: MeUpdateWidgetProps): JSX.Element {
   const saved = useWidgetValue<typeof meDefinition.POST>();
   // Before any submit the widget value is not a response yet — no `response` key
   const savedOk =
-    saved !== undefined &&
-    "response" in saved &&
-    saved.response?.success === true;
+    saved !== undefined && "response" in saved && saved.response?.success;
   const [handledSave, setHandledSave] = useState(saved);
   const [saveCount, setSaveCount] = useState(0);
   if (saved !== handledSave) {
@@ -1245,8 +1243,7 @@ export function MeUpdateWidget({ field }: MeUpdateWidgetProps): JSX.Element {
     [profile, liveAvatarUrl, displayName, profileLoadFailed],
   );
 
-  const creatorId =
-    profile?.creatorSlug || (user?.isPublic === false ? user.id : null);
+  const creatorId = profile?.creatorSlug || (!user.isPublic ? user.id : null);
   const profileHref = creatorId
     ? `/${locale}/creator/${encodeURIComponent(creatorId)}`
     : null;

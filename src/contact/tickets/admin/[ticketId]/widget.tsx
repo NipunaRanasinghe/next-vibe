@@ -409,9 +409,7 @@ export function SupportTicketAdminWidget(): JSX.Element {
               <Checkbox
                 id={`ticket-${ticket.id}-skip-feedback-credits`}
                 checked={skipFeedbackCredits}
-                onCheckedChange={(checked) =>
-                  setSkipFeedbackCredits(checked === true)
-                }
+                onCheckedChange={(checked) => setSkipFeedbackCredits(checked)}
               />
               <Label
                 htmlFor={`ticket-${ticket.id}-skip-feedback-credits`}

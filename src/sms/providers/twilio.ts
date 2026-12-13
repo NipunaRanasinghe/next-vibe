@@ -6,30 +6,32 @@ import {
   type ResponseType,
 } from "next-vibe/core/route/response.schema";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { smsEnv } from "../env";
 import { scopedTranslation } from "../i18n";
 import type { SendSmsParams, SmsProvider, SmsResult } from "../utils";
 import { SmsProviders } from "../utils";
 
-// Define interfaces for Twilio responses
-interface TwilioErrorResponse {
-  message?: string;
-  error_message?: string;
-  code?: string | number;
-  error_code?: string | number;
-}
+const twilioErrorResponseSchema = z.object({
+  message: z.string().optional(),
+  error_message: z.string().optional(),
+  code: z.union([z.string(), z.number()]).optional(),
+  error_code: z.union([z.string(), z.number()]).optional(),
+});
 
-interface TwilioSuccessResponse {
-  sid: string;
-  status?: string;
-  num_segments?: string;
-  price?: string;
-  price_unit?: string;
-  direction?: string;
-  uri?: string;
-  account_sid?: string;
-}
+const twilioSuccessResponseSchema = z.object({
+  sid: z.string(),
+  status: z.string().optional(),
+  num_segments: z.string().optional(),
+  price: z.string().optional(),
+  price_unit: z.string().optional(),
+  direction: z.string().optional(),
+  uri: z.string().optional(),
+  account_sid: z.string().optional(),
+});
+
+type TwilioErrorResponse = z.infer<typeof twilioErrorResponseSchema>;
 
 /**
  * Creates a Twilio SMS provider instance
@@ -171,7 +173,12 @@ export function getTwilioProvider(): SmsProvider {
         if (!response.ok) {
           let errorData: TwilioErrorResponse = {};
           try {
-            errorData = (await response.json()) as TwilioErrorResponse;
+            const parsedError = twilioErrorResponseSchema.safeParse(
+              await response.json(),
+            );
+            if (parsedError.success) {
+              errorData = parsedError.data;
+            }
           } catch {
             // Error parsing response, will use default error
           }
@@ -197,7 +204,21 @@ export function getTwilioProvider(): SmsProvider {
         }
 
         // Parse successful response
-        const data = (await response.json()) as TwilioSuccessResponse;
+        const parsedData = twilioSuccessResponseSchema.safeParse(
+          await response.json(),
+        );
+        if (!parsedData.success) {
+          return fail({
+            message: t("sms.error.delivery_failed", {
+              phoneNumber: params.to,
+              error: t("sms.error.unknown_provider_error", {
+                provider: "Twilio",
+              }),
+            }),
+            errorType: ErrorResponseTypes.SMS_ERROR,
+          });
+        }
+        const data = parsedData.data;
 
         // Build the response object with optional properties correctly handled
         const responseData: SmsResult = {

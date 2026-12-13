@@ -182,20 +182,20 @@ export interface EmailTemplateDefinition<
     Parameters<ReturnType<TScopedTranslation["scopedT"]>["t"]>[0]
   >;
   schema: z.ZodType<TProps>;
-  component: (params: {
+  component(params: {
     props: TProps;
     t: ReturnType<TScopedTranslation["scopedT"]>["t"];
     locale: CountryLanguage;
     recipientEmail: string;
     tracking: TrackingContext;
-  }) => ReactElement;
+  }): ReactElement;
   exampleProps: TProps;
   /**
    * Render function - business logic that maps endpoint context to EmailResolvedData.
    * Lives here so email.tsx files only export EmailTemplateDefinition objects.
    * Routes reference it as: email: [{ template: xEmailTemplate, ignoreErrors: true }]
    */
-  render: (
+  render(
     props: EmailRenderProps<
       TRequest,
       TResponse,
@@ -203,7 +203,7 @@ export interface EmailTemplateDefinition<
       Parameters<ReturnType<TScopedTranslation["scopedT"]>["t"]>[0],
       TUserRoles
     >,
-  ) =>
+  ):
     | Promise<
         | SuccessResponseType<EmailResolvedData | EmailRenderSkip>
         | ErrorResponseType
@@ -212,22 +212,30 @@ export interface EmailTemplateDefinition<
     | ErrorResponseType;
 }
 
+type EmailTemplatePropValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | Date
+  | EmailTemplatePropValue[]
+  | { [key: string]: EmailTemplatePropValue };
+
 /**
- * Escape-hatch type for generator/registry code that handles templates of unknown shape.
+ * Type-erased template type for generator/registry code that handles templates of any shape.
  * Only use in: generated.ts, generators/email-templates/repository.ts,
  * renderTemplateComponent, getTemplateSubject, translatePreviewFields.
  * All other code must use fully-typed EmailTemplateDefinition<TProps, TScopedTranslation, TRequest, TResponse, TUrlVariables>.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export type EmailTemplateDefinitionAny = EmailTemplateDefinition<
-  any,
-  any,
-  any,
-  any,
-  any,
-  any
+  Record<string, EmailTemplatePropValue>,
+  { scopedT: (locale: CountryLanguage) => ScopedTResult },
+  never,
+  never,
+  never,
+  readonly UserRoleValue[]
 >;
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /**
  * Sealed dispatch helpers for EmailTemplateDefinition union types.
@@ -254,9 +262,13 @@ export function renderTemplateComponent(
     tracking: TrackingContext;
   },
 ): ReactElement {
-  const { t } = template.scopedTranslation.scopedT(params.locale);
+  const scoped = template.scopedTranslation.scopedT(params.locale);
   const props = template.schema.parse(params.rawProps);
-  return template.component({ props, t: t, ...params });
+  return template.component({
+    props,
+    t: (key, tParams) => scoped.t(key, tParams),
+    ...params,
+  });
 }
 
 /**
@@ -267,9 +279,9 @@ export function getTemplateSubject(
   locale: CountryLanguage,
   props: Record<string, string | number | boolean> = {},
 ): string {
-  const { t } = template.scopedTranslation.scopedT(locale);
+  const scoped = template.scopedTranslation.scopedT(locale);
   const { t: configT } = configScopedTranslation.scopedT(locale);
-  const subject: string = t(template.meta.defaultSubject);
+  const subject: string = scoped.t(template.meta.defaultSubject);
   return subject.replace(/\{\{([^{}]+)\}\}/gu, (token: string, key: string) => {
     if (key === "appName") {
       return configT("appName");

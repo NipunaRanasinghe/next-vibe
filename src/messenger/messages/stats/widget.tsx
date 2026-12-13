@@ -77,7 +77,7 @@ export function EmailStatsContainer(): React.JSX.Element {
   const messagesT = messagesScopedTranslation.scopedT(locale).t;
   const { push: navigate } = useWidgetNavigation();
   const { endpointMutations } = useWidgetContext();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof definition.GET>();
   const onSubmit = useWidgetOnSubmit();
   const isLoading = data === null || data === undefined;
 
@@ -99,9 +99,11 @@ export function EmailStatsContainer(): React.JSX.Element {
 
   const handleTimePeriodChange = useCallback(
     (value: string): void => {
-      form.setValue("timePeriod", value);
-      if (onSubmit) {
-        onSubmit();
+      if (isValidEnumValue(TimePeriod, value)) {
+        form.setValue("timePeriod", value);
+        if (onSubmit) {
+          onSubmit();
+        }
       }
     },
     [form, onSubmit],
@@ -109,9 +111,11 @@ export function EmailStatsContainer(): React.JSX.Element {
 
   const handleDateRangePresetChange = useCallback(
     (value: string): void => {
-      form.setValue("dateRangePreset", value);
-      if (onSubmit) {
-        onSubmit();
+      if (isValidEnumValue(DateRangePreset, value)) {
+        form.setValue("dateRangePreset", value);
+        if (onSubmit) {
+          onSubmit();
+        }
       }
     },
     [form, onSubmit],
@@ -119,16 +123,18 @@ export function EmailStatsContainer(): React.JSX.Element {
 
   const handleChartTypeChange = useCallback(
     (value: string): void => {
-      form.setValue("chartType", value);
-      if (onSubmit) {
-        onSubmit();
+      if (isValidEnumValue(ChartType, value)) {
+        form.setValue("chartType", value);
+        if (onSubmit) {
+          onSubmit();
+        }
       }
     },
     [form, onSubmit],
   );
 
   const handleStatusChange = useCallback(
-    (value: string): void => {
+    (value: typeof MessageStatusFilterValue): void => {
       form.setValue("status", value);
       if (onSubmit) {
         onSubmit();
@@ -138,8 +144,10 @@ export function EmailStatsContainer(): React.JSX.Element {
   );
 
   const handleTypeChange = useCallback(
-    (value: string): void => {
-      form.setValue("type", value);
+    (value: typeof MessageTypeFilterValue): void => {
+      if (value !== MessageTypeFilter.LEAD_CAMPAIGN) {
+        form.setValue("type", value);
+      }
       if (onSubmit) {
         onSubmit();
       }
@@ -149,9 +157,11 @@ export function EmailStatsContainer(): React.JSX.Element {
 
   const handleSortByChange = useCallback(
     (value: string): void => {
-      form.setValue("sortBy", value);
-      if (onSubmit) {
-        onSubmit();
+      if (isValidEnumValue(MessageSortField, value)) {
+        form.setValue("sortBy", value);
+        if (onSubmit) {
+          onSubmit();
+        }
       }
     },
     [form, onSubmit],
@@ -159,9 +169,11 @@ export function EmailStatsContainer(): React.JSX.Element {
 
   const handleSortOrderChange = useCallback(
     (value: string): void => {
-      form.setValue("sortOrder", value);
-      if (onSubmit) {
-        onSubmit();
+      if (isValidEnumValue(SortOrder, value)) {
+        form.setValue("sortOrder", value);
+        if (onSubmit) {
+          onSubmit();
+        }
       }
     },
     [form, onSubmit],
@@ -182,7 +194,7 @@ export function EmailStatsContainer(): React.JSX.Element {
   };
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   return (
@@ -279,9 +291,19 @@ export function EmailStatsContainer(): React.JSX.Element {
             <Input
               type="date"
               className="h-9 w-[160px] flex-shrink-0 text-sm"
-              value={form.watch("dateFrom") ?? ""}
+              value={(() => {
+                const v = form.watch("dateFrom");
+                return v instanceof Date
+                  ? v.toISOString().slice(0, 10)
+                  : typeof v === "string"
+                    ? v
+                    : "";
+              })()}
               onChange={(e) => {
-                form.setValue("dateFrom", e.target.value);
+                form.setValue(
+                  "dateFrom",
+                  e.target.value ? new Date(e.target.value) : undefined,
+                );
                 if (onSubmit) {
                   onSubmit();
                 }
@@ -290,9 +312,19 @@ export function EmailStatsContainer(): React.JSX.Element {
             <Input
               type="date"
               className="h-9 w-[160px] flex-shrink-0 text-sm"
-              value={form.watch("dateTo") ?? ""}
+              value={(() => {
+                const v = form.watch("dateTo");
+                return v instanceof Date
+                  ? v.toISOString().slice(0, 10)
+                  : typeof v === "string"
+                    ? v
+                    : "";
+              })()}
               onChange={(e) => {
-                form.setValue("dateTo", e.target.value);
+                form.setValue(
+                  "dateTo",
+                  e.target.value ? new Date(e.target.value) : undefined,
+                );
                 if (onSubmit) {
                   onSubmit();
                 }

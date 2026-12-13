@@ -79,12 +79,12 @@ export function hotp(
   const buf = Buffer.alloc(8);
   buf.writeBigUInt64BE(BigInt(counter));
   const hmac = createHmac("sha1", secret).update(buf).digest();
-  const offset = hmac[hmac.length - 1]! & 0x0f;
+  const offset = hmac[hmac.length - 1] & 0x0f;
   const binary =
-    ((hmac[offset]! & 0x7f) << 24) |
-    ((hmac[offset + 1]! & 0xff) << 16) |
-    ((hmac[offset + 2]! & 0xff) << 8) |
-    (hmac[offset + 3]! & 0xff);
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
   return (binary % 10 ** digits).toString().padStart(digits, "0");
 }
 
@@ -170,11 +170,11 @@ export function decryptSecret(ciphertext: string): string | null {
     const decipher = createDecipheriv(
       "aes-256-gcm",
       key,
-      Buffer.from(parts[0]!, "hex"),
+      Buffer.from(parts[0], "hex"),
     );
-    decipher.setAuthTag(Buffer.from(parts[1]!, "hex"));
+    decipher.setAuthTag(Buffer.from(parts[1], "hex"));
     return Buffer.concat([
-      decipher.update(Buffer.from(parts[2]!, "hex")),
+      decipher.update(Buffer.from(parts[2], "hex")),
       decipher.final(),
     ]).toString("utf8");
   } catch {

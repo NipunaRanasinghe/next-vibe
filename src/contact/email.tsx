@@ -360,7 +360,9 @@ export const contactFormEmailTemplate: EmailTemplateDefinition<
     priority: ContactPriority.MEDIUM,
     message: "I would like to know more about your subscription plans.",
   },
-  render: ({ requestData, locale, user, t, tracking }) => {
+  render: (params) => {
+    const { requestData, locale, user, tracking } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const { email, name } = requestData;
     if (!email) {
       return success({
@@ -463,7 +465,9 @@ export const adminContactFormEmailTemplate: EmailTemplateDefinition<
     locale: "en-US",
     page: "/en-US/help",
   },
-  render: ({ requestData, locale, user, t }) => {
+  render: (params) => {
+    const { requestData, locale, user } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const toEmail = CONTACT_NOTIFICATION_RECIPIENTS[0];
     const { t: configT } = configScopedTranslation.scopedT(locale);
     return success({

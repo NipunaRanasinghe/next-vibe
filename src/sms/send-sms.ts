@@ -235,7 +235,7 @@ export async function batchSendSms(
       const messageId = result.success ? result.data.messageId : undefined;
       const errorMessage: string | undefined = result.success
         ? undefined
-        : (result.message as string);
+        : result.message;
 
       return {
         to,

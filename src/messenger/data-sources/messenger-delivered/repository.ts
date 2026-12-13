@@ -54,7 +54,7 @@ export class QueryMessengerDeliveredRepository {
 
     const raw = rows.map((r): DataPoint => ({
       timestamp: new Date(r.bucket),
-      value: Number(r.cnt),
+      value: r.cnt,
     }));
     const result = fillGaps(raw, range, resolution);
     return success({

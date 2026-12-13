@@ -161,7 +161,7 @@ export function EmailDetailContainer({
               label={t("widget.sentAt")}
               value={
                 email.sentAt !== null && email.sentAt !== undefined
-                  ? formatSimpleDate(email.sentAt, locale as never)
+                  ? formatSimpleDate(email.sentAt, locale)
                   : "—"
               }
             />
@@ -169,7 +169,7 @@ export function EmailDetailContainer({
               label={t("widget.deliveredAt")}
               value={
                 email.deliveredAt !== null && email.deliveredAt !== undefined
-                  ? formatSimpleDate(email.deliveredAt, locale as never)
+                  ? formatSimpleDate(email.deliveredAt, locale)
                   : "—"
               }
             />
@@ -177,7 +177,7 @@ export function EmailDetailContainer({
               label={t("widget.openedAt")}
               value={
                 email.openedAt !== null && email.openedAt !== undefined
-                  ? formatSimpleDate(email.openedAt, locale as never)
+                  ? formatSimpleDate(email.openedAt, locale)
                   : "—"
               }
             />
@@ -185,7 +185,7 @@ export function EmailDetailContainer({
               label={t("widget.clickedAt")}
               value={
                 email.clickedAt !== null && email.clickedAt !== undefined
-                  ? formatSimpleDate(email.clickedAt, locale as never)
+                  ? formatSimpleDate(email.clickedAt, locale)
                   : "—"
               }
             />

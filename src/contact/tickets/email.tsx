@@ -237,7 +237,9 @@ export const ticketReplyEmailTemplate: EmailTemplateDefinition<
   schema: ticketMailPropsSchema,
   component: TicketReplyEmail,
   exampleProps,
-  render: ({ requestData, locale, user, t, tracking }) => {
+  render: (params) => {
+    const { requestData, locale, user, tracking } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const { email } = requestData;
     if (!email) {
       return success({
@@ -294,7 +296,9 @@ export const ticketUserMessageEmailTemplate: EmailTemplateDefinition<
   schema: ticketMailPropsSchema,
   component: TicketUserMessageEmail,
   exampleProps,
-  render: ({ requestData, locale, user, t, tracking }) => {
+  render: (params) => {
+    const { requestData, locale, user, tracking } = params;
+    const t: typeof params.t = (key, values) => params.t(key, values);
     const toEmail = CONTACT_NOTIFICATION_RECIPIENTS[0];
     const { t: configT } = configScopedTranslation.scopedT(locale);
     return success({

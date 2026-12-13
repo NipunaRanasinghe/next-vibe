@@ -740,7 +740,7 @@ export function UserViewContainer({
                       className={
                         key === "delete" ? "gap-2 text-destructive" : "gap-2"
                       }
-                      onSelect={() => void run()}
+                      onSelect={() => run()}
                     >
                       <ActionIcon className="size-4" />
                       {label}
@@ -780,7 +780,7 @@ export function UserViewContainer({
               className={`h-auto min-h-11 justify-start gap-3 whitespace-normal px-3 text-left ${key === "delete" ? "text-destructive" : ""}`}
               onClick={() => {
                 setMobileActionsOpen(false);
-                void run();
+                run();
               }}
             >
               <ActionIcon className="size-4 shrink-0" />

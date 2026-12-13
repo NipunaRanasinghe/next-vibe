@@ -125,6 +125,7 @@ export class SupportTicketMailIntakeRepository {
             return { markSeen: !data.dryRun, stop: false };
           case "unknownTicket":
           case "senderMismatch":
+          default:
             skipped++;
             return leave;
         }

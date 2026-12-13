@@ -69,8 +69,6 @@ function PayoutUserEmail({
   recipientEmail: string;
   tracking: TrackingContext;
 }): ReactElement {
-  void locale;
-  void tracking;
   const isCrypto = props.currency !== PayoutCurrency.CREDITS;
   return (
     <EmailTemplate

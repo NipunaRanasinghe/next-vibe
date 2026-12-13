@@ -46,7 +46,7 @@ export class QueryUsersEmailVerifiedRepository {
         .from(users)
         .where(and(lt(users.createdAt, next), eq(users.emailVerified, true)));
 
-      points.push({ timestamp: bucket, value: Number(row?.cnt ?? 0) });
+      points.push({ timestamp: bucket, value: row?.cnt ?? 0 });
       ts += stepMs;
     }
 

@@ -36,7 +36,7 @@ export function PasswordChangeContainer({
   const data = useWidgetValue<typeof definition.POST>();
   const navigation = useWidgetNavigation();
   const done =
-    data !== undefined && "response" in data && data.response?.success === true;
+    data !== undefined && "response" in data && data.response?.success;
 
   const back = navigation.canGoBack ? (
     <Button

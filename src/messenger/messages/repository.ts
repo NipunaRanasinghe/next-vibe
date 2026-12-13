@@ -62,12 +62,7 @@ export class EmailsRepository {
       });
 
       // Extract filters and display options from nested structure
-      const { search, status, type, channel } = data.filters || {};
-      const dateRange = (
-        data.filters as {
-          dateRange?: { dateFrom?: string; dateTo?: string } | null | undefined;
-        }
-      )?.dateRange;
+      const { search, status, type, channel, dateRange } = data.filters || {};
 
       const {
         page = 1,
@@ -86,7 +81,12 @@ export class EmailsRepository {
       // Channel filter
       if (channel && channel !== MessengerChannelFilter.ANY) {
         // Map MessengerChannelFilter value to MessageChannel value
-        const channelMap: Record<string, string> = {
+        const channelMap: Partial<
+          Record<
+            (typeof MessengerChannelFilter)[keyof typeof MessengerChannelFilter],
+            (typeof emails.channel)["_"]["data"]
+          >
+        > = {
           [MessengerChannelFilter.EMAIL]: MessageChannel.EMAIL,
           [MessengerChannelFilter.SMS]: MessageChannel.SMS,
           [MessengerChannelFilter.WHATSAPP]: MessageChannel.WHATSAPP,
@@ -94,12 +94,7 @@ export class EmailsRepository {
         };
         const emailChannel = channelMap[channel];
         if (emailChannel) {
-          whereConditions.push(
-            eq(
-              emails.channel,
-              emailChannel as (typeof emails.channel)["_"]["data"],
-            ),
-          );
+          whereConditions.push(eq(emails.channel, emailChannel));
         }
       }
 
@@ -180,7 +175,7 @@ export class EmailsRepository {
         .from(emails)
         .where(whereClause);
 
-      const total = Number(totalResult.count);
+      const total = totalResult.count;
       const totalPages = Math.ceil(total / limit);
       const offset = (page - 1) * limit;
 

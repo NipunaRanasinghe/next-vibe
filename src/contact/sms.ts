@@ -81,8 +81,7 @@ export class ContactSmsServiceImpl implements ContactSmsService {
           message,
           campaignType: CampaignType.NOTIFICATION,
         },
-        user ||
-          ({ id: crypto.randomUUID(), isPublic: false } as JwtPayloadType),
+        user,
         logger,
         sendT,
         locale,

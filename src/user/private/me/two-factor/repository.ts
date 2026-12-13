@@ -324,8 +324,7 @@ export class TwoFactorRepository {
           );
         }
 
-        case TwoFactorAction.DISABLE:
-        case TwoFactorAction.REGENERATE: {
+        default: {
           if (!row.enabled) {
             return fail({
               message: t("errors.notEnabled"),

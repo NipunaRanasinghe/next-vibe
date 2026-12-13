@@ -103,7 +103,7 @@ export type UserFilterInput = Partial<
 
 /** epoch-ms of a timestamp-without-time-zone column (stored as UTC). */
 function epochMs(expr: SQL): SQL {
-  return sql`(extract(epoch from ${expr}) * 1000)`;
+  return sql`(extract(epoch from ${expr}) * 1000)::float8`;
 }
 
 /**
@@ -318,53 +318,54 @@ export function buildEnrichedUsers() {
 
 export type EnrichedUsers = ReturnType<typeof buildEnrichedUsers>;
 
+const ROLE_FILTER_TO_DB_ROLE: Record<
+  (typeof RoleFilter)[keyof typeof RoleFilter],
+  (typeof UserRoleDB)[number]
+> = {
+  [RoleFilter.PUBLIC]: UserPermissionRole.PUBLIC,
+  [RoleFilter.CUSTOMER]: UserPermissionRole.CUSTOMER,
+  [RoleFilter.PARTNER_ADMIN]: UserPermissionRole.PARTNER_ADMIN,
+  [RoleFilter.PARTNER_EMPLOYEE]: UserPermissionRole.PARTNER_EMPLOYEE,
+  [RoleFilter.ADMIN]: UserPermissionRole.ADMIN,
+};
+
 function roleFilterToDbRole(
   role: (typeof RoleFilter)[keyof typeof RoleFilter],
 ): (typeof UserRoleDB)[number] {
-  switch (role) {
-    case RoleFilter.PUBLIC:
-      return UserPermissionRole.PUBLIC;
-    case RoleFilter.CUSTOMER:
-      return UserPermissionRole.CUSTOMER;
-    case RoleFilter.PARTNER_ADMIN:
-      return UserPermissionRole.PARTNER_ADMIN;
-    case RoleFilter.PARTNER_EMPLOYEE:
-      return UserPermissionRole.PARTNER_EMPLOYEE;
-    case RoleFilter.ADMIN:
-      return UserPermissionRole.ADMIN;
-  }
+  return ROLE_FILTER_TO_DB_ROLE[role];
 }
+
+const CHANNEL_TYPE_FILTER_TO_DB: Record<
+  (typeof UserChannelTypeFilter)[keyof typeof UserChannelTypeFilter],
+  string
+> = {
+  [UserChannelTypeFilter.CAMPAIGN]: ChannelType.CAMPAIGN,
+  [UserChannelTypeFilter.REFERRAL]: ChannelType.REFERRAL,
+  [UserChannelTypeFilter.ORGANIC]: ChannelType.ORGANIC,
+  [UserChannelTypeFilter.AI_ASSISTANT]: ChannelType.AI_ASSISTANT,
+  [UserChannelTypeFilter.DIRECT]: ChannelType.DIRECT,
+};
 
 function channelTypeToDb(
   value: (typeof UserChannelTypeFilter)[keyof typeof UserChannelTypeFilter],
 ): string {
-  switch (value) {
-    case UserChannelTypeFilter.CAMPAIGN:
-      return ChannelType.CAMPAIGN;
-    case UserChannelTypeFilter.REFERRAL:
-      return ChannelType.REFERRAL;
-    case UserChannelTypeFilter.ORGANIC:
-      return ChannelType.ORGANIC;
-    case UserChannelTypeFilter.AI_ASSISTANT:
-      return ChannelType.AI_ASSISTANT;
-    case UserChannelTypeFilter.DIRECT:
-      return ChannelType.DIRECT;
-  }
+  return CHANNEL_TYPE_FILTER_TO_DB[value];
 }
+
+const PLAN_FILTER_TO_DB: Record<
+  (typeof UserPlanFilter)[keyof typeof UserPlanFilter],
+  (typeof SubscriptionPlan)[keyof typeof SubscriptionPlan]
+> = {
+  [UserPlanFilter.SUBSCRIPTION]: SubscriptionPlan.SUBSCRIPTION,
+  [UserPlanFilter.PLUS]: SubscriptionPlan.PLUS,
+  [UserPlanFilter.PRO]: SubscriptionPlan.PRO,
+  [UserPlanFilter.ULTRA]: SubscriptionPlan.ULTRA,
+};
 
 function planToDb(
   value: (typeof UserPlanFilter)[keyof typeof UserPlanFilter],
 ): (typeof SubscriptionPlan)[keyof typeof SubscriptionPlan] {
-  switch (value) {
-    case UserPlanFilter.SUBSCRIPTION:
-      return SubscriptionPlan.SUBSCRIPTION;
-    case UserPlanFilter.PLUS:
-      return SubscriptionPlan.PLUS;
-    case UserPlanFilter.PRO:
-      return SubscriptionPlan.PRO;
-    case UserPlanFilter.ULTRA:
-      return SubscriptionPlan.ULTRA;
-  }
+  return PLAN_FILTER_TO_DB[value];
 }
 
 /** UTC midnight of the given day. */

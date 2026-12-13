@@ -44,14 +44,22 @@ function toSpecialFolderType(
     | (typeof ImapSpecialUseType)[keyof typeof ImapSpecialUseType]
     | undefined,
 ): typeof SpecialFolderTypeValue | null {
-  if (!imapType) {
-    return null;
+  switch (imapType) {
+    case ImapSpecialUseType.INBOX:
+      return SpecialFolderType.INBOX;
+    case ImapSpecialUseType.SENT:
+      return SpecialFolderType.SENT;
+    case ImapSpecialUseType.DRAFTS:
+      return SpecialFolderType.DRAFTS;
+    case ImapSpecialUseType.TRASH:
+      return SpecialFolderType.TRASH;
+    case ImapSpecialUseType.JUNK:
+      return SpecialFolderType.SPAM;
+    case ImapSpecialUseType.ARCHIVE:
+      return SpecialFolderType.ARCHIVE;
+    default:
+      return null;
   }
-  if (imapType === ImapSpecialUseType.JUNK) {
-    return SpecialFolderType.SPAM;
-  }
-  // INBOX, SENT, DRAFTS, TRASH, ARCHIVE map 1:1
-  return imapType as typeof SpecialFolderTypeValue;
 }
 
 interface SyncResult {

@@ -894,7 +894,7 @@ export function UsersListContainer({
   }, [navigate, preserveDirectory]);
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleViewStats = useCallback((): void => {

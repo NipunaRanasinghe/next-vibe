@@ -28,7 +28,7 @@ export function Sync({
   const t = useWidgetTranslation<typeof endpoint.POST>();
   const data = useWidgetValue<typeof endpoint.POST>();
   const form = useWidgetForm<typeof endpoint.POST>();
-  const preview = form?.watch("dryRun") !== false;
+  const preview = form.watch("dryRun");
   const interactive = useWidgetIsInteractive();
   const responseOnly = useWidgetResponseOnly();
   return (

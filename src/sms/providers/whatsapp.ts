@@ -10,23 +10,28 @@ import {
   type ResponseType,
 } from "next-vibe/core/route/response.schema";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { smsEnv } from "../env";
 import { scopedTranslation } from "../i18n";
 import type { SendSmsParams, SmsProvider, SmsResult } from "../utils";
 import { SmsProviders } from "../utils";
 
-interface WhatsAppErrorResponse {
-  error?: {
-    message?: string;
-    code?: number;
-    type?: string;
-  };
-}
+const whatsAppErrorResponseSchema = z.object({
+  error: z
+    .object({
+      message: z.string().optional(),
+      code: z.number().optional(),
+      type: z.string().optional(),
+    })
+    .optional(),
+});
 
-interface WhatsAppSuccessResponse {
-  messages?: Array<{ id: string }>;
-}
+const whatsAppSuccessResponseSchema = z.object({
+  messages: z.array(z.object({ id: z.string() })).optional(),
+});
+
+type WhatsAppErrorResponse = z.infer<typeof whatsAppErrorResponseSchema>;
 
 /**
  * Creates a WhatsApp Business Cloud API provider instance
@@ -98,7 +103,12 @@ export function getWhatsAppProvider(
         if (!response.ok) {
           let errorData: WhatsAppErrorResponse = {};
           try {
-            errorData = (await response.json()) as WhatsAppErrorResponse;
+            const parsedError = whatsAppErrorResponseSchema.safeParse(
+              await response.json(),
+            );
+            if (parsedError.success) {
+              errorData = parsedError.data;
+            }
           } catch {
             // ignore JSON parse errors
           }
@@ -121,8 +131,13 @@ export function getWhatsAppProvider(
           });
         }
 
-        const data = (await response.json()) as WhatsAppSuccessResponse;
-        const messageId = data.messages?.[0]?.id ?? "unknown";
+        const parsedData = whatsAppSuccessResponseSchema.safeParse(
+          await response.json(),
+        );
+        const messageId =
+          (parsedData.success
+            ? parsedData.data.messages?.[0]?.id
+            : undefined) ?? "unknown";
 
         return {
           success: true,

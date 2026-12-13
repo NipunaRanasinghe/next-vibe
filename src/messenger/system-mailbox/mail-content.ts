@@ -35,10 +35,15 @@ function slug(value: string): string {
 
 function tagUrl(raw: string, tags: Record<string, string>): string {
   let core = raw.replace(/[.,;:!?)\]}>'’”»]+$/u, "");
-  let balance = [...core].reduce(
-    (count, char) => count + (char === "(" ? 1 : char === ")" ? -1 : 0),
-    0,
-  );
+  let balance = 0;
+  for (let i = 0; i < core.length; i++) {
+    const char = core[i];
+    if (char === "(") {
+      balance++;
+    } else if (char === ")") {
+      balance--;
+    }
+  }
   while (balance > 0 && raw[core.length] === ")") {
     core += ")";
     balance--;

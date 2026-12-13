@@ -26,6 +26,28 @@ interface HttpResponseData {
   [key: string]: string | number | boolean | null | HttpResponseData;
 }
 
+const customHeadersSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]).catch(false),
+);
+
+const smsResponseValueSchema: z.ZodType<
+  string | number | boolean | null | SmsResponseData
+> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    smsResponseDataSchema,
+  ]),
+);
+
+const smsResponseDataSchema: z.ZodType<SmsResponseData> = z.record(
+  z.string(),
+  smsResponseValueSchema.catch(null),
+);
+
 /**
  * HTTP Generic SMS Provider
  * Can be configured to work with virtually any HTTP-based SMS API
@@ -47,16 +69,17 @@ export function getHttpProvider(): SmsProvider {
   try {
     if (smsEnv.SMS_HTTP_CUSTOM_HEADERS) {
       // Parse custom headers safely
-      const parsed = JSON.parse(smsEnv.SMS_HTTP_CUSTOM_HEADERS) as Record<
-        string,
-        string | number | boolean
-      >;
-      // Safely iterate and add only string values to headers
-      Object.entries(parsed).forEach(([key, value]) => {
-        if (typeof value === "string") {
-          additionalHeaders[key] = value;
-        }
-      });
+      const parsed = customHeadersSchema.safeParse(
+        JSON.parse(smsEnv.SMS_HTTP_CUSTOM_HEADERS),
+      );
+      if (parsed.success) {
+        // Safely iterate and add only string values to headers
+        Object.entries(parsed.data).forEach(([key, value]) => {
+          if (typeof value === "string") {
+            additionalHeaders[key] = value;
+          }
+        });
+      }
     }
   } catch {
     // Failed to parse SMS_HTTP_CUSTOM_HEADERS - will use default headers
@@ -266,7 +289,12 @@ export function getHttpProvider(): SmsProvider {
         try {
           const contentTypeHeader = response.headers.get("content-type") ?? "";
           if (contentTypeHeader.includes("application/json")) {
-            data = (await response.json()) as SmsResponseData;
+            const parsed = smsResponseDataSchema.safeParse(
+              await response.json(),
+            );
+            data = parsed.success
+              ? parsed.data
+              : { [nonParseableKey]: nonParseableValue };
           } else {
             data = { [nonParseableKey]: await response.text() };
           }

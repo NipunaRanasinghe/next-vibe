@@ -61,16 +61,8 @@ export class PasswordUpdateRepository {
         });
       }
 
-      const currentCredentials = passwords.currentCredentials as {
-        currentPassword: string;
-      };
-      const newCredentials = passwords.newCredentials as {
-        newPassword: string;
-        confirmPassword: string;
-      };
-
-      const { currentPassword } = currentCredentials;
-      const { newPassword, confirmPassword } = newCredentials;
+      const { currentPassword } = passwords.currentCredentials;
+      const { newPassword, confirmPassword } = passwords.newCredentials;
 
       if (newPassword !== confirmPassword) {
         return fail({
@@ -129,7 +121,7 @@ export class PasswordUpdateRepository {
         t,
       );
       if (!setPasswordResponse.success) {
-        return setPasswordResponse as ResponseType<PasswordPostResponseOutput>;
+        return setPasswordResponse;
       }
 
       return success<PasswordPostResponseOutput>({

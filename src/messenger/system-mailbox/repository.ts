@@ -9,7 +9,7 @@
 
 import "server-only";
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import {
@@ -231,10 +231,10 @@ export const defaultSystemMailboxDeps: SystemMailboxDeps = {
   },
   countSentSince: async (address, since) => {
     const [row] = await db
-      .select({ count: sql<number>`count(*)` })
+      .select({ count: count() })
       .from(emails)
       .where(and(eq(emails.senderEmail, address), gte(emails.sentAt, since)));
-    return Number(row?.count ?? 0);
+    return row?.count ?? 0;
   },
   recordSent: async (config, message, userId) => {
     await db.insert(emails).values({

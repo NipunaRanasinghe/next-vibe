@@ -89,7 +89,7 @@ export class MessengerSendRepository {
         response: {
           messageId: sendResult.data.messageId,
           accountName: sendResult.data.accountName,
-          channel: String(provider.channel),
+          channel: provider.channel,
           provider: provider.name,
           sentAt: new Date(),
         },

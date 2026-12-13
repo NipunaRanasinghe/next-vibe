@@ -15,6 +15,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { formatWarning } from "next-vibe/logger/formatters";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { getApiDir } from "@/env/paths";
 import type {
@@ -30,6 +31,11 @@ interface TemplateInfo {
   exportName: string;
   metadata: TemplateCachedMetadata<string>;
 }
+
+const templateModuleSchema = z.record(
+  z.string(),
+  z.custom<EmailTemplateDefinitionAny | null>(() => true),
+);
 
 /**
  * Email Template Generator Repository Implementation
@@ -166,9 +172,18 @@ class EmailTemplateGenerator {
 
     for (const file of templateFiles) {
       try {
-        const templateModule = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ file
+        const parsedModule = templateModuleSchema.safeParse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ file
+          ),
         );
+        if (!parsedModule.success) {
+          logger.warn(
+            formatWarning(`Failed to parse module exports from ${file}`),
+          );
+          continue;
+        }
+        const templateModule = parsedModule.data;
 
         const nestedPath = stripProjectRoot(file)
           .replace(/^src\//, "")
@@ -176,9 +191,7 @@ class EmailTemplateGenerator {
           .replace(/\/.+\.email\.tsx$/, "");
         const importPath = `@/${nestedPath}/email`;
 
-        const allExports = Object.entries(
-          templateModule as Record<string, EmailTemplateDefinitionAny | null>,
-        );
+        const allExports = Object.entries(templateModule);
 
         // Warn on default export - not allowed
         if ("default" in templateModule) {
@@ -267,12 +280,9 @@ class EmailTemplateGenerator {
             metadata: {
               id,
               version: templateDef.meta.version,
-              // eslint-disable-next-line restricted/restricted-syntax -- meta fields are string keys; any/unknown from EmailTemplateDefinitionAny
-              name: templateDef.meta.name as string,
-              // eslint-disable-next-line restricted/restricted-syntax -- meta fields are string keys; any/unknown from EmailTemplateDefinitionAny
-              description: templateDef.meta.description as string,
-              // eslint-disable-next-line restricted/restricted-syntax -- meta fields are string keys; any/unknown from EmailTemplateDefinitionAny
-              category: templateDef.meta.category as string,
+              name: templateDef.meta.name,
+              description: templateDef.meta.description,
+              category: templateDef.meta.category,
               path: stripProjectRoot(file),
               exampleProps: validProps,
             },

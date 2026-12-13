@@ -1065,7 +1065,7 @@ export function PayoutActionContainer({
   const allowed =
     !value?.success &&
     !read.isFetching &&
-    Boolean(action && allowedActions.includes(action));
+    (action ? allowedActions.includes(action) : false);
 
   const { pop, canGoBack } = useWidgetNavigation();
   const headerTitle =
@@ -1164,7 +1164,7 @@ export function PayoutActionContainer({
           {!value?.success &&
             payout &&
             (!allowedActions.length ||
-              Boolean(action && !allowedActions.includes(action))) && (
+              (action ? !allowedActions.includes(action) : false)) && (
               <Span className="text-sm text-muted-foreground">
                 {t("payout.errors.invalidStatus")}
               </Span>

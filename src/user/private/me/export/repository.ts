@@ -65,6 +65,7 @@ import {
 } from "./files";
 import type { ExportMyDataT } from "./i18n";
 
+// Deliberately dropped columns: secrets and derived search artifacts.
 const {
   embedding: omitEmbedding,
   searchVector: omitMessageSearch,
@@ -77,13 +78,12 @@ const {
   twoFactorSecret: omitTwoFactorSecret,
   ...userColumns
 } = getTableColumns(users);
-// Deliberately dropped columns: secrets and derived search artifacts.
-void [
-  omitEmbedding,
-  omitMessageSearch,
-  omitThreadSearch,
-  omitPassword,
-  omitTwoFactorSecret,
+const omittedExportColumns = [
+  omitEmbedding.name,
+  omitMessageSearch.name,
+  omitThreadSearch.name,
+  omitPassword.name,
+  omitTwoFactorSecret.name,
 ];
 
 /** Links listed in the Markdown summary; the JSON carries every file. */
@@ -113,7 +113,10 @@ export class ExportMyDataRepository {
         });
       }
       const userId: string = user.id;
-      logger.debug("Exporting user data", { userId });
+      logger.debug("Exporting user data", {
+        userId,
+        omittedColumns: omittedExportColumns,
+      });
 
       const [account] = await db
         .select(userColumns)

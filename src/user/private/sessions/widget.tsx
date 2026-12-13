@@ -61,7 +61,7 @@ export function UserSessionsContainer(): JSX.Element {
         setRevokeError(result.message ?? t("widget.revokeFailed"));
         return;
       }
-      endpointMutations?.read?.refetch?.();
+      await endpointMutations?.read?.refetch?.();
     })();
   };
 

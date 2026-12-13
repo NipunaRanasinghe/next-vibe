@@ -10,26 +10,26 @@ import {
   type ResponseType,
 } from "next-vibe/core/route/response.schema";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { smsEnv } from "../env";
 import { scopedTranslation } from "../i18n";
 import type { SendSmsParams, SmsProvider, SmsResult } from "../utils";
 import { SmsProviders } from "../utils";
 
-interface TelegramErrorResponse {
-  ok: false;
-  description?: string;
-  error_code?: number;
-}
-
-interface TelegramSuccessResponse {
-  ok: true;
-  result: {
-    message_id: number;
-  };
-}
-
-type TelegramResponse = TelegramErrorResponse | TelegramSuccessResponse;
+const telegramResponseSchema = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(false),
+    description: z.string().optional(),
+    error_code: z.number().optional(),
+  }),
+  z.object({
+    ok: z.literal(true),
+    result: z.object({
+      message_id: z.number(),
+    }),
+  }),
+]);
 
 /**
  * Creates a Telegram Bot API provider instance.
@@ -91,29 +91,37 @@ export function getTelegramProvider(botToken?: string): SmsProvider {
           body,
         });
 
-        const data = (await response.json()) as TelegramResponse;
+        const parsed = telegramResponseSchema.safeParse(await response.json());
+        if (!parsed.success) {
+          return fail({
+            message: t("sms.error.delivery_failed", {
+              phoneNumber: params.to,
+              error: t("sms.error.unknown_error"),
+            }),
+            errorType: ErrorResponseTypes.SMS_ERROR,
+          });
+        }
+
+        const data = parsed.data;
 
         if (!data.ok) {
-          const errorData = data as TelegramErrorResponse;
           return fail({
             message: t("sms.error.delivery_failed", {
               phoneNumber: params.to,
               error:
-                errorData.description ??
+                data.description ??
                 t("sms.error.error_code", {
-                  code: errorData.error_code ?? t("sms.error.unknown_code"),
+                  code: data.error_code ?? t("sms.error.unknown_code"),
                 }),
             }),
             errorType: ErrorResponseTypes.SMS_ERROR,
           });
         }
 
-        const successData = data as TelegramSuccessResponse;
-
         return {
           success: true,
           data: {
-            messageId: String(successData.result.message_id),
+            messageId: String(data.result.message_id),
             provider: SmsProviders.TELEGRAM,
             timestamp: new Date().toISOString(),
             to: params.to,
