@@ -27,6 +27,7 @@ pool.on("error", () => {
 });
 let sampledAt = -Infinity;
 let result;
+let failureDetail;
 let lastStatus;
 async function readHostCpu() {
   try {
@@ -139,6 +140,7 @@ async function sample() {
         : cpuStealDuringProbe
           ? "v1-renderer-cpu-steal"
           : "v1-renderer-unavailable";
+  failureDetail = !db ? `db-${dbProbe.reason}` : `renderer-${app.reason}`;
   sampledAt = performance.now();
   const status = `db=${db} app=${app.state} readiness=${result} rendererProbe=${app.reason} dbPath=${dbPath} dbProbe=${dbProbe.reason}`;
   if (status !== lastStatus) {
@@ -164,8 +166,8 @@ createServer((req, res) => {
     res.writeHead(404).end();
     return;
   }
-  const readiness =
-    performance.now() - sampledAt < 2300 ? result : "v1-unknown";
+  const fresh = performance.now() - sampledAt < 2300;
+  const readiness = fresh ? result : "v1-unknown";
   const ok = readiness === "v1-ready";
   res
     .writeHead(ok ? 200 : 503, {
@@ -173,7 +175,12 @@ createServer((req, res) => {
       "X-HA-DB-Path": dbPath,
       "X-HA-Readiness": readiness,
       "Content-Type": "text/plain",
-      ...(ok ? {} : { "Retry-After": "1" }),
+      ...(ok
+        ? {}
+        : {
+            "Retry-After": "1",
+            "X-HA-Readiness-Detail": fresh ? failureDetail : "sample-stale",
+          }),
     })
     .end(ok ? "ready\n" : "unavailable\n");
 }).listen(3099, "0.0.0.0", () => {

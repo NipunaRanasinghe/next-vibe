@@ -15,5 +15,6 @@ reverse_proxy {args[0]} {
 	handle_response {
 		vars edge_admission_rejected {rp.status_code}
 		vars edge_fresh_readiness {rp.header.X-Ha-Readiness}
+		vars edge_fresh_readiness_detail {rp.header.X-Ha-Readiness-Detail}
 	}
 }

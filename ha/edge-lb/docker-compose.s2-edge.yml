@@ -36,6 +36,8 @@ services:
     networks:
       - caddy_internal
     labels:
+      caddy_internal_0: ""
+      caddy_internal_0.import: "/data/ha-routing/cleartext-options.caddy"
       caddy_internal_10: "https://${HA_DOMAIN:?set HA_DOMAIN}"
       caddy_internal_10.header: '+Server-Timing "vibe-edge;desc=\"s2\", vibe-edge-request;desc=\"{http.request.uuid}\""'
       # Mirror S1's 5xx access log with a response correlation ID and upstream timing.
@@ -79,6 +81,7 @@ services:
       caddy_internal_10.19_log_append: "upstream_error_class {http.response.header.X-Ha-Error-Class}"
       caddy_internal_10.20_log_append: "request_content_length {http.request.header.Content-Length}"
       caddy_internal_10.21_log_append: "edge_path {http.request.orig_uri.path}"
+      caddy_internal_10.22_log_append: "upstream_readiness_detail {http.response.header.X-Ha-Readiness-Detail}"
       caddy_internal_10.tls.issuer: "acme"
       caddy_internal_10.tls.issuer.disable_tlsalpn_challenge: ""
       caddy_internal_10.handle_errors: "502 503 504"
@@ -104,6 +107,7 @@ services:
       caddy_internal_12.reverse_proxy.header_up_0: "X-HA-Client {remote_host}"
       caddy_internal_12.reverse_proxy.header_up_1: "X-HA-Host {host}"
       caddy_internal_12.reverse_proxy.header_up_2: "-X-HA-First"
+      caddy_internal_12.reverse_proxy.header_up_3: "X-Vibe-Edge-Request-Id {http.request.uuid}"
 
       caddy_internal_13: "http://${HA_DOMAIN:?set HA_DOMAIN}, http://www.${HA_DOMAIN:?set HA_DOMAIN}"
       caddy_internal_13.@acme_to_peer.path: "/.well-known/acme-challenge/*"

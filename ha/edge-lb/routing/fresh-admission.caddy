@@ -1,13 +1,14 @@
-# An overlapping stall can briefly exclude both lanes from selection even
-# after an origin recovers. Recheck only when selection failed before dispatch.
+# An overlapping stall can exclude both lanes or exhaust a bodyless probe's
+# header deadline. Recheck only when selection failed before dispatch.
 route {
 	@selection_exhausted {
 		vars edge_selection_pending 1
-		expression `{http.error.message} == "no upstreams available"`
+		expression `{http.error.message} == "no upstreams available" || {http.error.status_code} == 504`
 	}
 	route @selection_exhausted {
 		vars edge_selection_pending 0
 		log_append edge_selection_rechecked true
+		log_append edge_selection_recheck_status {http.error.status_code}
 		@peer_first vars edge_phase peer-first-selection
 		vars edge_first_lane 127.0.0.1:19381
 		vars edge_other_lane 127.0.0.1:19382
@@ -17,6 +18,7 @@ route {
 		import /data/ha-routing/probe-admission.caddy {http.vars.edge_other_lane} {http.vars.edge_first_lane}
 		header X-HA-Request-Outcome pre-dispatch
 		header X-HA-Readiness {http.vars.edge_fresh_readiness}
+		header X-HA-Readiness-Detail {http.vars.edge_fresh_readiness_detail}
 	}
 	import /data/ha-routing/unavailable.caddy
 }

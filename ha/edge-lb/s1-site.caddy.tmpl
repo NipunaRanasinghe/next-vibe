@@ -7,6 +7,7 @@
 #   docker exec caddy-caddy-1 caddy validate --config /etc/caddy/Caddyfile
 #   docker exec caddy-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 # Server 2 carries the mirror image as labels (docker-compose.s2-edge.yml).
+# Import /data/ha-routing/cleartext-options.caddy in S1's existing global options.
 #
 # Both local listeners bind loopback inside Caddy. The remote lane uses
 # verified HTTPS to the peer's public IP and can survive a WireGuard outage.
@@ -98,6 +99,7 @@ http://@@HA_DOMAIN@@, http://www.@@HA_DOMAIN@@ {
 	log_append edge_first_failure_status {http.vars.edge_first_failure_status}
 	log_append edge_replayed {http.vars.edge_replayed}
 	log_append upstream_readiness {http.response.header.X-Ha-Readiness}
+	log_append upstream_readiness_detail {http.response.header.X-Ha-Readiness-Detail}
 	log_append edge_replay_closed {http.vars.edge_replay_closed}
 	# An inner hop (origin or peer relay listener) that answered its own proxy
 	# error names the class here; compare bytes_read with the declared length.

@@ -105,10 +105,15 @@ async function run() {
     },
   );
   const url = `http://127.0.0.1:${companion.address().port}/_ha/ready`;
-  const state = async (status, reason) => {
+  const state = async (status, reason, detail) => {
     // oxlint-disable-next-line restricted/no-raw-fetch -- external API: the HA readiness companion, not a vibe endpoint
     const r = await fetch(url);
-    return r.status === status && r.headers.get("x-ha-readiness") === reason;
+    return (
+      r.status === status &&
+      r.headers.get("x-ha-readiness") === reason &&
+      (detail === undefined ||
+        r.headers.get("x-ha-readiness-detail") === detail)
+    );
   };
   await until(() => state(503, "v1-renderer-not-listening"));
   await new Promise((resolve) => {
@@ -126,10 +131,10 @@ async function run() {
     ),
   );
   rendererReady = true;
-  await until(() => state(200, "v1-ready"));
+  await until(() => state(200, "v1-ready", null));
   cpuSteal = false;
   dropLargeRequests = true;
-  await until(() => state(503, "v1-db-unavailable"));
+  await until(() => state(503, "v1-db-unavailable", "db-query-ECONNRESET"));
   assert.ok(
     diagnostics.some(
       (line) =>
@@ -139,7 +144,7 @@ async function run() {
   dropLargeRequests = false;
   await until(() => state(200, "v1-ready"));
   writable = false;
-  await until(() => state(503, "v1-db-unavailable"));
+  await until(() => state(503, "v1-db-unavailable", "db-not-writable-primary"));
   assert.ok(
     diagnostics.some((line) => line.includes("dbProbe=not-writable-primary")),
   );

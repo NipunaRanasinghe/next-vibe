@@ -246,11 +246,17 @@ class Evidence(unittest.TestCase):
             "edge_phase": "peer-relay",
             "upstream": "127.0.0.1",
             "upstream_readiness": "v1-db-unavailable",
+            "upstream_readiness_detail": "db-query-ECONNRESET",
         }
         self.assertEqual(
             host.runtime_diagnostic("caddy", json.dumps(undrained_health_fail), domain),
             ("error", "Caddy admission returned HTTP 503"),
         )
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(undrained_health_fail), domain)
+        self.assertEqual(receipt[2]["upstreamReadinessDetail"], "db-query-ECONNRESET")
+        undrained_health_fail["upstream_readiness_detail"] = "db query for secret"
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(undrained_health_fail), domain)
+        self.assertNotIn("upstreamReadinessDetail", receipt[2])
 
         readiness_steal = {
             "level": "error",
@@ -394,6 +400,7 @@ class Evidence(unittest.TestCase):
                 {
                     "responsePhase": "writing",
                     "targetClass": "peer-loopback",
+                    "httpProtocol": "HTTP/2.0",
                     "edgeHop": "public-edge",
                     "requestClass": "media-range",
                 },
@@ -409,6 +416,7 @@ class Evidence(unittest.TestCase):
                 {
                     "responsePhase": "writing",
                     "targetClass": "peer-edge",
+                    "httpProtocol": "HTTP/1.1",
                     "edgeHop": "internal-loopback",
                     "requestClass": "media-range",
                 },
@@ -424,6 +432,7 @@ class Evidence(unittest.TestCase):
                 {
                     "responsePhase": "reading",
                     "targetClass": "peer-edge",
+                    "httpProtocol": "HTTP/1.1",
                     "edgeHop": "internal-loopback",
                     "requestClass": "admission-probe",
                 },
@@ -433,6 +442,19 @@ class Evidence(unittest.TestCase):
         serialized = json.dumps([receipt, loop_receipt, admit_receipt])
         for private in ("198.51.100.25", "203.0.113.10", "private-thread", "secret"):
             self.assertNotIn(private, serialized)
+
+        edge_id = "55555555-5555-4555-8555-555555555555"
+        request = wav_client["request"]
+        request["uri"] = "/en-US/threads/private/private-thread"
+        request["headers"] = {"Rsc": ["1"], "X-Vibe-Edge-Request-Id": [edge_id]}
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
+        self.assertEqual(receipt[2]["requestClass"], "rsc-navigation")
+        self.assertEqual(receipt[3], edge_id)
+        request["headers"]["Next-Router-Segment-Prefetch"] = ["/_tree"]
+        request["headers"]["X-Vibe-Edge-Request-Id"] = [edge_id + "\n"]
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
+        self.assertEqual(receipt[2]["requestClass"], "rsc-prefetch")
+        self.assertIsNone(receipt[3])
 
     def test_collected_postgres_errors_reach_spool_and_redacted_archive(self):
         proc = MagicMock()

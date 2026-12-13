@@ -33,6 +33,10 @@ route {
 	@direct not vars edge_verified_relay 1
 	request_header @direct X-HA-Client {remote_host}
 	request_header @direct X-HA-Host {host}
+	# Carry the originating edge's UUID through the authenticated peer and
+	# the origin proxy. Caddy logs the forwarded headers on response-copy errors.
+	request_header @direct X-Vibe-Edge-Request-Id {http.request.uuid}
+	log_append edge_ingress_request_id {http.request.header.X-Vibe-Edge-Request-Id}
 	# Caddy sends the marker only on its scheduled checks. Require the
 	# authenticated relay so public requests cannot alter failure attribution.
 	@peer_admission_health {

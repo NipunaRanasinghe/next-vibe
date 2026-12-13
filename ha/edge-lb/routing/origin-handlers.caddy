@@ -111,7 +111,7 @@ reverse_proxy 127.0.0.1:19381 {
 			# This probe did not dispatch the original request to the app.
 			header X-HA-Request-Outcome pre-dispatch
 			copy_response_headers {
-				include X-HA-Readiness
+				include X-HA-Readiness X-HA-Readiness-Detail
 			}
 			import /data/ha-routing/unavailable.caddy
 		}

@@ -232,6 +232,9 @@ def incomplete_response_details(event, error_lower):
     request = event.get("request")
     if not isinstance(request, dict):
         return details
+    protocol = request.get("proto")
+    if protocol in ("HTTP/1.0", "HTTP/1.1", "HTTP/2.0", "HTTP/3.0"):
+        details["httpProtocol"] = protocol
     method = request.get("method") if isinstance(request.get("method"), str) else ""
     headers = request.get("headers")
     hdrs = (
@@ -258,8 +261,13 @@ def incomplete_response_details(event, error_lower):
         dest in ("audio", "video") or path.lower().endswith(MEDIA_EXTENSIONS)
     ):
         req_class = "media-range"
-    elif hdrs.get("rsc"):
+    elif hdrs.get("rsc") == ["1"] and (
+        hdrs.get("next-router-prefetch") == ["1"]
+        or hdrs.get("next-router-segment-prefetch")
+    ):
         req_class = "rsc-prefetch"
+    elif hdrs.get("rsc") == ["1"]:
+        req_class = "rsc-navigation"
     elif path.startswith("/ws"):
         req_class = "websocket"
     elif path.startswith("/_next/"):
@@ -272,6 +280,25 @@ def incomplete_response_details(event, error_lower):
         req_class = "other"
     details["requestClass"] = req_class
     return details
+
+
+def request_uuid(value):
+    return value if isinstance(value, str) and UUID_RE.fullmatch(value) else None
+
+
+def incomplete_response_request_id(event):
+    request = event.get("request")
+    headers = request.get("headers") if isinstance(request, dict) else None
+    if not isinstance(headers, dict):
+        return None
+    for key, values in headers.items():
+        if (
+            key.lower() == "x-vibe-edge-request-id"
+            and isinstance(values, list)
+            and len(values) == 1
+        ):
+            return request_uuid(values[0])
+    return None
 
 
 def runtime_diagnostic_receipt(role, line, domain):
@@ -388,11 +415,13 @@ def runtime_diagnostic_receipt(role, line, domain):
             edge_path = sanitize_edge_path(event.get("edge_path"))
             if edge_path:
                 details["edgePath"] = edge_path
-            raw_id = event.get("edge_request_id") or event.get("uuid")
+            probe_detail = reporter.readiness_detail(event)
+            if probe_detail:
+                details["upstreamReadinessDetail"] = probe_detail
             request_id = (
-                raw_id
-                if isinstance(raw_id, str) and UUID_RE.match(raw_id)
-                else None
+                request_uuid(event.get("edge_ingress_request_id"))
+                or request_uuid(event.get("edge_request_id"))
+                or request_uuid(event.get("uuid"))
             )
             return level, f"Caddy {surface} returned HTTP {status}", details, request_id
         if not isinstance(message, str):
@@ -434,6 +463,7 @@ def runtime_diagnostic_receipt(role, line, domain):
             )
             cause = f"incomplete response ({detail})"
             details = incomplete_response_details(event, error)
+            return level, "Caddy " + cause, details, incomplete_response_request_id(event)
         return level, "Caddy " + (cause or "runtime diagnostic"), details, None
     return None
 

@@ -32,6 +32,7 @@ import datetime
 import http.client
 import json
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -65,6 +66,15 @@ FIRST_RUN_LOOKBACK = datetime.timedelta(minutes=2)
 SAMPLE_IDS = 5
 ARCHIVE_DAYS = 30
 ARCHIVE_PREFIX = "edge-failures-"
+READINESS_DETAIL = re.compile(
+    r"(?:db-(?:not-writable-primary|payload-mismatch|(?:connect|query)-(?:[A-Z0-9_]{2,32}|failed|timeout))"
+    r"|renderer-(?:http-[1-5]\d\d|deadline|closed-before-response|connection-refused|socket-error)|sample-stale)"
+)
+
+
+def readiness_detail(event):
+    value = event.get("upstream_readiness_detail")
+    return value if isinstance(value, str) and READINESS_DETAIL.fullmatch(value) else None
 
 
 def load_env() -> dict[str, str]:
@@ -204,6 +214,7 @@ def collect(
     first: dict[tuple[str, ...], float] = {}
     last: dict[tuple[str, ...], float] = {}
     samples: dict[tuple[str, ...], list[str]] = {}
+    receipt_details: dict[tuple[str, ...], str] = {}
     newest: float | None = None
     failure_lines: list[tuple[float, str]] = []
     app_counted = 0
@@ -229,8 +240,14 @@ def collect(
         key = group_key(event)
         counts[key] += 1
         first[key] = min(first.get(key, ts), ts)
-        last[key] = max(last.get(key, ts), ts)
-        rid = event.get("edge_request_id")
+        if ts >= last.get(key, ts):
+            last[key] = ts
+            detail = readiness_detail(event)
+            if detail:
+                receipt_details[key] = detail
+            else:
+                receipt_details.pop(key, None)
+        rid = event.get("edge_ingress_request_id") or event.get("edge_request_id")
         if isinstance(rid, str) and len(samples.setdefault(key, [])) < SAMPLE_IDS:
             samples[key].append(rid)
     drain = drain_state(cfg)
@@ -245,6 +262,8 @@ def collect(
             "edgeWindowEndedAt": iso(last[key]),
             "edgeRequestIds": ",".join(samples.get(key, [])),
         })
+        if key in receipt_details:
+            record["hostRuntimeReceipt"] = {"upstreamReadinessDetail": receipt_details[key]}
         message = ADMISSION_MESSAGE if record.get("surface") == "peer-admission" else MESSAGE
         reports.append({"level": "error", "message": message, "metadata": [record]})
     return reports, newest, failure_lines, app_counted

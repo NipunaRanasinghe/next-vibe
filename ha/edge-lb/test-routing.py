@@ -69,6 +69,13 @@ class App(BaseHTTPRequestHandler):
             body = json.dumps([self.command, self.path, payload.decode(), self.headers.get("Cookie")]).encode()
             server.calls.append((self.command, self.path))
             status = server.page_status
+            if self.path == "/fixture-incomplete-response":
+                server.incomplete_edge_id = self.headers.get("X-Vibe-Edge-Request-Id")
+                self.send_response(200)
+                self.send_header("Content-Length", "500000")
+                self.end_headers()
+                self.wfile.write(b"partial" * 32_000)
+                return
             if server.page_failures > 0:
                 server.page_failures -= 1
                 status = 503
@@ -89,6 +96,8 @@ class App(BaseHTTPRequestHandler):
             self.send_header("X-HA-Request-Outcome", "pre-dispatch")
         if probe and server.reason:
             self.send_header("X-HA-Readiness", "v1-ready" if ready else server.reason)
+            if not ready and server.reason == "v1-db-unavailable":
+                self.send_header("X-HA-Readiness-Detail", "db-connect-ETIMEDOUT")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
@@ -115,6 +124,7 @@ def backend(name):
     server.probes = []
     server.stream_started = threading.Event()
     server.stream_release = threading.Event()
+    server.incomplete_edge_id = None
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -227,6 +237,7 @@ http://:{ingress} {{
     log_append edge_first_failure_status {{http.vars.edge_first_failure_status}}
     log_append edge_replayed {{http.vars.edge_replayed}}
     log_append upstream_readiness {{http.response.header.X-Ha-Readiness}}
+    log_append upstream_readiness_detail {{http.response.header.X-Ha-Readiness-Detail}}
     log_append upstream_error_class {{http.response.header.X-Ha-Error-Class}}
     log_append request_content_length {{http.request.header.Content-Length}}
     handle_errors 502 503 504 {{
@@ -235,6 +246,13 @@ http://:{ingress} {{
         log_append edge_error_id {{http.error.id}}
         log_append edge_error_elapsed_ms {{http.request.duration_ms}}
         import {work}/fresh-admission.caddy
+    }}
+    handle /_fixture-admission-timeout {{
+        route {{
+            vars edge_phase local-first-selection
+            vars edge_selection_pending 1
+            error "timeout awaiting response headers" 504
+        }}
     }}
     import {work}/ingress.caddy {local_app} 192.0.2.1 s2
 }}
@@ -429,6 +447,7 @@ https://:{h2_ingress} {{
             assert peer.calls == [("GET", "/en-US/cooldown"), ("POST", "/api/en-US/cooldown")]
             assert refused.getheader("X-HA-Request-Outcome") == "pre-dispatch"
             assert refused.getheader("X-HA-Readiness") == "v1-db-unavailable"
+            assert refused.getheader("X-HA-Readiness-Detail") == "db-connect-ETIMEDOUT"
             assert own.probes and peer.probes and all(
                 method == "GET" and length in (None, "0") and cookie is None and auth is None
                 for method, length, cookie, auth in own.probes + peer.probes
@@ -443,6 +462,18 @@ https://:{h2_ingress} {{
                 for line in (work / "caddy.log").read_text().splitlines()
             ), "write must pass fresh admission while both cached upstreams are unavailable"
             print("PASS: after simultaneous CPU-steal refusals, both preferences recheck readiness before dispatching a write once.")
+            own.ready = False
+            own.calls.clear()
+            peer.calls.clear()
+            response, body = request("/_fixture-admission-timeout", "POST", "send-once")
+            assert response.status == 200 and json.loads(body)[2] == "send-once", (response.status, body)
+            assert not own.calls and peer.calls == [("POST", "/_fixture-admission-timeout")]
+            peer.ready = False
+            peer.calls.clear()
+            response, _ = request("/_fixture-admission-timeout", "POST", "never-send")
+            assert response.status == 503 and response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
+            assert not own.calls and not peer.calls
+            peer.ready = True
             own.calls.clear()
             peer.calls.clear()
             for status, reason, disconnected in [
@@ -494,6 +525,7 @@ https://:{h2_ingress} {{
             response, body = request("/api/en-US/stream", "POST", "never-dispatched", port=origin)
             assert response.status == 503 and response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
             assert response.getheader("X-HA-Readiness") == "v1-db-unavailable" and not own.calls
+            assert response.getheader("X-HA-Readiness-Detail") == "db-connect-ETIMEDOUT"
             assert json.loads(body)["errorType"]["errorCode"] == 503
             response, body = request("/checkout", "POST", "new-write")
             assert response.status == 200 and json.loads(body) == ["POST", "/checkout", "new-write", "fixture=1"]
@@ -505,6 +537,17 @@ https://:{h2_ingress} {{
                     break
                 time.sleep(.1)
             assert response.getheader("X-HA-Upstream") == local_app
+            forged_edge_id = "55555555-5555-4555-8555-555555555555"
+            try:
+                response, body = request(
+                    "/fixture-incomplete-response",
+                    headers={"X-Vibe-Edge-Request-Id": forged_edge_id},
+                )
+            except http.client.IncompleteRead:
+                pass
+            else:
+                raise AssertionError((response.status, body[:100]))
+            assert own.incomplete_edge_id not in (None, forged_edge_id)
             with concurrent.futures.ThreadPoolExecutor() as pool:
                 running = pool.submit(request, "/api/en-US/open-stream", "POST", "original")
                 assert own.stream_started.wait(timeout=3)
@@ -723,10 +766,31 @@ https://:{h2_ingress} {{
             raw.close()
             time.sleep(0.25)
 
+            events = list(map(json.loads, (work / "caddy.log").read_text().splitlines()))
             access = [
-                event for event in map(json.loads, (work / "caddy.log").read_text().splitlines())
+                event for event in events
                 if event.get("logger", "").startswith("http.log.access")
             ]
+            incomplete = [
+                event for event in events
+                if event.get("msg") == "aborting with incomplete response"
+                and event.get("request", {}).get("uri") == "/fixture-incomplete-response"
+            ]
+            assert len(incomplete) == 2, incomplete
+            trace_ids = {
+                tuple(event["request"]["headers"].get("X-Vibe-Edge-Request-Id", []))
+                for event in incomplete
+            }
+            assert len(trace_ids) == 1, trace_ids
+            ((ingress_id,),) = trace_ids
+            assert ingress_id == own.incomplete_edge_id and len(ingress_id) == 36
+            peer_asset_receipts = [
+                event for event in access
+                if event.get("request", {}).get("uri") == f"{asset_path}?dpl={new_release}"
+                and "edge_ingress_request_id" in event
+            ]
+            assert len(peer_asset_receipts) == 2, peer_asset_receipts
+            assert len({event["edge_ingress_request_id"] for event in peer_asset_receipts}) == 1, peer_asset_receipts
             websocket_access = {
                 event["ws_request_id"]: event
                 for event in access
@@ -786,6 +850,7 @@ https://:{h2_ingress} {{
             assert any(
                 event.get("status") == 503 and event.get("edge_phase") == "readiness"
                 and event.get("upstream_readiness") == "v1-db-unavailable"
+                and event.get("upstream_readiness_detail") == "db-connect-ETIMEDOUT"
                 for event in access
             ), evidence
             assert any(
