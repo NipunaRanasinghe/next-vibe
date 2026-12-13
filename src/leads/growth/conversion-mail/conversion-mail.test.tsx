@@ -10,7 +10,10 @@ import { join } from "node:path";
 
 import { render } from "@react-email/render";
 import { describe, expect, it } from "bun:test";
-import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import {
+  type CountryLanguage,
+  defaultLocale,
+} from "next-vibe/core/i18n/core/config";
 
 import { createTrackingContext } from "@/messenger/providers/email/smtp-client/components/tracking_context.email";
 import { withPreviewEmailLogo } from "@/messenger/providers/email/smtp-client/email-logo";
@@ -74,14 +77,18 @@ const empty: ConversionMailProps = {
   adminBillingUrl: "",
 };
 
-async function html(props: ConversionMailProps): Promise<string> {
+async function html(
+  props: ConversionMailProps,
+  locale: CountryLanguage = defaultLocale,
+): Promise<string> {
+  const { t: mailT } = scopedTranslation.scopedT(locale);
   return render(
     ConversionAdminMail({
       props,
-      t,
-      locale: defaultLocale,
+      t: mailT,
+      locale,
       recipientEmail: "hi@unbottled.ai",
-      tracking: createTrackingContext(defaultLocale),
+      tracking: createTrackingContext(locale),
     }),
   );
 }
@@ -101,7 +108,7 @@ function preview(name: string, body: string): void {
 describe("subject", () => {
   it("names plan, amount, provider, source, landing page and country", () => {
     expect(composeConversionSubject(conversionMailExample, t)).toBe(
-      "New sub: Starter (monthly) $8.00 via Whop | google.com -> /story/blog/best-uncensored-llm | DE",
+      "New sub: Starter (monthly) $8.00 via Whop | google.com -> /story/blog/best-uncensored-llm | Germany",
     );
   });
 
@@ -115,7 +122,39 @@ describe("subject", () => {
         },
         t,
       ),
-    ).toBe("Switch: Starter (monthly) Stripe -> Whop $8.00 | DE");
+    ).toBe("Switch: Starter (monthly) Stripe -> Whop $8.00 | Germany");
+  });
+
+  it("localizes country names in subjects and falls back for unknown codes", () => {
+    const { t: deT } = scopedTranslation.scopedT("de-DE");
+    const czechSignup: ConversionMailProps = {
+      ...empty,
+      signupFlow: "Chat",
+      sourceShort: "Direct",
+      landingPath: "/en-GLOBAL/story",
+      locale: "en-GLOBAL",
+      country: "CZ",
+    };
+    expect(composeConversionSubject(czechSignup, t, "en-GLOBAL")).toBe(
+      "New signup: Chat | Direct -> /story | Czechia",
+    );
+    expect(composeConversionSubject(czechSignup, deT, "de-DE")).toBe(
+      "Neue Registrierung: Chat | Direct -> /story | Tschechien",
+    );
+    expect(
+      composeConversionSubject(
+        { ...czechSignup, country: "GLOBAL" },
+        t,
+        "en-GLOBAL",
+      ),
+    ).toBe("New signup: Chat | Direct -> /story | Global");
+    expect(
+      composeConversionSubject(
+        { ...czechSignup, country: "XX" },
+        deT,
+        "de-DE",
+      ),
+    ).toBe("Neue Registrierung: Chat | Direct -> /story | XX");
   });
 
   it("says why a signup has no landing page", () => {
@@ -146,7 +185,7 @@ describe("subject", () => {
         t,
       ),
     ).toBe(
-      "New signup: unknown | Direct -> API or script signup, no browser visit | US",
+      "New signup: unknown | Direct -> API or script signup, no browser visit | United States",
     );
   });
 
@@ -168,11 +207,35 @@ describe("rendering", () => {
     expect(body).toContain('href="https://www.google.com/"');
     expect(body).toContain(">www.google.com</a>");
     expect(body).toContain("ja***@gmail.com");
+    expect(body).toContain("English (United States) / Germany");
+    expect(body).not.toContain("en-US / DE");
     expect(body).toContain("arg.userId=");
     expect(body).toContain("Most used model");
     // No remote content: the logo is an inline cid image, nothing else loads
     expect(body).toContain('src="cid:');
     expect(body).not.toMatch(/src="https?:/);
+  });
+
+  it("renders full localized language and country names including GLOBAL and unknown codes", async () => {
+    const globalCzech: ConversionMailProps = {
+      ...conversionMailExample,
+      kind: ConversionKind.SIGNUP,
+      locale: "en-GLOBAL",
+      country: "CZ",
+    };
+    const enBody = await html(globalCzech, "en-GLOBAL");
+    expect(enBody).toContain("English (Global) / Czechia");
+    expect(enBody).not.toContain("en-GLOBAL / CZ");
+
+    const deBody = await html(globalCzech, "de-DE");
+    expect(deBody).toContain("Englisch (Global) / Tschechien");
+    expect(deBody).not.toContain("en-GLOBAL / CZ");
+
+    const unknownBody = await html(
+      { ...globalCzech, locale: "xx-YY", country: "XX" },
+      "en-GLOBAL",
+    );
+    expect(unknownBody).toContain("xx-YY / XX");
   });
 
   it("renders without attribution (unknown, no broken links)", async () => {
@@ -240,7 +303,7 @@ describe("context formatting", () => {
       ...describeReferrer(chatGpt),
     };
     expect(composeConversionSubject(props, t)).toBe(
-      "New signup: Chat | chatgpt -> /story | US",
+      "New signup: Chat | chatgpt -> /story | United States",
     );
     const body = await html(props);
     expect(body).toContain("none sent (source: utm_source=chatgpt)");

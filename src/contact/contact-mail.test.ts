@@ -55,20 +55,20 @@ const requestData: ContactRequest = {
   subject: ContactSubject.BUG_REPORT,
   message: "The signup screen is stuck.",
 };
-const localizedSubjects: [CountryLanguage, string][] = [
-  ["en-US", "Bug Report"],
-  ["de-DE", "Fehlerbericht"],
-  ["pl-PL", "Zgłoszenie błędu"],
-  ["fr-FR", "Signaler un bug"],
-  ["it-IT", "Segnalazione di un errore"],
-  ["es-ES", "Informe de error"],
-  ["sk-SK", "Nahlásenie chyby"],
+const localizedSubjects: [CountryLanguage, string, string][] = [
+  ["en-US", "Bug Report", "English (United States)"],
+  ["de-DE", "Fehlerbericht", "Deutsch (Deutschland)"],
+  ["pl-PL", "Zgłoszenie błędu", "Polski (Polska)"],
+  ["fr-FR", "Signaler un bug", "Français (France)"],
+  ["it-IT", "Segnalazione di un errore", "Italiano (Italia)"],
+  ["es-ES", "Informe de error", "Español (España)"],
+  ["sk-SK", "Nahlásenie chyby", "Slovenčina (Slovensko)"],
 ];
 
 describe("contact mail", () => {
   it.each(localizedSubjects)(
-    "renders a localized subject and message in %s",
-    async (locale, subject) => {
+    "renders a localized subject, message and locale display name in %s",
+    async (locale, subject, localeLabel) => {
       const { t } = scopedTranslation.scopedT(locale);
       const result = await adminContactFormEmailTemplate.render({
         requestData,
@@ -89,10 +89,58 @@ describe("contact mail", () => {
       expect(result.data.subject).toContain(subject);
       const html = await render(result.data.jsx);
       expect(html).toContain(subject);
+      expect(html).toContain(localeLabel);
+      expect(html).not.toContain(`>${locale}<`);
       expect(html).toContain(requestData.message);
       expect(html).not.toContain(ContactSubject.BUG_REPORT);
     },
   );
+
+  it("formats GLOBAL and unknown locale codes in the admin contact mail", async () => {
+    const enT = scopedTranslation.scopedT("en-GLOBAL").t;
+    const enGlobalHtml = await render(
+      adminContactFormEmailTemplate.component({
+        props: {
+          ...adminContactFormEmailTemplate.exampleProps,
+          locale: "en-GLOBAL",
+        },
+        t: enT,
+        locale: "en-GLOBAL",
+        recipientEmail: "hi@unbottled.ai",
+        tracking: createTrackingContext("en-GLOBAL"),
+      }),
+    );
+    expect(enGlobalHtml).toContain("English (Global)");
+
+    const deT = scopedTranslation.scopedT("de-DE").t;
+    const deGlobalHtml = await render(
+      adminContactFormEmailTemplate.component({
+        props: {
+          ...adminContactFormEmailTemplate.exampleProps,
+          locale: "en-GLOBAL",
+        },
+        t: deT,
+        locale: "de-DE",
+        recipientEmail: "hi@unbottled.ai",
+        tracking: createTrackingContext("de-DE"),
+      }),
+    );
+    expect(deGlobalHtml).toContain("Englisch (Global)");
+
+    const unknownHtml = await render(
+      adminContactFormEmailTemplate.component({
+        props: {
+          ...adminContactFormEmailTemplate.exampleProps,
+          locale: "xx-YY",
+        },
+        t: enT,
+        locale: "en-GLOBAL",
+        recipientEmail: "hi@unbottled.ai",
+        tracking: createTrackingContext("en-GLOBAL"),
+      }),
+    );
+    expect(unknownHtml).toContain("xx-YY");
+  });
 
   it.each(["", "   \t\n", "\u200B\u200C\u200D\uFEFF\u2060".repeat(3)])(
     "rejects invisible-only submissions and logs the rejection",
@@ -189,6 +237,11 @@ describe("contact submission delivery", () => {
         ).text(),
       );
     }
+    await pg.exec(`
+      ALTER TABLE "contact" ADD COLUMN IF NOT EXISTS "assigned_to_user_id" uuid;
+      ALTER TABLE "contact_ticket_messages" ADD COLUMN IF NOT EXISTS "source_message_id" text;
+      ALTER TABLE "contact_ticket_messages" ADD COLUMN IF NOT EXISTS "source_mailbox" text;
+    `);
   });
 
   afterAll(() => pg.close());
@@ -284,7 +337,7 @@ describe("contact submission delivery", () => {
         expect(wire.html).toContain(email);
         expect(wire.html).toContain(signedIn.id);
         expect(wire.html).toContain(signedIn.leadId);
-        expect(wire.html).toContain(locale);
+        expect(wire.html).toContain("English (United States)");
         expect(wire.html).toContain(page);
         expect(wire.html).not.toContain("fixture-only");
         expect(wire.html).not.toContain(

@@ -144,4 +144,7 @@ export const translations: typeof enTranslations = {
       },
     },
   },
+  regions: {
+    global: "ग्लोबल",
+  },
 };

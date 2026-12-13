@@ -127,7 +127,7 @@ async function renderForUser(
   return success({
     toEmail,
     toName: toEmail,
-    subject: composeConversionSubject(props, t),
+    subject: composeConversionSubject(props, t, locale),
     leadId: userId,
     jsx: ConversionAdminMail({
       props,

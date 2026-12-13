@@ -160,4 +160,7 @@ export const translations = {
       },
     },
   },
+  regions: {
+    global: "Global",
+  },
 };

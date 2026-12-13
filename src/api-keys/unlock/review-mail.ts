@@ -14,6 +14,7 @@ import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { formatCountryDisplayName } from "next-vibe/core/i18n/core/display-names";
 import { db } from "next-vibe/database";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { createElement } from "react";
@@ -115,11 +116,18 @@ export async function loadCardPaymentDetails(
         return base;
       }
       const card = payment.data.payment_instrument?.card;
+      const issuingCountry =
+        formatCountryDisplayName(card?.issuing_country, defaultLocale) || "?";
+      const billingCountry =
+        formatCountryDisplayName(
+          payment.data.billing_address?.country,
+          defaultLocale,
+        ) || "?";
       return {
         ...base,
         holderName: payment.data.billing_address?.name ?? null,
         card: card
-          ? `${card.brand ?? "card"} ****${card.last4 ?? "?"} (issued in ${card.issuing_country ?? "?"}, billing country ${payment.data.billing_address?.country ?? "?"})`
+          ? `${card.brand ?? "card"} ****${card.last4 ?? "?"} (issued in ${issuingCountry}, billing country ${billingCountry})`
           : null,
         checks: [
           `3-D Secure ${payment.data.three_ds_verified ? "passed" : "not done"}`,

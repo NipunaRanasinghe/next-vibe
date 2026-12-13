@@ -2,6 +2,7 @@ import { Link } from "@react-email/link";
 import { Section } from "@react-email/section";
 import { Text } from "@react-email/text";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { formatLocaleDisplayName } from "next-vibe/core/i18n/core/display-names";
 import { success } from "next-vibe/core/route/response.schema";
 import { isValidEnumValue } from "next-vibe/unified-ui/_shared/enum";
 import type { ReactElement, ReactNode } from "react";
@@ -202,7 +203,10 @@ function AdminContactEmail({
       props.userId ?? t("email.admin_notification.guest"),
     ],
     [t("email.admin_notification.leadId"), props.leadId],
-    [t("email.admin_notification.locale"), props.locale],
+    [
+      t("email.admin_notification.locale"),
+      formatLocaleDisplayName(props.locale, locale),
+    ],
     [
       t("email.admin_notification.page"),
       props.page ?? t("email.admin_notification.pageUnavailable"),

@@ -163,4 +163,7 @@ export const translations: typeof enTranslations = {
       },
     },
   },
+  regions: {
+    global: "Globale",
+  },
 };

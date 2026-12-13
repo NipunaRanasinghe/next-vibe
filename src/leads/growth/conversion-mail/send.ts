@@ -36,7 +36,7 @@ export async function sendConversionAdminMail(
       return;
     }
     const { t } = scopedTranslation.scopedT(defaultLocale);
-    const subject = composeConversionSubject(props, t);
+    const subject = composeConversionSubject(props, t, defaultLocale);
     const { EmailSendingRepository } =
       await import("@/messenger/providers/email/smtp-client/email-sending/repository");
     for (const to of conversionMailRecipients()) {

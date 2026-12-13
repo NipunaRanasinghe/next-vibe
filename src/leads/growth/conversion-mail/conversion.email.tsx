@@ -8,7 +8,14 @@
 
 import { Link } from "@react-email/link";
 import { Section } from "@react-email/section";
-import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import {
+  type CountryLanguage,
+  defaultLocale,
+} from "next-vibe/core/i18n/core/config";
+import {
+  formatCountryDisplayName,
+  formatLocaleAndCountryDisplayName,
+} from "next-vibe/core/i18n/core/display-names";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { z } from "zod";
 
@@ -125,6 +132,7 @@ export function shortPath(path: string): string {
 export function composeConversionSubject(
   props: ConversionMailProps,
   t: ConversionMailT,
+  locale: CountryLanguage = defaultLocale,
 ): string {
   const unknown = t("value.unknown");
   const subject = t(SUBJECT_KEYS[props.kind], {
@@ -137,7 +145,9 @@ export function composeConversionSubject(
     landing: props.landingPath
       ? shortPath(props.landingPath)
       : props.landingNote || unknown,
-    country: props.country || "??",
+    country: props.country
+      ? formatCountryDisplayName(props.country, locale)
+      : "??",
   })
     .replaceAll(/\s{2,}/g, " ")
     .trim();
@@ -226,7 +236,13 @@ export function ConversionAdminMail({
               <Row label={t("row.previous")}>{text(props.previous)}</Row>
             )}
             <Row label={t("row.localeCountry")}>
-              {text([props.locale, props.country].filter(Boolean).join(" / "))}
+              {text(
+                formatLocaleAndCountryDisplayName(
+                  props.locale,
+                  props.country,
+                  locale,
+                ),
+              )}
             </Row>
             <Row label={t("row.device")}>{text(props.device)}</Row>
 
