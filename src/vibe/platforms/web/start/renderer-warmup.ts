@@ -1,6 +1,7 @@
 import {
   RENDERER_WARMUP_HEADER,
   RENDERER_WARMUP_PATHS,
+  rendererWarmupMethod,
 } from "../renderer-warmup-token";
 
 /**
@@ -15,10 +16,11 @@ import {
  *
  * The requests go straight to the renderer's loopback port with a monitor
  * user agent; cookies the renderer sets are sent back on later requests.
- * GETs only, and the bot UA gets no lead, so nothing here writes a row. Each
+ * Page GETs and unimplemented API methods load the modules without writing a
+ * lead or running an API handler. Each
  * request carries this boot's warm-up token (../renderer-warmup-token.ts):
  * checks meant for outside probes skip it explicitly instead of logging our
- * own GET on the POST-only chat stream route as a probe.
+ * own unimplemented methods on API routes as probes.
  */
 
 export const RENDERER_WARMUP_USER_AGENT =
@@ -74,7 +76,7 @@ export async function warmRenderer(options: {
     const started = performance.now();
     try {
       const response = await fetchImpl(`${options.baseUrl}${path}`, {
-        method: "GET",
+        method: rendererWarmupMethod(path),
         redirect: "manual",
         headers: {
           "user-agent": RENDERER_WARMUP_USER_AGENT,

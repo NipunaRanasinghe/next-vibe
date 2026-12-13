@@ -9,17 +9,27 @@
  */
 export const RENDERER_WARMUP_TOKEN_ENV = "VIBE_RENDERER_WARMUP_TOKEN";
 export const RENDERER_WARMUP_HEADER = "x-vibe-renderer-warmup";
+const API_MODULE_WARMUP_PATHS = [
+  "/api/en-US/vibe/agent/models/uncensored-consent",
+  "/api/en-US/vibe/agent/skills/favorites",
+  "/api/en-US/leads/tracking",
+] as const;
 /** Cold imports the proxy warms before admitting this renderer. */
 export const RENDERER_WARMUP_PATHS = [
   "/en-US/story",
   "/en-US/threads/private/new",
   "/en-US/tools",
-  "/api/en-US/vibe/agent/models/uncensored-consent",
-  "/api/en-US/vibe/agent/skills/favorites",
-  // GET without a tracking ID loads the route and cannot record a click.
-  "/api/en-US/leads/tracking",
+  ...API_MODULE_WARMUP_PATHS,
   "/api/en-US/vibe/agent/ai-stream/stream",
 ] as const;
+
+/** An unimplemented method loads the route module without running a handler. */
+export function rendererWarmupMethod(path: string): "GET" | "PUT" {
+  return API_MODULE_WARMUP_PATHS.some((apiPath) => apiPath === path)
+    ? "PUT"
+    : "GET";
+}
+
 const MIN_TOKEN_LENGTH = 32;
 
 /** True only for the exact token of this boot (never for an unset token). */

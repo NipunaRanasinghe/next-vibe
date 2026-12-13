@@ -4,6 +4,7 @@ import {
   isRendererWarmupRequest,
   RENDERER_WARMUP_HEADER,
   RENDERER_WARMUP_PATHS,
+  rendererWarmupMethod,
 } from "../renderer-warmup-token";
 
 interface WarmupRequest {
@@ -29,15 +30,11 @@ export function recordRendererWarmupRequest(
   response: ServerResponse,
 ): void {
   const token = request.headers[RENDERER_WARMUP_HEADER];
-  if (
-    typeof token !== "string" ||
-    !isRendererWarmupRequest(token) ||
-    request.method !== "GET"
-  ) {
+  if (typeof token !== "string" || !isRendererWarmupRequest(token)) {
     return;
   }
   const path = RENDERER_WARMUP_PATHS.find((entry) => entry === request.url);
-  if (!path) {
+  if (!path || request.method !== rendererWarmupMethod(path)) {
     return;
   }
   const interval: WarmupRequest = { startedAt: Date.now() };

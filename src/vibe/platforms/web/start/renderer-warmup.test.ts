@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 
+import { matchRegisteredApiRoute } from "../middleware/registered-api-route";
 import { RENDERER_WARMUP_HEADER } from "../renderer-warmup-token";
 import {
   mergeCookies,
@@ -57,4 +58,26 @@ it("requests every path in order as one guest and records failures", async () =>
     ["/api/route", 405, undefined],
     ["/broken", null, "TypeError"],
   ]);
+});
+
+it("warms the read API modules using an unimplemented method", async () => {
+  const paths = [
+    "/api/en-US/vibe/agent/models/uncensored-consent",
+    "/api/en-US/vibe/agent/skills/favorites",
+    "/api/en-US/leads/tracking",
+  ];
+  const steps = await warmRenderer({
+    baseUrl: "http://127.0.0.1:1",
+    token: "t".repeat(48),
+    paths,
+    fetchImpl: (url, init) => {
+      expect(init.method).toBe("PUT");
+      const route = new URL(url).pathname.split("/").slice(3);
+      expect(matchRegisteredApiRoute(route, init.method ?? "").kind).toBe(
+        "method-not-allowed",
+      );
+      return Promise.resolve(new Response(null, { status: 405 }));
+    },
+  });
+  expect(steps.map(({ status }) => status)).toEqual([405, 405, 405]);
 });
