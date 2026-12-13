@@ -788,3 +788,77 @@ it("attributes slow audio description to the provider that actually described it
   );
   expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-audio-receipt");
 });
+
+it("attributes slow video generation to the video provider with job timing", () => {
+  const timing = new TurnTiming(performance.now());
+  timing.startStep(0);
+  const attempts = [
+    {
+      provider: "aimlapi",
+      model: "google/veo-3.1-t2v-fast",
+      elapsedMs: 52_000,
+      requestId: "fixture-video-receipt",
+      jobTiming: {
+        submitMs: 420,
+        pollDelayMs: 50_000,
+        pollRequestMs: 1_580,
+        pollCount: 5,
+        failedPollCount: 0,
+        initialEtaSeconds: null,
+        providerGenerationTime: null,
+      },
+    },
+  ];
+  recordMediaToolTiming("video-call", {
+    tool: "generate_video",
+    referenceMs: 100,
+    deliveryMs: 2_400,
+    downloadMs: 1_800,
+    storageMs: 600,
+    attempts,
+  });
+  timing.sdkStepEnded(
+    0,
+    60_000,
+    5_500,
+    { "video-call": 54_500 },
+    {
+      toolCalls: [
+        {
+          toolCallId: "video-call",
+          toolName: "execute-tool",
+          input: { toolName: "generate_video", input: { prompt: "fixture" } },
+        },
+      ],
+      content: [],
+    },
+  );
+  const warn = mock<typeof logger.warn>(() => undefined);
+  timing.log(
+    { ...logger, warn, info: mock<typeof logger.info>(() => undefined) },
+    ChatModelId.GLM_5_3_UNCENSORED,
+    "nano-gpt",
+    undefined,
+  );
+  expect(warn).toHaveBeenCalledWith(
+    "[AI Stream] Slow upstream wait: aimlapi",
+    expect.objectContaining({
+      slowPhase: "tool-execution",
+      slowCause: "generate_video",
+      upstreamMs: 52_000,
+      slowTurnTiming: expect.objectContaining({
+        mediaTool: expect.objectContaining({
+          tool: "generate_video",
+          downloadMs: 1_800,
+          storageMs: 600,
+          attempts,
+        }),
+      }),
+    }),
+  );
+  expect(warn).not.toHaveBeenCalledWith(
+    "[AI Stream] Slow turn phase",
+    expect.anything(),
+  );
+  expect(JSON.stringify(timing.snapshot())).not.toContain("fixture-video-receipt");
+});

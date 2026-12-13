@@ -119,6 +119,15 @@ describe("generateVideoWithAimlapi", () => {
       videoUrl: "https://cdn.aimlapi.com/clip.mp4",
       upstreamCostUsd: 0.4200005,
       providerJobId: "gen-1",
+      jobTiming: {
+        submitMs: expect.any(Number),
+        pollDelayMs: expect.any(Number),
+        pollRequestMs: expect.any(Number),
+        pollCount: 4,
+        failedPollCount: 1,
+        initialEtaSeconds: null,
+        providerGenerationTime: null,
+      },
     });
     expect(jobIds).toEqual(["gen-1"]);
     expect(calls[0]).toEqual({

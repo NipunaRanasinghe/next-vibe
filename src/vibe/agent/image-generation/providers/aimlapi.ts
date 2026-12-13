@@ -334,6 +334,8 @@ export async function generateWithAimlapi(params: {
     upstreamCostUsd?: number;
     providerJobId?: string;
     submittedSize?: string;
+    responseHeadersMs?: number;
+    firstBodyMs?: number;
     refusal?: { kind: "contentPolicy"; message: string };
   }>
 > {
@@ -398,12 +400,15 @@ export async function generateWithAimlapi(params: {
     if (seedream) {
       logger.info(OperationalOutcome.AIMLAPI_SEEDREAM_SUBMITTED);
     }
+    const requestStartedAt = performance.now();
     const response = await fetchImpl(request.url, {
       method: "POST",
       headers,
       body: request.body,
     });
+    const responseHeadersMs = Math.round(performance.now() - requestStartedAt);
     const text = await response.text();
+    const firstBodyMs = Math.round(performance.now() - requestStartedAt);
     let data: AimlapiImageResponse | null = null;
     try {
       const parsed = aimlapiImageResponseSchema.safeParse(JSON.parse(text));
@@ -480,6 +485,8 @@ export async function generateWithAimlapi(params: {
         return success({
           imageUrl: "",
           providerJobId: providerRequestId ?? undefined,
+          responseHeadersMs,
+          firstBodyMs,
           refusal: {
             kind: "contentPolicy",
             message: t("post.errors.providerPromptRejected"),
@@ -528,7 +535,14 @@ export async function generateWithAimlapi(params: {
       providerJobId: providerJobId ?? null,
       upstreamCostUsd: upstreamCostUsd ?? null,
     });
-    return success({ imageUrl, upstreamCostUsd, providerJobId, submittedSize });
+    return success({
+      imageUrl,
+      upstreamCostUsd,
+      providerJobId,
+      submittedSize,
+      responseHeadersMs,
+      firstBodyMs,
+    });
   } catch (error) {
     const errorMessage = parseError(error).message;
     logger.error("[AIMLAPI Images] Request failed", { error: errorMessage });

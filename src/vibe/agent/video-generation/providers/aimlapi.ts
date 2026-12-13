@@ -12,6 +12,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { agentEnv } from "../../env";
+import type { MediaProviderAttempt } from "../../shared/media-tool-timing";
 import { pollDelay } from "../../shared/poll-delay";
 import { normalizeProviderJobId } from "../../shared/provider-job-id";
 import { scopedTranslation, type VideoGenerationT } from "../i18n";
@@ -278,6 +279,7 @@ export async function generateVideoWithAimlapi(params: {
     videoUrl: string;
     upstreamCostUsd?: number;
     providerJobId?: string;
+    jobTiming: NonNullable<MediaProviderAttempt["jobTiming"]>;
   }>
 > {
   const {
@@ -338,13 +340,25 @@ export async function generateVideoWithAimlapi(params: {
     frameCount: frameReferences?.length ?? 0,
   });
 
+  const jobTiming: NonNullable<MediaProviderAttempt["jobTiming"]> = {
+    submitMs: 0,
+    pollDelayMs: 0,
+    pollRequestMs: 0,
+    pollCount: 0,
+    failedPollCount: 0,
+    initialEtaSeconds: null,
+    providerGenerationTime: null,
+  };
+
   try {
+    const submitStartedAt = performance.now();
     const submitRes = await fetchImpl(AIMLAPI_VIDEO_URL, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
     });
     const submitText = await submitRes.text();
+    jobTiming.submitMs = Math.round(performance.now() - submitStartedAt);
     const submitData = parseBody(submitText);
     if (!submitRes.ok) {
       const detail = aimlapiErrorText(submitData, submitText);
@@ -382,19 +396,25 @@ export async function generateVideoWithAimlapi(params: {
 
     let lastResponse: Response = submitRes;
     for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
+      const delayStartedAt = performance.now();
       await pollDelay(POLL_INTERVAL_MS, lastResponse);
+      jobTiming.pollDelayMs += Math.round(performance.now() - delayStartedAt);
 
+      jobTiming.pollCount += 1;
+      const pollStartedAt = performance.now();
       const pollRes = await fetchImpl(
         `${AIMLAPI_VIDEO_URL}?generation_id=${encodeURIComponent(providerJobId)}`,
         { method: "GET", headers },
       );
       lastResponse = pollRes;
       const pollText = await pollRes.text();
+      jobTiming.pollRequestMs += Math.round(performance.now() - pollStartedAt);
       const pollData = parseBody(pollText);
 
       if (!pollRes.ok) {
         // Capacity or gateway hiccup mid-job: the job keeps running upstream.
         if (pollRes.status === 429 || pollRes.status >= 500) {
+          jobTiming.failedPollCount += 1;
           logger.warn("[AIMLAPI Video] Busy while polling, retrying", {
             attempt,
             status: pollRes.status,
@@ -411,6 +431,7 @@ export async function generateVideoWithAimlapi(params: {
         return aimlapiFailure(detail, t, pollRes.status);
       }
       if (!pollData) {
+        jobTiming.failedPollCount += 1;
         logger.warn("[AIMLAPI Video] Non-JSON poll response, retrying", {
           attempt,
           providerJobId,
@@ -435,7 +456,7 @@ export async function generateVideoWithAimlapi(params: {
           providerJobId,
           upstreamCostUsd: upstreamCostUsd ?? null,
         });
-        return success({ videoUrl, upstreamCostUsd, providerJobId });
+        return success({ videoUrl, upstreamCostUsd, providerJobId, jobTiming });
       }
       if (RUNNING_STATUSES.has(status)) {
         continue;

@@ -62,6 +62,14 @@ export type MediaToolTiming =
       imageProcessingMs?: number;
       storageMs?: number;
       attempts: MediaProviderAttempt[];
+    }
+  | {
+      tool: "generate_video";
+      referenceMs: number;
+      deliveryMs: number;
+      downloadMs?: number;
+      storageMs?: number;
+      attempts: MediaProviderAttempt[];
     };
 
 const timings = new Map<string, MediaToolTiming>();

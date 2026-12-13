@@ -113,6 +113,8 @@ describe("generateWithAimlapi", () => {
       upstreamCostUsd: 0.024,
       providerJobId: undefined,
       submittedSize: "1088x1920",
+      responseHeadersMs: expect.any(Number),
+      firstBodyMs: expect.any(Number),
     });
     expect(calls[0]?.url).toBe("https://api.aimlapi.com/v1/images/generations");
     expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({

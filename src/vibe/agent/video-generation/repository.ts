@@ -70,6 +70,11 @@ import {
   keepsExplicitMediaModel,
   resolveMediaReference,
 } from "../shared/media-generation";
+import {
+  type MediaProviderAttempt,
+  recordMediaToolTiming,
+} from "../shared/media-tool-timing";
+import { normalizeProviderJobId } from "../shared/provider-job-id";
 import { VIDEO_GEN_ALIAS } from "./constants";
 import {
   type VideoGenerationPostRequestInput,
@@ -115,6 +120,7 @@ type GeneratedVideo = {
   outputResolution?: string;
   /** Provider request/job/generation ID for dashboard charge matching. */
   providerJobId?: string;
+  jobTiming?: MediaProviderAttempt["jobTiming"];
 } & (
   | {
       videoUrl: string;
@@ -528,6 +534,11 @@ export class VideoGenerationRepository {
     }
     const { tCredits, holdId, releaseHold } = balanceCheck.data;
     let holdSettled = false;
+    let referenceMs = 0;
+    let deliveryMs = 0;
+    let downloadMs: number | undefined;
+    let storageMs: number | undefined;
+    let providerAttempt: MediaProviderAttempt | undefined;
 
     try {
       // One fixture-aware fetch per generation - carries the repeat counter for
@@ -538,6 +549,7 @@ export class VideoGenerationRepository {
       // with the caller's permissions and hand providers a data URI (they have
       // no session, so a private-thread URL 404s for them). See
       // resolveMediaReference.
+      const referenceStartedAt = performance.now();
       let resolvedFrameReferences: typeof data.frameReferences;
       if (data.frameReferences) {
         resolvedFrameReferences = [];
@@ -601,9 +613,25 @@ export class VideoGenerationRepository {
         }
         resolvedSeedImageUrl = url;
       }
+      if (data.frameReferences?.length || seedImageUrl) {
+        referenceMs = Math.round(performance.now() - referenceStartedAt);
+      }
 
       let generationResult: ResponseType<GeneratedVideo>;
       await onProgress?.("running");
+      const providerStartedAt = performance.now();
+      const buildAttempt = (
+        requestId: string | null | undefined,
+        extra?: Partial<MediaProviderAttempt>,
+      ): MediaProviderAttempt => ({
+        provider: videoModel.apiProvider,
+        model: videoModel.providerModel,
+        elapsedMs: Math.round(performance.now() - providerStartedAt),
+        requestId: normalizeProviderJobId(requestId ?? undefined)?.match(
+          /^[a-z0-9_.:-]{1,160}$/i,
+        )?.[0],
+        ...extra,
+      });
       switch (videoModel.apiProvider) {
         case ApiProvider.MODELSLAB: {
           const result = await generateVideoWithModelsLab({
@@ -628,6 +656,9 @@ export class VideoGenerationRepository {
             generationResult = success(providerResult);
             break;
           }
+          providerAttempt = buildAttempt(providerResult.providerJobId, {
+            outcome: "content-refusal",
+          });
           const evidence = {
             model: videoModel.id,
             providerModel: videoModel.providerModel,
@@ -712,6 +743,10 @@ export class VideoGenerationRepository {
             generationResult = success(providerResult);
             break;
           }
+          providerAttempt = buildAttempt(
+            providerResult.providerJobId ?? providerResult.providerRequestId,
+            { outcome: "content-refusal" },
+          );
           const evidence = {
             model: videoModel.id,
             providerModel: videoModel.providerModel,
@@ -834,6 +869,17 @@ export class VideoGenerationRepository {
           });
       }
 
+      providerAttempt = buildAttempt(
+        generationResult.success
+          ? generationResult.data.providerJobId
+          : undefined,
+        {
+          jobTiming: generationResult.success
+            ? generationResult.data.jobTiming
+            : undefined,
+        },
+      );
+
       if (!generationResult.success) {
         if (videoModel.apiProvider === ApiProvider.UNBOTTLED) {
           // The remote wallet owns the charge and the refusal message.
@@ -952,6 +998,7 @@ export class VideoGenerationRepository {
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
         });
       };
+      const deliveryStartedAt = performance.now();
       try {
         const storage = getStorageAdapter();
         let videoBuffer: Buffer | null = null;
@@ -970,11 +1017,13 @@ export class VideoGenerationRepository {
           // Some providers (OpenRouter) serve the finished video from an authed
           // endpoint — download WITH the provider's headers, else it 401s and we
           // store a tiny error JSON as a broken .mp4.
+          const downloadStartedAt = performance.now();
           const download = await readDeliveredMedia(
             await fetchImpl(generated.videoUrl, {
               headers: generated.downloadHeaders,
             }),
           );
+          downloadMs = Math.round(performance.now() - downloadStartedAt);
           if (download.delivered) {
             videoBuffer = download.buffer;
             ext = generated.videoUrl.includes("webm") ? "webm" : "mp4";
@@ -996,6 +1045,7 @@ export class VideoGenerationRepository {
           if (shortClip) {
             return shortClip;
           }
+          const storageStartedAt = performance.now();
           const uploadResult = await storage.uploadFile(videoBuffer, {
             filename: `generated-video-${Date.now()}.${ext}`,
             mimeType: `video/${ext}`,
@@ -1003,6 +1053,7 @@ export class VideoGenerationRepository {
             userId: isLeadOwned ? undefined : user.id,
             leadId: isLeadOwned ? user.leadId : undefined,
           });
+          storageMs = Math.round(performance.now() - storageStartedAt);
           videoUrl = uploadResult.url;
         } else if (!undelivered) {
           const shortClip = rejectShortStudioClip(generated.durationSeconds);
@@ -1024,6 +1075,7 @@ export class VideoGenerationRepository {
           },
         );
       }
+      deliveryMs = Math.round(performance.now() - deliveryStartedAt);
       // A 4xx/5xx or zero-byte video is no video: never bill for it.
       if (undelivered) {
         logger.error("[VideoGen] Provider returned no video - not billed", {
@@ -1145,6 +1197,16 @@ export class VideoGenerationRepository {
         outputResolution: generated.outputResolution ?? resolution,
       });
     } finally {
+      if (providerAttempt) {
+        recordMediaToolTiming(toolExecutionContext.callerToolCallId, {
+          tool: "generate_video",
+          referenceMs,
+          deliveryMs,
+          downloadMs,
+          storageMs,
+          attempts: [providerAttempt],
+        });
+      }
       await releaseHold?.(holdSettled);
     }
   }
