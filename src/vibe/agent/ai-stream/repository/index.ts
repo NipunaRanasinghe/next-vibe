@@ -27,6 +27,7 @@ import { runEndpointByName } from "next-vibe/execute-tool/repository/run-endpoin
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { withLogContext } from "next-vibe/logger/with-log-context";
 import type { CoreTool } from "next-vibe/platforms/ai/tools-loader";
 import { Platform } from "next-vibe/platforms/platforms";
 import type { ResolvedRelayContext } from "next-vibe/realtime/core/relay-context";
@@ -2101,7 +2102,7 @@ export class AiStreamRepository {
           const truncated = truncateToContextWindow(
             messages,
             compactingCheck.modelContextWindow,
-            logger,
+            withLogContext(logger, { contextWindowStage: "before-provider" }),
             systemPrompt,
             tools,
             data.model,
@@ -2141,6 +2142,7 @@ export class AiStreamRepository {
                 skippedCompactionForProtectedInput:
                   compactingCheck.shouldCompact && currentUserCannotFit,
                 streamFailureEvidence: {
+                  providerRequestSent: false,
                   configuredContextWindow: compactingCheck.modelContextWindow,
                   refusalAtTokens:
                     compactingCheck.modelContextWindow - RESERVED_OUTPUT_TOKENS,
@@ -2153,11 +2155,7 @@ export class AiStreamRepository {
                 messageCount: messages.length,
               },
             );
-            const contextTooLongKey =
-              latestUserFarOverBudget &&
-              userMessageMetadata?.attachments?.length
-                ? "errors.providerRequestTooLarge"
-                : "errors.contextTooLong";
+            const contextTooLongKey = "errors.contextTooLong";
             const contextTooLong = aiStreamT(contextTooLongKey);
             await ctx.dbWriter.emitErrorMessage({
               threadId: threadResultThreadId,
