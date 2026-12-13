@@ -102,7 +102,26 @@ describe("WS keepalive", () => {
       channelCount: 2,
       isPublic: true,
       connector: false,
+      userAgentFamily: "none",
     });
+  });
+
+  it("retains a bounded client family on an idle close without a browser origin", () => {
+    const data = {
+      ...socketData(90_000, 89_000, 0),
+      userAgent: "okhttp/4.12.0 fixture-ua-detail",
+      browserHandshake: false,
+    };
+    const { kind, meta } = diagnoseWsClose(
+      data,
+      WS_HEARTBEAT_TIMEOUT_CODE,
+      WS_HEARTBEAT_TIMEOUT_REASON,
+      NOW,
+    );
+    expect(kind).toBe("idle-timeout");
+    expect(meta.inboundActivity).toBe("application-traffic");
+    expect(meta.userAgentFamily).toBe("script");
+    expect(JSON.stringify(meta)).not.toContain("fixture-ua-detail");
   });
 
   it("treats a reasonless 1006 after a full idle window as idle-timeout", () => {

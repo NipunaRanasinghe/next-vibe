@@ -6,6 +6,7 @@
  * Browsers answer protocol pings in the network stack, including hidden tabs.
  */
 
+import { userAgentFamily } from "../../logger/request-diagnostics";
 import type { WsConnectionData } from "../core/types";
 
 export const WS_PING_INTERVAL_MS = 20_000;
@@ -163,6 +164,7 @@ export interface WsCloseDiagnosis {
     channelCount: number;
     isPublic: boolean;
     connector: boolean;
+    userAgentFamily: string;
   };
 }
 
@@ -257,6 +259,7 @@ export function diagnoseWsClose(
             : "silent",
       channelCount: data.channels.size,
       isPublic: data.user.isPublic,
+      userAgentFamily: userAgentFamily(data.userAgent ?? null),
       connector: data.connectorInstanceId !== undefined,
     },
   };
