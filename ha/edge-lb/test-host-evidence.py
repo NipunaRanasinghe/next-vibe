@@ -263,7 +263,7 @@ class Evidence(unittest.TestCase):
         http_retry = {
             "level": "warn",
             "msg": "HTTP request failed; retrying",
-            "url": "https://ca.example/authz/secret",
+            "url": "https://acme-v02.api.letsencrypt.org/acme/authz-v3/secret?token=secret",
             "error": "context canceled",
         }
         self.assertEqual(
@@ -276,7 +276,28 @@ class Evidence(unittest.TestCase):
         )
         self.assertEqual(
             host.runtime_diagnostic_receipt("caddy", json.dumps(http_retry), domain),
-            ("warn", "Caddy runtime diagnostic", {"caddyCause": "http-client-retrying"}, None),
+            (
+                "warn",
+                "Caddy runtime diagnostic",
+                {
+                    "caddyCause": "http-client-retrying",
+                    "acmeIssuer": "letsencrypt",
+                    "acmePhase": "authorization",
+                    "httpRetryFailure": "canceled",
+                },
+                None,
+            ),
+        )
+        http_retry["url"] = "https://acme-v02.api.letsencrypt.org@ca.example/authz/secret"
+        http_retry["error"] = "performing request: dial tcp: lookup ca.example: no such host"
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("caddy", json.dumps(http_retry), domain),
+            (
+                "warn",
+                "Caddy runtime diagnostic",
+                {"caddyCause": "http-client-retrying", "httpRetryFailure": "dns"},
+                None,
+            ),
         )
 
     def test_listener_warning_reports_port_and_generated_server_label(self):
@@ -539,12 +560,19 @@ class Evidence(unittest.TestCase):
         request["headers"] = {"Rsc": ["1"], "X-Vibe-Edge-Request-Id": [edge_id]}
         receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
         self.assertEqual(receipt[2]["requestClass"], "rsc-navigation")
+        self.assertEqual(receipt[2]["pageSection"], "chat")
+        self.assertNotIn("private-thread", json.dumps(receipt))
         self.assertEqual(receipt[3], edge_id)
         request["headers"]["Next-Router-Segment-Prefetch"] = ["/_tree"]
         request["headers"]["X-Vibe-Edge-Request-Id"] = [edge_id + "\n"]
         receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
         self.assertEqual(receipt[2]["requestClass"], "rsc-prefetch")
         self.assertIsNone(receipt[3])
+        request["uri"] = "/en-US/private-section/identifier?token=secret"
+        receipt = host.runtime_diagnostic_receipt("caddy", json.dumps(wav_client), domain)
+        self.assertEqual(receipt[2]["pageSection"], "other")
+        for private in ("private-section", "identifier", "secret"):
+            self.assertNotIn(private, json.dumps(receipt))
 
     def test_collected_postgres_errors_reach_spool_and_redacted_archive(self):
         proc = MagicMock()

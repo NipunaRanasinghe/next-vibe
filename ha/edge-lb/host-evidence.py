@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from urllib.parse import urlsplit
 
 spec = importlib.util.spec_from_file_location(
     "edge_report", Path(__file__).with_name("edge-503-report.py")
@@ -227,10 +228,71 @@ TLS_ERROR_IDENTIFIER = re.compile(
 )
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 MEDIA_EXTENSIONS = (".wav", ".mp3", ".mp4", ".webm", ".ogg", ".m4a", ".pcm")
+LOCALE_PREFIX = re.compile(r"^/[a-z]{2}(?:-[A-Za-z]{2,6})?(?=/|$)")
+PAGE_SECTIONS = {
+    "chat": "chat",
+    "threads": "chat",
+    "create": "studio",
+    "media-studio": "studio",
+    "story": "story",
+    "tools": "tools",
+}
 AI_DIAGNOSTIC_PATH = re.compile(
     r"^/api/[a-z]{2}(?:-[A-Za-z]{2,6})?/vibe/agent/"
     r"(?:text-to-speech|image-generation|ai-stream/stream)$"
 )
+ACME_ISSUERS = {
+    "acme-v02.api.letsencrypt.org": "letsencrypt",
+    "acme-staging-v02.api.letsencrypt.org": "letsencrypt-staging",
+    "acme.zerossl.com": "zerossl",
+    "dv.acme-v02.api.pki.goog": "google-trust-services",
+}
+ACME_PHASES = {
+    "acct": "account",
+    "authz": "authorization",
+    "cert": "certificate",
+    "chall": "challenge",
+    "finalize": "finalize",
+    "new-acct": "new-account",
+    "new-nonce": "nonce",
+    "new-order": "new-order",
+    "order": "order",
+}
+ACME_HTTP_FAILURES = (
+    ("context canceled", "canceled"),
+    ("deadline exceeded", "timeout"),
+    ("timeout", "timeout"),
+    ("no such host", "dns"),
+    ("connection refused", "connection-refused"),
+    ("connection reset", "connection-reset"),
+    ("x509:", "server-tls"),
+    ("eof", "eof"),
+)
+
+
+def acme_http_retry_details(event):
+    details = {"caddyCause": "http-client-retrying"}
+    url = event.get("url")
+    if isinstance(url, str):
+        try:
+            parsed = urlsplit(url)
+            issuer = ACME_ISSUERS.get(parsed.hostname)
+        except ValueError:
+            issuer = None
+        if issuer and parsed.scheme == "https":
+            details["acmeIssuer"] = issuer
+            endpoint = parsed.path.removeprefix("/acme/").partition("/")[0]
+            phase = ACME_PHASES.get(endpoint.removesuffix("-v3"))
+            if phase:
+                details["acmePhase"] = phase
+    error = event.get("error")
+    if isinstance(error, str):
+        lower = error.casefold()
+        for marker, label in ACME_HTTP_FAILURES:
+            if marker in lower:
+                details["httpRetryFailure"] = label
+                break
+    return details
 
 
 def sanitize_edge_path(value):
@@ -317,6 +379,10 @@ def incomplete_response_details(event, error_lower):
     else:
         req_class = "other"
     details["requestClass"] = req_class
+    if path and req_class in ("page", "rsc-prefetch", "rsc-navigation"):
+        localized_path = LOCALE_PREFIX.sub("", path, count=1)
+        section = localized_path.removeprefix("/").partition("/")[0]
+        details["pageSection"] = PAGE_SECTIONS.get(section, "other" if section else "home")
     return details
 
 
@@ -500,7 +566,7 @@ def runtime_diagnostic_receipt(role, line, domain):
         elif message.startswith("Caddyfile input is not formatted"):
             cause = "Caddyfile format"
         elif message == "HTTP request failed; retrying":
-            details["caddyCause"] = "http-client-retrying"
+            details = acme_http_retry_details(event)
         elif message == "deactivating authorization":
             details["caddyCause"] = "certificate-authorization-cleanup-failed"
         elif (logger == "tls" or logger.startswith("tls.")) and message == "will retry":
