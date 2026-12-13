@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Self-host",
           body: "Jalankan instance sendiri dari kode open source.",
         },
+        security: {
+          title: "Keamanan & data",
+          body: "Hosting Jerman, enkripsi transit, status saat diam, dan DPA.",
+        },
+      },
+      directSupport: {
+        title: "Dukungan langsung",
+        footerLabel: "Bantuan & Dukungan",
+        note: "Formulir kontak dan email langsung masuk ke tim kami, bersama Discord untuk komunitas. Kami tidak menyediakan live chat atau dukungan telepon.",
+        formCta: "Kirim pesan",
+        statusCta: "Status layanan",
       },
       info: {
         title: "Masih buntu? Hubungi kami",
@@ -122,6 +133,11 @@ export const translations: typeof enTranslations = {
             question: "Kenapa balasan kadang lama?",
             answer:
               'Beberapa model berpikir dulu sebelum menulis, dan model besar di penyedia yang sibuk menjawab lebih lambat. Selama model bekerja, chat menampilkan "Berpikir…" atau "Menerima respons…", jadi kamu tahu prosesnya masih jalan. Jika penyedia sedang kelebihan beban atau kuotanya habis, kami mencoba ulang secara otomatis. Jika koneksi ke penyedia terputus, kamu langsung melihat pesan yang jelas dan bisa mencoba ulang atau ganti model. Pekerjaan yang sudah selesai tetap tersimpan. Mau cepat? Pilih model yang lebih kecil.',
+          },
+          q11: {
+            question: "Apakah ada aplikasi seluler?",
+            answer:
+              "{{appName}} berfungsi di browser seluler mana pun di iOS dan Android dengan fitur chat, Media Studio, dan akun yang sama. Saat ini belum ada aplikasi yang diterbitkan di App Store atau Google Play. Repositori open source next-vibe menyertakan target seluler Expo / React Native dalam tahap beta yang dapat dibangun pengembang dari kode sumber.",
           },
         },
       },

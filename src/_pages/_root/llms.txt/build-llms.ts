@@ -48,6 +48,7 @@ import { scopedTranslation as keyFactsTranslation } from "../../story/_shared/ke
 import type { KeyFactId } from "../../story/_shared/key-facts/key-facts";
 import { loadKeyFacts } from "../../story/_shared/key-facts/key-facts-loader";
 import { scopedTranslation as abliteratedChatTranslation } from "../../story/abliterated-ai-chat/i18n";
+import { scopedTranslation as securityTranslation } from "../../story/security/i18n";
 import { listBlogPostCards } from "../../story/blog/posts-cards";
 import { UNCENSORED_AI_FAQ_PATH } from "../../story/blog/topics";
 import {
@@ -260,6 +261,7 @@ export async function buildLlmsTxt(
   const { t: studioT } = studioTranslation.scopedT(locale);
   const { t: chatT } = uncensoredChatTranslation.scopedT(locale);
   const { t: abliteratedT } = abliteratedChatTranslation.scopedT(locale);
+  const { t: securityT } = securityTranslation.scopedT(locale);
   const { t: faqT } = faqTranslation.scopedT(locale);
   const faqUrl = page(UNCENSORED_AI_FAQ_PATH);
   const faqAnswerUrl = (id: QuestionId): string =>
@@ -379,6 +381,7 @@ export async function buildLlmsTxt(
       t("optional.sitemapDesc"),
     ),
     link(t("optional.about"), page("/story/about-us")),
+    link(securityT("title"), page("/story/security")),
     link(t("optional.privacy"), page("/story/privacy-policy")),
     link(t("optional.terms"), page("/story/terms-of-service")),
     link(t("optional.imprint"), page("/story/imprint")),

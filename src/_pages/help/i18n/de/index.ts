@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Selbst hosten",
           body: "Deine eigene Instanz aus dem Open-Source-Code betreiben.",
         },
+        security: {
+          title: "Sicherheit & Daten",
+          body: "Hosting in Deutschland, TLS, aktueller Stand im Ruhezustand und AVV.",
+        },
+      },
+      directSupport: {
+        title: "Direkter Support",
+        footerLabel: "Hilfe & Support",
+        note: "Kontaktformular und E-Mail gehen direkt an unser Team, dazu gibt es Discord für Community-Fragen. Live-Chat oder Telefon-Support bieten wir nicht an.",
+        formCta: "Nachricht schreiben",
+        statusCta: "Dienststatus",
       },
       info: {
         title: "Noch Fragen? Schreib uns",
@@ -124,6 +135,11 @@ export const translations: typeof enTranslations = {
             question: "Warum dauert eine Antwort manchmal so lange?",
             answer:
               "Manche Modelle denken erst nach, bevor sie schreiben, und große Modelle antworten langsamer, wenn ihr Anbieter ausgelastet ist. Solange das Modell arbeitet, zeigt der Chat „Denkt nach…“ oder „Antwort kommt…“. So siehst du, dass noch etwas passiert. Ist ein Anbieter überlastet oder sein Kontingent erschöpft, versuchen wir es automatisch erneut. Bricht die Verbindung zum Anbieter ab, bekommst du sofort eine klare Meldung und kannst es neu versuchen oder das Modell wechseln. Bereits Erledigtes bleibt erhalten. Es soll schneller gehen? Nimm ein kleineres Modell.",
+          },
+          q11: {
+            question: "Gibt es eine mobile App?",
+            answer:
+              "{{appName}} funktioniert in jedem mobilen Browser auf iOS und Android mit denselben Chat-, Media-Studio- und Kontofunktionen. Derzeit gibt es keine veröffentlichte App im App Store oder bei Google Play. Das Open-Source-Repository von next-vibe enthält ein Expo-/React-Native-Ziel in der Beta, das Entwickler selbst aus dem Quellcode bauen können.",
           },
         },
       },

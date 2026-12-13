@@ -79,10 +79,17 @@ export const translations: typeof enTranslations = {
             "Kredity na mesiac: {{guest}} bez účtu, {{signedIn}} s bezplatným účtom a {{max}} s účtom a odberom noviniek. Platobnú kartu nepotrebujete.",
         },
       },
+      plans: {
+        title: "Predplatné plány",
+        chooseLink: "Porovnať a vybrať plán",
+        perMonth: "{{price}} / mes.",
+        creditsPerMonth: "{{credits}} kreditov / mes.",
+        perYear: "alebo {{price}} / rok",
+      },
       costs: {
         title: "Koľko čo stojí",
         description:
-          "Ceny v kreditoch za správu, obrázok, klip alebo volanie nástroja. Ceny správ sú orientačné. Pri modeloch cez OpenRouter účtujeme skutočnú cenu poskytovateľa s našou prirážkou.",
+          "Aktuálne sadzby pre každý model priamo z katalógu (už zahŕňajú našu prirážku {{markupRange}} % k financovanej cene poskytovateľa podľa trasy). Modely cez OpenRouter účtujú skutočnú cenu plus prirážku trasy. Klikni na model pre presné sadzby za tokeny.",
         models: {
           title: "Modely AI (za správu)",
           gpt4: "GPT-4",

@@ -32,6 +32,7 @@ const PAGES: readonly string[] = [
   "/story/privacy-policy",
   "/story/terms-of-service",
   "/story/dpa",
+  "/story/security",
   "/story/newsletter",
   "/story/newsletter/unsubscribe",
   ...Object.keys(BLOG_POST_DATES).map((slug) => `/story/blog/${slug}`),

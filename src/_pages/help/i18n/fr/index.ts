@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Auto-hébergement",
           body: "Faites tourner votre propre instance à partir du code open source.",
         },
+        security: {
+          title: "Sécurité et données",
+          body: "Hébergement en Allemagne, chiffrement en transit, statut au repos et DPA.",
+        },
+      },
+      directSupport: {
+        title: "Support direct",
+        footerLabel: "Aide et support",
+        note: "Le formulaire et l'e-mail arrivent directement à notre équipe, en plus de Discord pour la communauté. Nous ne proposons pas de chat en direct ni de support téléphonique.",
+        formCta: "Envoyer un message",
+        statusCta: "Statut du service",
       },
       info: {
         title: "Toujours bloqué ? Écrivez-nous",
@@ -124,6 +135,11 @@ export const translations: typeof enTranslations = {
             question: "Pourquoi une réponse prend-elle parfois du temps ?",
             answer:
               "Certains modèles réfléchissent avant d'écrire, et les gros modèles chez des fournisseurs saturés répondent plus lentement. Tant que le modèle travaille, le chat affiche « Réflexion en cours… » ou « Réponse en cours de réception… » : vous savez que ça avance. Si un fournisseur est surchargé ou a épuisé son quota, nous relançons automatiquement. Si la connexion au fournisseur coupe, un message clair s'affiche aussitôt et vous pouvez réessayer ou changer de modèle. Le travail déjà fait est conservé. Besoin de vitesse ? Prenez un modèle plus léger.",
+          },
+          q11: {
+            question: "Existe-t-il une application mobile ?",
+            answer:
+              "{{appName}} fonctionne dans tout navigateur mobile sur iOS et Android, avec le même chat, Media Studio et les outils de compte. Il n'existe actuellement aucune application publiée sur l'App Store ou Google Play. Le dépôt open source next-vibe inclut une cible mobile Expo / React Native en bêta que les développeurs peuvent compiler depuis les sources.",
           },
         },
       },

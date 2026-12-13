@@ -8,24 +8,25 @@ import {
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { Platform } from "next-vibe/platforms/platforms";
-import { Button } from "next-vibe/ui/components/button";
 import { Div } from "next-vibe/ui/components/div";
+import { Activity } from "next-vibe/ui/components/icons/Activity";
 import { ArrowRight } from "next-vibe/ui/components/icons/ArrowRight";
 import { Code } from "next-vibe/ui/components/icons/Code";
 import { Cpu } from "next-vibe/ui/components/icons/Cpu";
 import { CreditCard } from "next-vibe/ui/components/icons/CreditCard";
 import { Image } from "next-vibe/ui/components/icons/Image";
 import { Mail } from "next-vibe/ui/components/icons/Mail";
+import { MessageSquare } from "next-vibe/ui/components/icons/MessageSquare";
 import { Server } from "next-vibe/ui/components/icons/Server";
+import { Shield } from "next-vibe/ui/components/icons/Shield";
 import { ShieldOff } from "next-vibe/ui/components/icons/ShieldOff";
 import { SiDiscord } from "next-vibe/ui/components/icons/SiDiscord";
 import { Zap } from "next-vibe/ui/components/icons/Zap";
 import { JsonLd } from "next-vibe/ui/components/json-ld";
-import { Link } from "next-vibe/ui/components/link";
+import { ExternalLink, Link } from "next-vibe/ui/components/link";
 import { Section } from "next-vibe/ui/components/section";
 import { Span } from "next-vibe/ui/components/span";
 import { H1, H2, H3, P } from "next-vibe/ui/components/typography";
-import { openUrl } from "next-vibe/ui/lib/location";
 import { cn } from "next-vibe/unified-ui/_shared/cn";
 import type { JSX, ReactNode } from "react";
 
@@ -117,6 +118,12 @@ export default function HelpPageClient({
       title: t("pages.help.topics.selfHost.title"),
       body: t("pages.help.topics.selfHost.body"),
     },
+    {
+      href: `/${locale}/story/security`,
+      icon: Shield,
+      title: t("pages.help.topics.security.title"),
+      body: t("pages.help.topics.security.body"),
+    },
   ];
 
   const faq: FaqEntry[] = [
@@ -176,11 +183,16 @@ export default function HelpPageClient({
       answer: t("pages.help.faq.questions.q10.answer"),
       href: `/${locale}/models`,
     },
+    {
+      question: t("pages.help.faq.questions.q11.question"),
+      answer: t("pages.help.faq.questions.q11.answer", { appName }),
+      href: `/${locale}/story/framework`,
+    },
   ];
 
   return (
     <Div className={cn(SITE_CONTAINER, "py-8")}>
-      <Div className="text-center mb-12">
+      <Div className="text-center mb-10">
         <H1 className="text-4xl font-bold mb-4 bg-clip-text text-transparent bg-linear-to-br from-cyan-500 to-blue-600 text-center">
           {t("pages.help.title")}
         </H1>
@@ -188,6 +200,52 @@ export default function HelpPageClient({
           {t("pages.help.subtitle")}
         </P>
       </Div>
+
+      {/* Fast direct support bar */}
+      <Section className="mb-12 rounded-xl border border-border bg-card p-6 shadow-sm">
+        <Div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <Div className="min-w-0">
+            <H2 className="m-0 border-none p-0 text-lg font-semibold text-foreground">
+              {t("pages.help.directSupport.title")}
+            </H2>
+            <P className="mt-1 mb-0 text-sm text-muted-foreground">
+              {t("pages.help.directSupport.note")}
+            </P>
+          </Div>
+          <Div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="#contact"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <MessageSquare className="h-4 w-4" />
+              {t("pages.help.directSupport.formCta")}
+            </Link>
+            <ExternalLink
+              href={`mailto:${supportEmail}`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Mail className="h-4 w-4 text-primary" />
+              {supportEmail}
+            </ExternalLink>
+            <Link
+              href={configT("social.discordInvite")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <SiDiscord className="h-4 w-4 text-primary" />
+              {t("pages.help.info.discord")}
+            </Link>
+            <Link
+              href={`/${locale}/status`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Activity className="h-4 w-4 text-primary" />
+              {t("pages.help.directSupport.statusCta")}
+            </Link>
+          </Div>
+        </Div>
+      </Section>
 
       {/* Topic hubs */}
       <Section className="mb-16">
@@ -253,7 +311,7 @@ export default function HelpPageClient({
       </Section>
 
       {/* Contact */}
-      <Section>
+      <Section id="contact" className="scroll-mt-24">
         <H2 className="mb-2 border-none p-0 text-2xl font-bold">
           {t("pages.help.info.title")}
         </H2>
@@ -273,14 +331,12 @@ export default function HelpPageClient({
                       {t("pages.help.info.supportEmail")}
                     </H3>
                   </Div>
-                  <Button
-                    onClick={() => {
-                      openUrl(`mailto:${supportEmail}`);
-                    }}
-                    className="text-primary hover:underline ml-8 bg-transparent border-none p-0 cursor-pointer"
+                  <ExternalLink
+                    href={`mailto:${supportEmail}`}
+                    className="text-primary hover:underline ml-8 inline-block"
                   >
                     {supportEmail}
-                  </Button>
+                  </ExternalLink>
                 </Div>
                 <Div>
                   <Div className="flex items-start mb-2">

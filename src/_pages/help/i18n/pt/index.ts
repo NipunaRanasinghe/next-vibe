@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Self-hosting",
           body: "Rode sua própria instância a partir do código aberto.",
         },
+        security: {
+          title: "Segurança e dados",
+          body: "Hospedagem na Alemanha, criptografia em trânsito, status em repouso e DPA.",
+        },
+      },
+      directSupport: {
+        title: "Suporte direto",
+        footerLabel: "Ajuda e suporte",
+        note: "O formulário e o e-mail chegam direto à nossa equipe, junto com o Discord para a comunidade. Não oferecemos chat ao vivo nem suporte por telefone.",
+        formCta: "Enviar mensagem",
+        statusCta: "Status do serviço",
       },
       info: {
         title: "Ainda com dúvida? Fale com a gente",
@@ -123,6 +134,11 @@ export const translations: typeof enTranslations = {
             question: "Por que às vezes a resposta demora?",
             answer:
               "Alguns modelos pensam antes de escrever, e modelos grandes em provedores lotados respondem mais devagar. Enquanto o modelo trabalha, o chat mostra “Pensando…” ou “Recebendo resposta…”, então você sabe que ele continua. Se um provedor estiver sobrecarregado ou sem cota, tentamos de novo automaticamente. Se a conexão com o provedor cair, você vê na hora uma mensagem clara e pode tentar de novo ou trocar de modelo. O que já foi feito fica salvo. Quer velocidade? Escolha um modelo menor.",
+          },
+          q11: {
+            question: "Existe aplicativo móvel?",
+            answer:
+              "O {{appName}} funciona em qualquer navegador móvel no iOS e Android, com o mesmo chat, Media Studio e recursos da conta. Atualmente não há aplicativo publicado na App Store nem no Google Play. O repositório open source next-vibe inclui um alvo móvel Expo / React Native em beta que desenvolvedores podem compilar a partir do código-fonte.",
           },
         },
       },

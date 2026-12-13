@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Własny hosting",
           body: "Uruchom własną instancję z otwartego kodu.",
         },
+        security: {
+          title: "Bezpieczeństwo i dane",
+          body: "Hosting w Niemczech, szyfrowanie transmisji, status w spoczynku i DPA.",
+        },
+      },
+      directSupport: {
+        title: "Bezpośrednie wsparcie",
+        footerLabel: "Pomoc i wsparcie",
+        note: "Formularz kontaktowy i e-mail trafiają bezpośrednio do naszego zespołu, a na Discordzie działa społeczność. Nie oferujemy czatu na żywo ani wsparcia telefonicznego.",
+        formCta: "Wyślij wiadomość",
+        statusCta: "Status usług",
       },
       info: {
         title: "Dalej masz pytanie? Napisz do nas",
@@ -123,6 +134,11 @@ export const translations: typeof enTranslations = {
             question: "Dlaczego odpowiedź czasem trwa długo?",
             answer:
               "Niektóre modele najpierw myślą, potem piszą, a duże modele u obciążonych dostawców odpowiadają wolniej. Gdy model pracuje, czat pokazuje „Trwa analiza…” albo „Odpowiedź napływa…”, więc widzisz, że wszystko idzie dalej. Gdy dostawca jest przeciążony albo wyczerpał limit, sami ponawiamy próbę. Jeśli połączenie z dostawcą zostanie zerwane, od razu dostajesz jasny komunikat i możesz ponowić albo zmienić model. To, co już zrobione, zostaje. Zależy ci na szybkości? Wybierz mniejszy model.",
+          },
+          q11: {
+            question: "Czy jest aplikacja mobilna?",
+            answer:
+              "{{appName}} działa w każdej przeglądarce mobilnej na iOS i Androidzie z tymi samymi funkcjami czatu, Media Studio i konta. Obecnie nie ma opublikowanej aplikacji w App Store ani Google Play. Otwartoźródłowe repozytorium next-vibe zawiera cel mobilny Expo / React Native w wersji beta, który programiści mogą zbudować ze źródeł.",
           },
         },
       },

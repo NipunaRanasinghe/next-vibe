@@ -80,10 +80,17 @@ export const translations: typeof enTranslations = {
             "Ohne Konto: {{guest}}/Monat. Gratis-Konto: {{signedIn}}/Monat. Konto plus Newsletter: {{max}}/Monat. Keine Karte.",
         },
       },
+      plans: {
+        title: "Abo-Pläne",
+        chooseLink: "Pläne vergleichen und buchen",
+        perMonth: "{{price}} / Monat",
+        creditsPerMonth: "{{credits}} Credits / Monat",
+        perYear: "oder {{price}} / Jahr",
+      },
       costs: {
         title: "Was es kostet",
         description:
-          "Credits pro Nachricht, Bild, Clip oder Tool-Aufruf. Nachrichtenpreise sind Schätzwerte: OpenRouter-Modelle rechnen die echten Anbieterkosten plus unseren Aufschlag ab.",
+          "Aktuelle Preise pro Modell direkt aus dem Katalog (inklusive {{markupRange}} % Aufschlag auf die finanzierten Anbieterkosten je nach Route). OpenRouter-Modelle rechnen die echten Anbieterkosten plus Routen-Aufschlag ab. Klicke ein Modell für alle Token-Preise.",
         models: {
           title: "KI-Modelle (pro Nachricht)",
           gpt4: "GPT-4",

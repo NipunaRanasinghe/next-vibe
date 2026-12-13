@@ -11,6 +11,7 @@ import { Calendar } from "next-vibe/ui/components/icons/Calendar";
 import { Coins } from "next-vibe/ui/components/icons/Coins";
 import { Sparkles } from "next-vibe/ui/components/icons/Sparkles";
 import { Zap } from "next-vibe/ui/components/icons/Zap";
+import { Link } from "next-vibe/ui/components/link";
 import { Span } from "next-vibe/ui/components/span";
 import { H2, P } from "next-vibe/ui/components/typography";
 import { WidgetShell } from "next-vibe/ui/components/widget-shell";
@@ -33,9 +34,12 @@ import {
   FREE_CREDIT_MAX_TOTAL,
   FREE_CREDIT_SIGNED_IN_TOTAL,
 } from "@/products/constants";
+import { formatModelMarkupRange } from "@/products/credit-money";
+import { scopedTranslation as productsScopedTranslation } from "@/products/i18n";
 import {
   FEATURE_COSTS,
   getPricingParams,
+  getSubscriptionTiers,
   ProductIds,
   productsRepository,
 } from "@/products/repository-client";
@@ -66,6 +70,7 @@ export function CreditsOverview({
   const availability = useProviderAvailability();
   const { locale: currentLocale } = useTranslation();
   const { t: tSub } = subscriptionT.scopedT(currentLocale);
+  const { t: tProducts } = productsScopedTranslation.scopedT(currentLocale);
 
   const isAdmin = !user.isPublic && user.roles.includes(UserRole.ADMIN);
   const totalModelCount = getAvailableChatModelCount(isAdmin, availability);
@@ -73,6 +78,8 @@ export function CreditsOverview({
   const products = productsRepository.getProducts(locale);
   const subscriptionProduct = products[ProductIds.SUBSCRIPTION];
   const packProduct = products[ProductIds.CREDIT_PACK];
+  const planTiers = getSubscriptionTiers(locale);
+  const markupRange = formatModelMarkupRange(currentLocale);
 
   const allEntries = listAllCatalogEntries({ isAdmin, availability });
   const entriesByType: Partial<Record<CatalogType, CatalogEntry[]>> = {};
@@ -188,6 +195,51 @@ export function CreditsOverview({
         </Div>
       </Div>
 
+      {/* Named monthly plans (catalog-driven) */}
+      <Div className="flex flex-col gap-3">
+        <Div className="flex flex-col gap-0.5 px-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <H2 className="m-0 border-0 pb-0 text-lg font-semibold tracking-tight">
+            {tSub("subscription.overview.plans.title")}
+          </H2>
+          <Link
+            href={`/${locale}/subscription/buy`}
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {tSub("subscription.overview.plans.chooseLink")}
+          </Link>
+        </Div>
+        <Div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {planTiers.map((tier) => (
+            <Link
+              key={tier.productId}
+              href={`/${locale}/subscription/buy`}
+              className="flex flex-col gap-1.5 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:border-primary/40"
+            >
+              <Span className="text-sm font-semibold text-foreground">
+                {tProducts(tier.name)}
+              </Span>
+              <Span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                {tSub("subscription.overview.plans.perMonth", {
+                  price: tier.priceLabel,
+                })}
+              </Span>
+              <Span className="text-sm tabular-nums text-muted-foreground">
+                {tSub("subscription.overview.plans.creditsPerMonth", {
+                  credits: tier.creditsLabel,
+                })}
+              </Span>
+              {tier.yearlyPriceLabel !== null && (
+                <Span className="text-xs tabular-nums text-muted-foreground">
+                  {tSub("subscription.overview.plans.perYear", {
+                    price: tier.yearlyPriceLabel,
+                  })}
+                </Span>
+              )}
+            </Link>
+          ))}
+        </Div>
+      </Div>
+
       {/* Model pricing */}
       <Div
         id="model-costs"
@@ -203,7 +255,9 @@ export function CreditsOverview({
                 {tSub("subscription.overview.costs.title")}
               </H2>
               <P className="m-0 text-sm text-muted-foreground">
-                {tSub("subscription.overview.costs.description")}
+                {tSub("subscription.overview.costs.description", {
+                  markupRange,
+                })}
               </P>
             </Div>
           </Div>

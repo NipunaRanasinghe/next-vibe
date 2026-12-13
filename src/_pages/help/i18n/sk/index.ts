@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Vlastná inštalácia",
           body: "Spusti si vlastnú inštanciu z otvoreného zdrojového kódu.",
         },
+        security: {
+          title: "Bezpečnosť a dáta",
+          body: "Hosting v Nemecku, šifrovanie prenosu, stav v pokoji a DPA.",
+        },
+      },
+      directSupport: {
+        title: "Priama podpora",
+        footerLabel: "Pomoc a podpora",
+        note: "Kontaktný formulár aj e-mail idú priamo nášmu tímu a na Discorde funguje komunita. Live chat ani telefonickú podporu neponúkame.",
+        formCta: "Poslať správu",
+        statusCta: "Stav služieb",
       },
       info: {
         title: "Potrebuješ ešte pomoc? Napíš nám",
@@ -123,6 +134,11 @@ export const translations: typeof enTranslations = {
             question: "Prečo odpoveď niekedy trvá dlho?",
             answer:
               "Niektoré modely najprv premýšľajú a až potom píšu a veľké modely u vyťažených poskytovateľov odpovedajú pomalšie. Kým model pracuje, chat ukazuje „Premýšľa…“ alebo „Prichádza odpoveď…“, takže vidíš, že sa niečo deje. Keď je poskytovateľ preťažený alebo minul limit, skúsime to automaticky znova. Ak sa spojenie s poskytovateľom preruší, hneď dostaneš jasnú správu a môžeš to skúsiť znova alebo zmeniť model. Čo je už hotové, zostane. Chceš rýchlosť? Vyber menší model.",
+          },
+          q11: {
+            question: "Existuje mobilná aplikácia?",
+            answer:
+              "{{appName}} funguje v každom mobilnom prehliadači na iOS a Androide s rovnakým chatom, Media Studiom a nástrojmi účtu. Momentálne nie je zverejnená žiadna aplikácia v App Store ani na Google Play. Open-source repozitár next-vibe obsahuje mobilný cieľ Expo / React Native v bete, ktorý si vývojári môžu zostaviť zo zdrojového kódu.",
           },
         },
       },

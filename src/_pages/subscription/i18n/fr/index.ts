@@ -80,10 +80,17 @@ export const translations: typeof enTranslations = {
             "Sans compte : {{guest}}/mois. Compte gratuit : {{signedIn}}/mois. Compte + newsletter : {{max}}/mois. Sans carte bancaire.",
         },
       },
+      plans: {
+        title: "Forfaits d'abonnement",
+        chooseLink: "Comparer et choisir un forfait",
+        perMonth: "{{price}} / mois",
+        creditsPerMonth: "{{credits}} crédits / mois",
+        perYear: "ou {{price}} / an",
+      },
       costs: {
         title: "Ce que ça coûte",
         description:
-          "Crédits par message, image, clip ou appel d'outil. Les prix par message sont des estimations : les modèles OpenRouter facturent le coût réel du fournisseur plus notre marge.",
+          "Tarifs en direct générés depuis le catalogue (incluant déjà notre marge de {{markupRange}} % sur le coût financé du fournisseur selon la route). Les modèles OpenRouter facturent le coût réel plus la marge de la route. Cliquez un modèle pour le détail par token.",
         models: {
           title: "Modèles d'IA (par message)",
           gpt4: "GPT-4",

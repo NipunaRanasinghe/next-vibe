@@ -101,6 +101,7 @@ import { scopedTranslation as careersT } from "./careers/i18n";
 import { VERSUS_KEYS } from "./compare/_shared/platforms";
 import { scopedTranslation as compareT } from "./compare/i18n";
 import { scopedTranslation as dpaT } from "./dpa/i18n";
+import { scopedTranslation as securityT } from "./security/i18n";
 import { scopedTranslation as earnT } from "./earn/i18n";
 import { scopedTranslation as frameworkT } from "./framework/i18n";
 import { scopedTranslation as storyT } from "./i18n";
@@ -379,6 +380,10 @@ function pageMetaSamples(
     dpa: {
       title: dpaT.scopedT(locale).t("meta.title", stats),
       description: dpaT.scopedT(locale).t("meta.description", stats),
+    },
+    security: {
+      title: securityT.scopedT(locale).t("meta.title", stats),
+      description: securityT.scopedT(locale).t("meta.description", stats),
     },
     earn: {
       title: earnT.scopedT(locale).t("meta.title", stats),

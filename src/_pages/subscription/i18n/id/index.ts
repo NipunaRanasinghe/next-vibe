@@ -80,10 +80,17 @@ export const translations: typeof enTranslations = {
             "Tanpa akun: {{guest}}/bulan. Akun gratis: {{signedIn}}/bulan. Akun + newsletter: {{max}}/bulan. Tanpa kartu.",
         },
       },
+      plans: {
+        title: "Paket langganan",
+        chooseLink: "Bandingkan dan pilih paket",
+        perMonth: "{{price}} / bulan",
+        creditsPerMonth: "{{credits}} kredit / bulan",
+        perYear: "atau {{price}} / tahun",
+      },
       costs: {
         title: "Berapa biayanya",
         description:
-          "Kredit per pesan, gambar, klip, atau pemanggilan tool. Harga pesan adalah perkiraan: model OpenRouter ditagih sesuai biaya asli penyedia ditambah margin kami.",
+          "Tarif per model langsung dari katalog (sudah termasuk margin kami sebesar {{markupRange}}% atas biaya penyedia yang didanai sesuai rute). Model OpenRouter menagih biaya asli penyedia plus margin rute. Klik model mana saja untuk tarif per token lengkap.",
         models: {
           title: "Model AI (per pesan)",
           gpt4: "GPT-4",

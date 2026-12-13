@@ -78,10 +78,17 @@ export const translations = {
             "No account: {{guest}}/month. Free account: {{signedIn}}/month. Account + newsletter: {{max}}/month. No card.",
         },
       },
+      plans: {
+        title: "Subscription plans",
+        chooseLink: "Compare and buy plans",
+        perMonth: "{{price}} / month",
+        creditsPerMonth: "{{credits}} credits / month",
+        perYear: "or {{price}} / year",
+      },
       costs: {
         title: "What things cost",
         description:
-          "Credits per message, image, clip or tool call. Message prices are estimates: OpenRouter models bill the real provider cost plus our markup.",
+          "Live per-model rates generated from the catalog (already including our {{markupRange}}% markup on funded provider cost depending on route). OpenRouter models bill real provider cost plus route markup. Click any model for full per-token rates.",
         models: {
           title: "AI Models (per message)",
           gpt4: "GPT-4",

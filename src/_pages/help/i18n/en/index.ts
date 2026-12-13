@@ -55,6 +55,17 @@ export const translations = {
           title: "Self-host",
           body: "Run your own instance from the open source code.",
         },
+        security: {
+          title: "Security & data",
+          body: "German hosting, transit encryption, current at-rest status and DPA.",
+        },
+      },
+      directSupport: {
+        title: "Direct support",
+        footerLabel: "Help & Support",
+        note: "Contact form and email go directly to our team, alongside Discord for community help. We do not offer live chat or phone support.",
+        formCta: "Send a message",
+        statusCta: "Service status",
       },
       info: {
         title: "Still stuck? Talk to us",
@@ -121,6 +132,11 @@ export const translations = {
             question: "Why does a reply sometimes take long?",
             answer:
               "Some models think before they write, and big models on busy providers answer slower. While the model works, the chat shows Thinking… or Receiving response…, so you know it is still going. If a provider is overloaded or out of quota, we retry automatically. If the connection to a provider drops, you get a clear message right away and can retry or switch models. Work already done is kept. Want speed? Pick a smaller model.",
+          },
+          q11: {
+            question: "Is there a mobile app?",
+            answer:
+              "{{appName}} works in any mobile browser on iOS and Android, with the same chat, Media Studio and account features. There is currently no published App Store or Google Play app. The open-source next-vibe repository includes an Expo / React Native mobile target in beta that developers can build from source.",
           },
         },
       },

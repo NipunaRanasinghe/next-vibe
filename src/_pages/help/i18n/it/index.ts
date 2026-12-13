@@ -57,6 +57,17 @@ export const translations: typeof enTranslations = {
           title: "Self-hosting",
           body: "Gestisci la tua istanza a partire dal codice open source.",
         },
+        security: {
+          title: "Sicurezza e dati",
+          body: "Hosting in Germania, cifratura in transito, stato a riposo e DPA.",
+        },
+      },
+      directSupport: {
+        title: "Supporto diretto",
+        footerLabel: "Aiuto e supporto",
+        note: "Il modulo e l'email arrivano direttamente al nostro team, insieme a Discord per la community. Non offriamo live chat né supporto telefonico.",
+        formCta: "Invia un messaggio",
+        statusCta: "Stato del servizio",
       },
       info: {
         title: "Ancora bloccato? Scrivici",
@@ -123,6 +134,11 @@ export const translations: typeof enTranslations = {
             question: "Perché a volte una risposta richiede tanto tempo?",
             answer:
               "Alcuni modelli ragionano prima di scrivere, e i modelli grandi su provider sovraccarichi rispondono più lentamente. Mentre il modello lavora, la chat mostra «Sto ragionando…» o «Risposta in arrivo…», così sai che sta andando avanti. Se un provider è sovraccarico o ha esaurito la quota, riproviamo in automatico. Se la connessione con il provider cade, vedi subito un messaggio chiaro e puoi riprovare o cambiare modello. Il lavoro già fatto resta. Vuoi velocità? Scegli un modello più piccolo.",
+          },
+          q11: {
+            question: "Esiste un'app mobile?",
+            answer:
+              "{{appName}} funziona in qualsiasi browser mobile su iOS e Android con le stesse funzioni di chat, Media Studio e account. Al momento non esiste un'app pubblicata su App Store o Google Play. Il repository open source next-vibe include un target mobile Expo / React Native in beta compilabile dal codice sorgente.",
           },
         },
       },

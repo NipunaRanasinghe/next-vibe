@@ -35,8 +35,10 @@ import { NewsletterSubscribeInline } from "@/newsletter/_components/newsletter-s
 import type { StatusGetResponseOutput } from "@/newsletter/status/definition";
 
 import { Logo } from "../../_components/logo";
+import { scopedTranslation as helpTranslation } from "../../help/i18n";
 import { SITE_CONTAINER } from "../constants";
 import { scopedTranslation as investTranslation } from "../invest/i18n";
+import { scopedTranslation as securityTranslation } from "../security/i18n";
 import { scopedTranslation as faqTranslation } from "../uncensored-ai-faq/i18n";
 import { FeaturedOn } from "./featured-on";
 import { scopedTranslation } from "./i18n";
@@ -74,6 +76,8 @@ const Footer: React.FC<FooterProps> = ({
   const { t: configT } = configScopedTranslation.scopedT(locale);
   const { t: investT } = investTranslation.scopedT(locale);
   const { t: faqT } = faqTranslation.scopedT(locale);
+  const { t: helpT } = helpTranslation.scopedT(locale);
+  const { t: securityT } = securityTranslation.scopedT(locale);
   const currentYear = getCurrentYear();
 
   return (
@@ -336,6 +340,15 @@ const Footer: React.FC<FooterProps> = ({
                   {t("footer.company.compare")}
                 </Link>
               </Li>
+              <Li>
+                <Link
+                  href={`/${locale}/help`}
+                  className="hover:text-foreground transition-colors flex items-center gap-2"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  {helpT("pages.help.directSupport.footerLabel")}
+                </Link>
+              </Li>
             </Ul>
           </Div>
 
@@ -345,6 +358,14 @@ const Footer: React.FC<FooterProps> = ({
               {t("footer.legal.title")}
             </H3>
             <Ul className="flex flex-col gap-3 text-sm text-muted-foreground">
+              <Li>
+                <Link
+                  href={`/${locale}/story/security`}
+                  className="hover:text-foreground transition-colors"
+                >
+                  {securityT("breadcrumb")}
+                </Link>
+              </Li>
               <Li>
                 <Link
                   href={`/${locale}/story/privacy-policy`}
