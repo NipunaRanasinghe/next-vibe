@@ -205,6 +205,8 @@ export const translations: typeof enTranslations = {
   spendAlert: {
     explained: "Das Ledger erklärt die Nutzungsspitze bei {{provider}}.",
     unexplained: "API-Schlüssel möglicherweise kompromittiert: {{provider}}.",
+    ledgerAboveProvider:
+      "Bei {{provider}} wurden {{spend}} abgebucht. In der Kostenübersicht steht ein höherer Betrag.",
     underRecorded: "Das Ledger erfasst zu niedrige Kosten für {{provider}}.",
     estimateGap:
       "Die gemeldeten Anbieterkosten liegen {{gap}} über dem Ledgerwert. Darin sind Kostenschätzungen von {{estimated}} enthalten.",

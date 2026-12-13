@@ -181,6 +181,8 @@ export const translations: typeof enTranslations = {
   spendAlert: {
     explained: "उपयोग में उछाल लेजर से समझ आता है: {{provider}}।",
     unexplained: "key के लीक होने की आशंका: {{provider}}।",
+    ledgerAboveProvider:
+      "{{provider}} ने {{spend}} काटे। लेजर में इससे ज़्यादा लागत दर्ज है।",
     underRecorded: "लेजर में {{provider}} की लागत कम दर्ज है।",
     estimateGap:
       "प्रोवाइडर के मुताबिक लागत लेजर में दर्ज राशि से {{gap}} ज़्यादा है। लेजर में {{estimated}} की अनुमानित लागत शामिल है।",

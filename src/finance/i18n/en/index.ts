@@ -191,6 +191,8 @@ export const translations = {
   spendAlert: {
     explained: "Usage spike explained by ledger: {{provider}}.",
     unexplained: "Possible key compromise: {{provider}}.",
+    ledgerAboveProvider:
+      "{{provider}} shows {{spend}} in debits, below the cost recorded in the ledger.",
     underRecorded: "Ledger under-records provider cost: {{provider}}.",
     estimateGap:
       "The provider reported {{gap}} more in costs than the ledger shows. The ledger includes {{estimated}} in estimated costs.",

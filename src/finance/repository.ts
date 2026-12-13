@@ -2596,6 +2596,7 @@ export class FinanceRepository {
     const {
       spendBasis,
       ledgerExplained,
+      ledgerAboveProvider,
       ledgerUnderRecorded,
       ledgerCalls,
       billedUsd,
@@ -2628,12 +2629,14 @@ export class FinanceRepository {
         ? " (ledger estimate)"
         : ledgerExplained === true
           ? " (explained by ledger)"
-          : ledgerUnderRecorded === true
-            ? " (ledger under-recorded)"
-            : c.type === FinanceAlertType.BALANCE_DRAIN ||
-                c.type === FinanceAlertType.SPEND_SPIKE
-              ? " (unexplained)"
-              : "";
+          : ledgerAboveProvider === true
+            ? " (ledger exceeds provider spend)"
+            : ledgerUnderRecorded === true
+              ? " (ledger under-recorded)"
+              : c.type === FinanceAlertType.BALANCE_DRAIN ||
+                  c.type === FinanceAlertType.SPEND_SPIKE
+                ? " (unexplained)"
+                : "";
     const isDateSubject = /^\d{4}-\d{2}-\d{2}$/.test(c.subject);
     const stableSubject = isDateSubject ? "daily" : c.subject;
     log(
@@ -2649,6 +2652,7 @@ export class FinanceRepository {
             spendEvidence: {
               basis: c.metadata["spendBasis"] ?? null,
               ledgerExplained: c.metadata["ledgerExplained"] ?? null,
+              ledgerAboveProvider: c.metadata["ledgerAboveProvider"] ?? null,
               ledgerUnderRecorded: c.metadata["ledgerUnderRecorded"] ?? null,
               spendDay: c.metadata["spendDay"] ?? null,
               providerSpendUsd: c.metadata["spendUsd"] ?? null,

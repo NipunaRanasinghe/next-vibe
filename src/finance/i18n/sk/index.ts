@@ -200,6 +200,8 @@ export const translations: typeof enTranslations = {
     explained:
       "Účtovná evidencia vysvetľuje nárast spotreby u poskytovateľa {{provider}}.",
     unexplained: "Možné zneužitie kľúča poskytovateľa {{provider}}.",
+    ledgerAboveProvider:
+      "{{provider}} zaúčtoval {{spend}}. Evidencia uvádza vyššie náklady.",
     underRecorded: "Evidencia vykazuje príliš nízke náklady na {{provider}}.",
     estimateGap:
       "Poskytovateľ vykázal náklady o {{gap}} vyššie, než uvádza evidencia. Evidencia zahŕňa odhadované náklady vo výške {{estimated}}.",

@@ -435,13 +435,29 @@ describe("detectProviderAnomalies", () => {
   });
 
   it.each([
-    { ledgerCost: 8, severity: AlertSeverity.WARNING },
-    { ledgerCost: 12, severity: AlertSeverity.WARNING },
-    { ledgerCost: 7.99, severity: AlertSeverity.CRITICAL },
-    { ledgerCost: 12.01, severity: AlertSeverity.CRITICAL },
+    {
+      ledgerCost: 8,
+      severity: AlertSeverity.WARNING,
+      ledgerAboveProvider: false,
+    },
+    {
+      ledgerCost: 12,
+      severity: AlertSeverity.WARNING,
+      ledgerAboveProvider: false,
+    },
+    {
+      ledgerCost: 7.99,
+      severity: AlertSeverity.CRITICAL,
+      ledgerAboveProvider: false,
+    },
+    {
+      ledgerCost: 12.01,
+      severity: AlertSeverity.WARNING,
+      ledgerAboveProvider: true,
+    },
   ])(
     "classifies a $10 spike against $ledgerCost in the ledger",
-    ({ ledgerCost, severity }) => {
+    ({ ledgerCost, severity, ledgerAboveProvider }) => {
       const alerts = detectProviderAnomalies({
         ...base,
         thresholds: { ...DEFAULT_THRESHOLDS, hourlySpendCapUsd: 8 },
@@ -467,8 +483,19 @@ describe("detectProviderAnomalies", () => {
       ]);
       for (const alert of alerts) {
         expect(alert.severity).toBe(severity);
-        expect(alert.metadata.ledgerUpstreamCostUsd).toBe(ledgerCost);
-        if (severity === AlertSeverity.WARNING) {
+        expect(alert.metadata).toMatchObject({
+          ledgerUpstreamCostUsd: ledgerCost,
+          ledgerAboveProvider,
+        });
+        if (ledgerAboveProvider) {
+          expect(alert.message).toContain(
+            "OpenRouter shows $10.00 in debits, below the cost recorded in the ledger.",
+          );
+          expect(alert.dedupKey).toEndWith(":ledger-above-provider");
+          expect(formatProviderSpendAlert(alert.type, alert.metadata, t)).toBe(
+            alert.message,
+          );
+        } else if (severity === AlertSeverity.WARNING) {
           expect(alert.message).toContain(
             "Usage spike explained by ledger: OpenRouter",
           );
@@ -481,6 +508,40 @@ describe("detectProviderAnomalies", () => {
       }
     },
   );
+
+  it("reports the observed OpenUncensored debit as a ledger discrepancy", () => {
+    const [alert] = detectProviderAnomalies({
+      ...base,
+      provider: FinanceSource.OPEN_UNCENSORED,
+      providerLabel: "OpenUncensored",
+      balanceUsd: 13.68,
+      spendUsd: 4.14,
+      elapsedHours: 0.9856877777777778,
+      trailing: baselineAt(1.31),
+      ledgerUsage: {
+        upstreamCostUsd: 4.9860725712,
+        billedCredits: 800,
+        calls: 94,
+        packCredits: 800,
+        freeCredits: 0,
+        walletCount: 1,
+        topWallets: [],
+      },
+    });
+    expect(alert).toMatchObject({
+      type: FinanceAlertType.BALANCE_DRAIN,
+      severity: AlertSeverity.WARNING,
+      metadata: {
+        ledgerAboveProvider: true,
+        ledgerExplained: false,
+        ledgerShortfallUsd: 0,
+      },
+    });
+    expect(alert?.message).toContain(
+      "OpenUncensored shows $4.14 in debits, below the cost recorded in the ledger.",
+    );
+    expect(alert?.message).toContain("$4.99 in provider costs");
+  });
 
   describe("ledger-estimated providers (no spend API)", () => {
     const ledgerBase = {
@@ -3076,6 +3137,19 @@ describe("finance ingest (mocked externals)", () => {
         balanceDrainTitleCandidate("test-drain-title-a", "Spending $4.80/h is 6.2x the trailing average", true),
         balanceDrainTitleCandidate("test-drain-title-b", "Spending $5.52/h is 10.9x the trailing average", true),
         balanceDrainTitleCandidate("test-drain-title-c", "Spending $2.44/h is 59.6x the trailing average", false),
+        {
+          ...balanceDrainTitleCandidate(
+            "test-drain-title-d",
+            "Provider debits were $4.14",
+            false,
+          ),
+          metadata: {
+            spendBasis: "provider-api",
+            ledgerExplained: false,
+            ledgerAboveProvider: true,
+            ledgerUnderRecorded: false,
+          },
+        },
       ],
       DEFAULT_THRESHOLDS,
       false,
@@ -3089,11 +3163,17 @@ describe("finance ingest (mocked externals)", () => {
     expect(infoAlerts).toHaveLength(2);
     expect(infoAlerts[0]).toBe(infoAlerts[1]);
     expect(infoAlerts[0]).toContain("(explained by ledger)");
-    expect(errorAlerts).toHaveLength(1);
+    expect(errorAlerts).toHaveLength(2);
     expect(errorAlerts[0]).toContain("(unexplained)");
+    expect(errorAlerts[1]).toContain("(ledger exceeds provider spend)");
     expect([...infoAlerts, ...errorAlerts].join(" ")).not.toContain("$");
-    expect(delivered.map(({ delivery }) => delivery)).toEqual(["sent", "sent", "sent"]);
-    expect(mails).toHaveLength(3);
+    expect(delivered.map(({ delivery }) => delivery)).toEqual([
+      "sent",
+      "sent",
+      "sent",
+      "sent",
+    ]);
+    expect(mails).toHaveLength(4);
     const stored = await db.select({ delivery: financeAlerts.delivery })
       .from(financeAlerts)
       .where(eq(financeAlerts.dedupKey, "test-drain-title-a"));
@@ -3111,7 +3191,10 @@ describe("finance ingest (mocked externals)", () => {
       if (!accepted) {
         FinanceRepository.deps = {
           ...testDeps,
-          sendMail: async () => ({ ok: false, detail: "SMTP test refusal" }),
+          sendMail: async (): ReturnType<typeof testDeps.sendMail> => ({
+            ok: false,
+            detail: "SMTP test refusal",
+          }),
         };
       }
 

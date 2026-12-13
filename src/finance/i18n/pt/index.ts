@@ -202,6 +202,8 @@ export const translations: typeof enTranslations = {
   spendAlert: {
     explained: "O razão contábil explica o pico de uso de {{provider}}.",
     unexplained: "Possível comprometimento da chave de {{provider}}.",
+    ledgerAboveProvider:
+      "{{provider}} debitou {{spend}}. O custo registrado é maior.",
     underRecorded:
       "Os custos de {{provider}} superam o registrado no razão contábil.",
     estimateGap:

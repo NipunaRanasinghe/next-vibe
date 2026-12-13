@@ -204,6 +204,8 @@ export const translations: typeof enTranslations = {
   spendAlert: {
     explained: "Il registro spiega il picco di utilizzo su {{provider}}.",
     unexplained: "Chiave API potenzialmente compromessa su {{provider}}.",
+    ledgerAboveProvider:
+      "{{provider}} ha addebitato {{spend}}. Il costo registrato è più alto.",
     underRecorded: "Il registro sottostima i costi di {{provider}}.",
     estimateGap:
       "Il fornitore riporta costi superiori di {{gap}} rispetto al registro, che include {{estimated}} di costi stimati.",

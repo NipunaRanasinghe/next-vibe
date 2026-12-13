@@ -198,6 +198,8 @@ export const translations: typeof enTranslations = {
   spendAlert: {
     explained: "Buku besar menjelaskan lonjakan pemakaian pada {{provider}}.",
     unexplained: "Kunci {{provider}} mungkin bocor.",
+    ledgerAboveProvider:
+      "{{provider}} mendebit {{spend}}, lebih rendah dari biaya yang tercatat.",
     underRecorded:
       "Biaya {{provider}} yang tercatat di buku besar terlalu rendah.",
     estimateGap:

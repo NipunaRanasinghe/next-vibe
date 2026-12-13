@@ -716,6 +716,7 @@ const providerSpendAlertMetadata = z.object({
   spendBasis: z.literal("provider-api"),
   providerLabel: z.string(),
   ledgerExplained: z.boolean(),
+  ledgerAboveProvider: z.boolean().optional(),
   ledgerUnderRecorded: z.boolean().optional(),
   ledgerUpstreamCostUsd: z.number().nullable(),
   ledgerEstimatedUpstreamCostUsd: z.number().optional(),
@@ -763,9 +764,14 @@ function providerSpendAlertMessage(
 ): string {
   const lead = facts.ledgerExplained
     ? t("spendAlert.explained", { provider: facts.providerLabel })
-    : facts.ledgerUnderRecorded
-      ? t("spendAlert.underRecorded", { provider: facts.providerLabel })
-      : t("spendAlert.unexplained", { provider: facts.providerLabel });
+    : facts.ledgerAboveProvider
+      ? t("spendAlert.ledgerAboveProvider", {
+          provider: facts.providerLabel,
+          spend: money(facts.spendUsd),
+        })
+      : facts.ledgerUnderRecorded
+        ? t("spendAlert.underRecorded", { provider: facts.providerLabel })
+        : t("spendAlert.unexplained", { provider: facts.providerLabel });
   const hourlyDetail = (): string =>
     type === FinanceAlertType.SPEND_SPIKE
       ? t("spendAlert.cap", {
@@ -831,7 +837,8 @@ function providerSpendAlertMessage(
  *  - drain: more than drainMultiplier x the trailing hourly average
  * Both ignore spends below minSpikeUsd (noise on a quiet account).
  *
- * Provider-api spend is a WARNING if the ledger explains it, otherwise CRITICAL.
+ * Provider-api spend is a WARNING when the ledger agrees or records more cost.
+ * Provider debits with insufficient ledger evidence remain CRITICAL.
  * usage-ledger spend: worded as a usage spike from our own ledger (see
  * assessLedgerSpike); never "key compromise", since it cannot see key theft.
  */
@@ -878,14 +885,17 @@ export function detectProviderAnomalies(input: {
   // the wallet debits: the reconcile counts them next to the ledger.
   const absorbedCost = input.ledgerUsage?.absorbedCostUsd ?? 0;
   const explainedCost = ledgerCost === null ? null : ledgerCost + absorbedCost;
+  const ledgerAboveProvider =
+    explainedCost !== null &&
+    explainedCost >
+      input.spendUsd * (1 + FINANCE_CONFIG.providerLedgerTolerance);
   const ledgerExplained =
     explainedCost !== null &&
     ledgerCost !== null &&
     ledgerCost > 0 &&
     explainedCost >=
       input.spendUsd * (1 - FINANCE_CONFIG.providerLedgerTolerance) &&
-    explainedCost <=
-      input.spendUsd * (1 + FINANCE_CONFIG.providerLedgerTolerance);
+    !ledgerAboveProvider;
   const estimatedCost = input.ledgerUsage?.estimatedUpstreamCostUsd ?? 0;
   const ledgerShortfall = input.spendUsd - (explainedCost ?? 0);
   // A small amount of estimated traffic cannot explain an arbitrarily large drain.
@@ -914,6 +924,7 @@ export function detectProviderAnomalies(input: {
     spendBasis: "provider-api",
     providerLabel: input.providerLabel,
     ledgerExplained,
+    ledgerAboveProvider,
     ledgerUnderRecorded,
     ledgerUpstreamCostUsd: ledgerCost,
     ledgerEstimatedUpstreamCostUsd: round2(estimatedCost),
@@ -937,11 +948,17 @@ export function detectProviderAnomalies(input: {
     : providerFacts;
   const severity =
     ledger?.severity ??
-    (ledgerExplained ? AlertSeverity.WARNING : AlertSeverity.CRITICAL);
+    (ledgerExplained || ledgerAboveProvider
+      ? AlertSeverity.WARNING
+      : AlertSeverity.CRITICAL);
   const dedupProvider =
-    ledgerUnderRecorded && input.spendBasis === "provider-api"
-      ? `${input.provider}:ledger-under-recorded`
-      : input.provider;
+    input.spendBasis !== "provider-api"
+      ? input.provider
+      : ledgerAboveProvider
+        ? `${input.provider}:ledger-above-provider`
+        : ledgerUnderRecorded
+          ? `${input.provider}:ledger-under-recorded`
+          : input.provider;
   const dedupSubject =
     input.spendDay === undefined
       ? dedupProvider
