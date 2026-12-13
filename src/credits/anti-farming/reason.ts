@@ -17,10 +17,11 @@ export function creditPolicyReason(
 /**
  * A daily free-tier refusal the product plans for and explains in place
  * (OutOfCreditsCard shows the reason, the reset time and paid options):
- * the newcomer reserve, the caller's own credits held by a reply still
- * running, and a signed-in free user's personal or shared-IP daily share.
- * The shared pool running dry and guest caps stay warnings in
- * PublicCapRepository.recordEvent, so they are not planned here either.
+ * the newcomer reserve, the end-of-day taper (lighter models still fit),
+ * the caller's own credits held by a reply still running, and a signed-in
+ * free user's personal or shared-IP daily share. Pool exhaustion, single-request
+ * pool clamps, and guest caps stay warnings in PublicCapRepository.recordEvent,
+ * so they are not planned here either.
  */
 export function isPlannedAllowanceRefusal(
   allowance: AllowanceRefusal | undefined,
@@ -29,6 +30,7 @@ export function isPlannedAllowanceRefusal(
   return (
     allowance?.scope === "newcomers" ||
     allowance?.scope === "inFlight" ||
+    allowance?.taper === true ||
     (allowance?.scope === "caller" && signedIn)
   );
 }

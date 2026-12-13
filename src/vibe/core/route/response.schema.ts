@@ -404,6 +404,8 @@ export const allowanceRefusalSchema = z.object({
   remaining: z.number(),
   /** Estimated turn cost when the remaining daily allowance cannot cover it. */
   requestedCredits: z.number().optional(),
+  /** True when the planned end-of-day taper refused a heavy request while lighter models fit. */
+  taper: z.boolean().optional(),
   /** ISO time the allowance resets. */
   resetsAt: z.string(),
 });

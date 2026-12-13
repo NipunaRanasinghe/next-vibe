@@ -195,6 +195,29 @@ it("records a local media wallet refusal before generation and accepts the exact
     expect(
       !studioNewcomers.success && hasReportedHttpRefusal(studioNewcomers),
     ).toBe(true);
+    cap.mockResolvedValueOnce(
+      fail({
+        message: t("repository.capExceeded"),
+        errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+        allowance: {
+          scope: "pool",
+          remaining: 0.25,
+          requestedCredits: 0.5,
+          taper: true,
+          resetsAt: "2026-12-02T00:00:00.000Z",
+        },
+      }),
+    );
+    const studioTaper = await checkMediaBalance(
+      user,
+      0.5,
+      "en-GLOBAL",
+      studioLogger,
+      ImageGenModelId.FLUX_PRO,
+    );
+    expect(!studioTaper.success && hasReportedHttpRefusal(studioTaper)).toBe(
+      true,
+    );
     wallet.mockResolvedValueOnce(
       success({ ...freeBalance, free: 0, permanent: 0.5 }),
     );
@@ -207,7 +230,7 @@ it("records a local media wallet refusal before generation and accepts the exact
         ImageGenModelId.FLUX_PRO,
       ),
     ).toMatchObject({ success: true });
-    expect(cap).toHaveBeenCalledTimes(4);
+    expect(cap).toHaveBeenCalledTimes(5);
   } finally {
     cap.mockRestore();
     eligible.mockRestore();

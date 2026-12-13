@@ -9,6 +9,7 @@ import { eq, inArray } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
+import { errorLogs } from "next-vibe/logger/error-monitor/db";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -278,6 +279,7 @@ describe("PublicCapRepository", () => {
       scope: "pool",
       remaining: 2,
       requestedCredits: 8,
+      taper: true,
       resetsAt: expect.any(String),
     });
     const cheap = await PublicCapRepository.gate(
@@ -956,5 +958,115 @@ describe("PublicCapRepository", () => {
     );
     // 8 + 8 fit into the first 20, a third 8 does not.
     expect(results.filter((r) => r.success)).toHaveLength(2);
+  });
+
+  it("auto-resolves cleared pool threshold and global-cap warnings on cap raise and midnight reset", async () => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const fp80 = `cap-t80-${suffix}`;
+    const fp100 = `cap-t100-${suffix}`;
+    const fpGlobal = `cap-glob-${suffix}`;
+    const fpLead = `cap-lead-${suffix}`;
+    const testFingerprints = [fp80, fp100, fpGlobal, fpLead];
+
+    const seedOpenAlerts = async (): Promise<void> => {
+      await db
+        .delete(errorLogs)
+        .where(inArray(errorLogs.fingerprint, testFingerprints));
+      await db.insert(errorLogs).values([
+        {
+          fingerprint: fp80,
+          message:
+            "[PublicCap] threshold-80: shared free-tier pool spend crossed",
+          level: "warn",
+          resolved: false,
+        },
+        {
+          fingerprint: fp100,
+          message:
+            "[PublicCap] threshold-100: shared free-tier pool spend crossed",
+          level: "warn",
+          resolved: false,
+        },
+        {
+          fingerprint: fpGlobal,
+          message: "[PublicCap] global-cap: guest request refused",
+          level: "warn",
+          resolved: false,
+        },
+        {
+          fingerprint: fpLead,
+          message: "[PublicCap] lead-cap: guest request refused",
+          level: "warn",
+          resolved: false,
+        },
+      ]);
+    };
+    const resolvedMap = async (): Promise<Record<string, boolean>> => {
+      const rows = await db
+        .select({
+          fingerprint: errorLogs.fingerprint,
+          resolved: errorLogs.resolved,
+        })
+        .from(errorLogs)
+        .where(inArray(errorLogs.fingerprint, testFingerprints));
+      return Object.fromEntries(rows.map((r) => [r.fingerprint, r.resolved]));
+    };
+
+    try {
+      // Raising the cap from 9500 -> 10000 when spend is 9525 clears 100%/global-cap
+      // while keeping threshold-80 open (95.25% >= 80%) and lead-cap open.
+      await seedOpenAlerts();
+      await setRow({ spendToday: 9525, capAmount: 9500 });
+      expect((await PublicCapRepository.updateCap(10_000, logger, t)).success).toBe(
+        true,
+      );
+      expect(await resolvedMap()).toEqual({
+        [fp80]: false,
+        [fp100]: true,
+        [fpGlobal]: true,
+        [fpLead]: false,
+      });
+
+      // Raising further to 12000 brings spend below 80% (79.4%) -> threshold-80 clears too.
+      expect((await PublicCapRepository.updateCap(12_000, logger, t)).success).toBe(
+        true,
+      );
+      expect(await resolvedMap()).toEqual({
+        [fp80]: true,
+        [fp100]: true,
+        [fpGlobal]: true,
+        [fpLead]: false,
+      });
+
+      // Midnight reset clears all pool threshold + global-cap alerts while leaving lead-cap open.
+      await seedOpenAlerts();
+      const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+      await setRow({
+        spendToday: 12_000,
+        capAmount: 12_000,
+        lastResetAt: yesterday,
+      });
+      const afterReset = await PublicCapRepository.gate(
+        {
+          leadId: lead("midnight-clear"),
+          ipAddress: undefined,
+          expectedCost: 1,
+          model: "fixture",
+        },
+        logger,
+        defaultLocale,
+      );
+      expect(afterReset.success).toBe(true);
+      expect(await resolvedMap()).toEqual({
+        [fp80]: true,
+        [fp100]: true,
+        [fpGlobal]: true,
+        [fpLead]: false,
+      });
+    } finally {
+      await db
+        .delete(errorLogs)
+        .where(inArray(errorLogs.fingerprint, testFingerprints));
+    }
   });
 });
