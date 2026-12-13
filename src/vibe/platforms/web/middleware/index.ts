@@ -110,6 +110,7 @@ import { matchRegisteredApiRoute } from "./registered-api-route";
 import {
   extractLocaleFromPath,
   isPublicRootDocumentPath,
+  isPublicStatusApiRead,
   shouldSkipPath,
   V1_API_PATH_REGEX,
 } from "./utils";
@@ -629,6 +630,12 @@ export async function middleware(
         const v1Resp = NextResponseClass.next();
         addCorsHeaders(request, v1Resp, path);
         return v1Resp;
+      }
+
+      if (isPublicStatusApiRead(path, request.method)) {
+        const statusResponse = NextResponseClass.next();
+        addCorsHeaders(request, statusResponse, path);
+        return statusResponse;
       }
 
       // Imported character avatars are public-read for every viewer (including

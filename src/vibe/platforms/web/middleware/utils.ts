@@ -103,3 +103,8 @@ export function extractLocaleFromPath(path: string): string | undefined {
  * with an API key, no cookies and no lead identity.
  */
 export const V1_API_PATH_REGEX = /^\/api\/[a-z]{2}-[A-Z]+\/v1(\/|$)/;
+
+/** The public system report is independent of browser and account identity. */
+export function isPublicStatusApiRead(path: string, method: string): boolean {
+  return method === "GET" && /^\/api\/[a-z]{2}-[A-Z]+\/status\/?$/u.test(path);
+}

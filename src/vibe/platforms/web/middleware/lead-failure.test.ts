@@ -31,6 +31,7 @@ import { OperationalOutcome } from "../../../logger/operational-outcomes";
 import { PAGE_BUILD_HEADER_NAME } from "../../../logger/page-build-header";
 import * as serverLogger from "../../../logger/server";
 import type { EndpointLogger } from "../../../logger/types";
+import { Platform } from "../../platforms";
 import { LEAD_CONGESTION_DELAY_MS } from "../../../realtime/core/proxy-timing";
 import { serverSystemEnv } from "../env";
 import { middleware } from "./index";
@@ -91,6 +92,27 @@ function useProxyAttestedCallers(): void {
 afterEach(() => {
   mock.restore();
   Object.assign(serverSystemEnv, proxyEnvDefaults);
+});
+
+it("allows a public status read without creating a lead and keeps status writes protected", async () => {
+  const path = `/api/${defaultLocale}/status`;
+  const incoming = request(path);
+  incoming.headers.delete("cookie");
+  const forwarded = await middleware(incoming, options);
+  expect(forwarded.headers.get("x-middleware-next")).toBe("1");
+  expect(forwarded.cookies.has(LEAD_ID_COOKIE_NAME)).toBe(false);
+
+  const logger = serverLogger.createEndpointLogger(false, defaultLocale);
+  const user = await AuthRepository.getAuthMinimalUser(
+    [UserPermissionRole.PUBLIC],
+    { platform: Platform.NEXT_API, locale: defaultLocale, request: incoming },
+    logger,
+  );
+  expect(user).toMatchObject({ isPublic: true, leadId: "" });
+
+  const write = request(`${path}/incidents`, "POST");
+  write.headers.delete("cookie");
+  expect((await middleware(write, options)).status).toBe(401);
 });
 
 it("forwards a signed session with a missing lead cookie for route authentication", async () => {

@@ -48,7 +48,10 @@ import {
   isDegradedPublicDocument,
   isVerifiedCrawlerDocument,
 } from "../../platforms/web/middleware/public-document.server";
-import { V1_API_PATH_REGEX } from "../../platforms/web/middleware/utils";
+import {
+  isPublicStatusApiRead,
+  V1_API_PATH_REGEX,
+} from "../../platforms/web/middleware/utils";
 import {
   filterUserPermissionRoles,
   UserPermissionRole,
@@ -1330,6 +1333,19 @@ export class AuthRepository {
     context: AuthContext,
     logger: EndpointLogger,
   ): Promise<InferUserType<TRoles>> {
+    const request = context.request;
+    if (
+      context.platform === Platform.NEXT_API &&
+      request &&
+      !request.headers.has("authorization") &&
+      !request.cookies.has(AUTH_TOKEN_COOKIE_NAME) &&
+      !request.cookies.has(LEAD_ID_COOKIE_NAME) &&
+      roles.includes(UserRole.PUBLIC) &&
+      isPublicStatusApiRead(request.nextUrl.pathname, request.method)
+    ) {
+      return AuthRepository.createPublicUser<TRoles>("");
+    }
+
     // Middleware marks public documents (DB outage fallback or verified
     // search/social crawlers) that should render without a lead.
     // Resolve the public context without guest identity lookup or creation.
