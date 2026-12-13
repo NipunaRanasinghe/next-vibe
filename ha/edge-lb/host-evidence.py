@@ -569,8 +569,9 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
                 f"docker logs failed for {name} (exit {code}): {error or 'no Docker stderr'}"
             )
         record_log_gap(db, name, start, end, reason)
+    # The app keeps the existing fingerprint and stores the latest sample.
     for (level, message, detail_items), (count, first, last, sample_ids) in sorted(
-        groups.items()
+        groups.items(), key=lambda item: item[1][2]
     ):
         metadata = {
             "reportedBy": cfg["node"],
@@ -578,8 +579,9 @@ def collect_logs(db, name, start, end, role="app", cfg=None, before=None, *, arc
             "occurrences": count,
             "firstSeen": first,
             "lastSeen": last,
-            **dict(detail_items),
         }
+        if detail_items:
+            metadata["hostRuntimeReceipt"] = dict(detail_items)
         if sample_ids:
             metadata["edgeRequestIds"] = ",".join(sample_ids)
         reporter.store_reports(

@@ -513,6 +513,30 @@ describe("persistErrorLog", () => {
     expect(fingerprintsFor(message).size).toBe(2);
   });
 
+  it("keeps a Caddy error on the original fingerprint when a host receipt is added", async () => {
+    const message = "[client] Caddy admission returned HTTP 503";
+    const receipt = { edgePhase: "drained-peer-admission", edgePath: "/_ha/admit" };
+    const options = { fingerprintIgnoreKeys: CLIENT_LOG_FINGERPRINT_IGNORE_KEYS };
+    const host = { reportedBy: "s1", container: "caddy" };
+    persistErrorLog("error", message, undefined, [host], "en-US", options);
+    persistErrorLog(
+      "error",
+      message,
+      undefined,
+      [{ ...host, hostRuntimeReceipt: receipt }],
+      "en-US",
+      options,
+    );
+
+    await settle(1300);
+    expect(fingerprintsFor(message).size).toBe(1);
+    expect(occurrencesFor(message)).toBe(2);
+    expect(upserts.filter((row) => row.message === message).at(-1)?.metadata).toContainEqual({
+      ...host,
+      hostRuntimeReceipt: receipt,
+    });
+  });
+
   it("counts matching browser transport failures together and keeps the samples", async () => {
     const endpoint = "[client] Endpoint transport failed: credits/GET";
     for (const requestId of ["fixture-transport-a", "fixture-transport-b"]) {

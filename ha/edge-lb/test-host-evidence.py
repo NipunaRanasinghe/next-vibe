@@ -301,14 +301,14 @@ class Evidence(unittest.TestCase):
             ]
         self.assertEqual(len(reports), 4)
         by_path_readiness = {
-            (r["message"], r["metadata"][0].get("upstreamReadiness")): r
+            (r["message"], r["metadata"][0]["hostRuntimeReceipt"].get("upstreamReadiness")): r
             for r in reports
         }
         steal_meta = by_path_readiness[
             ("Caddy health or drain check returned HTTP 503", "v1-renderer-cpu-steal")
         ]["metadata"][0]
-        self.assertEqual(steal_meta["edgePhase"], "readiness")
-        self.assertEqual(steal_meta["edgePath"], "/_ha/ready")
+        self.assertEqual(steal_meta["hostRuntimeReceipt"]["edgePhase"], "readiness")
+        self.assertEqual(steal_meta["hostRuntimeReceipt"]["edgePath"], "/_ha/ready")
         self.assertEqual(
             steal_meta["edgeRequestIds"], "22222222-2222-4222-8222-222222222222"
         )
@@ -321,8 +321,8 @@ class Evidence(unittest.TestCase):
         app_meta = by_path_readiness[("Caddy request returned HTTP 500", None)][
             "metadata"
         ][0]
-        self.assertEqual(app_meta["edgePath"], "/api/en-US/vibe/agent/text-to-speech")
-        self.assertEqual(app_meta["surface"], "api")
+        self.assertEqual(app_meta["hostRuntimeReceipt"]["edgePath"], "/api/en-US/vibe/agent/text-to-speech")
+        self.assertEqual(app_meta["hostRuntimeReceipt"]["surface"], "api")
         self.assertEqual(
             app_meta["edgeRequestIds"], "44444444-4444-4444-8444-444444444444"
         )
@@ -330,7 +330,7 @@ class Evidence(unittest.TestCase):
         drained_report = by_path_readiness[("Caddy admission returned HTTP 503", None)]
         self.assertEqual(drained_report["level"], "error")
         self.assertEqual(drained_report["metadata"][0]["occurrences"], 2)
-        self.assertEqual(drained_report["metadata"][0]["edgePhase"], "drained-peer-admission")
+        self.assertEqual(drained_report["metadata"][0]["hostRuntimeReceipt"]["edgePhase"], "drained-peer-admission")
         self.assertIsNone(host.sanitize_edge_path("/api/en-US/contacts/private-name"))
         self.assertIsNone(host.sanitize_edge_path("/en-US/threads/private/shortslug"))
 

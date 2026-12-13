@@ -94,6 +94,8 @@ export const CLIENT_LOG_FINGERPRINT_IGNORE_KEYS: ReadonlySet<string> = new Set([
   "edgeWindowStartedAt",
   "edgeWindowEndedAt",
   "edgeRequestIds",
+  // Host collector sample details stay on the original node and message row.
+  "hostRuntimeReceipt",
   "dedupWindowMs",
   "userAgent",
   "viewport",
