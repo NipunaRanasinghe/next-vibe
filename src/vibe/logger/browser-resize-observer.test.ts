@@ -17,6 +17,7 @@ import {
 const browserGlobals = [
   "window",
   "document",
+  "HTMLElement",
   "requestAnimationFrame",
   "cancelAnimationFrame",
 ] as const;
@@ -46,6 +47,7 @@ beforeEach(() => {
   Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
     requestAnimationFrame: (callback: FrameRequestCallback): number => {
       const id = ++nextFrame;
       frames.set(id, callback);
@@ -73,6 +75,28 @@ afterEach(() => {
 type Delivery = Parameters<Parameters<typeof observeResizeObserverDelivery>[1]>[0];
 
 describe("ResizeObserver delivery diagnostics", () => {
+  it("joins the open tooltip to an allowlisted control and records its placement change", () => {
+    const { document } = dom.window;
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<button data-tour="speech-input" data-state="delayed-open" aria-describedby="private-tooltip"></button><div data-radix-popper-content-wrapper><div data-side="top"><span id="private-tooltip" role="tooltip">Private text</span></div></div>',
+    );
+    const reports: Delivery[] = [];
+    observeResizeObserverDelivery(true, (sample) => {
+      reports.push(sample);
+    });
+    renderFrame();
+    document.querySelector("[data-side]")?.setAttribute("data-side", "bottom");
+    renderFrame();
+    expect(reports[0]?.tooltip).toEqual({
+      before: { width: 0, height: 0, side: "top" },
+      after: { width: 0, height: 0, side: "bottom" },
+      control: "speech-input",
+    });
+    expect(JSON.stringify(reports)).not.toContain("private-tooltip");
+    expect(JSON.stringify(reports)).not.toContain("Private text");
+  });
+
   it("measures a disappearing model picker without logging its DOM identifier", () => {
     const { document } = dom.window;
     document.body.insertAdjacentHTML(

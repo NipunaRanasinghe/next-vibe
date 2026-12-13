@@ -18,12 +18,23 @@ type SurfaceBox = { element: Element; width: number; height: number };
 type SurfaceChange = "appeared" | "removed" | "replaced" | "resized" | "stable";
 type ObservationEnd = "repeat" | "two-frames" | "deadline" | "pagehide";
 type ModelPickerSize = { width: number; height: number; scrollHeight: number };
+type TooltipLayout = { width: number; height: number; side: string | null };
+const CHAT_TOOLTIP_CONTROLS = [
+  "call-mode-button",
+  "speech-input",
+  "sidebar-toggle",
+];
 export type ResizeObserverDeliveryEvidence = {
   observation: ObservationEnd | "hidden" | "untrusted";
   elapsedMs?: number;
   animationFrames?: number;
   surfaceChanges?: Partial<Record<Surface, SurfaceChange>>;
   modelPicker?: { before: ModelPickerSize; after: ModelPickerSize | null };
+  tooltip?: {
+    before: TooltipLayout;
+    after: TooltipLayout | null;
+    control: string | null;
+  };
 };
 
 let finishPending: ((end: ObservationEnd) => void) | null = null;
@@ -94,6 +105,38 @@ function modelPickerSize(): ModelPickerSize | null {
   };
 }
 
+function tooltipLayout(): {
+  element: HTMLElement;
+  layout: TooltipLayout;
+  control: string | null;
+} | null {
+  const tooltip = querySelector(
+    '[data-radix-popper-content-wrapper] [role="tooltip"]',
+  );
+  const popup = tooltip?.closest("[data-side]");
+  if (!(popup instanceof HTMLElement) || !tooltip?.id) {
+    return null;
+  }
+  const trigger = querySelector(
+    ':is([data-state="delayed-open"],[data-state="instant-open"])[aria-describedby]',
+  );
+  const describesTooltip = trigger
+    ?.getAttribute("aria-describedby")
+    ?.split(/\s+/)
+    .includes(tooltip.id);
+  const control = describesTooltip ? trigger?.getAttribute("data-tour") : null;
+  const side = popup.getAttribute("data-side");
+  return {
+    element: popup,
+    layout: {
+      width: popup.offsetWidth,
+      height: popup.offsetHeight,
+      side: side && /^(?:top|right|bottom|left)$/.test(side) ? side : null,
+    },
+    control: control && CHAT_TOOLTIP_CONTROLS.includes(control) ? control : null,
+  };
+}
+
 function surfaceChange(
   previous: SurfaceBox | null,
   current: SurfaceBox | null,
@@ -135,6 +178,7 @@ export function observeResizeObserverDelivery(
     box: surfaceBox(selector),
   }));
   const modelPickerBefore = modelPickerSize();
+  const tooltipBefore = tooltipLayout();
   let animationFrames = 0;
   let animation: number;
   const finish = (observation: ObservationEnd): void => {
@@ -152,6 +196,7 @@ export function observeResizeObserverDelivery(
         surfaceChanges[key] = change;
       }
     }
+    const tooltipAfter = tooltipBefore ? tooltipLayout() : null;
     report({
       observation,
       elapsedMs: Math.round(performance.now() - start),
@@ -165,6 +210,16 @@ export function observeResizeObserverDelivery(
             },
           }
         : {}),
+      ...(tooltipBefore && {
+        tooltip: {
+          before: tooltipBefore.layout,
+          after:
+            tooltipAfter?.element === tooltipBefore.element
+              ? tooltipAfter.layout
+              : null,
+          control: tooltipBefore.control,
+        },
+      }),
     });
   };
   const sampleFrame = (): void => {
