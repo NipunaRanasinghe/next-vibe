@@ -763,7 +763,7 @@ const oxlint: CheckConfig["oxlint"] = {
     },
     {
       // The smoke result starts with null and receives strings from Playwright.
-      files: ["ha/edge-smoke/edge-smoke.mjs"],
+      files: ["**/ha/edge-smoke/edge-smoke.mjs"],
       rules: { "typescript/restrict-template-expressions": "off" },
     },
     {

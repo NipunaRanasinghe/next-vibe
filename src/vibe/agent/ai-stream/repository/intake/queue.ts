@@ -294,13 +294,9 @@ export async function processNextQueuedMessage(
   // Remove queue-specific fields from metadata before re-saving
   const metadata = queuedMessage.metadata;
   const queuedSettings = metadata?.queuedSettings;
-  const {
-    isQueued,
-    queuedSettings: savedSettings,
-    ...cleanMetadata
-  } = metadata ?? {};
-  isQueued;
-  savedSettings;
+  const cleanMetadata = { ...metadata };
+  delete cleanMetadata.isQueued;
+  delete cleanMetadata.queuedSettings;
 
   const dequeueNow = new Date();
   await db
