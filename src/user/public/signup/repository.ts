@@ -1026,6 +1026,7 @@ export class SignupRepository {
         { id: userId, leadId: leadIdResult.leadId, roles },
         locale,
         logger,
+        deferVerification,
       );
     }
 
@@ -1190,12 +1191,15 @@ export class SignupRepository {
   /**
    * Apply the saved newsletter opt-in to the address just confirmed and mail
    * the welcome email: its confirmation link unlocks the bonus credits.
+   * When signup email delivery is deferred for the domain (e.g. active SMTP
+   * block), keep the unconfirmed subscription without sending the welcome mail.
    */
-  private static async subscribeToNewsletterAtSignup(
+  static async subscribeToNewsletterAtSignup(
     email: string,
     account: { id: string; leadId: string; roles: JwtPayloadType["roles"] },
     locale: CountryLanguage,
     logger: EndpointLogger,
+    deferVerification = false,
   ): Promise<void> {
     try {
       const { NewsletterSubscribeRepository } =
@@ -1219,6 +1223,13 @@ export class SignupRepository {
         logger.error("Signup: newsletter opt-in could not be subscribed", {
           userId: account.id,
           error: subscribed.message,
+        });
+        return;
+      }
+      if (deferVerification || isSignupVerificationDeferred(email)) {
+        logger.info("Signup: newsletter welcome email deferred for domain", {
+          userId: account.id,
+          subscriptionId: subscribed.data.subscriptionId,
         });
         return;
       }

@@ -14,6 +14,7 @@ import { coreEnv } from "next-vibe/core/env";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type {
   ErrorResponseType,
+  ResponseType,
   SuccessResponseType,
 } from "next-vibe/core/route/response.schema";
 import {
@@ -30,6 +31,7 @@ import { z } from "zod";
 
 import { configScopedTranslation } from "@/env/i18n";
 import type {
+  EmailRenderSkip,
   EmailResolvedData,
   EmailTemplateDefinition,
 } from "@/messenger/registry/template";
@@ -57,6 +59,7 @@ import {
   scopedTranslation as signupScopedTranslation,
   type SignupT,
 } from "./i18n";
+import { isSignupVerificationDeferred } from "./verification-deferred";
 
 // ============================================================================
 // TEMPLATE DEFINITION (Pure Component + Schema + Metadata)
@@ -437,10 +440,27 @@ export const signupWelcomeEmailTemplate: EmailTemplateDefinition<
     totalModelCount: 42,
   },
   render: ({ responseData, locale, logger }) =>
-    responseData.redirectTo && responseData.address
-      ? renderWelcomeEmailByEmail(responseData.address, locale, logger, false)
-      : success({ skip: true as const, reason: "Pending signup" }),
+    resolveSignupWelcomeEmail(responseData, locale, logger),
 };
+
+export function resolveSignupWelcomeEmail(
+  responseData: Pick<SignupPostResponseOutput, "address" | "redirectTo">,
+  locale: CountryLanguage,
+  logger: EndpointLogger,
+):
+  | Promise<ResponseType<EmailResolvedData | EmailRenderSkip>>
+  | ResponseType<EmailRenderSkip> {
+  if (!responseData.redirectTo || !responseData.address) {
+    return success({ skip: true as const, reason: "Pending signup" });
+  }
+  if (isSignupVerificationDeferred(responseData.address)) {
+    return success({
+      skip: true as const,
+      reason: "Signup email delivery deferred for domain",
+    });
+  }
+  return renderWelcomeEmailByEmail(responseData.address, locale, logger, false);
+}
 
 // ============================================================================
 // ADMIN NOTIFICATION TEMPLATE (Component - Not Registered)
