@@ -29,6 +29,7 @@ import {
 } from "@/payment/accounting/evidence";
 import { matchAccountingTransaction } from "@/payment/accounting/match-transaction";
 import { SalesAccountingRepository } from "@/payment/accounting/repository";
+import { ProviderDocumentIssuer } from "@/payment/accounting/sale-document";
 import { readStripeProcessorFeeEvidence } from "@/payment/accounting/stripe-fee";
 import {
   readStripeInvoiceLink,
@@ -290,6 +291,7 @@ async function loadEvidence(
   from: Date,
   until: Date,
   salesOnly: boolean,
+  whopOnly: boolean,
 ): Promise<AccountingEvidence[]> {
   const candidates = new Map<string, AccountingEvidence | null>();
   const external = new Map<string, AccountingEvidence[]>();
@@ -310,6 +312,9 @@ async function loadEvidence(
           gte(paymentWebhooks.createdAt, from),
           lt(paymentWebhooks.createdAt, until),
           inArray(paymentWebhooks.eventType, webhookEventTypes),
+          whopOnly
+            ? sql`starts_with(${paymentWebhooks.providerEventId}, 'whop_')`
+            : undefined,
           after ? gt(paymentWebhooks.id, after) : undefined,
         ),
       )
@@ -363,6 +368,7 @@ async function loadEvidence(
       }
       for (const evidence of recovered) {
         if (
+          (whopOnly && evidence.provider !== PaymentProvider.WHOP) ||
           evidence.grossMinor <= 0 ||
           evidence.sourceDate < from ||
           evidence.sourceDate >= until
@@ -625,16 +631,23 @@ async function run(): Promise<number> {
   const voiding = mode === "--void-checkout-drafts";
   const annotating = mode === "--annotate-invoices";
   const redating = mode === "--redate-invoices";
+  const whopOnly = mode === "--whop";
   const args = argsSchema.safeParse(
     Bun.argv.slice(
-      preparing || correcting || rebuilding || voiding || annotating || redating
+      preparing ||
+        correcting ||
+        rebuilding ||
+        voiding ||
+        annotating ||
+        redating ||
+        whopOnly
         ? 3
         : 2,
     ),
   );
   if (!args.success || args.data[1] > args.data[2]) {
     process.stderr.write(
-      "Usage: bun scripts/erp-accounting-backfill.ts [--prepare-sales | --correct-cash-revenue | --rebuild-stripe-payments | --void-checkout-drafts | --annotate-invoices | --redate-invoices] COMPANY_UUID FROM_DAY THROUGH_DAY [REVIEWED_PLAN_SHA256]\n",
+      "Usage: bun scripts/erp-accounting-backfill.ts [--whop | --prepare-sales | --correct-cash-revenue | --rebuild-stripe-payments | --void-checkout-drafts | --annotate-invoices | --redate-invoices] COMPANY_UUID FROM_DAY THROUGH_DAY [REVIEWED_PLAN_SHA256]\n",
     );
     return 2;
   }
@@ -687,7 +700,7 @@ async function run(): Promise<number> {
     );
     return 2;
   }
-  const candidates = await loadEvidence(from, until, preparing);
+  const candidates = await loadEvidence(from, until, preparing, whopOnly);
   if (preparing) {
     return prepareSales(
       companyId,
@@ -706,7 +719,13 @@ async function run(): Promise<number> {
   ];
   const state = await salesState(db, companyId, currencies, until);
   const plan = createHash("sha256").update(
-    JSON.stringify([companyId, fromDay, throughDay, state]),
+    JSON.stringify([
+      companyId,
+      fromDay,
+      throughDay,
+      state,
+      ...(whopOnly ? [mode] : []),
+    ]),
   );
   const totals = new Map<
     string,
@@ -803,6 +822,7 @@ async function run(): Promise<number> {
         companyId,
         fromDay,
         throughDay,
+        ...(whopOnly ? { provider: PaymentProvider.WHOP } : {}),
         digest,
         candidates: candidates.length,
         ready: ready.length,
@@ -849,11 +869,14 @@ async function run(): Promise<number> {
       false,
       logger,
       defaultLocale,
-      async (tx) => {
-        reviewStateChanged =
-          !(await verifiedBackupPrimary(tx, companyId)) ||
-          state !== (await salesState(tx, companyId, currencies, until));
-        return !reviewStateChanged;
+      {
+        issuedBy: ProviderDocumentIssuer.BACKFILL,
+        verify: async (tx) => {
+          reviewStateChanged =
+            !(await verifiedBackupPrimary(tx, companyId)) ||
+            state !== (await salesState(tx, companyId, currencies, until));
+          return !reviewStateChanged;
+        },
       },
     );
     if (reviewStateChanged) {

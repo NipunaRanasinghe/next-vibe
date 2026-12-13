@@ -75,7 +75,11 @@ import {
 import { applyInvoiceRedate, planInvoiceRedate } from "./invoice-redate";
 import { readProviderIssued } from "./provider-document";
 import { SalesAccountingRepository } from "./repository";
-import { companyDocumentDay } from "./sale-document";
+import {
+  accountingDocumentId,
+  companyDocumentDay,
+  ProviderDocumentIssuer,
+} from "./sale-document";
 
 const logger = createEndpointLogger(false, defaultLocale);
 const DAY = 86_400_000;
@@ -830,5 +834,107 @@ describe("invoice dates, numbers and checkout drafts", () => {
         applyInvoiceRedate(tx, again, defaultLocale),
       ),
     ).toEqual({ issued: 0, renumbered: 0, redated: 0 });
+  }, 60_000);
+
+  it("books missed Whop sales and refunds once as backfilled documents", async () => {
+    const whopMerchant = `whop:biz_${key}`;
+    const whopOffer = `plan_recover_${key}`;
+    const [existingOffer] = await db
+      .select()
+      .from(paymentAccountingOffers)
+      .where(eq(paymentAccountingOffers.merchantId, merchantId));
+    await db.insert(paymentAccountingOffers).values({
+      ...existingOffer,
+      id: undefined,
+      provider: PaymentProvider.WHOP,
+      merchantId: whopMerchant,
+      offerId: whopOffer,
+      allowUnstatedZeroTax: true,
+    });
+    const paymentId = `pay_recover_${key}`;
+    const refundId = `rf_recover_${key}`;
+    const paymentDate = new Date(Date.now() - 3 * DAY);
+    const refundDate = new Date(Date.now() - 2 * DAY);
+    const transactionId = await addTransaction({
+      provider: PaymentProvider.WHOP,
+      providerPaymentIntentId: paymentId,
+      mode: CheckoutMode.PAYMENT,
+      status: PaymentStatus.REFUNDED,
+    });
+    const [refund] = await db
+      .insert(paymentRefunds)
+      .values({
+        userId: buyer.user.id,
+        transactionId,
+        providerRefundId: refundId,
+        amount: "8.00",
+        currency: "EUR",
+        status: RefundStatus.SUCCEEDED,
+      })
+      .returning({ id: paymentRefunds.id });
+    const shared = {
+      provider: PaymentProvider.WHOP,
+      merchantId: whopMerchant,
+      paymentIntentId: paymentId,
+      currency: "EUR",
+      grossMinor: 800,
+      taxMinor: 0,
+    };
+    const [saleEvidence, refundEvidence] = await db
+      .insert(paymentAccountingEvidence)
+      .values([
+        {
+          ...shared,
+          sourceKind: "sale",
+          externalId: paymentId,
+          offerId: whopOffer,
+          sourceDate: paymentDate,
+        },
+        {
+          ...shared,
+          sourceKind: "refund",
+          externalId: refundId,
+          sourceDate: refundDate,
+        },
+      ])
+      .returning({ id: paymentAccountingEvidence.id });
+    const recover = (evidenceId: string): ReturnType<typeof post> =>
+      SalesAccountingRepository.reconcile(
+        owner.user.id,
+        companyId,
+        evidenceId,
+        false,
+        logger,
+        defaultLocale,
+        { issuedBy: ProviderDocumentIssuer.BACKFILL },
+      );
+    expect(await recover(saleEvidence.id)).toMatchObject({ status: "posted" });
+    expect(await recover(refundEvidence.id)).toMatchObject({ status: "posted" });
+    expect(await post(saleEvidence.id)).toMatchObject({ status: "alreadyPosted" });
+    expect(await post(refundEvidence.id)).toMatchObject({ status: "alreadyPosted" });
+
+    const saleKey = accountingDocumentId(saleEvidence.id);
+    const refundKey = accountingDocumentId(refundEvidence.id);
+    const rows = await db
+      .select()
+      .from(paymentInvoices)
+      .where(inArray(paymentInvoices.providerInvoiceId, [saleKey, refundKey]));
+    expect(rows).toHaveLength(2);
+    const saleDocument = rows.find((row) => row.providerInvoiceId === saleKey);
+    const creditNote = rows.find((row) => row.providerInvoiceId === refundKey);
+    expect(saleDocument).toMatchObject({
+      amount: "8.00",
+      invoiceDate: berlinDay(paymentDate),
+      metadata: { issuedBy: ProviderDocumentIssuer.BACKFILL },
+    });
+    expect(creditNote).toMatchObject({
+      amount: "-8.00",
+      invoiceDate: berlinDay(refundDate),
+      metadata: {
+        issuedBy: ProviderDocumentIssuer.BACKFILL,
+        originalInvoiceId: saleDocument?.id,
+        paymentRefundId: refund.id,
+      },
+    });
   }, 60_000);
 });

@@ -657,14 +657,18 @@ export class SalesAccountingRepository {
     dryRun: boolean,
     logger: EndpointLogger,
     locale: CountryLanguage,
-    verify?: (tx: LedgerTransaction) => Promise<boolean>,
+    options?: {
+      verify?: (tx: LedgerTransaction) => Promise<boolean>;
+      issuedBy?: ProviderDocumentIssuer;
+    },
   ): Promise<SalesAccountingResult> {
     return this.reconcileSource(
       userId,
       companyId,
-      { evidenceId, dryRun, verify },
+      { evidenceId, dryRun, verify: options?.verify },
       logger,
       locale,
+      options?.issuedBy,
     );
   }
 
@@ -760,6 +764,7 @@ export class SalesAccountingRepository {
         },
     logger: EndpointLogger,
     locale: CountryLanguage,
+    issuedBy: ProviderDocumentIssuer = ProviderDocumentIssuer.LIVE,
   ): Promise<SalesAccountingResult> {
     const { dryRun } = source;
     const access = await CompanyAuthRepository.requireMember(
@@ -1773,7 +1778,7 @@ export class SalesAccountingRepository {
               ? await findSaleDocument(tx, companyId, original)
               : null,
             locale,
-            issuedBy: ProviderDocumentIssuer.LIVE,
+            issuedBy,
           });
           if (!documentId) {
             return tx.rollback();

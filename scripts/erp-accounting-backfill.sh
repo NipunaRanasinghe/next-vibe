@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s COMPANY_UUID FROM_DAY THROUGH_DAY [--prepare-sales | --correct-cash-revenue | --rebuild-stripe-payments | --void-checkout-drafts | --annotate-invoices | --redate-invoices | --supplier-bills FILE | --supplier-documents FILE --reviewer UUID] [--apply REVIEWED_PLAN_SHA256]\n' "$0" >&2
+  printf 'Usage: %s COMPANY_UUID FROM_DAY THROUGH_DAY [--whop | --prepare-sales | --correct-cash-revenue | --rebuild-stripe-payments | --void-checkout-drafts | --annotate-invoices | --redate-invoices | --supplier-bills FILE | --supplier-documents FILE --reviewer UUID] [--apply REVIEWED_PLAN_SHA256]\n' "$0" >&2
   exit 2
 }
 
@@ -17,7 +17,7 @@ reviewer=
 prepare_sales=
 approved_digest=
 while [[ $# -gt 0 ]]; do
-  if [[ $1 == --prepare-sales || $1 == --correct-cash-revenue || $1 == --rebuild-stripe-payments || $1 == --void-checkout-drafts || $1 == --annotate-invoices || $1 == --redate-invoices ]]; then
+  if [[ $1 == --whop || $1 == --prepare-sales || $1 == --correct-cash-revenue || $1 == --rebuild-stripe-payments || $1 == --void-checkout-drafts || $1 == --annotate-invoices || $1 == --redate-invoices ]]; then
     [[ -z "$prepare_sales" ]] || usage
     prepare_sales=$1
     shift
