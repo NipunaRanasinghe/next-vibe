@@ -11,6 +11,9 @@ export const WS_SERVICE_RESTART_CODE = 1012;
 /** The browser replaced a socket whose negotiated heartbeat went silent. */
 export const WS_BROWSER_HEARTBEAT_STALE_CODE = 4004;
 
+/** RFC 6455 uses 1005 locally when a Close frame carries no status. */
+const WS_CLOSE_WITHOUT_STATUS = 1005;
+
 /** A reconnect timer firing this late means the tab or device was suspended. */
 const SUSPENDED_TIMER_OVERRUN_MS = 10_000;
 /** A close this soon after a network change is attributed to the change. */
@@ -34,6 +37,7 @@ export type WsDropCause =
   | "resume-handshake-failed"
   | "handshake-timeout"
   | "handshake-failed"
+  | "handshake-close-without-status"
   | "browser-offline"
   | "network-change"
   | "background-suspended"
@@ -41,6 +45,7 @@ export type WsDropCause =
   | "detected-on-resume"
   | "device-suspended"
   | "going-away"
+  | "close-without-status"
   | "server-close"
   | "silent-drop";
 
@@ -78,6 +83,9 @@ export function classifyWsDrop(drop: WsDropEvidence): WsDropCause {
     return "heartbeat-silent";
   }
   if (drop.connectedForMs === null) {
+    if (drop.code === WS_CLOSE_WITHOUT_STATUS && !drop.handshakeTimedOut) {
+      return "handshake-close-without-status";
+    }
     if (drop.resumedFromBackgroundPark) {
       return drop.handshakeTimedOut
         ? "resume-handshake-timeout"
@@ -121,6 +129,9 @@ export function classifyWsDrop(drop: WsDropEvidence): WsDropCause {
   }
   if (drop.wasClean && drop.code === 1001) {
     return "going-away";
+  }
+  if (drop.code === WS_CLOSE_WITHOUT_STATUS) {
+    return "close-without-status";
   }
   if (drop.wasClean) {
     return "server-close";

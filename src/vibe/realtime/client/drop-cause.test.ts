@@ -47,6 +47,23 @@ describe("classifyWsDrop", () => {
     ).toBe("resume-handshake-timeout");
   });
 
+  it("reports a close without status before open independently of an upgrade timeout", () => {
+    expect(
+      classifyWsDrop({ ...base, code: 1005, connectedForMs: null, wasClean: true }),
+    ).toBe("handshake-close-without-status");
+    expect(classifyWsDrop({ ...base, code: 1005, wasClean: true })).toBe(
+      "close-without-status",
+    );
+    expect(
+      classifyWsDrop({
+        ...base,
+        code: 1005,
+        connectedForMs: null,
+        handshakeTimedOut: true,
+      }),
+    ).toBe("handshake-timeout");
+  });
+
   it("separates a failed handshake, offline browser and network change", () => {
     expect(classifyWsDrop({ ...base, connectedForMs: null })).toBe("handshake-failed");
     expect(classifyWsDrop({ ...base, online: false })).toBe("browser-offline");
