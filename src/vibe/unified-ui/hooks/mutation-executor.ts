@@ -72,8 +72,8 @@ export function buildMutationExceptionResponse(
 ): ErrorResponseType {
   const serverErrorConfig =
     endpoint.errorTypes?.[EndpointErrorTypes.SERVER_ERROR];
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
-  const errorMessage = t(serverErrorConfig?.description);
+  const translator = endpoint.scopedTranslation.scopedT(locale);
+  const errorMessage = translator.t(serverErrorConfig?.description);
 
   // The endpoint's declared description is placeholder-free by contract, so
   // it rides in as an already-translated `reason` rather than gaining one.
@@ -141,8 +141,7 @@ export async function executeMutation<TEndpoint extends CreateApiEndpointAny>({
     TEndpoint["types"]["UrlVariablesOutput"]
   >;
 }): Promise<ResponseType<TEndpoint["types"]["ResponseOutput"]>> {
-  // eslint-disable-next-line restricted/no-unknown -- Infrastructure: Schema type cast requires 'unknown' for runtime type compatibility
-  const requestSchema = endpoint.requestSchema as unknown as z.ZodTypeAny;
+  const requestSchema: z.ZodTypeAny = endpoint.requestSchema;
   const isUndefinedSchema =
     requestSchema.safeParse(undefined).success &&
     !requestSchema.safeParse({}).success;
@@ -162,7 +161,7 @@ export async function executeMutation<TEndpoint extends CreateApiEndpointAny>({
       "Converting object to undefined for endpoint with undefinedSchema",
       endpoint.path.join("/"),
     );
-    requestData = undefined as TEndpoint["types"]["RequestOutput"];
+    requestData = undefined;
   }
 
   if (isEmptyObjectSchema && requestData === undefined) {
@@ -226,9 +225,7 @@ export async function executeMutation<TEndpoint extends CreateApiEndpointAny>({
       });
 
       if (callbackResult) {
-        return callbackResult as ResponseType<
-          TEndpoint["types"]["ResponseOutput"]
-        >;
+        return callbackResult;
       }
     }
 

@@ -12,22 +12,33 @@
  * - Union variant selection and discriminator extraction
  */
 
-import type z from "zod";
+import { z } from "zod";
 
 import { WidgetType } from "../../../core/definition/enums";
 import type { WidgetData } from "../../../core/utils/json";
 import type { UserPermissionRoleValue } from "../../../identity/roles/enum";
 import type { UnifiedField } from "../../_shared/configs";
-import { isRequestField, isResponseField } from "../../_shared/type-guards";
+import {
+  hasChildren,
+  isRequestField,
+  isResponseField,
+} from "../../_shared/type-guards";
 import type {
   AnyChildrenConstrain,
   ArrayChildConstraint,
-  BaseWidgetConfig,
   FieldUsageConfig,
   ObjectChildrenConstraint,
-  SchemaTypes,
   UnionObjectWidgetConfigConstrain,
 } from "../../_shared/types";
+
+const unifiedFieldSchema = z.custom<
+  UnifiedField<
+    string,
+    z.ZodTypeAny,
+    FieldUsageConfig,
+    AnyChildrenConstrain<string, FieldUsageConfig>
+  >
+>((value) => typeof value === "object" && value !== null);
 
 /**
  * A single child ready to render with its data
@@ -116,17 +127,14 @@ export class ChildrenDataRenderer {
         >
       | AnyChildrenConstrain<string, FieldUsageConfig>,
   ): boolean {
-    if (!("schemaType" in field) || field.schemaType !== "widget-object") {
+    if (
+      !("schemaType" in field) ||
+      field.schemaType !== "widget-object" ||
+      !hasChildren(field)
+    ) {
       return false;
     }
-    if (!("children" in field) || !field.children) {
-      return false;
-    }
-    const children = field.children as Record<
-      string,
-      BaseWidgetConfig<FieldUsageConfig, SchemaTypes> | undefined
-    >;
-    return Object.values(children).every(
+    return Object.values(field.children).every(
       (child) =>
         child &&
         typeof child === "object" &&
@@ -139,7 +147,7 @@ export class ChildrenDataRenderer {
    * Extract and filter children, resolving parent value for special fields
    * Accepts both UnifiedField (from endpoints) and AnyChildrenConstrain (from container children)
    */
-  static extractChildren<TValue extends WidgetData>(
+  static extractChildren(
     childrenSchema:
       | Record<
           string,
@@ -153,7 +161,7 @@ export class ChildrenDataRenderer {
           | undefined
         >
       | undefined,
-    value: TValue | undefined | null,
+    value: WidgetData | undefined | null,
     config: ChildrenFilterConfig = {},
   ): ProcessedChild[] {
     if (!childrenSchema) {
@@ -181,8 +189,7 @@ export class ChildrenDataRenderer {
 
       // Check visibleFor role whitelist
       if ("visibleFor" in field && field.visibleFor !== undefined) {
-        const visibleFor =
-          field.visibleFor as readonly (typeof UserPermissionRoleValue)[];
+        const visibleFor = field.visibleFor;
         const userRoles = config.userRoles ?? [];
         const hasRole = visibleFor.some((role) => userRoles.includes(role));
         if (!hasRole) {
@@ -233,20 +240,16 @@ export class ChildrenDataRenderer {
 
       // Resolve data: NAVIGATE_BUTTON gets parent value, others get their own data
       const isNavigateButton =
-        "type" in field &&
-        (field as { type?: WidgetType }).type === WidgetType.NAVIGATE_BUTTON;
+        "type" in field && field.type === WidgetType.NAVIGATE_BUTTON;
       const resolvedData = isNavigateButton ? value : data;
 
+      const parsedField = unifiedFieldSchema.safeParse(field);
+      if (!parsedField.success) {
+        continue;
+      }
       result.push({
         name,
-        // Safe cast: AnyChildrenConstrain is structurally compatible with UnifiedField
-        // Both extend BaseWidgetConfig and preserve discriminated union properties
-        field: field as UnifiedField<
-          string,
-          z.ZodTypeAny,
-          FieldUsageConfig,
-          AnyChildrenConstrain<string, FieldUsageConfig>
-        >,
+        field: parsedField.data,
         data: resolvedData,
         columns:
           "columns" in field && typeof field.columns === "number"

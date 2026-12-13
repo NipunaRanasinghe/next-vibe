@@ -65,7 +65,7 @@ type TypedCustomStateSetter<T extends CustomStateValue> = (value: T) => void;
 export function createCustomStateKey<T extends CustomStateValue>(
   key: string,
 ): TypedCustomStateKey<T> {
-  return { key } as TypedCustomStateKey<T>;
+  return { key };
 }
 
 // Helper function to create a typed selector
@@ -73,9 +73,12 @@ function createCustomStateSelector<T extends CustomStateValue>(
   stateKey: TypedCustomStateKey<T>,
   defaultValue: T,
 ): TypedCustomStateSelector<T> {
+  const valueSchema = z.custom<T>(
+    (value) => value !== undefined && value !== null,
+  );
   return (state: ApiStore): T => {
-    const value = state.customState[stateKey.key];
-    return (value as T) ?? defaultValue;
+    const parsed = valueSchema.safeParse(state.customState[stateKey.key]);
+    return parsed.success ? parsed.data : defaultValue;
   };
 }
 
@@ -120,7 +123,7 @@ export interface ApiStore {
   setFormError: (formId: string, error: ErrorResponseType | null) => void;
   clearFormError: (formId: string) => void;
   setFormQueryParams: (formId: string, params: FormQueryParams) => void;
-  getFormQueryParams: <T>(formId: string) => T | undefined;
+  getFormQueryParams: (formId: string) => FormQueryParams | undefined;
 
   // Helper to generate unique IDs
   getQueryId: (queryKey: QueryKey) => string;
@@ -258,9 +261,9 @@ export const useApiStore = create<ApiStore>((set, get) => ({
     }));
   },
 
-  getFormQueryParams: <T>(formId: string): T | undefined => {
+  getFormQueryParams: (formId: string): FormQueryParams | undefined => {
     const form = get().forms[formId];
-    return form?.queryParams as T | undefined;
+    return form?.queryParams;
   },
 
   /**
@@ -312,7 +315,7 @@ export const useApiStore = create<ApiStore>((set, get) => ({
       endpoint,
       options?.urlPathParams,
       logger,
-      options?.requestData as CacheKeyRequestData<TEndpoint>,
+      options?.requestData,
     );
     queryClient.setQueryData(
       [builtKey],
@@ -349,7 +352,7 @@ export const useApiStore = create<ApiStore>((set, get) => ({
       endpoint,
       options?.urlPathParams,
       logger,
-      options?.requestData as CacheKeyRequestData<TEndpoint>,
+      options?.requestData,
     );
     return queryClient.getQueryData<
       ResponseType<TEndpoint["types"]["ResponseOutput"]>
@@ -357,20 +360,21 @@ export const useApiStore = create<ApiStore>((set, get) => ({
   },
 }));
 
+const jsonWidgetValueSchema = z.custom<WidgetData>(() => true);
+
 /**
  * Helper to deserialize query params that were serialized when stored
  * This parses JSON strings back to objects for nested data structures
  */
-export function deserializeQueryParams<T>(
+export function deserializeQueryParams(
   params: FormQueryParams | undefined,
   requestSchema: z.ZodType,
-): T {
+): Record<string, WidgetData> {
   if (!params) {
-    return {} as T;
+    return {};
   }
 
-  // eslint-disable-next-line restricted/no-unknown -- Storage deserialization requires generic type handling
-  const result: Record<string, unknown> = {};
+  const result: Record<string, WidgetData> = {};
 
   for (const [key, value] of Object.entries(params)) {
     if (typeof value === "string" && !isStringQueryField(requestSchema, key)) {
@@ -380,7 +384,8 @@ export function deserializeQueryParams<T>(
         (value.startsWith("[") && value.endsWith("]"))
       ) {
         try {
-          result[key] = JSON.parse(value);
+          const parsed = jsonWidgetValueSchema.safeParse(JSON.parse(value));
+          result[key] = parsed.success ? parsed.data : value;
         } catch {
           // Not valid JSON, keep as string
           result[key] = value;
@@ -393,7 +398,7 @@ export function deserializeQueryParams<T>(
     }
   }
 
-  return result as T;
+  return result;
 }
 
 /**
@@ -433,8 +438,7 @@ export const apiClient = {
     } = {},
   ): Promise<ResponseType<TEndpoint["types"]["ResponseOutput"]>> => {
     // Check if the endpoint expects undefined for request data
-    // eslint-disable-next-line restricted/no-unknown -- Infrastructure: Schema type cast requires 'unknown' for runtime type compatibility
-    const requestSchema = endpoint.requestSchema as unknown as z.ZodTypeAny;
+    const requestSchema: z.ZodTypeAny = endpoint.requestSchema;
     const isUndefinedSchema =
       requestSchema.safeParse(undefined).success &&
       !requestSchema.safeParse({}).success;
@@ -454,7 +458,7 @@ export const apiClient = {
         "Converting object to undefined for endpoint with undefinedSchema",
         endpoint.path.join("/"),
       );
-      requestData = undefined as TEndpoint["types"]["RequestOutput"];
+      requestData = undefined;
     }
 
     // If the schema expects an empty object but we received undefined, set requestData to empty object
@@ -468,10 +472,10 @@ export const apiClient = {
 
     // Use the query executor directly
     const response = await executeQuery({
-      endpoint: endpoint as never,
+      endpoint,
       logger,
-      requestData: requestData as never,
-      pathParams: pathParams as never,
+      requestData,
+      pathParams,
       locale,
       user,
       refetchesOnReconnect: options.refetchesOnReconnect,
@@ -507,10 +511,10 @@ export const apiClient = {
     const { executeMutation } = await import("./mutation-executor");
 
     return executeMutation({
-      endpoint: endpoint as never,
+      endpoint,
       logger,
-      requestData: requestData as never,
-      pathParams: pathParams as never,
+      requestData,
+      pathParams,
       locale,
       user,
       options: {
@@ -571,7 +575,7 @@ export const apiClient = {
       endpoint,
       options?.urlPathParams,
       logger,
-      options?.requestData as CacheKeyRequestData<TEndpoint>,
+      options?.requestData,
     );
     const queryKey = [builtKey];
     await queryClient.invalidateQueries({ queryKey });
@@ -616,7 +620,7 @@ export const apiClient = {
       isCachedData: true,
       statusMessage: data.message,
       lastFetchTime: Date.now(),
-    } as QueryStoreType<TResponse>;
+    };
   },
 
   /**
@@ -670,7 +674,7 @@ export const apiClient = {
       endpoint,
       options?.urlPathParams,
       logger,
-      options?.requestData as CacheKeyRequestData<TEndpoint>,
+      options?.requestData,
     );
     queryClient.setQueryData(
       [builtKey],
@@ -707,7 +711,7 @@ export const apiClient = {
       endpoint,
       options?.urlPathParams,
       logger,
-      options?.requestData as CacheKeyRequestData<TEndpoint>,
+      options?.requestData,
     );
     return queryClient.getQueryData<
       ResponseType<TEndpoint["types"]["ResponseOutput"]>

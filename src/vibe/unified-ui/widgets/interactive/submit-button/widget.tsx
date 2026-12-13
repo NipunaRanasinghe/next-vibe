@@ -4,6 +4,7 @@ import { Button } from "next-vibe/ui/components/button";
 import { type JSX } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { Methods } from "../../../../core/definition/enums";
 import { Platform } from "../../../../platforms/platforms";
 import { cn } from "../../../_shared/cn";
 import type { ReactStaticWidgetProps } from "../../../_shared/react-types";
@@ -84,8 +85,9 @@ export function SubmitButtonWidget<
   const iconSpacingClass = getSpacingClassName("margin", iconSpacing);
 
   // Without configured text, say the action instead of a bare "Submit".
-  const isSave = endpoint.method === "PUT" || endpoint.method === "PATCH";
-  const isDelete = endpoint.method === "DELETE";
+  const isSave =
+    endpoint.method === Methods.PUT || endpoint.method === Methods.PATCH;
+  const isDelete = endpoint.method === Methods.DELETE;
   // A delete endpoint's submit is destructive unless the definition says
   // otherwise ("default" is the builder's fallback, not a choice).
   const variant =
@@ -99,7 +101,7 @@ export function SubmitButtonWidget<
     ? labelOverride
     : textKey
       ? tField(textKey)
-      : endpoint.method === "GET"
+      : endpoint.method === Methods.GET
         ? globalT("widgets.endpointRenderer.showResults")
         : isSave
           ? globalT("widgets.endpointRenderer.saveChanges")

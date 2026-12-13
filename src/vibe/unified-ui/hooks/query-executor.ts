@@ -91,13 +91,17 @@ export function describeRequestIssues(
   });
 }
 
+const jsonWidgetDataSchema = z.custom<WidgetData>(() => true);
+
 /** JSON round-trip into the canonical payload type (drops functions). */
-function toWidgetData<T>(value: T): WidgetData {
+function toWidgetData(value: WidgetData): WidgetData {
   if (value === undefined) {
     return undefined;
   }
-  const parsed: WidgetData = JSON.parse(JSON.stringify(value));
-  return parsed;
+  const parsed = jsonWidgetDataSchema.safeParse(
+    JSON.parse(JSON.stringify(value)),
+  );
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
@@ -127,7 +131,7 @@ export function isQueryRequestValid<TEndpoint extends CreateApiEndpointAny>(
   ) {
     return false;
   }
-  const requestSchema = endpoint.requestSchema as z.ZodTypeAny;
+  const requestSchema: z.ZodTypeAny = endpoint.requestSchema;
   if (requestSchema instanceof z.ZodNever) {
     return true;
   }
@@ -188,7 +192,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
     endpoint.requestSchema.safeParse(undefined).success &&
     !endpoint.requestSchema.safeParse({}).success;
 
-  const requestSchema = endpoint.requestSchema as z.ZodTypeAny;
+  const requestSchema: z.ZodTypeAny = endpoint.requestSchema;
   const isEmptyObjectSchema =
     requestSchema instanceof z.ZodObject &&
     Object.keys(requestSchema.shape || {}).length === 0;
@@ -198,7 +202,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
     typeof requestData === "object" &&
     requestData !== null
   ) {
-    requestData = undefined as TEndpoint["types"]["RequestOutput"];
+    requestData = undefined;
   }
 
   if (isEmptyObjectSchema && requestData === undefined) {
@@ -254,7 +258,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
       });
 
       if (options.onError) {
-        options.onError({
+        void options.onError({
           error: errorResponse,
           requestData,
           urlPathParams: pathParams,
@@ -286,7 +290,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
       // handling (toasts, form errors) must not run for it.
       if (options.onError && !signal?.aborted) {
         phase = "on-error";
-        options.onError({
+        void options.onError({
           error: response,
           requestData,
           urlPathParams: pathParams,
@@ -301,7 +305,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
         {
           requestData,
           urlPathParams: pathParams,
-          responseData: response.data as TEndpoint["types"]["ResponseOutput"],
+          responseData: response.data,
         },
         user,
         logger,
@@ -310,7 +314,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
       if (onSuccessResult) {
         if (options.onError) {
           phase = "on-error";
-          options.onError({
+          void options.onError({
             error: onSuccessResult,
             requestData,
             urlPathParams: pathParams,
@@ -320,7 +324,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
       }
     }
 
-    return response as ResponseType<TEndpoint["types"]["ResponseOutput"]>;
+    return response;
   } catch (err) {
     const parsedError = parseError(err);
 
@@ -367,7 +371,7 @@ export async function executeQuery<TEndpoint extends CreateApiEndpointAny>({
     });
 
     if (options.onError) {
-      options.onError({
+      void options.onError({
         error: errorResponse,
         requestData,
         urlPathParams: pathParams,

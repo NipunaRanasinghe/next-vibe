@@ -3,14 +3,34 @@
 import { Div } from "next-vibe/ui/components/div";
 import type { JSX } from "react";
 import { useMemo } from "react";
-import type { Path } from "react-hook-form";
 import { useWatch } from "react-hook-form";
-import type z from "zod";
+import { z } from "zod";
 
 import type { InferResponseOutput } from "../../../core/definition/create";
-import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
 import { FieldDataType, WidgetType } from "../../../core/definition/enums";
 import type { WidgetData } from "../../../core/utils/json";
+
+const widgetRecordSchema = z.custom<Record<string, WidgetData>>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
+const widgetDataSchema = z.custom<WidgetData>(() => true);
+
+const literalDefSchema = z.object({
+  values: z
+    .array(
+      z.union([
+        z.string(),
+        z.number(),
+        z.bigint(),
+        z.boolean(),
+        z.null(),
+        z.undefined(),
+      ]),
+    )
+    .optional(),
+});
 import { withValueNonStrict } from "../../_shared/field-helpers";
 import type {
   AnyChildrenConstrain,
@@ -99,7 +119,7 @@ function getFormGridSpanClass(field: SlotField, columns?: number): string {
 /**
  * Render a processed child inline group as flex container
  */
-function renderInlineGroup<TEndpoint extends CreateApiEndpointAny>(
+function renderInlineGroup(
   group: ProcessedChildren["inlineGroups"] extends Map<string, infer G>
     ? G
     : never,
@@ -113,12 +133,10 @@ function renderInlineGroup<TEndpoint extends CreateApiEndpointAny>(
         const columnSpanClass = getColumnSpanClass(columns, defaultColumns);
 
         const element = (
-          <WidgetRenderer<TEndpoint>
+          <WidgetRenderer
             key={name}
-            fieldName={
-              childFieldName as Path<TEndpoint["types"]["RequestOutput"]>
-            }
-            field={withValueNonStrict(field, data, undefined) as never}
+            fieldName={childFieldName}
+            field={withValueNonStrict(field, data, undefined)}
           />
         );
 
@@ -147,6 +165,7 @@ interface ObjectChildrenRendererProps<
     | {
         [K in keyof TChildren]: InferResponseOutput<TChildren[K]>;
       }
+    | Record<string, WidgetData>
     | null
     | undefined;
   fieldName: string | undefined;
@@ -172,10 +191,10 @@ interface ArrayChildRendererProps<
   fieldName: string | undefined;
   /** Optional render callback to customize how each item is rendered */
   renderItem?: (props: {
-    itemData: WidgetData;
+    itemData: InferResponseOutput<AnyChildrenConstrain<TKey, TUsage>>;
     index: number;
     itemFieldName: string;
-    childSchema: TChild;
+    childSchema: AnyChildrenConstrain<TKey, TUsage>;
   }) => JSX.Element;
 }
 
@@ -204,7 +223,6 @@ function ObjectChildrenRenderer<
   TKey extends string,
   TUsage extends FieldUsageConfig,
   TChildren extends ObjectChildrenConstraint<TKey, TUsage>,
-  TEndpoint extends CreateApiEndpointAny,
 >({
   childrenSchema,
   value,
@@ -228,10 +246,15 @@ function ObjectChildrenRenderer<
   // Watch entire form root to get all form data.
   // Disabled in responseOnly mode: the value prop already has all response data,
   // and form state does not track response fields (they aren't in requestSchema).
-  const formDataRoot = useWatch({
-    control: form.control,
-    disabled: !form || !hasRequestFields || responseOnly,
-  });
+  const parsedFormDataRoot = widgetRecordSchema.safeParse(
+    useWatch({
+      control: form.control,
+      disabled: !form || !hasRequestFields || responseOnly,
+    }),
+  );
+  const formDataRoot = parsedFormDataRoot.success
+    ? parsedFormDataRoot.data
+    : undefined;
 
   // Merge form data with response data.
   // Form data takes precedence for request fields, but undefined form values
@@ -241,15 +264,15 @@ function ObjectChildrenRenderer<
     | Record<string, WidgetData>
     | null
     | undefined => {
+    const parsedVal = widgetRecordSchema.safeParse(value);
+    const baseRecord = parsedVal.success ? parsedVal.data : undefined;
     if (!formDataRoot) {
-      return value as Record<string, WidgetData> | null | undefined;
+      return baseRecord ?? (value === null ? null : undefined);
     }
     const merged: Record<string, WidgetData> = {
-      ...(value as Record<string, WidgetData>),
+      ...baseRecord,
     };
-    for (const [k, v] of Object.entries(
-      formDataRoot as Record<string, WidgetData>,
-    )) {
+    for (const [k, v] of Object.entries(formDataRoot)) {
       if (v !== undefined) {
         merged[k] = v;
       }
@@ -300,7 +323,7 @@ function ObjectChildrenRenderer<
         const groupColumnSpanClass = formGrid
           ? "@lg:col-span-2"
           : getColumnSpanClass(group.totalColumns, defaultColumns);
-        const groupElement = renderInlineGroup<TEndpoint>(
+        const groupElement = renderInlineGroup(
           group,
           fieldName,
           defaultColumns,
@@ -330,17 +353,16 @@ function ObjectChildrenRenderer<
       ? getFormGridSpanClass(child.field, child.columns)
       : getColumnSpanClass(child.columns, defaultColumns);
 
+    const parsedParentValue = widgetDataSchema.safeParse(value);
     const element = (
-      <WidgetRenderer<TEndpoint>
+      <WidgetRenderer
         key={child.name}
-        fieldName={childFieldName as Path<TEndpoint["types"]["RequestOutput"]>}
-        field={
-          withValueNonStrict(
-            child.field,
-            child.data,
-            value as WidgetData,
-          ) as never
-        }
+        fieldName={childFieldName}
+        field={withValueNonStrict(
+          child.field,
+          child.data,
+          parsedParentValue.success ? parsedParentValue.data : undefined,
+        )}
       />
     );
 
@@ -386,7 +408,6 @@ function ArrayChildRenderer<
   TKey extends string,
   TUsage extends FieldUsageConfig,
   TChild extends AnyChildrenConstrain<TKey, TUsage>,
-  TEndpoint extends CreateApiEndpointAny,
 >({
   childSchema,
   value,
@@ -399,15 +420,22 @@ function ArrayChildRenderer<
 
   // If custom renderItem provided, use it
   if (renderItem) {
+    const itemDataSchema = z.custom<
+      InferResponseOutput<AnyChildrenConstrain<TKey, TUsage>>
+    >(() => true);
     return (
       <>
         {value.map((itemData, index) => {
           const itemFieldName = fieldName
             ? `${fieldName}.${index}`
             : String(index);
+          const parsedItem = itemDataSchema.safeParse(itemData);
+          if (!parsedItem.success) {
+            return null;
+          }
 
           return renderItem({
-            itemData,
+            itemData: parsedItem.data,
             index,
             itemFieldName,
             childSchema,
@@ -426,12 +454,10 @@ function ArrayChildRenderer<
           : String(index);
 
         return (
-          <WidgetRenderer<TEndpoint>
+          <WidgetRenderer
             key={index}
-            fieldName={
-              itemFieldName as Path<TEndpoint["types"]["RequestOutput"]>
-            }
-            field={withValueNonStrict(childSchema, itemData, null) as never}
+            fieldName={itemFieldName}
+            field={withValueNonStrict(childSchema, itemData, null)}
           />
         );
       })}
@@ -491,15 +517,17 @@ function UnionObjectRenderer<
       variantDiscriminator.schemaType === "primitive" &&
       "schema" in variantDiscriminator
     ) {
-      const schema = variantDiscriminator.schema as z.ZodTypeAny;
+      const schema = variantDiscriminator.schema;
 
       // Zod stores literal values in schema._def.values array for z.literal()
       if ("_def" in schema && "values" in schema._def) {
-        const def = schema._def as {
-          values?: Array<string | number | bigint | boolean | null | undefined>;
-        };
-        if (def.values && def.values.length > 0) {
-          const literalValue = def.values[0];
+        const parsedDef = literalDefSchema.safeParse(schema._def);
+        if (
+          parsedDef.success &&
+          parsedDef.data.values &&
+          parsedDef.data.values.length > 0
+        ) {
+          const literalValue = parsedDef.data.values[0];
           const matches = literalValue === discriminatorValue;
 
           return matches;
@@ -561,16 +589,7 @@ function UnionObjectRenderer<
   return (
     <ObjectChildrenRenderer
       childrenSchema={childrenToRender}
-      value={
-        value as
-          | {
-              [K in keyof typeof childrenToRender]: InferResponseOutput<
-                (typeof childrenToRender)[K]
-              >;
-            }
-          | null
-          | undefined
-      }
+      value={value}
       fieldName={fieldName}
       slot={slot}
       formGrid={formGrid}
@@ -646,17 +665,17 @@ export function MultiWidgetRenderer<
     return <></>;
   }
 
-  // Cast value to WidgetData for dispatch boundary - sub-renderers use runtime type guards
-  // to determine the actual shape; the generic TChildren type cannot flow through.
-  const widgetValue = value as WidgetData;
+  const parsedWidgetValue = widgetDataSchema.safeParse(value);
+  const widgetValue: WidgetData = parsedWidgetValue.success
+    ? parsedWidgetValue.data
+    : undefined;
 
   // Check for union variants first
   const isUnion = isUnionVariants<TKey, TUsage>(childrenSchema);
 
   if (isUnion) {
-    const objectValue = !Array.isArray(widgetValue)
-      ? (widgetValue as Record<string, WidgetData> | null | undefined)
-      : null;
+    const parsedRecord = widgetRecordSchema.safeParse(widgetValue);
+    const objectValue = parsedRecord.success ? parsedRecord.data : null;
     return (
       <UnionObjectRenderer
         variantSchemas={childrenSchema}
@@ -672,30 +691,22 @@ export function MultiWidgetRenderer<
 
   // Check for array child constraint
   if (isArrayChild<TKey, TUsage>(childrenSchema)) {
-    const arrayValue = Array.isArray(widgetValue)
-      ? (widgetValue as WidgetData[])
-      : null;
+    const arrayValue = Array.isArray(widgetValue) ? widgetValue : null;
     return (
       <ArrayChildRenderer
         childSchema={childrenSchema}
         value={arrayValue}
         fieldName={fieldName}
-        renderItem={renderItem as never}
+        renderItem={renderItem}
       />
     );
   }
 
   // ObjectChildrenConstraint is a Record<string, ...>
   const objectChildren: ObjectChildrenConstraint<TKey, TUsage> = childrenSchema;
-  const objectValue = !Array.isArray(widgetValue)
-    ? (widgetValue as
-        | {
-            [
-              K in keyof ObjectChildrenConstraint<TKey, TUsage>
-            ]: InferResponseOutput<ObjectChildrenConstraint<TKey, TUsage>[K]>;
-          }
-        | null
-        | undefined)
+  const parsedObjectRecord = widgetRecordSchema.safeParse(widgetValue);
+  const objectValue = parsedObjectRecord.success
+    ? parsedObjectRecord.data
     : null;
   return (
     <ObjectChildrenRenderer

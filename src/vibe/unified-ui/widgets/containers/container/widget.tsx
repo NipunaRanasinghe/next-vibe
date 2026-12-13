@@ -15,12 +15,12 @@ import {
 import { SectionGroup } from "next-vibe/ui/components/section-group";
 import { H2, P } from "next-vibe/ui/components/typography";
 import { type JSX, useContext, useState } from "react";
-import type { Path } from "react-hook-form";
 import { useWatch } from "react-hook-form";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
-import { LayoutType } from "../../../../core/definition/enums";
-import type { WidgetData } from "../../../../core/utils/json";
+import { LayoutType, Methods } from "../../../../core/definition/enums";
+import { type WidgetData, WidgetDataSchema } from "../../../../core/utils/json";
 import { UserPermissionRole } from "../../../../identity/roles/enum";
 import { Platform } from "../../../../platforms/platforms";
 import { AdminDestructiveConfirmation } from "../../../_shared/admin-destructive-confirmation";
@@ -89,6 +89,10 @@ const RECORD_NAME_KEYS = [
   "label",
   "email",
 ] as const;
+
+const getCountFnSchema = z.custom<(data: WidgetData) => number | undefined>(
+  (val) => typeof val === "function",
+);
 
 /**
  * Container Widget - Displays container layouts with nested fields
@@ -253,26 +257,31 @@ export function ContainerWidget<
   // field.getCount is defined on ContainerObjectWidgetConfig / ContainerArrayWidgetConfig
   // but TypeScript can't infer it through the complex intersection after type guard narrowing
   const countFromField = ((): number | undefined => {
-    const fieldWithCount = field as {
-      getCount?: (data: never) => number | undefined;
-      value: WidgetData;
-    };
-    if (
-      !("getCount" in field) ||
-      typeof fieldWithCount.getCount !== "function"
-    ) {
+    if (!("getCount" in field)) {
       return undefined;
     }
-    return fieldWithCount.getCount(fieldWithCount.value as never);
+    const parsedGetCount = getCountFnSchema.safeParse(field.getCount);
+    if (!parsedGetCount.success) {
+      return undefined;
+    }
+    const parsedValue = WidgetDataSchema.safeParse(Reflect.get(field, "value"));
+    return parsedGetCount.data(
+      parsedValue.success ? parsedValue.data : undefined,
+    );
   })();
 
   // Call useWatch unconditionally (React hooks rule) - disabled when not needed
   const watchPath = discriminator ?? "";
-  const watchedDiscriminator = useWatch({
-    control: form.control,
-    name: watchPath as Path<TEndpoint["types"]["RequestOutput"]>,
-    disabled: !discriminator || !form,
-  }) as string | undefined;
+  const parsedWatchedDiscriminator = z.string().safeParse(
+    useWatch({
+      control: form.control,
+      name: watchPath,
+      disabled: !discriminator || !form,
+    }),
+  );
+  const watchedDiscriminator = parsedWatchedDiscriminator.success
+    ? parsedWatchedDiscriminator.data
+    : undefined;
 
   // Check if this is the ROOT container (first in the chain)
   // Only root container can have inlineButtonInfo prop
@@ -340,18 +349,18 @@ export function ContainerWidget<
   let layoutType: "grid" | "flex" | "stack" = "stack";
   let gridColumns = 12; // Default to 12-column grid for maximum flexibility
 
-  if (layoutTypeStr === "grid" || layoutTypeStr.startsWith("grid_")) {
+  if (layoutTypeStr === LayoutType.GRID || layoutTypeStr.startsWith("grid_")) {
     layoutType = "grid";
     // Use explicit columns if provided, otherwise infer from layout type preset
     if (columns && columns > 0) {
       gridColumns = columns;
-    } else if (layoutTypeStr === "grid_2_columns") {
+    } else if (layoutTypeStr === LayoutType.GRID_2_COLUMNS) {
       gridColumns = 2;
     }
   } else if (
-    layoutTypeStr === "flex" ||
-    layoutTypeStr === "horizontal" ||
-    layoutTypeStr === "inline"
+    layoutTypeStr === LayoutType.FLEX ||
+    layoutTypeStr === LayoutType.HORIZONTAL ||
+    layoutTypeStr === LayoutType.INLINE
   ) {
     layoutType = "flex";
   }
@@ -360,7 +369,7 @@ export function ContainerWidget<
   const layoutConfig: LayoutConfig = {
     type: layoutType,
     columns: layoutType === "grid" ? gridColumns : undefined,
-    gap: String(gap),
+    gap,
     alignItems,
   };
   const layoutClass = getLayoutClassName(layoutConfig);
@@ -425,7 +434,7 @@ export function ContainerWidget<
     !showHeaderButton &&
     !showBottomButton &&
     ((adminForm !== undefined && (isAdminUser || inToolsShell)) ||
-      (inToolsShell && endpoint.method !== "GET"));
+      (inToolsShell && endpoint.method !== Methods.GET));
   // Generic record GET inside the tools shell: the shared record-detail
   // template (H1 from the record's name, facts card, nested sections, raw
   // ids only under "Technical details").
@@ -439,7 +448,7 @@ export function ContainerWidget<
   const isRecordRead =
     isRootContainer &&
     inToolsShell &&
-    endpoint.method === "GET" &&
+    endpoint.method === Methods.GET &&
     response?.success === true &&
     recordValue !== undefined &&
     (("usage" in endpoint.fields &&
@@ -538,14 +547,14 @@ export function ContainerWidget<
       (endpointDescription && endpointDescription.length <= 160
         ? endpointDescription
         : undefined);
-    const isDelete = endpoint.method === "DELETE";
+    const isDelete = endpoint.method === Methods.DELETE;
     const destructiveCopy =
       useSharedAdminUx && typeof adminConfirmation === "object"
         ? adminConfirmation
         : undefined;
     const isDestructive = isDelete || destructiveCopy !== undefined;
     const isSaveMethod =
-      endpoint.method === "PUT" || endpoint.method === "PATCH";
+      endpoint.method === Methods.PUT || endpoint.method === Methods.PATCH;
     const derivedSubmitText = destructiveCopy?.actionLabel
       ? tField(destructiveCopy.actionLabel)
       : isSaveMethod
@@ -556,7 +565,7 @@ export function ContainerWidget<
       isDelete && !useSharedAdminUx && Boolean(shouldShowAutoSubmitButton);
     const showResult =
       response?.success === true &&
-      endpoint.method !== "GET" &&
+      endpoint.method !== Methods.GET &&
       hasSlotContent(childrenForRenderer, fieldValue, "response", user.roles);
     const fields = (
       <MultiWidgetRenderer
@@ -752,7 +761,7 @@ export function ContainerWidget<
       variant: "destructive",
       message: { message: rootFormError },
     };
-  } else if (response && response.success === false) {
+  } else if (response && !response.success) {
     formAlertState = {
       variant: "destructive",
       // `response.message` is already fully interpolated - nothing left to fill in.
@@ -765,9 +774,9 @@ export function ContainerWidget<
   // Say the action: a GET form shows results, a save saves, anything else
   // is named after the endpoint ("Rename instance", "Send newsletter").
   const autoSubmitText =
-    endpoint.method === "GET"
+    endpoint.method === Methods.GET
       ? globalT("widgets.endpointRenderer.showResults")
-      : endpoint.method === "PUT" || endpoint.method === "PATCH"
+      : endpoint.method === Methods.PUT || endpoint.method === Methods.PATCH
         ? globalT("widgets.endpointRenderer.saveChanges")
         : tField(endpoint.titleShort ?? endpoint.title);
   const autoSubmitLoadingText = globalT("widgets.endpointRenderer.submitting");

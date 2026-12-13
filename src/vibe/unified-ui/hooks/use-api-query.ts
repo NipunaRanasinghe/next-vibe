@@ -22,12 +22,14 @@ import type {
   ResponseType,
 } from "../../core/route/response.schema";
 import { success } from "../../core/route/response.schema";
+import type { WidgetData } from "../../core/utils/json";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
-import type { ReactHooksTranslationKey } from "./i18n";
+import { hasChildren } from "../_shared/type-guards";
+import { scopedTranslation as hooksScopedTranslation } from "./i18n";
 import { onNextNetworkReachable } from "./network-reachable";
 import { executeQuery, isQueryRequestValid } from "./query-executor";
-import { buildKey, type CacheKeyRequestData } from "./query-key-builder";
+import { buildKey } from "./query-key-builder";
 import { consumeServerRefetch } from "./server-refetch";
 import {
   deserializeQueryParams,
@@ -36,6 +38,26 @@ import {
   useApiStore,
 } from "./store";
 import type { ApiQueryReturn } from "./types";
+
+function toEndpointRequestData<TEndpoint extends CreateApiEndpointAny>(
+  value:
+    | Record<string, WidgetData>
+    | TEndpoint["types"]["RequestOutput"]
+    | undefined,
+): TEndpoint["types"]["RequestOutput"] extends never
+  ? undefined
+  : TEndpoint["types"]["RequestOutput"];
+function toEndpointRequestData<TEndpoint extends CreateApiEndpointAny>(
+  value:
+    | Record<string, WidgetData>
+    | TEndpoint["types"]["RequestOutput"]
+    | undefined,
+):
+  | Record<string, WidgetData>
+  | TEndpoint["types"]["RequestOutput"]
+  | undefined {
+  return value;
+}
 
 /**
  * True when every `[param]` / `:param` segment of the endpoint path has a
@@ -182,15 +204,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
       return [customQueryKey];
     }
     // buildKey returns a string, wrap it in array for React Query
-    return [
-      buildKey(
-        "query",
-        endpoint,
-        urlPathParams,
-        logger,
-        requestData as CacheKeyRequestData<TEndpoint>,
-      ),
-    ];
+    return [buildKey("query", endpoint, urlPathParams, logger, requestData)];
   }, [endpoint, logger, urlPathParams, customQueryKey, requestData]);
 
   // SSR: web renders get a per-request QueryClient (QueryProvider
@@ -231,7 +245,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
         endpoint,
         urlPathParams,
         logger,
-        requestData as CacheKeyRequestData<TEndpoint>,
+        requestData,
       );
       const storedParams = store.getFormQueryParams(formId);
 
@@ -243,19 +257,16 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
         urlPathParams !== undefined &&
         urlPathParams !== null &&
         typeof urlPathParams === "object" &&
-        Object.keys(urlPathParams as FormQueryParams).length > 0;
+        Object.keys(urlPathParams).length > 0;
 
       // Check if this endpoint has any includeInCacheKey fields - if so, requestData
       // IS the cache discriminator and must be used directly (storedParams are keyed by
       // endpoint only and would return stale data when switching e.g. targetUserId).
       const hasCacheKeyFields =
-        "children" in endpoint.fields &&
-        Object.values(
-          endpoint.fields.children as Record<
-            string,
-            { includeInCacheKey?: boolean }
-          >,
-        ).some((f) => f.includeInCacheKey);
+        hasChildren(endpoint.fields) &&
+        Object.values(endpoint.fields.children).some(
+          (f) => "includeInCacheKey" in f && f.includeInCacheKey,
+        );
 
       // Use stored params if available and non-empty, and no urlPathParams override,
       // and no custom queryKey (custom keys indicate per-value caching where requestData
@@ -272,14 +283,12 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
         storedParams !== undefined &&
         storedParams !== null &&
         Object.keys(storedParams).length > 0;
-      const currentRequestData =
+      const currentRequestData = toEndpointRequestData<TEndpoint>(
         getSubmittedRequestData?.(queryKey[0]) ??
-        (hasStoredParams
-          ? deserializeQueryParams<TEndpoint["types"]["RequestOutput"]>(
-              storedParams as FormQueryParams,
-              endpoint.requestSchema,
-            )
-          : requestData);
+          (hasStoredParams
+            ? deserializeQueryParams(storedParams, endpoint.requestSchema)
+            : requestData),
+      );
 
       const response = await executeQuery<TEndpoint>({
         endpoint,
@@ -319,7 +328,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
 
             // Then call hook-provided onSuccess (from useApiQuery options)
             if (onSuccess) {
-              const result = await onSuccess(
+              return await onSuccess(
                 {
                   responseData: context.responseData,
                   requestData: context.requestData,
@@ -328,8 +337,8 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
                 user,
                 logger,
               );
-              return result;
             }
+            return undefined;
           },
           onError,
         },
@@ -419,11 +428,14 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
   }, [lostRead, lostReadAt, activeClient, queryKey]);
 
   const refetch = useCallback(async () => {
+    const emptyResponseData: Array<TEndpoint["types"]["ResponseOutput"]> = [];
     if (!hasAllPathParamsRef.current) {
-      return queryRef.current.data ?? success(undefined as never);
+      return queryRef.current.data ?? success(emptyResponseData[0]);
     }
     const result = await queryRef.current.refetch();
-    return result.data ?? queryRef.current.data ?? success(undefined as never);
+    return (
+      result.data ?? queryRef.current.data ?? success(emptyResponseData[0])
+    );
   }, []);
 
   // Stable remove function
@@ -435,10 +447,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
   const setErrorType = useCallback(
     (newError: ErrorResponseType | null) => {
       if (newError) {
-        queryClient.setQueryData(
-          queryKey,
-          newError as ResponseType<TEndpoint["types"]["ResponseOutput"]>,
-        );
+        queryClient.setQueryData(queryKey, newError);
       } else {
         queryClient.setQueryData(queryKey, undefined);
       }
@@ -490,19 +499,21 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
     const isSuccess =
       !hideClientData && query.isSuccess && responseData?.success === true;
 
-    const statusMessage = (
-      !enabled
-        ? "app.error.api.store.status.disabled"
-        : isLoadingFresh
-          ? "app.error.api.store.status.loading_data"
-          : isCachedData && !isFetching
-            ? "app.error.api.store.status.cached_data"
-            : isSuccess
-              ? ("store.status.success" satisfies ReactHooksTranslationKey)
-              : isError
-                ? ("store.errors.request_failed" satisfies ReactHooksTranslationKey)
-                : undefined
-    ) as ApiQueryReturn<TEndpoint["types"]["ResponseOutput"]>["statusMessage"];
+    const statusMessage: ApiQueryReturn<
+      TEndpoint["types"]["ResponseOutput"]
+    >["statusMessage"] = !enabled
+      ? undefined
+      : isLoadingFresh
+        ? hooksScopedTranslation.scopedT(locale).t("store.status.loading_data")
+        : isCachedData && !isFetching
+          ? hooksScopedTranslation.scopedT(locale).t("store.status.cached_data")
+          : isSuccess
+            ? hooksScopedTranslation.scopedT(locale).t("store.status.success")
+            : isError
+              ? hooksScopedTranslation
+                  .scopedT(locale)
+                  .t("store.errors.request_failed")
+              : undefined;
 
     return {
       response: responseData,
@@ -531,6 +542,7 @@ export function useApiQuery<TEndpoint extends CreateApiEndpointAny>({
     query.isError,
     query.isSuccess,
     enabled,
+    locale,
     refetch,
     remove,
     setErrorType,

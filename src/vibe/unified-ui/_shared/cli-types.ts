@@ -8,6 +8,7 @@
 import type { MutableRefObject } from "react";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import type { WidgetData } from "../../core/utils/json";
 import type { BaseWidgetContext } from "./types";
 
 /**
@@ -17,8 +18,8 @@ import type { BaseWidgetContext } from "./types";
  */
 export interface InkFormState<TFormData> {
   values: Partial<TFormData>;
-  setValue: <TValue>(name: string, value: TValue) => void;
-  getValue: <TValue>(name: string) => TValue | undefined;
+  setValue: (name: string, value: WidgetData) => void;
+  getValue: (name: string) => WidgetData | undefined;
   errors: Record<string, string | undefined>;
 }
 

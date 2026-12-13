@@ -19,7 +19,7 @@ export function renderPrefillDisplay<TKey extends string>(
   value: string,
   label: TKey | undefined,
   prefillDisplay: PrefillDisplayConfig<TKey>,
-  t: <K extends string>(key: K, params?: TParams) => string,
+  t: (key: string, params?: TParams) => string,
 ): JSX.Element {
   const displayLabel = prefillDisplay.labelKey
     ? t(prefillDisplay.labelKey)

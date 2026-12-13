@@ -10,7 +10,7 @@ import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type { AutoPrefillConfig, FormDataSources } from "./endpoint-types";
 import { determineFormDataPriority } from "./endpoint-utils";
-import { type CacheKeyRequestData } from "./query-key-builder";
+import type { CacheKeyRequestData } from "./query-key-builder";
 import type {
   ApiQueryFormOptions,
   ApiQueryFormReturn,
@@ -85,14 +85,10 @@ export function useEndpointRead<TEndpoint extends CreateApiEndpointAny>(
   const enhancedFormOptions = useMemo(() => {
     // Prepare data sources - include initialData as server data source
     const dataSources: FormDataSources<TEndpoint["types"]["ResponseOutput"]> = {
-      defaultValues: formOptions.defaultValues as Partial<
-        TEndpoint["types"]["ResponseOutput"]
-      >,
-      serverData: autoPrefillData as TEndpoint["types"]["ResponseOutput"],
+      defaultValues: formOptions.defaultValues,
+      serverData: autoPrefillData,
       localStorageData: undefined,
-      initialState: initialState as Partial<
-        TEndpoint["types"]["ResponseOutput"]
-      >,
+      initialState,
     };
 
     // Determine final data with proper priority
@@ -104,10 +100,12 @@ export function useEndpointRead<TEndpoint extends CreateApiEndpointAny>(
     // Merge urlPathParams into defaultValues for GET endpoints
     // This ensures form initializes with path/query params (e.g., { id: "thea" })
     // which triggers auto-submit to fetch the full data
-    const defaultValuesWithUrlParams = {
+    const defaultValuesWithUrlParams: TEndpoint["types"]["RequestOutput"] = {
       ...finalData,
-      ...(urlPathParams as Partial<TEndpoint["types"]["RequestOutput"]>),
-    } as TEndpoint["types"]["RequestOutput"];
+      ...(typeof urlPathParams === "object" && urlPathParams !== null
+        ? urlPathParams
+        : {}),
+    };
 
     return {
       ...formOptions,
@@ -115,9 +113,6 @@ export function useEndpointRead<TEndpoint extends CreateApiEndpointAny>(
       // Store additional metadata for unsaved changes detection
       _dataSources: dataSources,
       _autoPrefillConfig: autoPrefillConfig,
-    } as ApiQueryFormOptions<TEndpoint["types"]["RequestOutput"]> & {
-      _dataSources: FormDataSources<TEndpoint["types"]["ResponseOutput"]>;
-      _autoPrefillConfig: AutoPrefillConfig;
     };
   }, [
     formOptions,
@@ -145,8 +140,8 @@ export function useEndpointRead<TEndpoint extends CreateApiEndpointAny>(
   // Cache key fields are extracted from initialState (they are required there when present)
   const queryFormResult = useApiQueryForm({
     endpoint: primaryEndpoint,
-    urlPathParams: urlPathParams as TEndpoint["types"]["UrlVariablesOutput"],
-    requestData: initialState as CacheKeyRequestData<TEndpoint>,
+    urlPathParams,
+    requestData: initialState,
     formOptions: enhancedFormOptions,
     queryOptions: enhancedQueryOptions,
     logger,

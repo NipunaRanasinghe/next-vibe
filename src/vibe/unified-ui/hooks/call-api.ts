@@ -11,6 +11,7 @@ import {
 } from "next-vibe/ui/lib/location";
 import { getNetworkConnection, isOnline } from "next-vibe/ui/lib/media";
 import { getSessionItem, setSessionItem } from "next-vibe/ui/lib/storage";
+import { z } from "zod";
 
 import {
   BEARER_LEAD_ID_SEPARATOR,
@@ -121,10 +122,56 @@ function isJsonObject(value: WidgetData): value is Record<string, WidgetData> {
   );
 }
 
+const jsonWidgetDataSchema = z.custom<WidgetData>(() => true);
+
+interface ClientRouteHandlerObject<TEndpoint extends CreateApiEndpointAny> {
+  handler?: (params: {
+    data: TEndpoint["types"]["RequestOutput"];
+    urlPathParams: TEndpoint["types"]["UrlVariablesOutput"];
+    locale: CountryLanguage;
+    logger: EndpointLogger;
+    user: JwtPayloadType;
+  }) => Promise<ResponseType<TEndpoint["types"]["ResponseOutput"]>>;
+}
+
+function resolveClientRouteHandler<TEndpoint extends CreateApiEndpointAny>(
+  raw: ClientRouteHandlerObject<TEndpoint> | null,
+): ClientRouteHandlerObject<TEndpoint>["handler"] | undefined {
+  if (raw && typeof raw === "object" && typeof raw.handler === "function") {
+    return raw.handler;
+  }
+  return undefined;
+}
+
+function extractTrackingEngagementType(
+  requestData: WidgetData,
+): (typeof EngagementTypesDB)[number] | undefined {
+  if (!isJsonObject(requestData)) {
+    return undefined;
+  }
+  const engagementType = requestData["engagementType"];
+  return EngagementTypesDB.find((value) => value === engagementType);
+}
+
 function queryScalar(value: WidgetData): string {
-  return value instanceof Date && Number.isFinite(value.getTime())
-    ? value.toISOString()
-    : String(value);
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null ||
+    value === undefined
+  ) {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(queryScalar).join(",");
+  }
+  return JSON.stringify(value);
 }
 
 export function serializeGetQuery(requestData: WidgetData): string {
@@ -1100,7 +1147,7 @@ function reportApiFailure(
     errorCode: noHttpResponse ? null : errorCode,
     failurePhase: diag.phase ?? null,
     // Translated, display-ready text (field list for validation errors)
-    errorMessage: String(response.message).slice(0, 500),
+    errorMessage: response.message.slice(0, 500),
     causeKey: response.cause?.errorType?.errorKey ?? null,
     transport: diag.transport ?? "http",
     responseReceived: status !== null,
@@ -1854,13 +1901,7 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
   let requiresClientRoute = false;
 
   if (endpoint.useClientRoute) {
-    const clientRouteCheck = endpoint.useClientRoute as (props: {
-      data: TEndpoint["types"]["RequestOutput"];
-      urlPathParams: TEndpoint["types"]["UrlVariablesOutput"];
-      locale: CountryLanguage;
-      logger: EndpointLogger;
-    }) => boolean | Promise<boolean>;
-    requiresClientRoute = await clientRouteCheck({
+    requiresClientRoute = await endpoint.useClientRoute({
       data: requestData,
       urlPathParams: pathParams,
       locale,
@@ -1892,10 +1933,12 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
     const { endpointToToolName } = await import("../../core/core-utils/path");
     const { getClientRouteHandler } = await import("@/generated/routes/client");
     const pathKey = endpointToToolName(endpoint);
-    const handlerObject = await getClientRouteHandler(pathKey);
-    if (handlerObject?.handler) {
+    const clientHandler = resolveClientRouteHandler<TEndpoint>(
+      await getClientRouteHandler(pathKey),
+    );
+    if (clientHandler) {
       diag.transport = "client-route";
-      return handlerObject.handler({
+      return clientHandler({
         data: requestData,
         urlPathParams: pathParams,
         locale,
@@ -1961,11 +2004,8 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
     isTrackingPost ||
     (endpoint.method === Methods.POST &&
       endpoint.path.join("/") === "analytics/web-vitals");
-  if (isTrackingPost && isJsonObject(requestData)) {
-    const engagementType = requestData["engagementType"];
-    diag.trackingEngagementType = EngagementTypesDB.find(
-      (value) => value === engagementType,
-    );
+  if (isTrackingPost) {
+    diag.trackingEngagementType = extractTrackingEngagementType(requestData);
   }
 
   try {
@@ -2324,7 +2364,8 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
       });
     }
     readingJsonResponse = response;
-    const json: WidgetData = await response.json();
+    const parsedJson = jsonWidgetDataSchema.safeParse(await response.json());
+    const json: WidgetData = parsedJson.success ? parsedJson.data : undefined;
     readingJsonResponse = undefined;
     const parsedError = errorResponseSchema.safeParse(json);
 
@@ -2402,7 +2443,7 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
           {
             endpoint: `${endpoint.path.join("/")}/${endpoint.method}`,
             status: response.status,
-            errorMessage: String(validationResponse.message).slice(0, 500),
+            errorMessage: validationResponse.message.slice(0, 500),
             responseValidationDetail,
           },
         );

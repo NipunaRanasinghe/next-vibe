@@ -21,6 +21,8 @@ import {
   getVisibilityState,
 } from "next-vibe/ui/lib/dom";
 
+import type { WidgetData } from "../../core/utils/json";
+
 export type LostReadSettlement =
   | { recovered: true; requestId: string; lostAttempts: number }
   | {
@@ -80,10 +82,10 @@ function watchPage(): void {
 }
 
 /** Stable identity of one query read: endpoint plus its inputs. */
-export function lostReadKey<TRequest, TPathParams>(
+export function lostReadKey(
   endpointId: string,
-  requestData: TRequest,
-  pathParams: TPathParams,
+  requestData: WidgetData,
+  pathParams: WidgetData,
 ): string | null {
   try {
     return `${endpointId}|${JSON.stringify(requestData) ?? ""}|${JSON.stringify(pathParams) ?? ""}`;

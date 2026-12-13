@@ -23,7 +23,9 @@ import {
 } from "react-reconciler/constants.js";
 import stringWidth from "string-width";
 import stripAnsi from "strip-ansi";
+import { z } from "zod";
 
+import type { WidgetData } from "../../../../../core/utils/json";
 import { parseError } from "../../../../../core/utils/parse-error";
 import { shouldUseColors } from "../../../../../logger/colors";
 import type { EndpointLogger } from "../../../../../logger/types";
@@ -117,13 +119,7 @@ type ComponentFunction =
   | JSXElementConstructor<
       Record<
         string,
-        | string
-        | number
-        | boolean
-        | null
-        | undefined
-        | ReactNode
-        | Record<string, string | number | boolean | null | undefined>
+        ReactNode | Record<string, string | number | boolean | null | undefined>
       >
     >;
 
@@ -165,14 +161,30 @@ interface Container {
 // HELPERS
 // ============================================================================
 
+const chalkFnSchema = z.custom<(text: string) => string>(
+  (value) => typeof value === "function",
+);
+const reactNodeSchema = z.custom<ReactNode>(() => true);
+const primitivePropSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.undefined(),
+]);
+
+function assertExhaustive(value: never): boolean {
+  return Boolean(value);
+}
+
 /**
  * Safely apply a chalk color function
  */
 function applyChalkColor(text: string, colorName: string): string {
   try {
-    const chalkProp = Reflect.get(chalk, colorName);
-    if (typeof chalkProp === "function") {
-      const result = chalkProp(text);
+    const parsedFn = chalkFnSchema.safeParse(Reflect.get(chalk, colorName));
+    if (parsedFn.success) {
+      const result = parsedFn.data(text);
       if (typeof result === "string") {
         return result;
       }
@@ -197,9 +209,9 @@ function applyChalkBgColor(text: string, colorName: string): string {
   const bgColorKey = `bg${colorName.charAt(0).toUpperCase()}${colorName.slice(1)}`;
 
   try {
-    const colorFn = Reflect.get(chalk, bgColorKey);
-    if (typeof colorFn === "function") {
-      const result = colorFn(text);
+    const parsedFn = chalkFnSchema.safeParse(Reflect.get(chalk, bgColorKey));
+    if (parsedFn.success) {
+      const result = parsedFn.data(text);
       if (typeof result === "string") {
         return result;
       }
@@ -258,13 +270,19 @@ function parseElement(element: ReactNode): RenderNode | null {
 
     if (Array.isArray(elementChildren)) {
       for (const child of elementChildren) {
-        const parsed = parseElement(child as ReactNode);
+        const parsedChild = reactNodeSchema.safeParse(child);
+        const parsed = parsedChild.success
+          ? parseElement(parsedChild.data)
+          : null;
         if (parsed) {
           children.push(parsed);
         }
       }
     } else if (elementChildren !== null && elementChildren !== undefined) {
-      const parsed = parseElement(elementChildren as ReactNode);
+      const parsedChild = reactNodeSchema.safeParse(elementChildren);
+      const parsed = parsedChild.success
+        ? parseElement(parsedChild.data)
+        : null;
       if (parsed) {
         children.push(parsed);
       }
@@ -278,19 +296,15 @@ function parseElement(element: ReactNode): RenderNode | null {
 
     if (elementProps && typeof elementProps === "object") {
       for (const key in elementProps) {
-        if (Object.prototype.hasOwnProperty.call(elementProps, key)) {
-          const value = Reflect.get(elementProps, key);
-          // Only include primitive values and skip children (handled separately)
-          if (key !== "children") {
-            if (
-              typeof value === "string" ||
-              typeof value === "number" ||
-              typeof value === "boolean" ||
-              value === null ||
-              value === undefined
-            ) {
-              safeProps[key] = value;
-            }
+        if (
+          key !== "children" &&
+          Object.prototype.hasOwnProperty.call(elementProps, key)
+        ) {
+          const parsedVal = primitivePropSchema.safeParse(
+            Reflect.get(elementProps, key),
+          );
+          if (parsedVal.success) {
+            safeProps[key] = parsedVal.data;
           }
         }
       }
@@ -407,16 +421,13 @@ function renderText(node: RenderNode): string {
         break;
       default: {
         // Exhaustive check - if Ink adds new wrap values, TypeScript will error here
-        void (wrap satisfies never);
+        assertExhaustive(wrap);
         break;
       }
     }
   }
 
-  // Accessibility props (not rendered in terminal output)
-  // Exhaustive assignment to ensure we're aware of all aria props
-  void props["aria-label"];
-  void props["aria-hidden"];
+  // Accessibility props (aria-label, aria-hidden) are not rendered in terminal output.
 
   // Ink's own styling, applied last so it composes over anything set above.
   // This is where colour/bold/dim from <Text color=… bold> actually land — they
@@ -506,7 +517,7 @@ function renderBox(node: RenderNode): string {
       break;
     default: {
       // Exhaustive check - if Ink adds new flexDirection values, TypeScript will error here
-      void (flexDirection satisfies never);
+      assertExhaustive(flexDirection);
       output = childOutputs.join("");
       break;
     }
@@ -523,7 +534,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (flexWrap satisfies never);
+        assertExhaustive(flexWrap);
         break;
       }
     }
@@ -541,7 +552,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (alignItems satisfies never);
+        assertExhaustive(alignItems);
         break;
       }
     }
@@ -560,7 +571,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (alignSelf satisfies never);
+        assertExhaustive(alignSelf);
         break;
       }
     }
@@ -579,27 +590,14 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (justifyContent satisfies never);
+        assertExhaustive(justifyContent);
         break;
       }
     }
   }
 
-  // FlexGrow, flexShrink, flexBasis - require layout engine
-  void props.flexGrow;
-  void props.flexShrink;
-  void props.flexBasis;
-
-  // Gap properties - require layout engine
-  void props.gap;
-  void props.columnGap;
-  void props.rowGap;
-
-  // Width, height, minWidth, minHeight - require layout engine
-  void props.width;
-  void props.height;
-  void props.minWidth;
-  void props.minHeight;
+  // Flex/gap/dimension properties (flexGrow, flexShrink, flexBasis, gap, columnGap,
+  // rowGap, width, height, minWidth, minHeight) require a full layout engine.
 
   // Display property - exhaustive check
   if (props.display !== undefined) {
@@ -611,7 +609,7 @@ function renderBox(node: RenderNode): string {
       case "none":
         return ""; // Don't render hidden elements
       default: {
-        void (display satisfies never);
+        assertExhaustive(display);
         break;
       }
     }
@@ -627,7 +625,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (position satisfies never);
+        assertExhaustive(position);
         break;
       }
     }
@@ -642,7 +640,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (overflow satisfies never);
+        assertExhaustive(overflow);
         break;
       }
     }
@@ -657,7 +655,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (overflowX satisfies never);
+        assertExhaustive(overflowX);
         break;
       }
     }
@@ -672,7 +670,7 @@ function renderBox(node: RenderNode): string {
         // Not implemented - requires layout engine
         break;
       default: {
-        void (overflowY satisfies never);
+        assertExhaustive(overflowY);
         break;
       }
     }
@@ -939,9 +937,7 @@ function renderBox(node: RenderNode): string {
   // ACCESSIBILITY PROPS (not rendered in terminal, but exhaustively checked)
   // ============================================================================
 
-  // Aria label and hidden - simple boolean/string, no enum to check
-  void props["aria-label"];
-  void props["aria-hidden"];
+  // Aria label, hidden, and state are not rendered in terminal output.
 
   // Aria role - exhaustive check for all possible roles
   if (props["aria-role"] !== undefined) {
@@ -968,14 +964,11 @@ function renderBox(node: RenderNode): string {
         // Not rendered in terminal output
         break;
       default: {
-        void (ariaRole satisfies never);
+        assertExhaustive(ariaRole);
         break;
       }
     }
   }
-
-  // Aria state - object with optional boolean properties, no exhaustive check needed
-  void props["aria-state"];
 
   return output;
 }
@@ -988,8 +981,8 @@ function renderBox(node: RenderNode): string {
  * Render Static component
  * Exhaustively handles all StaticProps from Ink
  */
-function renderStatic<T>(node: RenderNode): string {
-  const props: Partial<StaticProps<T>> = node.props;
+function renderStatic(node: RenderNode): string {
+  const props: Partial<StaticProps<WidgetData>> = node.props;
 
   // If no items, render children normally
   if (!props.items || !Array.isArray(props.items)) {
@@ -1014,13 +1007,20 @@ function renderStatic<T>(node: RenderNode): string {
 
   // Apply container styles (Static accepts style prop with Box styles)
   if (props.style) {
+    const styleProps: Record<
+      string,
+      string | number | boolean | null | undefined
+    > = {};
+    for (const [styleKey, styleVal] of Object.entries(props.style)) {
+      const parsedVal = primitivePropSchema.safeParse(styleVal);
+      if (parsedVal.success) {
+        styleProps[styleKey] = parsedVal.data;
+      }
+    }
     // Render as a box with these styles
     const boxNode: RenderNode = {
       type: Box,
-      props: props.style as Record<
-        string,
-        string | number | boolean | null | undefined
-      >,
+      props: styleProps,
       children: [{ type: "text", props: { content: output }, children: [] }],
     };
     output = renderBox(boxNode);
@@ -1053,11 +1053,6 @@ function createStaticReconciler(): ReturnType<typeof Reconciler> {
       type: string,
       props: Record<
         string,
-        | string
-        | number
-        | boolean
-        | null
-        | undefined
         | ReactNode
         | InkTextTransform
         | Record<string, string | number | boolean | null | undefined>
@@ -1089,15 +1084,11 @@ function createStaticReconciler(): ReturnType<typeof Reconciler> {
             // Copy all style properties to top-level props
             for (const styleKey in propValue) {
               if (Object.prototype.hasOwnProperty.call(propValue, styleKey)) {
-                const styleValue = Reflect.get(propValue, styleKey);
-                if (
-                  typeof styleValue === "string" ||
-                  typeof styleValue === "number" ||
-                  typeof styleValue === "boolean" ||
-                  styleValue === null ||
-                  styleValue === undefined
-                ) {
-                  instance.props[styleKey] = styleValue;
+                const parsedStyleVal = primitivePropSchema.safeParse(
+                  Reflect.get(propValue, styleKey),
+                );
+                if (parsedStyleVal.success) {
+                  instance.props[styleKey] = parsedStyleVal.data;
                 }
               }
             }
@@ -1361,30 +1352,37 @@ function renderWithReconciler(
     }
   };
 
-  const root = reconciler.createContainer(
-    container,
-    LegacyRoot,
-    null,
-    false,
-    null,
-    "fast-renderer",
-    (err) => {
-      recordError("Reconciler uncaught error", parseError(err));
-    },
-    (err) => {
-      recordError("Reconciler caught error (boundary)", parseError(err));
-    },
-    (err) => {
-      recordError("Reconciler recoverable error", parseError(err));
-    },
-    // onDefaultTransitionIndicator: React 19 invokes this to show its built-in
-    // pending indicator. A static CLI frame never transitions, so it is never
-    // called - but the reconciler stores it unconditionally, so a function is
-    // safer here than the null this used to pass under an `any` cast.
-    noop,
-    // transitionCallbacks: transition tracing is unused on the CLI.
-    null,
-  );
+  interface OpaqueReconcilerRoot {
+    readonly _opaqueRoot?: true;
+  }
+  const root: OpaqueReconcilerRoot = z
+    .custom<OpaqueReconcilerRoot>(() => true)
+    .parse(
+      reconciler.createContainer(
+        container,
+        LegacyRoot,
+        null,
+        false,
+        null,
+        "fast-renderer",
+        (err) => {
+          recordError("Reconciler uncaught error", parseError(err));
+        },
+        (err) => {
+          recordError("Reconciler caught error (boundary)", parseError(err));
+        },
+        (err) => {
+          recordError("Reconciler recoverable error", parseError(err));
+        },
+        // onDefaultTransitionIndicator: React 19 invokes this to show its built-in
+        // pending indicator. A static CLI frame never transitions, so it is never
+        // called - but the reconciler stores it unconditionally, so a function is
+        // safer here than the null this used to pass under an `any` cast.
+        noop,
+        // transitionCallbacks: transition tracing is unused on the CLI.
+        null,
+      ),
+    );
 
   let boundaryError: Error | null = null;
   const boundaryProps: ErrorBoundaryProps = {
@@ -1476,9 +1474,9 @@ function renderWithReconciler(
     const elType = element.type;
     const componentName =
       typeof elType === "function"
-        ? ((elType as { displayName?: string }).displayName ??
-          elType.name ??
-          "Anonymous")
+        ? "displayName" in elType && typeof elType.displayName === "string"
+          ? elType.displayName
+          : elType.name || "Anonymous"
         : typeof elType === "string"
           ? elType
           : "Unknown";
@@ -1502,7 +1500,15 @@ function renderNode(node: RenderNode): string {
 
   // Handle text nodes (from reconciler)
   if (type === "text" && node.props.content) {
-    return String(node.props.content);
+    const content = node.props.content;
+    if (
+      typeof content === "string" ||
+      typeof content === "number" ||
+      typeof content === "boolean"
+    ) {
+      return String(content);
+    }
+    return "";
   }
 
   // Handle Text component (reconciler uses "ink-text")

@@ -28,10 +28,10 @@ export function ActionTemplate(props: EndpointTemplateProps): JSX.Element {
     method: endpoint.method,
     path: endpoint.path,
   });
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const translator = endpoint.scopedTranslation.scopedT(locale);
   const preview =
     ui.preview && ui.eligibility && action.success
-      ? { action: action.data, title: t(ui.preview.title) }
+      ? { action: action.data, title: translator.t(ui.preview.title) }
       : null;
 
   const showAction =

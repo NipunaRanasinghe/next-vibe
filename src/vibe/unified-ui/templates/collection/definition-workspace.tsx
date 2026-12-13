@@ -283,7 +283,8 @@ export function DefinitionWorkspace({
   const resolveLink = useResourceLinks(view, locale);
   const { t } = scopedTranslation.scopedT(locale);
   const { t: panelT } = panelTranslation.scopedT(locale);
-  const { t: ownerT } = endpoint.scopedTranslation.scopedT(locale);
+  const ownerTranslator = endpoint.scopedTranslation.scopedT(locale);
+  const ownerT = (key: string): string => ownerTranslator.t(key);
   const number = new Intl.NumberFormat(toIntlLocale(locale));
   const dateFormat = new Intl.DateTimeFormat(toIntlLocale(locale), {
     dateStyle: "medium",
@@ -1560,21 +1561,28 @@ export function DefinitionWorkspace({
       .filter(({ id }) => keys.includes(id))
       .map(({ id, row }) => ({
         key: id,
-        cells: Object.fromEntries([
-          ...chosen.map(({ key, field }, index) => [
-            headers[index] ?? key,
-            exportCell(field, readResourceField(row, key)),
-          ]),
-          ...customChosen.map((column, index) => [
-            customHeaders[index] ?? column.label,
-            customSpec
-              ? (formatCustomValue(
-                  column,
-                  readCustomValue(customSpec, row, column.key),
-                  locale,
-                ) ?? null)
-              : null,
-          ]),
+        cells: Object.fromEntries<string | number | boolean | null>([
+          ...chosen.map(
+            (
+              { key, field },
+              index,
+            ): [string, string | number | boolean | null] => [
+              headers[index] ?? key,
+              exportCell(field, readResourceField(row, key)),
+            ],
+          ),
+          ...customChosen.map(
+            (column, index): [string, string | number | boolean | null] => [
+              customHeaders[index] ?? column.label,
+              customSpec
+                ? (formatCustomValue(
+                    column,
+                    readCustomValue(customSpec, row, column.key),
+                    locale,
+                  ) ?? null)
+                : null,
+            ],
+          ),
         ]),
       }));
     downloadFile(

@@ -18,7 +18,7 @@ export function createCalendarDateFormatter(
  * while the value underneath stays an ISO day.
  */
 export function createCalendarDateDisplayFormatter(
-  locale: CountryLanguage | string,
+  locale: string,
 ): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(locale, {
     day: "2-digit",

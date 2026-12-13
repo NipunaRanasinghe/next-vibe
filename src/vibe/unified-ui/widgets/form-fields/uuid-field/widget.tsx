@@ -25,10 +25,10 @@ import type { ReactFormFieldProps } from "../../../_shared/react-types";
 import type { StringWidgetSchema } from "../../../_shared/schema-constraints";
 import type { FieldUsageConfig } from "../../../_shared/types";
 import {
+  useWidgetContext,
   useWidgetDisabled,
   useWidgetForm,
   useWidgetLocale,
-  useWidgetTranslation,
 } from "../../../_shared/use-widget-context";
 import { scopedTranslation as unifiedInterfaceScopedTranslation } from "../../../hooks/i18n";
 import { getTheme } from "../_shared/constants";
@@ -54,7 +54,7 @@ export function UuidFieldWidget<
   TUsage,
   UuidFieldWidgetConfig<TKey, TSchema, TUsage>
 >): JSX.Element {
-  const tField = useWidgetTranslation<TEndpoint>();
+  const { t: tField } = useWidgetContext();
   const locale = useWidgetLocale();
   const form = useWidgetForm();
   const isDisabled = useWidgetDisabled();
@@ -129,7 +129,7 @@ export function UuidFieldWidget<
                   formField.value,
                   field.label,
                   field.prefillDisplay,
-                  tField as <K extends string>(key: K) => string,
+                  tField,
                 )
               ) : (
                 <Input

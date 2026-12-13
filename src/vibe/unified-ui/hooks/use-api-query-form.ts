@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { storage } from "next-vibe/ui/lib/storage";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useForm, type UseFormProps } from "react-hook-form";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import { useTranslation } from "../../core/i18n/core/client";
@@ -14,7 +15,9 @@ import {
   success,
 } from "../../core/route/response.schema";
 import type { WidgetData } from "../../core/utils/json";
+import { WidgetDataSchema } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
+import type { DeepPartial } from "../../core/utils/type-utils";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import { applyQueryFormInitialState } from "../_shared/query-form-initial-state";
@@ -42,11 +45,20 @@ import type {
 } from "./types";
 import { useApiQuery } from "./use-api-query";
 
+const savedRecordSchema = z.custom<Record<string, WidgetData>>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
 /**
  * Deep merge saved data with defaults
  * Uses default values for any undefined/null values in saved data
  */
-function mergeWithDefaults<T>(saved: T, defaults: T): T {
+function mergeWithDefaults<T>(saved: WidgetData, defaults: T): T;
+function mergeWithDefaults(
+  saved: WidgetData,
+  defaults: WidgetData,
+): WidgetData {
   if (defaults === null || defaults === undefined) {
     return saved;
   }
@@ -62,13 +74,18 @@ function mergeWithDefaults<T>(saved: T, defaults: T): T {
     return saved;
   }
 
-  // For objects, recursively merge
-  const result = { ...defaults };
+  const parsedSaved = savedRecordSchema.safeParse(saved);
+  const parsedDefaults = savedRecordSchema.safeParse(defaults);
+  if (!parsedSaved.success || !parsedDefaults.success) {
+    return defaults;
+  }
 
-  for (const key of Object.keys(saved)) {
-    if (key in saved && key in defaults) {
-      const savedValue = saved[key as keyof typeof saved];
-      const defaultValue = defaults[key as keyof typeof defaults];
+  // For objects, recursively merge
+  const result: Record<string, WidgetData> = { ...parsedDefaults.data };
+
+  for (const [key, savedValue] of Object.entries(parsedSaved.data)) {
+    if (key in parsedDefaults.data) {
+      const defaultValue = parsedDefaults.data[key];
 
       if (
         savedValue !== undefined &&
@@ -79,19 +96,13 @@ function mergeWithDefaults<T>(saved: T, defaults: T): T {
         if (
           typeof savedValue === "object" &&
           !Array.isArray(savedValue) &&
-          savedValue !== null &&
           typeof defaultValue === "object" &&
           !Array.isArray(defaultValue) &&
           defaultValue !== null
         ) {
-          // eslint-disable-next-line restricted/no-unknown
-          (result as Record<string, unknown>)[key] = mergeWithDefaults(
-            savedValue,
-            defaultValue,
-          );
+          result[key] = mergeWithDefaults(savedValue, defaultValue);
         } else {
-          // eslint-disable-next-line restricted/no-unknown
-          (result as Record<string, unknown>)[key] = savedValue;
+          result[key] = savedValue;
         }
       }
     }
@@ -121,13 +132,16 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
   urlPathParams,
   requestData,
   formOptions = { persistForm: true, autoSubmit: true, debounceMs: 500 },
-  queryOptions = { enabled: true },
+  queryOptions,
   logger,
   user,
 }: {
   endpoint: TEndpoint;
   urlPathParams: TEndpoint["types"]["UrlVariablesOutput"];
-  requestData: CacheKeyRequestData<TEndpoint>;
+  requestData?:
+    | CacheKeyRequestData<TEndpoint>
+    | DeepPartial<TEndpoint["types"]["RequestOutput"]>
+    | undefined;
   user: JwtPayloadType;
   formOptions?: ApiQueryFormOptions<TEndpoint["types"]["FormValues"]> & {
     /**
@@ -204,7 +218,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
     // This ensures coercions (z.coerce.number()) and other transforms work
     const parsed = endpoint.formSchema.safeParse(baseDefaults);
     if (parsed.success) {
-      return parsed.data as TEndpoint["types"]["FormValues"];
+      return parsed.data;
     }
 
     // If validation fails, return the extracted defaults as-is
@@ -246,10 +260,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
       return defaultQueryParams;
     }
     // Deserialize JSON-stringified nested objects back to their original form
-    return deserializeQueryParams<TEndpoint["types"]["RequestOutput"]>(
-      rawQueryParams,
-      endpoint.requestSchema,
-    );
+    return deserializeQueryParams(rawQueryParams, endpoint.requestSchema);
   }, [rawQueryParams, defaultQueryParams, endpoint.requestSchema]);
 
   // Create a function to update query params in the store
@@ -261,9 +272,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
       } else if (typeof params === "object") {
         // Convert object to FormQueryParams
         const safeParams: FormQueryParams = {};
-        for (const [key, value] of Object.entries(
-          params as { [key: string]: WidgetData },
-        )) {
+        for (const [key, value] of Object.entries(params)) {
           if (
             typeof value === "string" ||
             typeof value === "number" ||
@@ -360,8 +369,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
         await storage.removeItem(storageKey, logger);
         // Reset the form to default values if available, otherwise empty
         const resetData: TEndpoint["types"]["RequestOutput"] =
-          (restFormOptions.defaultValues as TEndpoint["types"]["RequestOutput"]) ||
-          ({} as TEndpoint["types"]["RequestOutput"]);
+          restFormOptions.defaultValues || {};
         formMethods.reset(resetData);
         // Update query params with reset data
         setQueryParams(resetData);
@@ -418,9 +426,9 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
   }, [mergedDefaultValues, setQueryParams, formMethods, formId]);
 
   // Load saved form values on mount - merge with schema defaults
-  useEffect(() => {
+  useEffect((): (() => void) | undefined => {
     if (!persistForm || typeof window === "undefined") {
-      return;
+      return undefined;
     }
     let current = true;
 
@@ -431,11 +439,14 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
           getValues: formMethods.getValues,
           isCurrent: () => current,
           apply: (savedFormData) => {
-            const parsedData = JSON.parse(
-              savedFormData,
-            ) as TEndpoint["types"]["RequestOutput"];
+            const parsedSaved = z
+              .record(z.string(), WidgetDataSchema)
+              .safeParse(JSON.parse(savedFormData));
+            if (!parsedSaved.success) {
+              return;
+            }
             const restoredData = mergeWithDefaults(
-              parsedData,
+              parsedSaved.data,
               mergedDefaultValues,
             );
             const mergedData = initialState
@@ -468,9 +479,9 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
   ]);
 
   // Save form values when they change
-  useEffect(() => {
+  useEffect((): (() => void) | undefined => {
     if (!persistForm || typeof window === "undefined") {
-      return;
+      return undefined;
     }
 
     let persistDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -549,7 +560,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
     urlPathParams !== undefined &&
     urlPathParams !== null &&
     typeof urlPathParams === "object" &&
-    Object.keys(urlPathParams as FormQueryParams).length > 0;
+    Object.keys(urlPathParams).length > 0;
   const effectiveRequestData =
     hasUrlPathParamsForQuery || queryOptions.queryKey
       ? mergedDefaultValues
@@ -730,7 +741,7 @@ export function useApiQueryForm<TEndpoint extends CreateApiEndpointAny>({
         }
       };
     }
-    return;
+    return undefined;
   }, [
     subscribe,
     autoSubmit,

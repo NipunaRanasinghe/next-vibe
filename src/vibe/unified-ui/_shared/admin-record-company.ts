@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect } from "react";
 import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import { Methods } from "../../core/definition/enums";
 import type { WidgetData } from "../../core/utils/json";
 
 export const AdminRecordCompanyContext = createContext<{
@@ -24,7 +25,7 @@ export function adminRecordCompanyKey(
   endpoint: CreateApiEndpointAny | null | undefined,
   params: WidgetData,
 ): string | undefined {
-  if (endpoint?.method !== "GET") {
+  if (endpoint?.method !== Methods.GET) {
     return undefined;
   }
   const segments = endpoint.path.filter((segment) => segment.startsWith("["));

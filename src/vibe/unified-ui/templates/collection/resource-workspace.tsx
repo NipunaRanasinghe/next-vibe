@@ -33,10 +33,10 @@ import {
   useContext,
   useState,
 } from "react";
+import { z } from "zod";
 
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import { toIntlLocale } from "../../../core/i18n/core/language-utils";
-import type { WidgetData } from "../../../core/utils/json";
 import { cn } from "../../_shared/cn";
 import {
   ControlPanel,
@@ -394,21 +394,19 @@ export function ResourceRecordCard({
 const KanbanDragContext = createContext(false);
 const KANBAN_DRAG_TYPE = "application/x-vibe-resource-row";
 
+const kanbanDragSchema = z.object({
+  key: z.string(),
+  group: z.string(),
+});
+
 /** The dragged card's row key and group key, or undefined for foreign drags. */
 function readKanbanDrag(
   raw: string,
 ): { key: string; group: string } | undefined {
   try {
-    const parsed: WidgetData = JSON.parse(raw);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      !Array.isArray(parsed) &&
-      !(parsed instanceof Date) &&
-      typeof parsed.key === "string" &&
-      typeof parsed.group === "string"
-    ) {
-      return { key: parsed.key, group: parsed.group };
+    const parsed = kanbanDragSchema.safeParse(JSON.parse(raw));
+    if (parsed.success) {
+      return parsed.data;
     }
   } catch {
     return undefined;
@@ -619,6 +617,7 @@ function footerLabel(
       return t("totalPage");
     case "all":
     case "mixed":
+    default:
       return t("totalAll");
   }
 }

@@ -186,10 +186,7 @@ export function getFieldConfig<TKey extends string>(
   fields: EndpointFieldStructure<TKey> | CreateApiEndpointAny["fields"],
   path: string,
 ): FieldConfig<TKey> | null {
-  const field = getFieldStructureByPath(
-    fields as EndpointFieldStructure<TKey>,
-    path,
-  );
+  const field = getFieldStructureByPath<TKey>(fields, path);
   if (!field) {
     return null;
   }

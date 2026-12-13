@@ -38,6 +38,8 @@ import { DecimalInput } from "./decimal-input";
 import type { DecimalPresentation } from "./decimal-value";
 import type { NumberFieldWidgetConfig } from "./types";
 
+const zodTypeSchema = z.custom<z.ZodType>((val) => val instanceof z.ZodType);
+
 /** Read constraints on the number inside optional, nullable and default field schemas. */
 function numberSchema(schema: z.ZodType | undefined): z.ZodNumber | undefined {
   let current = schema;
@@ -45,8 +47,10 @@ function numberSchema(schema: z.ZodType | undefined): z.ZodNumber | undefined {
     if (current instanceof z.ZodNumber) {
       return current;
     }
-    const inner = Reflect.get(current.def, "innerType");
-    current = inner instanceof z.ZodType ? inner : undefined;
+    const parsedInner = zodTypeSchema.safeParse(
+      Reflect.get(current.def, "innerType"),
+    );
+    current = parsedInner.success ? parsedInner.data : undefined;
   }
   return undefined;
 }

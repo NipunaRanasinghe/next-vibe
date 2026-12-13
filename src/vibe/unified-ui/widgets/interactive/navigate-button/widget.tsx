@@ -3,6 +3,8 @@ import { Button, type ButtonMouseEvent } from "next-vibe/ui/components/button";
 import type { JSX } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { Methods } from "../../../../core/definition/enums";
+import { type WidgetData, WidgetDataSchema } from "../../../../core/utils/json";
 import { cn } from "../../../_shared/cn";
 import type { ReactStaticWidgetProps } from "../../../_shared/react-types";
 import type { FieldUsageConfig } from "../../../_shared/types";
@@ -186,9 +188,17 @@ export function NavigateButtonWidget<
         }
 
         // Build structured source data for extractParams
-        const requestData = form.getValues() ?? {};
-        const responseData =
-          response?.success && response.data ? response.data : {};
+        const parsedRequestData = WidgetDataSchema.safeParse(form.getValues());
+        const requestData: WidgetData = parsedRequestData.success
+          ? (parsedRequestData.data ?? {})
+          : {};
+        const parsedResponseData =
+          response?.success && response.data
+            ? WidgetDataSchema.safeParse(response.data)
+            : undefined;
+        const responseData: WidgetData = parsedResponseData?.success
+          ? (parsedResponseData.data ?? {})
+          : {};
         const urlPathParams = navigation?.current?.params?.urlPathParams ?? {};
         const itemData = field.parentValue;
 
@@ -212,7 +222,7 @@ export function NavigateButtonWidget<
         let effectiveGetEndpoint: CreateApiEndpointAny | undefined =
           getEndpoint;
         if (prefillFromGet && !effectiveGetEndpoint && endpoint) {
-          if (endpoint.method === "GET") {
+          if (endpoint.method === Methods.GET) {
             effectiveGetEndpoint = endpoint;
           }
         }

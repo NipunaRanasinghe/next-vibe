@@ -190,23 +190,12 @@ export function appendDeltaToCache(
   existing: WidgetData,
   partial: WidgetData,
 ): WidgetData {
-  if (
-    typeof existing !== "object" ||
-    existing === null ||
-    Array.isArray(existing)
-  ) {
-    return existing;
-  }
-  if (
-    typeof partial !== "object" ||
-    partial === null ||
-    Array.isArray(partial)
-  ) {
+  if (!isRecord(existing) || !isRecord(partial)) {
     return existing;
   }
 
-  const existingObj = existing as Record<string, WidgetData>;
-  const partialObj = partial as Record<string, WidgetData>;
+  const existingObj = existing;
+  const partialObj = partial;
 
   // Find the first message in the partial with an id and content delta
   const partialMessages = partialObj["messages"];
@@ -214,18 +203,11 @@ export function appendDeltaToCache(
     return existing;
   }
   const deltaMsg = partialMessages[0];
-  if (
-    !deltaMsg ||
-    typeof deltaMsg !== "object" ||
-    Array.isArray(deltaMsg) ||
-    !("id" in deltaMsg) ||
-    !("content" in deltaMsg)
-  ) {
+  if (!isRecord(deltaMsg) || !("id" in deltaMsg) || !("content" in deltaMsg)) {
     return existing;
   }
-  const deltaMsgObj = deltaMsg as Record<string, WidgetData>;
-  const targetId = deltaMsgObj["id"];
-  const delta = deltaMsgObj["content"];
+  const targetId = deltaMsg["id"];
+  const delta = deltaMsg["content"];
   if (
     typeof targetId !== "string" ||
     typeof delta !== "string" ||
@@ -241,20 +223,14 @@ export function appendDeltaToCache(
 
   let changed = false;
   const newMessages = existingMessages.map((m) => {
-    if (
-      typeof m !== "object" ||
-      m === null ||
-      Array.isArray(m) ||
-      (m as Record<string, WidgetData>)["id"] !== targetId
-    ) {
+    if (!isRecord(m) || m["id"] !== targetId) {
       return m;
     }
-    const mObj = m as Record<string, WidgetData>;
-    const existingContent = mObj["content"];
+    const existingContent = m["content"];
     const newContent =
       typeof existingContent === "string" ? existingContent + delta : delta;
     changed = true;
-    return { ...mObj, content: newContent };
+    return { ...m, content: newContent };
   });
 
   if (!changed) {
@@ -276,23 +252,12 @@ export function removeFromCache(
   existing: WidgetData,
   partial: WidgetData,
 ): WidgetData {
-  if (
-    typeof existing !== "object" ||
-    existing === null ||
-    Array.isArray(existing)
-  ) {
-    return existing;
-  }
-  if (
-    typeof partial !== "object" ||
-    partial === null ||
-    Array.isArray(partial)
-  ) {
+  if (!isRecord(existing) || !isRecord(partial)) {
     return existing;
   }
 
-  const existingObj = existing as Record<string, WidgetData>;
-  const partialObj = partial as Record<string, WidgetData>;
+  const existingObj = existing;
+  const partialObj = partial;
 
   let changed = false;
   const result: Record<string, WidgetData> = { ...existingObj };
@@ -307,9 +272,7 @@ export function removeFromCache(
     const idsToRemove = new Set<string | number>();
     for (const item of partialArr) {
       if (hasId(item)) {
-        idsToRemove.add(
-          (item as Record<string, WidgetData>)["id"] as string | number,
-        );
+        idsToRemove.add(item.id);
       }
     }
     if (idsToRemove.size === 0) {

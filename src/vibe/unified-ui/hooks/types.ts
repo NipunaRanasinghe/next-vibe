@@ -1,8 +1,4 @@
-import type {
-  DefaultError,
-  QueryKey,
-  UseQueryOptions,
-} from "@tanstack/react-query";
+import type { DefaultError, UseQueryOptions } from "@tanstack/react-query";
 import type { FieldValues, UseFormProps, UseFormReturn } from "react-hook-form";
 
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -63,7 +59,7 @@ export interface ApiQueryOptions<
   TResponse,
   TUrlVariables,
 > extends Omit<
-  UseQueryOptions<TResponse, DefaultError, TResponse, QueryKey>,
+  UseQueryOptions<TResponse, DefaultError, TResponse>,
   "queryFn" | "initialData" | "queryKey"
 > {
   queryKey?: string;

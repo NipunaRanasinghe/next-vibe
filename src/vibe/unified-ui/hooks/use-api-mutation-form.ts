@@ -15,6 +15,7 @@ import type {
 import { ErrorResponseTypes, fail } from "../../core/route/response.schema";
 import { WidgetDataSchema } from "../../core/utils/json";
 import { isErrorResponseType, parseError } from "../../core/utils/parse-error";
+import type { DeepPartial } from "../../core/utils/type-utils";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { REFUSAL_DETAIL_LOG_KEY } from "../../logger/refusal-detail";
 import type { EndpointLogger } from "../../logger/types";
@@ -63,10 +64,12 @@ import { useApiMutation } from "./use-api-mutation";
 type ApiFormKeyOptions<TEndpoint extends CreateApiEndpointAny> =
   (TEndpoint["types"]["UrlVariablesOutput"] extends never
     ? { urlPathParams?: never }
-    : { urlPathParams: TEndpoint["types"]["UrlVariablesOutput"] }) &
-    (CacheKeyRequestData<TEndpoint> extends undefined
-      ? { requestData?: never }
-      : { requestData: CacheKeyRequestData<TEndpoint> });
+    : { urlPathParams?: TEndpoint["types"]["UrlVariablesOutput"] }) & {
+    requestData?:
+      | CacheKeyRequestData<TEndpoint>
+      | DeepPartial<TEndpoint["types"]["FormValues"]>
+      | undefined;
+  };
 
 const formDataRecordSchema = z.record(z.string(), WidgetDataSchema);
 

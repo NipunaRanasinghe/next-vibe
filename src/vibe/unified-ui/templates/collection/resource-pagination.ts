@@ -68,6 +68,7 @@ export function resourcePagePatch(
     case "cursor":
       return { [paging.cursor]: undefined };
     case "complete":
+    default:
       return {};
   }
 }

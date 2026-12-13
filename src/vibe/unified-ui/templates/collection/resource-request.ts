@@ -78,6 +78,10 @@ function comparableValue(item: WidgetData): string {
   return JSON.stringify(item instanceof Date ? item.toISOString() : item);
 }
 
+const zodTypeFieldSchema = z.custom<z.core.$ZodType>(
+  (value) => value instanceof z.ZodType,
+);
+
 function requestFieldSchema(
   schema: z.core.$ZodType | undefined,
   path: string,
@@ -99,7 +103,11 @@ function requestFieldSchema(
     ) {
       return undefined;
     }
-    field = container.shape[segment];
+    const nextField = zodTypeFieldSchema.safeParse(container.shape[segment]);
+    if (!nextField.success) {
+      return undefined;
+    }
+    field = nextField.data;
   }
   return field;
 }

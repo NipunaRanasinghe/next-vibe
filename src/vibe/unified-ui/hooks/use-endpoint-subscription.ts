@@ -39,7 +39,7 @@
 
 import { isCancelledError } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -62,7 +62,7 @@ import {
   buildWsChannel,
 } from "../../realtime/core/channel";
 import { buildEventFieldSchema } from "../../realtime/core/event-field-schema";
-import type { AnyEndpointEventEnvelope } from "../../realtime/core/structured-events";
+import type { EndpointEventEnvelope } from "../../realtime/core/structured-events";
 import { eventDeclarationHasFields } from "../../realtime/core/structured-events";
 import type { WsChannelDescriptor } from "../../realtime/core/types";
 import {
@@ -172,15 +172,65 @@ const resumeCursors = new Map<
 const MAX_RESUME_CURSORS = 200;
 let resumeCacheWatch: (() => void) | null = null;
 
+type RuntimeEventEnvelope = EndpointEventEnvelope<
+  WidgetData,
+  WidgetData,
+  WidgetData,
+  WidgetData
+>;
+
+interface RuntimeEventDeclaration {
+  readonly responseFields?:
+    | readonly string[]
+    | Record<string, readonly PropertyKey[] | undefined>;
+  readonly operation?:
+    | "append"
+    | "merge"
+    | "upsert"
+    | "remove"
+    | "check"
+    | "listen"
+    | "retry"
+    | "send"
+    | "status"
+    | "tunnel";
+  readonly shouldApplyOperation?: (ctx: {
+    responseData: WidgetData;
+    requestData: WidgetData;
+    urlPathParams: WidgetData;
+    payload: WidgetData;
+    logger: EndpointLogger;
+    user: JwtPayloadType;
+    locale: CountryLanguage;
+  }) => boolean;
+  readonly onEvent?: (ctx: {
+    responseData: WidgetData;
+    requestData: WidgetData;
+    urlPathParams: WidgetData;
+    payload: WidgetData;
+    logger: EndpointLogger;
+    user: JwtPayloadType;
+    locale: CountryLanguage;
+  }) => void | Promise<void>;
+  readonly replayOnResync?: (freshData: WidgetData) => boolean;
+}
+
+const runtimeEventsMapSchema = z.custom<
+  Record<string, RuntimeEventDeclaration>
+>((value) => typeof value === "object" && value !== null);
+
+const widgetDataPassSchema = z.custom<WidgetData>(() => true);
+
 function watchResumeCursorInvalidation(): void {
   if (resumeCacheWatch) {
     return;
   }
   resumeCacheWatch = queryClient.getQueryCache().subscribe((event) => {
-    const key = event.query.queryKey[0];
-    if (typeof key !== "string") {
+    const parsedKey = z.string().safeParse(event.query.queryKey[0]);
+    if (!parsedKey.success) {
       return;
     }
+    const key = parsedKey.data;
     const saved = resumeCursors.get(key);
     if (!saved) {
       return;
@@ -246,7 +296,11 @@ export function useEndpointSubscription(
   // values does not trigger re-subscription (common when callers pass inline literals).
   const urlPathParamsKey = urlPathParams
     ? JSON.stringify(
-        Object.fromEntries(Object.entries(urlPathParams).toSorted()),
+        Object.fromEntries(
+          Object.entries(urlPathParams).toSorted(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        ),
       )
     : undefined;
 
@@ -276,10 +330,12 @@ export function useEndpointSubscription(
   const userId = user ? (user.isPublic ? user.leadId : user.id) : undefined;
   const isGuest = user?.isPublic === true;
 
-  useEffect(() => {
-    if (!enabled || !endpoint?.events) {
-      return;
+  useEffect((): (() => void) | undefined => {
+    const parsedEvents = runtimeEventsMapSchema.safeParse(endpoint?.events);
+    if (!enabled || !endpoint || !parsedEvents.success) {
+      return undefined;
     }
+    const endpointEvents = parsedEvents.data;
 
     const resolvedParams = resolvedUrlPathParams ?? {};
     const missingParams = missingSubscriptionPathParams(
@@ -297,7 +353,7 @@ export function useEndpointSubscription(
         cacheKey: cacheKey ?? null,
         requestDataKeys: Object.keys(requestDataRef.current),
       });
-      return;
+      return undefined;
     }
 
     // Exactly-once application per cache key across overlapping subscription
@@ -357,14 +413,11 @@ export function useEndpointSubscription(
       }
       return false;
     };
+    const cacheKeyRequestParams = toCacheKeyParams(requestDataRef.current);
     const pathChannel = buildWsChannel(
       endpoint,
       resolvedParams,
-      // requestData is typed as Record<string, WidgetData> in this generic hook;
-      // CacheKeyRequestData<CreateApiEndpointAny> resolves to undefined but the
-      // runtime value is always a plain object — cast is safe.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      requestDataRef.current as any,
+      cacheKeyRequestParams,
       logger,
     );
     const userChannel = userId
@@ -372,9 +425,7 @@ export function useEndpointSubscription(
           endpoint,
           userId,
           resolvedParams,
-          // Same erased-boundary cast as the path channel above.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          requestDataRef.current as any,
+          cacheKeyRequestParams,
           logger,
         )
       : undefined;
@@ -386,21 +437,48 @@ export function useEndpointSubscription(
       endpointPath: endpoint.path,
       method: endpoint.method,
       urlPathParams: resolvedParams,
-      requestData: toCacheKeyParams(requestDataRef.current),
+      requestData: cacheKeyRequestParams,
     };
+    const activeEndpoint = endpoint;
     const responseSchemas = new Map<string, z.ZodType<WidgetData>>();
+
+    const isReadonlyStringArray = (
+      value:
+        | readonly string[]
+        | Record<string, readonly PropertyKey[] | undefined>,
+    ): value is readonly string[] => Array.isArray(value);
+
+    const toEventFieldSpec = (
+      spec:
+        | readonly string[]
+        | Record<string, readonly PropertyKey[] | undefined>
+        | undefined,
+    ): Parameters<typeof buildEventFieldSchema>[1] => {
+      if (spec === undefined || isReadonlyStringArray(spec)) {
+        return spec;
+      }
+      const normalized: Record<string, readonly string[] | true> = {};
+      for (const [key, fields] of Object.entries(spec)) {
+        if (fields !== undefined) {
+          normalized[key] = fields.filter(
+            (field): field is string => typeof field === "string",
+          );
+        }
+      }
+      return normalized;
+    };
 
     /**
      * Dispatch a received event to cache-merger + onEvent. Every event arrives as
      * a single `__event__` envelope (the only wire shape the emitter produces),
      * which carries the emitter's own responseData/requestData/urlPathParams.
      */
-    function handleEvent(envelope: AnyEndpointEventEnvelope): void {
+    function handleEvent(envelope: RuntimeEventEnvelope): void {
       const eventName = envelope.eventName;
-      const declaration = endpoint?.events?.[eventName];
+      const declaration = endpointEvents[eventName];
       if (!declaration) {
         logger.warn(
-          `useEndpointSubscription: unknown event "${eventName}" on ${endpoint?.path.join("/")}`,
+          `useEndpointSubscription: unknown event "${eventName}" on ${activeEndpoint.path.join("/")}`,
         );
         return;
       }
@@ -426,8 +504,8 @@ export function useEndpointSubscription(
         let schema = responseSchemas.get(eventName);
         if (!schema) {
           schema = buildEventFieldSchema(
-            endpoint.responseSchema,
-            declaration.responseFields,
+            activeEndpoint.responseSchema,
+            toEventFieldSpec(declaration.responseFields),
           );
           responseSchemas.set(eventName, schema);
         }
@@ -437,7 +515,7 @@ export function useEndpointSubscription(
         if (!parsed.success) {
           logger.warn("useEndpointSubscription: invalid response data", {
             eventName,
-            endpointPath: endpoint.path.join("/"),
+            endpointPath: activeEndpoint.path.join("/"),
             fields: parsed.error.issues.map((issue) => issue.path.join(".")),
           });
           return;
@@ -467,22 +545,28 @@ export function useEndpointSubscription(
 
       if (shouldApply && hasResponseFields && cacheKey !== undefined) {
         const appliedData = responseData;
+        const cacheOperation: "append" | "merge" | "remove" | "upsert" =
+          operation === "append" ||
+          operation === "remove" ||
+          operation === "upsert"
+            ? operation
+            : "merge";
         const write: CacheWriteUpdater = (existing) => {
           if (!existing?.success || !existing.data) {
             return existing;
           }
 
           const newData =
-            operation === "append"
+            cacheOperation === "append"
               ? appendDeltaToCache(existing.data, appliedData)
-              : operation === "remove"
+              : cacheOperation === "remove"
                 ? removeFromCache(existing.data, appliedData)
                 : // upsert may insert unknown ids (creation events carrying the
                   // full item); plain merge only patches items already present.
                   applyPartialToCache(
                     existing.data,
                     appliedData,
-                    operation === "upsert",
+                    cacheOperation === "upsert",
                   );
 
           if (newData === existing.data) {
@@ -496,7 +580,7 @@ export function useEndpointSubscription(
         const recordedWrite: CacheWriteUpdater = (existing) => {
           if (isReadInFlight(key)) {
             inFlight.writes.push({
-              operation,
+              operation: cacheOperation,
               responseData: appliedData,
               write,
             });
@@ -548,7 +632,7 @@ export function useEndpointSubscription(
     const pathChannelLive = endpoint.channel?.scope !== "user";
     if (pathChannelLive) {
       unsubscribers.push(
-        subscribeToChannel<AnyEndpointEventEnvelope>(
+        subscribeToChannel(
           pathChannel,
           "__event__",
           handleEvent,
@@ -564,7 +648,7 @@ export function useEndpointSubscription(
 
     if (userChannel) {
       unsubscribers.push(
-        subscribeToChannel<AnyEndpointEventEnvelope>(
+        subscribeToChannel(
           userChannel,
           "__event__",
           handleEvent,
@@ -678,11 +762,15 @@ export function useEndpointSubscription(
       ) {
         return;
       }
-      for (const eventName of Object.keys(endpoint?.events ?? {})) {
-        const declaration = endpoint?.events?.[eventName];
-        if (declaration?.onEvent && declaration.replayOnResync?.(fresh.data)) {
+      const parsedFreshData = widgetDataPassSchema.safeParse(fresh.data);
+      const freshData: WidgetData = parsedFreshData.success
+        ? parsedFreshData.data
+        : undefined;
+      for (const eventName of Object.keys(endpointEvents)) {
+        const declaration = endpointEvents[eventName];
+        if (declaration?.onEvent && declaration.replayOnResync?.(freshData)) {
           void declaration.onEvent({
-            responseData: fresh.data,
+            responseData: freshData,
             requestData: requestDataRef.current,
             urlPathParams: resolvedParams,
             payload: undefined,

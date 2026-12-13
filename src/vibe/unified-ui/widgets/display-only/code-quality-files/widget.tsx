@@ -8,7 +8,7 @@ import { Div } from "next-vibe/ui/components/div";
 import { Span } from "next-vibe/ui/components/span";
 import { H2 } from "next-vibe/ui/components/typography";
 import type { ReactElement } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import type { ReactRequestResponseWidgetProps } from "../../../_shared/react-types";
@@ -22,6 +22,15 @@ import type {
   CodeQualityFilesSchema,
   CodeQualityFilesWidgetConfig,
 } from "./types";
+
+const codeQualityFilesRuntimeSchema = z.array(
+  z.object({
+    file: z.string(),
+    errors: z.number(),
+    warnings: z.number(),
+    total: z.number(),
+  }),
+);
 
 /**
  * Code Quality Files React Widget
@@ -46,19 +55,16 @@ export default function CodeQualityFilesWidget<
   const { usage } = field;
 
   // Get value from form for request fields, otherwise from field.value
-  let value: typeof field.value | undefined;
-  if (usage.request && fieldName && form) {
-    value = form.watch(fieldName);
-    if (!value) {
-      value = field.value;
-    }
-  } else {
-    value = field.value;
-  }
+  const parsedValue = codeQualityFilesRuntimeSchema.safeParse(
+    usage.request && fieldName && form
+      ? (form.watch(fieldName) ?? field.value)
+      : field.value,
+  );
+  const value = parsedValue.success ? parsedValue.data : undefined;
 
   const { t } = unifiedInterfaceScopedTranslation.scopedT(locale);
 
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!value || value.length === 0) {
     return <></>;
   }
 

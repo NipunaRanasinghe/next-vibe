@@ -387,8 +387,7 @@ export type AnyChildrenConstrain<
       SchemaTypes,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Required for variants covariance
       any
-    >
-  | never;
+    >;
 
 /**
  * Constraint for simple object children without recursion

@@ -17,13 +17,9 @@ import type { IconKey } from "./icons";
 
 export const Icon = ({
   icon,
-  className,
 }: {
   icon: IconKey;
-  className?: string;
-}): JSX.Element => {
   // className carries Tailwind sizing/spacing that has no meaning on a terminal;
   // spacing between an icon and its label is handled by the CLI primitives.
-  void className;
-  return <CliIcon icon={icon} />;
-};
+  className?: string;
+}): JSX.Element => <CliIcon icon={icon} />;

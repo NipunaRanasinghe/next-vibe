@@ -67,7 +67,7 @@ export function ButtonWidget<
     if (field.onClick) {
       // Use parentValue if available (from actions container), otherwise field.value
       const itemData = field.parentValue ?? field.value;
-      field.onClick(itemData, context);
+      void field.onClick(itemData, context);
     }
   };
 

@@ -181,15 +181,12 @@ export function deserializeNavigationData(
     let argument: NavigationArgument = value;
     if (isArray) {
       try {
-        const parsed: string | string[] = JSON.parse(value);
-        if (
-          !Array.isArray(parsed) ||
-          !parsed.every((item) => typeof item === "string")
-        ) {
+        const parsed = z.array(z.string()).safeParse(JSON.parse(value));
+        if (!parsed.success) {
           continue;
         }
         const item = enumItemSchema(field);
-        argument = parsed.map((entry) => matchEnumOption(item, entry));
+        argument = parsed.data.map((entry) => matchEnumOption(item, entry));
       } catch {
         // Skip malformed multi-select values in manually edited URLs.
         continue;
@@ -388,9 +385,9 @@ export function useUrlNavStack(
   // causing the back button to appear when there is nothing to go back to.
 
   // ── Popstate: restore from URL on back/forward ────────────────────────────
-  useEffect(() => {
+  useEffect((): (() => void) | undefined => {
     if (!enabled) {
-      return;
+      return undefined;
     }
     const handler = (): void => {
       const active = readActiveEntryRef.current();
@@ -440,8 +437,7 @@ export function useUrlNavStack(
         onSuccessCallback: opts?.onSuccessCallback,
         pickerCallback: opts?.pickerCallback,
         pickerLabelField: opts?.pickerLabelField,
-        replaceOnSuccess:
-          opts?.replaceOnSuccess as NavigationStackEntry["replaceOnSuccess"],
+        replaceOnSuccess: opts?.replaceOnSuccess,
         modalPosition: opts?.modalPosition,
       };
       // Modals (pickers, confirmations) are transient overlays on the current
@@ -515,8 +511,7 @@ export function useUrlNavStack(
         onSuccessCallback: opts?.onSuccessCallback,
         pickerCallback: opts?.pickerCallback,
         pickerLabelField: opts?.pickerLabelField,
-        replaceOnSuccess:
-          opts?.replaceOnSuccess as NavigationStackEntry["replaceOnSuccess"],
+        replaceOnSuccess: opts?.replaceOnSuccess,
         modalPosition: opts?.modalPosition,
       };
       const serialized = serializeEntry(entry);

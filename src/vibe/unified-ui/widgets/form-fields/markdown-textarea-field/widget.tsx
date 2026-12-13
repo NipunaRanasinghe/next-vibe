@@ -83,10 +83,14 @@ export function MarkdownTextareaFieldWidget<
 
   // Build toolbar labels from i18n
   const toolbarLabels = useMemo(() => {
+    const isToolbarLabelKey = (
+      key: string,
+    ): key is keyof typeof TOOLBAR_LABEL_KEYS =>
+      Object.hasOwn(TOOLBAR_LABEL_KEYS, key);
     const labels: Partial<Record<ToolbarAction | "linkPrompt", string>> = {};
-    for (const key of Object.keys(
-      TOOLBAR_LABEL_KEYS,
-    ) as (keyof typeof TOOLBAR_LABEL_KEYS)[]) {
+    for (const key of Object.keys(TOOLBAR_LABEL_KEYS).filter(
+      isToolbarLabelKey,
+    )) {
       labels[key] = widgetT(TOOLBAR_LABEL_KEYS[key]);
     }
     return labels;

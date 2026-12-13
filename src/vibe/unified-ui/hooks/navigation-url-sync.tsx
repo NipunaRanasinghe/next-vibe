@@ -33,9 +33,11 @@ import {
   historyGo,
 } from "next-vibe/ui/lib/location";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { z } from "zod";
 import type { StoreApi } from "zustand";
 
 import type { NavigationStackEntry } from "../../core/definition/endpoint";
+import { WidgetDataSchema } from "../../core/utils/json";
 import {
   buildViewUrl,
   decodeNavigationParams,
@@ -66,27 +68,26 @@ interface HistoryNavState {
   keys: string[];
 }
 
+const historyNavStateSchema = z.object({
+  owner: z.string(),
+  id: z.string(),
+  backable: z.number(),
+  keys: z
+    .array(WidgetDataSchema)
+    .transform((items) =>
+      items.filter((key): key is string => typeof key === "string"),
+    ),
+});
+
 function readNavState(): HistoryNavState | null {
   const raw = getHistoryNavState();
   if (!raw) {
     return null;
   }
   try {
-    const parsed: Partial<HistoryNavState> = JSON.parse(raw);
-    if (
-      typeof parsed.owner === "string" &&
-      typeof parsed.id === "string" &&
-      typeof parsed.backable === "number" &&
-      Array.isArray(parsed.keys)
-    ) {
-      return {
-        owner: parsed.owner,
-        id: parsed.id,
-        backable: parsed.backable,
-        keys: parsed.keys.filter(
-          (key): key is string => typeof key === "string",
-        ),
-      };
+    const parsed = historyNavStateSchema.safeParse(JSON.parse(raw));
+    if (parsed.success) {
+      return parsed.data;
     }
   } catch {
     // Foreign or corrupted state: treat as a base entry.

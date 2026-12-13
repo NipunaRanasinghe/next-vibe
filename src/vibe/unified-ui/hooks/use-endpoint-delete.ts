@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { DefaultValues, UseFormReturn } from "react-hook-form";
 import { useForm } from "react-hook-form";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type {
@@ -71,14 +72,19 @@ export function useEndpointDelete<TEndpoint extends CreateApiEndpointAny>(
   const { urlPathParams, autoPrefillData, formOptions } = options;
 
   // Compute default values from autoPrefillData or form options
-  const defaultValues = useMemo(() => {
+  const defaultValues = useMemo(():
+    | DefaultValues<TEndpoint["types"]["FormValues"]>
+    | undefined => {
+    const defaultValuesSchema = z.custom<
+      DefaultValues<TEndpoint["types"]["FormValues"]>
+    >((value) => typeof value === "object" && value !== null);
     if (autoPrefillData) {
-      return autoPrefillData as DefaultValues<TEndpoint["types"]["FormValues"]>;
+      const parsed = defaultValuesSchema.safeParse(autoPrefillData);
+      if (parsed.success) {
+        return parsed.data;
+      }
     }
-    return (
-      formOptions?.defaultValues ??
-      ({} as DefaultValues<TEndpoint["types"]["FormValues"]>)
-    );
+    return formOptions?.defaultValues;
   }, [autoPrefillData, formOptions?.defaultValues]);
 
   // Create form instance — validated by the combined formSchema (request-data ∪
@@ -101,9 +107,7 @@ export function useEndpointDelete<TEndpoint extends CreateApiEndpointAny>(
       logger.debug("useEndpointDelete: Resetting form with autoPrefillData", {
         autoPrefillData,
       });
-      form.reset(
-        autoPrefillData as DefaultValues<TEndpoint["types"]["FormValues"]>,
-      );
+      form.reset(autoPrefillData);
     }
   }, [autoPrefillData, form, logger, prefillKey]);
 
@@ -117,13 +121,7 @@ export function useEndpointDelete<TEndpoint extends CreateApiEndpointAny>(
           TEndpoint["types"]["UrlVariablesOutput"]
         >
       | undefined;
-    const hookMutOpts = options.mutationOptions as
-      | ApiMutationOptions<
-          TEndpoint["types"]["RequestOutput"],
-          TEndpoint["types"]["ResponseOutput"],
-          TEndpoint["types"]["UrlVariablesOutput"]
-        >
-      | undefined;
+    const hookMutOpts = options.mutationOptions;
     return deepMerge(endpointMutOpts, hookMutOpts);
   }, [deleteEndpoint.options?.mutationOptions, options.mutationOptions]);
 

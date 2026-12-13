@@ -34,7 +34,7 @@ import { type JSX, useEffect, useState } from "react";
 
 import { getPreferredToolName } from "../../../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
-import type { WidgetData } from "../../../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../../../core/utils/json";
 import { cn } from "../../../_shared/cn";
 import type { ReactFormFieldProps } from "../../../_shared/react-types";
 import type { StringWidgetSchema } from "../../../_shared/schema-constraints";
@@ -166,22 +166,23 @@ export function EntityPickerFieldWidget<
         data: listData,
         renderInModal: true,
         pickerCallback: (value: WidgetData) => {
-          const picked = value as Record<string, string>;
           // List widgets return the row ({ id, name }) — the entity id lives
           // under the field's own key or, far more often, the row's `id`.
           const pickedId =
             typeof value === "string"
               ? value
-              : (picked[valueField] ?? picked["id"] ?? String(value));
+              : (readPickedString(value, valueField) ??
+                readPickedString(value, "id") ??
+                stringifyPickedFallback(value));
           form?.setValue(name, pickedId, {
             shouldDirty: true,
             shouldValidate: true,
           });
           const label =
-            picked[labelField] ??
-            picked["name"] ??
-            picked["title"] ??
-            picked["label"];
+            readPickedString(value, labelField) ??
+            readPickedString(value, "name") ??
+            readPickedString(value, "title") ??
+            readPickedString(value, "label");
           setPickedLabel(label ?? undefined);
           if (label) {
             pickedLabelsById.set(pickedId, label);
@@ -306,21 +307,50 @@ export function EntityPickerFieldWidget<
 
 export default EntityPickerFieldWidget;
 
+function readPickedString(value: WidgetData, key: string): string | undefined {
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  ) {
+    const entry = value[key];
+    return typeof entry === "string" ? entry : undefined;
+  }
+  return undefined;
+}
+
+function stringifyPickedFallback(value: WidgetData): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (value === null || value === undefined) {
+    return "";
+  }
+  return JSON.stringify(value);
+}
+
 /**
  * Legacy standalone helper — kept for existing custom widget.tsx consumers.
  * New code should use FieldDataType.ENTITY_PICKER in definition.ts instead.
  */
-export interface EntityPickerFieldProps<TValue extends WidgetData> {
+export interface EntityPickerFieldProps {
   fieldName: string;
   label: string;
   displayValue?: string;
   listEndpoint: CreateApiEndpointAny;
-  onSelect: (value: TValue) => void;
+  onSelect: (value: WidgetData) => void;
   labelField?: string;
   allowChange?: boolean;
 }
 
-export function EntityPickerField<TValue extends WidgetData>({
+export function EntityPickerField({
   fieldName,
   label,
   displayValue,
@@ -328,14 +358,17 @@ export function EntityPickerField<TValue extends WidgetData>({
   onSelect,
   labelField,
   allowChange = true,
-}: EntityPickerFieldProps<TValue>): JSX.Element {
+}: EntityPickerFieldProps): JSX.Element {
   const form = useWidgetForm<CreateApiEndpointAny>();
   const navigation = useWidgetNavigation();
   const isMcp = useIsMcp();
   const locale = useWidgetLocale();
   const { t: widgetT } = unifiedInterfaceScopedTranslation.scopedT(locale);
 
-  const currentValue = form?.watch(fieldName);
+  const parsedCurrentValue = WidgetDataSchema.safeParse(form?.watch(fieldName));
+  const currentValue = parsedCurrentValue.success
+    ? parsedCurrentValue.data
+    : undefined;
   const isFilled =
     currentValue !== undefined && currentValue !== null && currentValue !== "";
 
@@ -351,14 +384,13 @@ export function EntityPickerField<TValue extends WidgetData>({
     navigation.push(listEndpoint, {
       renderInModal: true,
       pickerCallback: (value: WidgetData) => {
-        const picked = value as Record<string, string>;
         const extractedLabel =
-          picked[resolvedLabelField] ??
-          picked["name"] ??
-          picked["title"] ??
-          picked["label"];
+          readPickedString(value, resolvedLabelField) ??
+          readPickedString(value, "name") ??
+          readPickedString(value, "title") ??
+          readPickedString(value, "label");
         setPickedLabel(extractedLabel ?? undefined);
-        onSelect(value as TValue);
+        onSelect(value);
       },
       pickerLabelField: labelField,
     });
@@ -369,7 +401,8 @@ export function EntityPickerField<TValue extends WidgetData>({
     if (isFilled) {
       return (
         <Span className="text-sm">
-          {label}: {pickedLabel ?? displayValue ?? String(currentValue)}
+          {label}:{" "}
+          {pickedLabel ?? displayValue ?? stringifyPickedFallback(currentValue)}
         </Span>
       );
     }
@@ -389,7 +422,7 @@ export function EntityPickerField<TValue extends WidgetData>({
   // Web / interactive CLI — always visible once shown
   if (isFilled) {
     const shownLabel = pickedLabel ?? displayValue;
-    const shownId = String(currentValue);
+    const shownId = stringifyPickedFallback(currentValue);
     return (
       <Div className="flex items-center gap-2 min-w-0">
         <Span className="text-sm text-muted-foreground shrink-0">{label}:</Span>

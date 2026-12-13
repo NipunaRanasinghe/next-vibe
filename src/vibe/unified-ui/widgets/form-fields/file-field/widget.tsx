@@ -139,7 +139,10 @@ export function FileFieldWidget<
                     if (file) {
                       const reader = new FileReader();
                       reader.addEventListener("load", (): void => {
-                        const base64 = (reader.result as string).split(",")[1];
+                        const base64 =
+                          typeof reader.result === "string"
+                            ? reader.result.split(",")[1]
+                            : undefined;
                         formField.onChange(base64);
                       });
                       reader.readAsDataURL(file);

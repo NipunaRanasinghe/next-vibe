@@ -11,7 +11,7 @@ import { type JSX, useState } from "react";
 import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
-import type { WidgetData } from "../../../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../../../core/utils/json";
 import { cn } from "../../../_shared/cn";
 import type { ReactFormFieldProps } from "../../../_shared/react-types";
 import type { StringWidgetSchema } from "../../../_shared/schema-constraints";
@@ -39,8 +39,8 @@ import type { JsonFieldWidgetConfig } from "./types";
 
 function parseJsonSource(source: string): { value: WidgetData } | undefined {
   try {
-    const value: WidgetData = JSON.parse(source);
-    return { value };
+    const parsed = WidgetDataSchema.safeParse(JSON.parse(source));
+    return parsed.success ? { value: parsed.data } : undefined;
   } catch {
     return undefined;
   }

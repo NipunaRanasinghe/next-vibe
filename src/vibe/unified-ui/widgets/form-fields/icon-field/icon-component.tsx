@@ -116,7 +116,7 @@ const LazyIcon: React.FC<{
   useEffect(() => {
     // Only lazy load if it's a string component name from registry
     if (typeof registryValue !== "string") {
-      return;
+      return undefined;
     }
     const cached = loadedIconCache.get(registryValue);
     if (cached) {

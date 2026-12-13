@@ -86,9 +86,9 @@ export function HmrWrapper({
   });
   const registeredRef = useRef(false);
 
-  useEffect(() => {
+  useEffect((): (() => void) | undefined => {
     if (registeredRef.current) {
-      return;
+      return undefined;
     }
     registeredRef.current = true;
     ensureGlobals();
@@ -100,7 +100,7 @@ export function HmrWrapper({
       const mod = (await factory()) as WidgetModule;
 
       const moduleId: string | undefined =
-        (mod.__vibeWidgetModuleId as string | undefined) ??
+        mod.__vibeWidgetModuleId ??
         (mod.default as AnyComponent & { __vibeWidgetModuleId?: string })
           .__vibeWidgetModuleId;
 

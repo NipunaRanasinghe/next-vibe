@@ -42,6 +42,7 @@ import type {
   ConstrainedChildUsage,
   FieldUsageConfig,
   ObjectChildrenConstraint,
+  SchemaTypes,
   UnionObjectWidgetConfigConstrain,
 } from "./types";
 
@@ -49,11 +50,38 @@ import type {
 // TYPE GUARDS
 // ============================================================================
 
+interface SchemaGeneratableField {
+  schemaType?: SchemaTypes;
+  type?: WidgetType;
+  usage?: FieldUsageConfig;
+  schema?: z.ZodTypeAny;
+  children?: Record<string, SchemaGeneratableField>;
+  child?: SchemaGeneratableField | z.ZodTypeAny;
+  discriminator?: string;
+  variants?: readonly SchemaGeneratableField[];
+  optional?: boolean;
+  visibleFor?: readonly (typeof UserPermissionRoleValue)[];
+  hiddenForPlatforms?: readonly Platform[];
+  serverDefault?: (
+    ctx: ServerDefaultContext,
+  ) => WidgetData | undefined | Promise<WidgetData | undefined>;
+}
+
+type GeneratableFieldInput =
+  | SchemaGeneratableField
+  | CreateApiEndpointAny["fields"]
+  | AnyChildrenConstrain<string, FieldUsageConfig>;
+
+const schemaGeneratableFieldSchema = z.custom<SchemaGeneratableField>(
+  (value) => typeof value === "object" && value !== null,
+);
+
 /**
  * Type guard to check if a value is a Zod schema
  */
-// eslint-disable-next-line restricted/no-unknown -- Type guard: Must accept unknown to narrow any value to z.ZodTypeAny. This is the standard TypeScript pattern for type guards.
-function isZodSchema(value: unknown): value is z.ZodTypeAny {
+function isZodSchema(
+  value: SchemaGeneratableField | z.ZodTypeAny | undefined,
+): value is z.ZodTypeAny {
   return typeof value === "object" && value !== null && "_def" in value;
 }
 
@@ -61,31 +89,39 @@ function isZodSchema(value: unknown): value is z.ZodTypeAny {
 // SCHEMA DEFAULT VALUE EXTRACTION
 // ============================================================================
 
+interface ZodDefRecord {
+  typeName?: string;
+  type?: string;
+  defaultValue?: WidgetData | (() => WidgetData);
+  innerType?: z.ZodTypeAny;
+  shape?: (() => Record<string, z.ZodTypeAny>) | Record<string, z.ZodTypeAny>;
+  schema?: z.ZodTypeAny;
+  in?: z.ZodTypeAny;
+  getter?: () => z.ZodTypeAny;
+}
+
 interface ZodDefShape {
-  // eslint-disable-next-line restricted/no-unknown -- Type guard for Zod internal structure requires unknown type
-  _def: Record<string, unknown>;
+  _def: ZodDefRecord;
 }
 
 /**
  * Type guard to check if a value is a Zod schema (has _def property)
  */
-// eslint-disable-next-line restricted/no-unknown -- Type guard parameter must accept unknown to narrow any value
-function hasZodDef(value: unknown): value is ZodDefShape {
+function hasZodDef(
+  value: z.ZodTypeAny | undefined,
+): value is z.ZodTypeAny & ZodDefShape {
   return typeof value === "object" && value !== null && "_def" in value;
 }
 
-/**
- * Safely get a property from an object if it exists
- */
-function getDefProperty<T>(
-  // eslint-disable-next-line restricted/no-unknown -- Generic type parameter for flexible property extraction
-  def: Record<string, unknown>,
-  key: string,
-): T | undefined {
-  if (key in def) {
-    return def[key] as T;
-  }
-  return undefined;
+function isPlainRecord(
+  value: WidgetData | undefined,
+): value is Record<string, WidgetData> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  );
 }
 
 /**
@@ -113,76 +149,81 @@ function getDefProperty<T>(
 export function extractSchemaDefaults<T>(
   schema: z.ZodTypeAny,
   logger: EndpointLogger,
+  path?: string,
+  forFormInit?: boolean,
+): T | Partial<T> | undefined;
+export function extractSchemaDefaults(
+  schema: z.ZodTypeAny,
+  logger: EndpointLogger,
   path = "",
   forFormInit = false,
-): T | Partial<T> | undefined {
+): WidgetData | undefined {
+  return extractSchemaDefaultsInternal(schema, logger, path, forFormInit);
+}
+
+function extractSchemaDefaultsInternal(
+  schema: z.ZodTypeAny,
+  logger: EndpointLogger,
+  path = "",
+  forFormInit = false,
+): WidgetData | undefined {
   try {
     if (!hasZodDef(schema)) {
       return undefined;
     }
     const def = schema._def;
-    const typeName = getDefProperty<string>(def, "typeName");
+    const typeName = def.typeName;
     // In Zod v4, typeName is undefined but def.type exists
-    const defType = getDefProperty<string>(def, "type");
+    const defType: string | undefined = def.type;
 
     // Handle ZodDefault - has a defaultValue (can be value or function depending on Zod version)
     if (schema instanceof z.ZodDefault) {
-      // eslint-disable-next-line restricted/no-unknown -- Zod internal _def structure requires unknown type, no definition.ts type available
-      const defaultValueOrFn = getDefProperty<unknown>(def, "defaultValue");
+      const defaultValueOrFn = def.defaultValue;
       // In Zod v4, defaultValue is the actual value; in older versions it may be a function
       const defaultValue =
         typeof defaultValueOrFn === "function"
-          ? // eslint-disable-next-line restricted/no-unknown -- Zod callback pattern requires unknown return type
-            (defaultValueOrFn as () => unknown)()
+          ? defaultValueOrFn()
           : defaultValueOrFn;
 
       // If the inner type is an object, merge with extracted defaults from children
-      const innerType = getDefProperty<z.ZodTypeAny>(def, "innerType");
+      const innerType = def.innerType;
       if (innerType && hasZodDef(innerType)) {
-        const innerDefaults = extractSchemaDefaults<T>(
+        const innerDefaults = extractSchemaDefaultsInternal(
           innerType,
           logger,
           `${path}.inner`,
           forFormInit,
         );
-        if (
-          typeof defaultValue === "object" &&
-          defaultValue !== null &&
-          typeof innerDefaults === "object" &&
-          innerDefaults !== null
-        ) {
-          return { ...innerDefaults, ...defaultValue } as Partial<T>;
+        if (isPlainRecord(defaultValue) && isPlainRecord(innerDefaults)) {
+          return { ...innerDefaults, ...defaultValue };
         }
       }
-      return defaultValue as Partial<T>;
+      return defaultValue;
     }
 
     if (schema instanceof z.ZodPrefault) {
       const inner = schema.unwrap();
       return inner instanceof z.ZodType
-        ? extractSchemaDefaults<T>(inner, logger, path, forFormInit)
+        ? extractSchemaDefaultsInternal(inner, logger, path, forFormInit)
         : undefined;
     }
 
     // Handle ZodObject - recursively extract from all shape properties
     if (schema instanceof z.ZodObject) {
-      const shapeFnOrObj = getDefProperty<
-        (() => Record<string, z.ZodTypeAny>) | Record<string, z.ZodTypeAny>
-      >(def, "shape");
+      const shapeFnOrObj = def.shape;
       if (!shapeFnOrObj) {
-        return {} as Partial<T>;
+        return {};
       }
       const shapeObj =
         typeof shapeFnOrObj === "function" ? shapeFnOrObj() : shapeFnOrObj;
       if (typeof shapeObj !== "object" || shapeObj === null) {
-        return {} as Partial<T>;
+        return {};
       }
 
-      // eslint-disable-next-line restricted/no-unknown -- Building dynamic object from Zod schema requires unknown values
-      const result: Record<string, unknown> = {};
+      const result: Record<string, WidgetData> = {};
       for (const [key, fieldSchema] of Object.entries(shapeObj)) {
         if (hasZodDef(fieldSchema)) {
-          const fieldDefaults = extractSchemaDefaults(
+          const fieldDefaults = extractSchemaDefaultsInternal(
             fieldSchema,
             logger,
             `${path}.${key}`,
@@ -194,7 +235,7 @@ export function extractSchemaDefaults<T>(
         }
       }
       // Always return the result object for ZodObject (even if empty)
-      return result as Partial<T>;
+      return result;
     }
 
     // Handle ZodOptional - check inner schema for defaults
@@ -205,9 +246,9 @@ export function extractSchemaDefaults<T>(
       if (forFormInit) {
         return undefined;
       }
-      const innerType = getDefProperty<z.ZodTypeAny>(def, "innerType");
+      const innerType = def.innerType;
       if (innerType && hasZodDef(innerType)) {
-        return extractSchemaDefaults<T>(
+        return extractSchemaDefaultsInternal(
           innerType,
           logger,
           `${path}.optional`,
@@ -218,9 +259,9 @@ export function extractSchemaDefaults<T>(
 
     // Handle ZodNullable - check inner schema for defaults
     if (schema instanceof z.ZodNullable) {
-      const innerType = getDefProperty<z.ZodTypeAny>(def, "innerType");
+      const innerType = def.innerType;
       if (innerType && hasZodDef(innerType)) {
-        return extractSchemaDefaults<T>(
+        return extractSchemaDefaultsInternal(
           innerType,
           logger,
           `${path}.nullable`,
@@ -233,9 +274,9 @@ export function extractSchemaDefaults<T>(
     // In Zod v4, check typeName or use "effect" in traits
     const isZodEffects = typeName === "ZodEffects" || defType === "effect";
     if (isZodEffects) {
-      const innerSchema = getDefProperty<z.ZodTypeAny>(def, "schema");
+      const innerSchema = def.schema;
       if (innerSchema && hasZodDef(innerSchema)) {
-        return extractSchemaDefaults<T>(
+        return extractSchemaDefaultsInternal(
           innerSchema,
           logger,
           `${path}.effects`,
@@ -248,9 +289,9 @@ export function extractSchemaDefaults<T>(
     // In Zod v4, check def.type === "pipe"
     const isZodPipeline = typeName === "ZodPipeline" || defType === "pipe";
     if (isZodPipeline) {
-      const inSchema = getDefProperty<z.ZodTypeAny>(def, "in");
+      const inSchema = def.in;
       if (inSchema && hasZodDef(inSchema)) {
-        return extractSchemaDefaults<T>(
+        return extractSchemaDefaultsInternal(
           inSchema,
           logger,
           `${path}.pipeline`,
@@ -261,11 +302,11 @@ export function extractSchemaDefaults<T>(
 
     // Handle ZodLazy - evaluate and extract
     if (schema instanceof z.ZodLazy) {
-      const getter = getDefProperty<() => z.ZodTypeAny>(def, "getter");
+      const getter = def.getter;
       if (typeof getter === "function") {
         const lazySchema = getter();
         if (hasZodDef(lazySchema)) {
-          return extractSchemaDefaults<T>(
+          return extractSchemaDefaultsInternal(
             lazySchema,
             logger,
             `${path}.lazy`,
@@ -280,35 +321,33 @@ export function extractSchemaDefaults<T>(
     // which prevents "expected string, received undefined" validation errors
     if (forFormInit) {
       // Use both instanceof and def.type for Zod v4 compatibility
-      // Note: Type assertions are necessary here because we're doing runtime schema introspection
-      // and TypeScript can't verify at compile time that T matches the schema type
       if (
         schema instanceof z.ZodArray ||
         typeName === "ZodArray" ||
         defType === "array"
       ) {
-        return [] as T;
+        return [];
       }
       if (
         schema instanceof z.ZodString ||
         typeName === "ZodString" ||
         defType === "string"
       ) {
-        return "" as T;
+        return "";
       }
       if (
         schema instanceof z.ZodNumber ||
         typeName === "ZodNumber" ||
         defType === "number"
       ) {
-        return 0 as T;
+        return 0;
       }
       if (
         schema instanceof z.ZodBoolean ||
         typeName === "ZodBoolean" ||
         defType === "boolean"
       ) {
-        return false as T;
+        return false;
       }
     }
 
@@ -594,11 +633,19 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
   targetUsage: Usage,
   userRoles: readonly (typeof UserPermissionRoleValue)[],
   platform: Platform,
-): InferSchemaFromField<F, Usage> {
+): InferSchemaFromField<F, Usage>;
+export function generateSchemaForUsage<F>(
+  rawField: F,
+  targetUsage: FieldUsage,
+  userRoles: readonly (typeof UserPermissionRoleValue)[],
+  platform: Platform,
+): z.ZodTypeAny {
   // Defensive check: ensure field is defined
-  if (!field || typeof field !== "object") {
-    return z.never() as InferSchemaFromField<F, Usage>;
+  const parsedField = schemaGeneratableFieldSchema.safeParse(rawField);
+  if (!parsedField.success) {
+    return z.never();
   }
+  const field = parsedField.data;
 
   const hasUsage = (usage: FieldUsageConfig | undefined): boolean => {
     if (!usage) {
@@ -632,10 +679,7 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
    * When `userRoles` is undefined (static schema build at startup) the
    * visibility constraint is ignored so the static schema stays permissive.
    */
-  interface FieldWithVisibleFor {
-    visibleFor?: readonly (typeof UserPermissionRoleValue)[];
-  }
-  const isVisibleForRoles = (childField: FieldWithVisibleFor): boolean => {
+  const isVisibleForRoles = (childField: SchemaGeneratableField): boolean => {
     if (childField.visibleFor === undefined) {
       return true; // no constraint - always visible
     }
@@ -648,113 +692,68 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
     return childField.visibleFor.some((role) => userRoles.includes(role));
   };
 
-  interface FieldWithHiddenPlatforms {
-    hiddenForPlatforms?: readonly Platform[];
-  }
-  const isHiddenForPlatform = (
-    childField: FieldWithHiddenPlatforms,
-  ): boolean => {
+  const isHiddenForPlatform = (childField: SchemaGeneratableField): boolean => {
     if (!platform || !childField.hiddenForPlatforms) {
       return false; // no platform context or no constraint - always visible
     }
     return childField.hiddenForPlatforms.includes(platform);
   };
 
-  interface FieldWithType {
-    schemaType?:
-      | "primitive"
-      | "widget"
-      | "widget-object"
-      | "object"
-      | "object-optional"
-      | "object-union"
-      | "array"
-      | "array-optional";
-    usage?: FieldUsageConfig;
-    schema?: z.ZodTypeAny;
-    children?: Record<
-      string,
-      UnifiedField<string, z.ZodTypeAny, FieldUsageConfig, any> // oxlint-disable-line typescript/no-explicit-any
-    >;
-    child?: UnifiedField<string, z.ZodTypeAny, FieldUsageConfig, any>; // oxlint-disable-line typescript/no-explicit-any
-    discriminator?: string;
-    variants?: readonly ObjectWidgetConfig<
-      string,
-      FieldUsageConfig,
-      "object",
-      ObjectChildrenConstraint<string, FieldUsageConfig>
-    >[];
-    optional?: boolean;
-  }
-
-  const typedField = field as F & FieldWithType;
-
   // Widget-only fields have no schema and are skipped during schema generation
-  if (typedField.schemaType === "widget") {
-    return z.never() as InferSchemaFromField<F, Usage>;
+  if (field.schemaType === "widget") {
+    return z.never();
   }
 
-  if (typedField.schemaType === "primitive") {
-    if (hasUsage(typedField.usage)) {
-      return typedField.schema as InferSchemaFromField<F, Usage>;
+  if (field.schemaType === "primitive") {
+    if (hasUsage(field.usage) && field.schema) {
+      return field.schema;
     }
-    return z.never() as InferSchemaFromField<F, Usage>;
+    return z.never();
   }
 
-  if (typedField.schemaType === "object") {
+  if (field.schemaType === "object") {
     // Check if the object itself has the required usage
     // If it has explicit usage that doesn't match, skip processing children
-    const objectHasUsage = typedField.usage ? hasUsage(typedField.usage) : true;
+    const objectHasUsage = field.usage ? hasUsage(field.usage) : true;
 
-    if (typedField.usage && !objectHasUsage) {
+    if (field.usage && !objectHasUsage) {
       // For request data, return empty object (endpoints with no parameters)
       // This is critical for OpenAI function calling which requires type: "object"
       if (targetUsage === FieldUsage.RequestData) {
-        const emptySchema = z.object({});
-        return emptySchema as InferSchemaFromField<F, Usage>;
+        return z.object({});
       }
-      return z.never() as InferSchemaFromField<F, Usage>;
+      return z.never();
     }
 
     // Build shape object with proper typing to preserve schema types
-    // We need to avoid using Record<string, z.ZodTypeAny> which loses type information
     const shape: Record<string, z.ZodTypeAny> = {};
 
-    if (typedField.children) {
-      for (const [key, childField] of Object.entries(typedField.children)) {
+    if (field.children) {
+      for (const [key, childField] of Object.entries(field.children)) {
         // CRITICAL: Skip widget fields completely - they should NEVER be in validation schemas
         // Widget fields (formAlert, submitButton, etc.) are UI-only and don't send/receive data
-        const isWidgetField =
-          "schemaType" in childField && childField.schemaType === "widget";
+        const isWidgetField = childField.schemaType === "widget";
         if (isWidgetField) {
           continue;
         }
 
         // Skip fields that are not visible for the current caller's roles
-        if (!isVisibleForRoles(childField as FieldWithVisibleFor)) {
+        if (!isVisibleForRoles(childField)) {
           continue;
         }
 
         // Skip fields hidden for the current platform
-        if (isHiddenForPlatform(childField as FieldWithHiddenPlatforms)) {
+        if (isHiddenForPlatform(childField)) {
           continue;
         }
 
         // CRITICAL: Skip objectFields that only contain widget children - they're UI-only containers
         // Examples: footerLinks container with only widget links inside
         const isObjectFieldWithOnlyWidgets =
-          "schemaType" in childField &&
           childField.schemaType === "object" &&
-          "children" in childField &&
-          childField.children &&
-          Object.values(
-            childField.children as Record<
-              string,
-              UnifiedField<string, z.ZodTypeAny, FieldUsageConfig, any> // oxlint-disable-line typescript/no-explicit-any
-            >,
-          ).every(
-            (grandchild) =>
-              "schemaType" in grandchild && grandchild.schemaType === "widget",
+          Boolean(childField.children) &&
+          Object.values(childField.children ?? {}).every(
+            (grandchild) => grandchild.schemaType === "widget",
           );
         if (isObjectFieldWithOnlyWidgets) {
           continue;
@@ -763,7 +762,6 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
         // Check if the child field has the required usage BEFORE generating the schema
         // This is more efficient and avoids issues with z.never() detection
         if (
-          "usage" in childField &&
           childField.usage &&
           typeof childField.usage === "object" &&
           childField.usage !== null
@@ -788,7 +786,7 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
           }
         }
 
-        const childSchema = generateSchemaForUsage<typeof childField, Usage>(
+        const childSchema: z.ZodTypeAny = generateSchemaForUsage(
           childField,
           targetUsage,
           userRoles,
@@ -806,70 +804,65 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
       // If the container itself has request data usage, return empty object (valid empty form)
       if (
         targetUsage === FieldUsage.RequestData &&
-        typedField.usage &&
-        "request" in typedField.usage &&
-        (typedField.usage.request === "data" ||
-          typedField.usage.request === "data&urlPathParams")
+        field.usage &&
+        "request" in field.usage &&
+        (field.usage.request === "data" ||
+          field.usage.request === "data&urlPathParams")
       ) {
-        return z.object({}) as InferSchemaFromField<F, Usage>;
+        return z.object({});
       }
-      return z.never() as InferSchemaFromField<F, Usage>;
+      return z.never();
     }
 
     // Create the object schema and let TypeScript infer the exact type
-    // This preserves the specific field types instead of collapsing to ZodTypeAny
     const objectSchema = z.object(shape);
 
     if (
       targetUsage === FieldUsage.RequestData &&
-      "type" in typedField &&
-      typedField.type === WidgetType.PAGINATION
+      field.type === WidgetType.PAGINATION
     ) {
       // Let the page and limit field defaults run when callers omit the group.
-      return objectSchema.prefault({}) as InferSchemaFromField<F, Usage>;
+      return objectSchema.prefault({});
     }
 
     // Apply optional modifier if specified in widget config
-    if ("optional" in typedField && typedField.optional) {
-      const optionalSchema = objectSchema.nullable().optional();
-      // eslint-disable-next-line restricted/no-unknown -- Type casting: Complex Zod schema inference requires unknown as intermediate step for type safety between incompatible generic structures.
-      return optionalSchema as unknown as InferSchemaFromField<F, Usage>;
+    if (field.optional) {
+      return objectSchema.nullable().optional();
     }
 
-    return objectSchema as InferSchemaFromField<F, Usage>;
+    return objectSchema;
   }
 
-  if (typedField.schemaType === "object-optional") {
+  if (field.schemaType === "object-optional") {
     // Check if the object itself has the required usage
-    const objectHasUsage = typedField.usage ? hasUsage(typedField.usage) : true;
+    const objectHasUsage = field.usage ? hasUsage(field.usage) : true;
 
-    if (typedField.usage && !objectHasUsage) {
-      return z.never() as InferSchemaFromField<F, Usage>;
+    if (field.usage && !objectHasUsage) {
+      return z.never();
     }
 
     // Build shape object with proper typing to preserve schema types
     const shape: Record<string, z.ZodTypeAny> = {};
 
-    if (typedField.children) {
-      for (const [key, childField] of Object.entries(typedField.children)) {
+    if (field.children) {
+      for (const [key, childField] of Object.entries(field.children)) {
         // Skip widget fields - they're UI-only
-        const isWidgetField =
-          "schemaType" in childField && childField.schemaType === "widget";
+        const isWidgetField = childField.schemaType === "widget";
         if (isWidgetField) {
           continue;
         }
 
         // Skip fields that are not visible for the current caller's roles
-        if (!isVisibleForRoles(childField as FieldWithVisibleFor)) {
+        if (!isVisibleForRoles(childField)) {
           continue;
         }
 
         // Skip fields hidden for the current platform
-        if (isHiddenForPlatform(childField as FieldWithHiddenPlatforms)) {
+        if (isHiddenForPlatform(childField)) {
           continue;
         }
 
-        const childSchema = generateSchemaForUsage<typeof childField, Usage>(
+        const childSchema: z.ZodTypeAny = generateSchemaForUsage(
           childField,
           targetUsage,
           userRoles,
@@ -883,33 +876,32 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
 
     // If no children matched the usage, return z.never()
     if (Object.keys(shape).length === 0) {
-      return z.never() as InferSchemaFromField<F, Usage>;
+      return z.never();
     }
 
     // Create the object schema and wrap in nullable().optional() for object-optional
-    const objectSchema = z.object(shape).nullable().optional();
-    return objectSchema as InferSchemaFromField<F, Usage>;
+    return z.object(shape).nullable().optional();
   }
 
-  if (typedField.schemaType === "object-union") {
+  if (field.schemaType === "object-union") {
     // Check if the union itself has the required usage
-    const unionHasUsage = typedField.usage ? hasUsage(typedField.usage) : true;
+    const unionHasUsage = field.usage ? hasUsage(field.usage) : true;
 
-    if (typedField.usage && !unionHasUsage) {
-      return z.never() as InferSchemaFromField<F, Usage>;
+    if (field.usage && !unionHasUsage) {
+      return z.never();
     }
 
     // Validate discriminator and variants exist
-    if (!typedField.discriminator || !typedField.variants) {
-      return z.never() as InferSchemaFromField<F, Usage>;
+    if (!field.discriminator || !field.variants) {
+      return z.never();
     }
 
     // Generate schemas for each variant
     const variantSchemas: z.ZodObject<z.ZodRawShape>[] = [];
 
-    for (const variant of typedField.variants) {
+    for (const variant of field.variants) {
       // Generate schema for this variant using the same target usage
-      const variantSchema = generateSchemaForUsage<typeof variant, Usage>(
+      const variantSchema: z.ZodTypeAny = generateSchemaForUsage(
         variant,
         targetUsage,
         userRoles,
@@ -929,101 +921,90 @@ export function generateSchemaForUsage<F, Usage extends FieldUsage>(
 
     // If no variants matched the usage, return z.never()
     if (variantSchemas.length === 0) {
-      return z.never() as InferSchemaFromField<F, Usage>;
+      return z.never();
     }
 
     // If only one variant, just return it (no need for union)
     if (variantSchemas.length === 1) {
-      return variantSchemas[0] as InferSchemaFromField<F, Usage>;
+      return variantSchemas[0];
     }
 
     // Create discriminated union with at least 2 variants
-    const unionSchema = z.discriminatedUnion(
-      typedField.discriminator,
-      variantSchemas as [
-        z.ZodObject<z.ZodRawShape>,
-        z.ZodObject<z.ZodRawShape>,
-        ...z.ZodObject<z.ZodRawShape>[],
-      ],
-    );
-
-    // eslint-disable-next-line restricted/restricted-syntax, @typescript-eslint/no-explicit-any -- Schema generation requires type assertion for proper inference
-    return unionSchema as any as InferSchemaFromField<F, Usage>;
+    const [firstVariant, secondVariant, ...restVariants] = variantSchemas;
+    return z.discriminatedUnion(field.discriminator, [
+      firstVariant,
+      secondVariant,
+      ...restVariants,
+    ]);
   }
 
-  if (typedField.schemaType === "array") {
-    if (hasUsage(typedField.usage)) {
+  if (field.schemaType === "array") {
+    if (hasUsage(field.usage)) {
       // Check if child exists
-      if (!typedField.child) {
-        return z.never() as InferSchemaFromField<F, Usage>;
+      if (!field.child) {
+        return z.never();
       }
 
       let childSchema: z.ZodTypeAny;
-      if (isZodSchema(typedField.child)) {
+      if (isZodSchema(field.child)) {
         // Child is already a Zod schema, use it directly
-        childSchema = typedField.child;
+        childSchema = field.child;
       } else {
         // Child is a UnifiedField, generate schema from it
-        childSchema = generateSchemaForUsage<typeof typedField.child, Usage>(
-          typedField.child,
+        childSchema = generateSchemaForUsage(
+          field.child,
           targetUsage,
           userRoles,
           platform,
         );
         if (childSchema._def.type === "never") {
-          return z.never() as InferSchemaFromField<F, Usage>;
+          return z.never();
         }
       }
 
-      let arraySchema = z.array(childSchema);
+      const arraySchema = z.array(childSchema);
 
       // Apply optional modifier if specified in config
-      if (typedField.optional) {
-        const optionalArraySchema = arraySchema.nullable().optional();
-        // eslint-disable-next-line restricted/no-unknown -- Type casting: Complex Zod schema inference requires unknown as intermediate step for type safety between incompatible generic structures.
-        return optionalArraySchema as unknown as InferSchemaFromField<F, Usage>;
+      if (field.optional) {
+        return arraySchema.nullable().optional();
       }
 
-      return arraySchema as InferSchemaFromField<F, Usage>;
+      return arraySchema;
     }
-    return z.never() as InferSchemaFromField<F, Usage>;
+    return z.never();
   }
 
-  if (typedField.schemaType === "array-optional") {
-    if (hasUsage(typedField.usage)) {
+  if (field.schemaType === "array-optional") {
+    if (hasUsage(field.usage)) {
       // Check if child exists
-      if (!typedField.child) {
-        return z.never() as InferSchemaFromField<F, Usage>;
+      if (!field.child) {
+        return z.never();
       }
 
       let childSchema: z.ZodTypeAny;
-      if (isZodSchema(typedField.child)) {
+      if (isZodSchema(field.child)) {
         // Child is already a Zod schema, use it directly
-        childSchema = typedField.child;
+        childSchema = field.child;
       } else {
         // Child is a UnifiedField, generate schema from it
-        // eslint-disable-next-line restricted/restricted-syntax -- Type casting: union schema return type requires cast to access ZodTypeAny._def
-        childSchema = generateSchemaForUsage<typeof typedField.child, Usage>(
-          typedField.child,
+        childSchema = generateSchemaForUsage(
+          field.child,
           targetUsage,
           userRoles,
           platform,
-        ) as z.ZodTypeAny;
+        );
         if (childSchema._def.type === "never") {
-          return z.never() as InferSchemaFromField<F, Usage>;
+          return z.never();
         }
       }
 
       // For array-optional, always apply nullable and optional
-      const arrayOptionalSchema = z.array(childSchema).nullable().optional();
-
-      // eslint-disable-next-line restricted/no-unknown -- Type casting: Complex Zod schema inference requires unknown as intermediate step for type safety between incompatible generic structures.
-      return arrayOptionalSchema as unknown as InferSchemaFromField<F, Usage>;
+      return z.array(childSchema).nullable().optional();
     }
-    return z.never() as InferSchemaFromField<F, Usage>;
+    return z.never();
   }
 
-  return z.never() as InferSchemaFromField<F, Usage>;
+  return z.never();
 }
 
 /**
@@ -1048,13 +1029,13 @@ export function generateRequestDataSchema<F>(
  * Fields with `hiddenForPlatforms` set are excluded for matching platforms.
  * Use this at request time (after auth) instead of the static `endpoint.requestSchema`.
  */
-export function generateRoleFilteredRequestSchema<F>(
-  field: F,
+export function generateRoleFilteredRequestSchema(
+  field: GeneratableFieldInput,
   userRoles: readonly (typeof UserPermissionRoleValue)[],
   platform: Platform,
   definitionSchema: z.ZodType,
 ): z.ZodType {
-  const schema: z.ZodType = generateSchemaForUsage<F, FieldUsage.RequestData>(
+  const schema: z.ZodType = generateSchemaForUsage(
     field,
     FieldUsage.RequestData,
     userRoles,
@@ -1079,8 +1060,8 @@ export function generateRoleFilteredRequestSchema<F>(
  * The route handler calls each callback with `ServerDefaultContext` and merges
  * the results into validated request data after schema validation.
  */
-export function collectServerDefaults<F>(
-  fields: F,
+export function collectServerDefaults(
+  rawFields: GeneratableFieldInput,
   userRoles: readonly (typeof UserPermissionRoleValue)[],
   platform: Platform,
 ): Record<
@@ -1096,29 +1077,18 @@ export function collectServerDefaults<F>(
     ) => WidgetData | undefined | Promise<WidgetData | undefined>
   > = {};
 
-  if (!fields || typeof fields !== "object") {
+  const parsedFields = schemaGeneratableFieldSchema.safeParse(rawFields);
+  if (!parsedFields.success) {
     return result;
   }
-
-  interface FieldLike {
-    schemaType?: string;
-    usage?: FieldUsageConfig;
-    children?: Record<string, FieldLike>;
-    visibleFor?: readonly (typeof UserPermissionRoleValue)[];
-    hiddenForPlatforms?: readonly Platform[];
-    serverDefault?: (
-      ctx: ServerDefaultContext,
-    ) => WidgetData | undefined | Promise<WidgetData | undefined>;
-  }
-
-  const typed = fields as F & FieldLike;
+  const fields = parsedFields.data;
 
   // Walk into object/widget-object containers to reach leaf fields
   if (
-    (typed.schemaType === "object" || typed.schemaType === "widget-object") &&
-    typed.children
+    (fields.schemaType === "object" || fields.schemaType === "widget-object") &&
+    fields.children
   ) {
-    for (const [key, child] of Object.entries(typed.children)) {
+    for (const [key, child] of Object.entries(fields.children)) {
       const isHidden = isFieldHidden(child, userRoles, platform);
       if (isHidden && child.serverDefault) {
         result[key] = child.serverDefault;
@@ -1213,9 +1183,22 @@ export function generateFormSchema<F>(
   field: F,
   userRoles: readonly (typeof UserPermissionRoleValue)[],
   platform: Platform,
-): InferFormSchema<F> {
-  const requestSchema = generateRequestDataSchema(field, userRoles, platform);
-  const urlSchema = generateRequestUrlSchema(field, userRoles, platform);
+): InferFormSchema<F>;
+export function generateFormSchema<F>(
+  field: F,
+  userRoles: readonly (typeof UserPermissionRoleValue)[],
+  platform: Platform,
+): z.ZodObject<z.ZodRawShape> {
+  const requestSchema: z.ZodTypeAny = generateRequestDataSchema(
+    field,
+    userRoles,
+    platform,
+  );
+  const urlSchema: z.ZodTypeAny = generateRequestUrlSchema(
+    field,
+    userRoles,
+    platform,
+  );
 
   // Always build a fresh z.object so the runtime value is a plain z.ZodObject
   // (matching InferFormSchema<F>, which is always a z.ZodObject). request-data is
@@ -1224,8 +1207,7 @@ export function generateFormSchema<F>(
   const requestShape =
     requestSchema instanceof z.ZodObject ? requestSchema.shape : {};
   const urlShape = urlSchema instanceof z.ZodObject ? urlSchema.shape : {};
-  const formSchema = z.object({ ...requestShape, ...urlShape });
-  return formSchema as InferFormSchema<F>;
+  return z.object({ ...requestShape, ...urlShape });
 }
 
 // ============================================================================
@@ -1258,9 +1240,10 @@ export function widgetField<
     "schemaType" | "schema"
   >,
 >(ui: TUIConfig): TUIConfig & { schemaType: "widget"; schema: never } {
+  const emptyNever: never[] = [];
   return {
     schemaType: "widget" as const,
-    schema: undefined as never,
+    schema: emptyNever[0],
     ...ui,
   };
 }
@@ -1418,8 +1401,7 @@ export function searchBarField<
     SearchBarWidgetConfig<
       string,
       TSchema,
-      { request: "data"; response?: never },
-      "primitive"
+      { request: "data"; response?: never }
     >,
     "usage" | "schemaType"
   >,
@@ -1757,7 +1739,7 @@ export function deleteButton<
   TTargetEndpoint,
   undefined
 > {
-  return navigateButtonField<TUsage, TTargetEndpoint, undefined>({
+  return navigateButtonField<TUsage, TTargetEndpoint>({
     ...config,
     renderInModal: true,
     icon: config.icon ?? "trash",
@@ -1785,30 +1767,17 @@ export function backButton<
   prefillFromGet: false;
 } {
   return {
+    ...config,
     schemaType: "widget" as const,
-    usage: config.usage,
     type: WidgetType.NAVIGATE_BUTTON,
-    label: config?.label,
     icon: config?.icon ?? ("arrow-left" as const),
     variant: config?.variant ?? ("outline" as const),
-    size: config?.size,
-    className: config?.className,
-    inline: config?.inline,
-    hidden: config?.hidden,
-    order: config?.order,
-    columns: config?.columns,
     targetEndpoint: undefined,
     extractParams: undefined,
-    prefillFromGet: false,
+    prefillFromGet: false as const,
     getEndpoint: undefined,
     renderInModal: false,
     popNavigationOnSuccess: undefined,
-  } as TConfig & {
-    schemaType: "widget";
-    type: WidgetType.NAVIGATE_BUTTON;
-    targetEndpoint: undefined;
-    getEndpoint: undefined;
-    prefillFromGet: false;
   };
 }
 

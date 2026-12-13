@@ -17,12 +17,7 @@ export function getFieldStyleClassName(
   theme: RequiredFieldTheme,
 ): FieldStyleClassName {
   const { hasError, hasValue, isRequired } = validationState;
-  const {
-    style,
-    requiredColor = "blue",
-    completedColor = "green",
-    optionalColor = "none",
-  } = theme;
+  const { style, requiredColor, completedColor, optionalColor } = theme;
 
   // Base classes with consistent blueish focus and improved styling
   const baseInputClassName = cn(

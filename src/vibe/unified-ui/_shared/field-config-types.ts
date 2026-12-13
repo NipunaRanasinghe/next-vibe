@@ -255,7 +255,7 @@ export type FieldConfig<TTranslationKey extends string> =
   | TextFieldConfig<TTranslationKey>
   | NumberFieldConfig<TTranslationKey>
   | TextareaFieldConfig<TTranslationKey>
-  | SelectFieldConfig<TTranslationKey, string>
+  | SelectFieldConfig<TTranslationKey>
   | CheckboxFieldConfig<TTranslationKey>
   | RadioFieldConfig<TTranslationKey>
   | SwitchFieldConfig<TTranslationKey>

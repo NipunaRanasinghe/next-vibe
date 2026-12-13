@@ -14,6 +14,7 @@
 /* eslint-disable i18next/no-literal-string */
 
 import React from "react";
+import { z } from "zod";
 
 interface DispatcherLike {
   getOwner?: () => null;
@@ -25,13 +26,20 @@ interface ReactInternals {
   A: DispatcherLike | null;
 }
 
+const reactInternalsSchema = z.custom<ReactInternals>(
+  (value) => typeof value === "object" && value !== null,
+);
+
 // Access React's private internals to patch the dispatcher.
 // This is necessary because react-reconciler@0.33.0 doesn't provide getOwner
 // in its production build, but React 19.2+ requires it.
-const internals = Reflect.get(
-  React,
-  "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE",
-) as ReactInternals | undefined;
+const parsedInternals = reactInternalsSchema.safeParse(
+  Reflect.get(
+    React,
+    "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE",
+  ),
+);
+const internals = parsedInternals.success ? parsedInternals.data : undefined;
 
 if (internals) {
   // Patch both dispatcher slots (H = hooks dispatcher, A = async dispatcher)

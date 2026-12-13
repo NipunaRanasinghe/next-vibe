@@ -24,11 +24,9 @@ export { preloadEndpointWidget } from "./preload-endpoint-widget";
 /**
  * Navigation options
  */
-export interface NavigationOptions<TEndpoint extends CreateApiEndpointAny> {
-  urlPathParams?: Partial<TEndpoint["types"]["UrlVariablesOutput"]>;
+interface NavigationOptionsBase<TEndpoint extends CreateApiEndpointAny> {
   data?: Partial<TEndpoint["types"]["RequestOutput"]>;
   prefillFromGet?: boolean;
-  getEndpoint?: CreateApiEndpointAny;
   renderInModal?: boolean;
   popNavigationOnSuccess?: number;
   onSuccessCallback?: () => void;
@@ -52,6 +50,21 @@ export interface NavigationOptions<TEndpoint extends CreateApiEndpointAny> {
   };
   modalPosition?: { x: number; y: number };
 }
+
+export type NavigationOptions<TEndpoint extends CreateApiEndpointAny> =
+  NavigationOptionsBase<TEndpoint> &
+    (
+      | {
+          getEndpoint?: undefined;
+          urlPathParams?: Partial<TEndpoint["types"]["UrlVariablesOutput"]>;
+        }
+      | {
+          getEndpoint: CreateApiEndpointAny;
+          urlPathParams?:
+            | Partial<TEndpoint["types"]["UrlVariablesOutput"]>
+            | Record<string, string>;
+        }
+    );
 
 /**
  * Navigation stack store interface
@@ -331,9 +344,9 @@ export function useNavigationStack(): {
   push: <TEndpoint extends CreateApiEndpointAny>(
     endpoint: TEndpoint,
     options?: NavigationOptions<TEndpoint>,
-    nativePush?: <TEndpoint extends CreateApiEndpointAny>(
-      endpoint: TEndpoint,
-      options?: NavigationOptions<TEndpoint>,
+    nativePush?: <TNativeEndpoint extends CreateApiEndpointAny>(
+      endpoint: TNativeEndpoint,
+      options?: NavigationOptions<TNativeEndpoint>,
     ) => void,
   ) => void;
   replace: <TEndpoint extends CreateApiEndpointAny>(

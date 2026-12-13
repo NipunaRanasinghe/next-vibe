@@ -46,8 +46,9 @@ export const WidgetContextStoreContext =
  * Returns the store as CreateApiEndpointAny since React Context cannot be properly generic
  */
 export function useWidgetContextStore<
-  TEndpoint extends CreateApiEndpointAny,
->(): WidgetContextStoreType<TEndpoint, ReactWidgetContext<TEndpoint>> {
+  TEndpoint extends CreateApiEndpointAny = CreateApiEndpointAny,
+>(): WidgetContextStoreType<TEndpoint, ReactWidgetContext<TEndpoint>>;
+export function useWidgetContextStore(): SharedWidgetContextStore {
   const store = useContext(WidgetContextStoreContext);
   if (!store) {
     // oxlint-disable-next-line restricted/no-throw -- Provider check
@@ -55,11 +56,7 @@ export function useWidgetContextStore<
       "useWidgetContextStore must be used within a WidgetContextStoreProvider",
     );
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- React Context cannot be properly generic
-  return store as any as WidgetContextStoreType<
-    TEndpoint,
-    ReactWidgetContext<TEndpoint>
-  >;
+  return store;
 }
 
 /**
@@ -187,8 +184,8 @@ export function useWidgetNavigation(): UseNavigationStackReturn {
  * Hook to get endpoint from context
  */
 export function useWidgetEndpoint<
-  TEndpoint extends CreateApiEndpointAny,
->(): TEndpoint {
+  TEndpoint extends CreateApiEndpointAny = CreateApiEndpointAny,
+>(): ReactWidgetContext<TEndpoint>["endpoint"] {
   const store = useWidgetContextStore<TEndpoint>();
   return store(
     (state: WidgetContextStore<TEndpoint, ReactWidgetContext<TEndpoint>>) =>
@@ -202,7 +199,7 @@ export function useWidgetEndpoint<
  *   const t = useWidgetTranslation<typeof definition.GET>();
  */
 export function useWidgetTranslation<
-  TEndpoint extends CreateApiEndpointAny | never = never,
+  TEndpoint extends CreateApiEndpointAny = never,
 >(): (
   key: TEndpoint extends CreateApiEndpointAny
     ? TEndpoint["scopedTranslation"]["ScopedTranslationKey"]

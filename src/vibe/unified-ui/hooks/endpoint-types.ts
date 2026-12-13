@@ -216,16 +216,16 @@ export interface UseEndpointOptionsBase<T> {
 export type UseEndpointOptions<T> = UseEndpointOptionsBase<T> &
   ([ReadRequired<T>] extends [true]
     ? { read: ReadOptions<T> }
-    : Record<never, never>) &
+    : { read?: ReadOptions<T> }) &
   ([CreateRequired<T>] extends [true]
     ? { create: CreateOptions<T> }
-    : Record<never, never>) &
+    : { create?: CreateOptions<T> }) &
   ([UpdateRequired<T>] extends [true]
     ? { update: UpdateOptions<T> }
-    : Record<never, never>) &
+    : { update?: UpdateOptions<T> }) &
   ([DeleteRequired<T>] extends [true]
     ? { delete: DeleteOptions<T> }
-    : Record<never, never>);
+    : { delete?: DeleteOptions<T> });
 
 // Alert state interface for FormAlert component
 export interface FormAlertState {

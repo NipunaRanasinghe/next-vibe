@@ -2,6 +2,7 @@
  * Shared validation utilities for form field widgets
  */
 
+import type { WidgetData } from "../../../../core/utils/json";
 import type { FieldValidationState } from "../../../_shared/field-config-types";
 
 /**
@@ -16,17 +17,16 @@ export interface FormFieldError {
  * Get field validation state from value and error
  * Determines if field has value, error, and is required
  */
-export function getFieldValidationState<T>(
-  fieldValue: T,
+export function getFieldValidationState(
+  fieldValue: WidgetData,
   error: FormFieldError | undefined,
   isRequired: boolean,
 ): FieldValidationState {
-  const hasValue = Boolean(
+  const hasValue =
     fieldValue !== undefined &&
     fieldValue !== null &&
     fieldValue !== "" &&
-    (Array.isArray(fieldValue) ? fieldValue.length > 0 : true),
-  );
+    (Array.isArray(fieldValue) ? fieldValue.length > 0 : true);
 
   return {
     hasError: Boolean(error),

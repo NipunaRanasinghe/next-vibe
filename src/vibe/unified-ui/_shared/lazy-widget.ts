@@ -56,7 +56,7 @@ export function ensureGlobals(): void {
     }
     const Component =
       typeof newModule?.["default"] === "function"
-        ? (newModule["default"] as AnyComponent)
+        ? newModule["default"]
         : undefined;
     if (!Component) {
       return;
@@ -161,7 +161,7 @@ async function enqueueServerWidgetImport(
  * the import.meta.env check.
  */
 export async function preloadAllLazyWidgets(
-  allowStaleFactories = import.meta.env?.DEV === true,
+  allowStaleFactories = import.meta.env?.DEV,
 ): Promise<void> {
   const preloads: Array<Promise<void>> = [];
   for (const ref of _lazyWidgetRefs) {

@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import React from "react";
+import { z } from "zod";
 
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
@@ -28,6 +29,30 @@ import { renderToString as fastRenderToString } from "./fast-ink-renderer/render
 import { formatUnrenderedResponse } from "./plain-output";
 import { CliRenderTree } from "./render-tree";
 
+const contentBlockSchema: z.ZodType<ContentBlock> = z.union([
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({
+    type: z.literal("image"),
+    data: z.string(),
+    mimeType: z.string(),
+  }),
+]);
+
+const contentBlocksSchema = z.array(contentBlockSchema);
+
+const lazyWidgetRenderSchema = z.custom<{ preload: () => Promise<void> }>(
+  (value) =>
+    typeof value === "function" && "cliWidget" in value && "preload" in value,
+);
+
+const reactLazyRefSchema = z.custom<ReactLazyRef>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    "_payload" in value &&
+    "_init" in value,
+);
+
 /**
  * Save image blocks from a ContentResponse to .tmp/screenshots/ and replace
  * them with text blocks referencing the saved file paths.
@@ -46,11 +71,16 @@ function saveContentResponseImages(data: WidgetData): WidgetData {
     return data;
   }
 
+  const parsedBlocks = contentBlocksSchema.safeParse(data.content);
+  if (!parsedBlocks.success) {
+    return data;
+  }
+
   const tmpDir = join(process.cwd(), ".tmp", "screenshots");
   mkdirSync(tmpDir, { recursive: true });
 
   const lines: string[] = [];
-  for (const block of data.content as ContentBlock[]) {
+  for (const block of parsedBlocks.data) {
     if (block.type === "text") {
       lines.push(block.text);
     } else if (block.type === "image") {
@@ -66,7 +96,7 @@ function saveContentResponseImages(data: WidgetData): WidgetData {
   return {
     ...data,
     content: [{ type: "text" as const, text: lines.join("\n") }],
-  } as WidgetData;
+  };
 }
 
 /**
@@ -86,17 +116,9 @@ interface ReactLazyRef {
 async function prewarmLazy(render: ReactLazyRef): Promise<void> {
   // React.lazy stores { _status, _result } on _payload where:
   //   _status: -1 = uninitialized, 0 = pending, 1 = fulfilled, 2 = rejected
-  const payload = Reflect.get(render, "_payload") as {
-    _status: number;
-    _result:
-      | (() => Promise<{ default: React.ComponentType }>)
-      | { default: React.ComponentType };
-  };
-  if (payload._status === -1) {
-    const factory = payload._result as () => Promise<{
-      default: React.ComponentType;
-    }>;
-    const result = await factory();
+  const payload = render._payload;
+  if (payload._status === -1 && typeof payload._result === "function") {
+    const result = await payload._result();
     payload._status = 1;
     payload._result = result;
   }
@@ -115,24 +137,20 @@ export async function prewarmLazyWidgets(
   }
 
   // fields.render is the lazy component directly (customWidgetObject puts render at top level)
-  const render = Reflect.get(fields, "render");
-  if (!render) {
-    return;
-  }
-
-  // lazyWidget() components: function with cliWidget + preload
-  if (
-    typeof render === "function" &&
-    "cliWidget" in render &&
-    "preload" in render
-  ) {
-    await (render as { preload: () => Promise<void> }).preload();
+  const parsedLazyWidget = lazyWidgetRenderSchema.safeParse(
+    Reflect.get(fields, "render"),
+  );
+  if (parsedLazyWidget.success) {
+    await parsedLazyWidget.data.preload();
     return;
   }
 
   // bare React.lazy objects
-  if (typeof render === "object" && "_payload" in render && "_init" in render) {
-    await prewarmLazy(render as ReactLazyRef);
+  const parsedReactLazy = reactLazyRefSchema.safeParse(
+    Reflect.get(fields, "render"),
+  );
+  if (parsedReactLazy.success) {
+    await prewarmLazy(parsedReactLazy.data);
   }
 }
 

@@ -9,10 +9,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { z } from "zod";
 import { create } from "zustand";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { Methods } from "../../core/definition/enums";
+import type { WidgetData } from "../../core/utils/json";
+import type { DeepPartial } from "../../core/utils/type-utils";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type {
@@ -20,7 +23,6 @@ import type {
   FormAlertState,
   OptionsOptional,
   UseEndpointOptions,
-  UseEndpointOptionsBase,
 } from "./endpoint-types";
 import { buildKey, type CacheKeyRequestData } from "./query-key-builder";
 import { useEndpoint as useEndpointOriginal } from "./use-endpoint-implementation";
@@ -40,7 +42,15 @@ interface ValueEntry {
 const valueRegistry = new Map<string, ValueEntry>();
 
 // Stable empty fallback - prevents useSyncExternalStore tearing loop when entry not yet set
-const EMPTY_ENDPOINT_RETURN = {} as EndpointReturn<AnyEndpointMap>;
+const EMPTY_ENDPOINT_RETURN: EndpointReturn<AnyEndpointMap> = {
+  alert: null,
+  read: undefined,
+  create: undefined,
+  update: undefined,
+  delete: undefined,
+  isLoading: false,
+  error: null,
+};
 
 // Stable no-op subscribe for owners (they never re-render from the registry)
 function noopSubscribe(): () => void {
@@ -101,7 +111,7 @@ function subscribeToKey(key: string, listener: () => void): () => void {
   if (!entry) {
     // Create placeholder so subscriber can attach before owner renders
     entry = {
-      value: {} as EndpointReturn<AnyEndpointMap>,
+      value: { ...EMPTY_ENDPOINT_RETURN },
       listeners: new Set(),
     };
     valueRegistry.set(key, entry);
@@ -234,28 +244,30 @@ const endpointInstanceStore = create<RefCountStore>((set, get) => ({
 // Key generation
 // ---------------------------------------------------------------------------
 
-function generateInstanceKey<
-  T extends Partial<Record<Methods, CreateApiEndpointAny>>,
-  TGetEndpoint extends CreateApiEndpointAny,
-  TUrlPathParams = T extends { [K in Methods]: CreateApiEndpointAny }
-    ? T[Methods]["types"]["UrlVariablesOutput"]
-    : never,
->(
-  endpoints: T,
-  urlPathParams: TUrlPathParams,
+const cacheKeyRequestRecordSchema = z.custom<Record<string, WidgetData>>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
+function generateInstanceKey<TGetEndpoint extends CreateApiEndpointAny>(
+  endpoints: Partial<Record<Methods, CreateApiEndpointAny>>,
+  urlPathParams: WidgetData,
   logger: EndpointLogger,
-  requestData: CacheKeyRequestData<TGetEndpoint>,
+  requestData?:
+    | CacheKeyRequestData<TGetEndpoint>
+    | DeepPartial<TGetEndpoint["types"]["RequestOutput"]>,
 ): string {
   const firstEndpoint = Object.values(endpoints)[0];
   if (!firstEndpoint) {
     return "endpoint-empty";
   }
+  const parsedRequestData = cacheKeyRequestRecordSchema.safeParse(requestData);
   return buildKey(
     "endpoint",
     firstEndpoint,
     urlPathParams,
     logger,
-    requestData as CacheKeyRequestData<CreateApiEndpointAny>,
+    parsedRequestData.success ? parsedRequestData.data : undefined,
   );
 }
 
@@ -272,10 +284,18 @@ interface ConcreteMap {
 }
 type ConcreteReturn = EndpointReturn<ConcreteMap>;
 
+const anyEndpointReturnSchema = z.custom<EndpointReturn<AnyEndpointMap>>(
+  (value) => typeof value === "object" && value !== null,
+);
+const concreteReturnSchema = z.custom<ConcreteReturn>(
+  (value) => typeof value === "object" && value !== null,
+);
+const widgetDataRefSchema = z.custom<WidgetData>(() => true);
+
 /** What subscribers render from the owner's result; a change republishes. */
 interface PublishedState {
   readResponse: ConcreteReturn["read"]["response"] | undefined;
-  readData: ConcreteReturn["read"]["data"] | undefined;
+  readData: WidgetData;
   readIsLoading: boolean | undefined;
   readIsFetching: boolean | undefined;
   error: ConcreteReturn["error"] | undefined;
@@ -293,9 +313,10 @@ interface PublishedState {
 }
 
 function toPublishedState(result: ConcreteReturn): PublishedState {
+  const parsedReadData = widgetDataRefSchema.safeParse(result.read?.data);
   return {
     readResponse: result.read?.response,
-    readData: result.read?.data,
+    readData: parsedReadData.success ? parsedReadData.data : undefined,
     readIsLoading: result.read?.isLoading,
     readIsFetching: result.read?.isFetching,
     error: result.error,
@@ -343,10 +364,9 @@ function samePublishedState(a: PublishedState, b: PublishedState): boolean {
 
 export function useEndpointManaged<
   T extends Partial<Record<Methods, CreateApiEndpointAny>>,
-  TOptional extends boolean = OptionsOptional<T>,
 >(
   endpoints: T,
-  options: TOptional extends true
+  options: OptionsOptional<T> extends true
     ? UseEndpointOptions<T> | undefined
     : UseEndpointOptions<T>,
   logger: EndpointLogger,
@@ -366,13 +386,11 @@ export function useEndpointManaged<
 
   const instanceKey = useMemo(
     () =>
-      generateInstanceKey<T, TGetEndpoint>(
+      generateInstanceKey<TGetEndpoint>(
         endpoints,
-        urlPathParams as Parameters<
-          typeof generateInstanceKey<T, TGetEndpoint>
-        >[1],
+        urlPathParams,
         logger,
-        readInitialState as CacheKeyRequestData<TGetEndpoint>,
+        readInitialState,
       ),
     [endpoints, urlPathParams, logger, readInitialState],
   );
@@ -399,12 +417,11 @@ export function useEndpointManaged<
 
   // Always call useEndpointOriginal unconditionally - same hook order every render.
   // Owner's result gets published; subscriber's result is discarded.
-  const ownResult = useEndpointOriginal(
-    endpoints,
-    options as UseEndpointOptionsBase<T> | undefined,
-    logger,
-    user,
-  );
+  const ownResult = useEndpointOriginal(endpoints, options, logger, user);
+  const parsedOwnAny = anyEndpointReturnSchema.safeParse(ownResult);
+  const ownAsAny: EndpointReturn<AnyEndpointMap> = parsedOwnAny.success
+    ? parsedOwnAny.data
+    : EMPTY_ENDPOINT_RETURN;
 
   // Owner: publish its FIRST value during render (no setState, no notify), so
   // subscribers rendered after it in the same pass see it right away.
@@ -417,11 +434,7 @@ export function useEndpointManaged<
   // snapshot: an infinite synchronous loop (prod React #185, 2026-11-30).
   if (isOwner && !publishedOwnerships.has(currentOwnership)) {
     publishedOwnerships.add(currentOwnership);
-    setEntryValue(
-      instanceKey,
-      ownResult as EndpointReturn<AnyEndpointMap>,
-      false,
-    );
+    setEntryValue(instanceKey, ownAsAny, false);
   }
 
   // Owner: publish + notify after commit, only when something subscribers
@@ -429,7 +442,12 @@ export function useEndpointManaged<
   // keeps them stable via structural sharing); everything else is a
   // primitive. Never compare whole objects (create.values etc. are new on
   // every render and would publish + notify forever).
-  const published = toPublishedState(ownResult as ConcreteReturn);
+  const parsedOwnConcrete = concreteReturnSchema.safeParse(ownResult);
+  const published = toPublishedState(
+    parsedOwnConcrete.success
+      ? parsedOwnConcrete.data
+      : concreteReturnSchema.parse(EMPTY_ENDPOINT_RETURN),
+  );
   const lastNotifiedRef = useRef<PublishedState | null>(null);
   useLayoutEffect(() => {
     if (!isOwner) {
@@ -440,11 +458,7 @@ export function useEndpointManaged<
       return;
     }
     lastNotifiedRef.current = published;
-    setEntryValue(
-      instanceKey,
-      ownResult as EndpointReturn<AnyEndpointMap>,
-      true,
-    );
+    setEntryValue(instanceKey, ownAsAny, true);
   });
 
   // Lifecycle: register on mount/key-change, unregister on unmount.
@@ -484,7 +498,14 @@ export function useEndpointManaged<
 
   // Owner returns own result directly (no round-trip lag).
   // Subscriber returns shared value from registry.
-  return (isOwner ? ownResult : sharedValue) as EndpointReturn<T>;
+  if (isOwner) {
+    return ownResult;
+  }
+  const returnSchema = z.custom<EndpointReturn<T>>(
+    (value) => typeof value === "object" && value !== null,
+  );
+  const parsedShared = returnSchema.safeParse(sharedValue);
+  return parsedShared.success ? parsedShared.data : ownResult;
 }
 
 // ---------------------------------------------------------------------------

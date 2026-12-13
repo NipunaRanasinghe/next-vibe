@@ -1,4 +1,11 @@
+import { z } from "zod";
+
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import type { WidgetData } from "../../core/utils/json";
+
+const formValuesRecordSchema = z.custom<Record<string, WidgetData>>(
+  (value) => typeof value === "object" && value !== null,
+);
 
 /**
  * Split flat form values into the two buckets the API call expects.
@@ -43,10 +50,13 @@ export function splitFormValues<TEndpoint extends CreateApiEndpointAny>(
       : [],
   );
 
-  const data: Record<string, TEndpoint["types"]["FormValues"][string]> = {};
-  for (const [key, value] of Object.entries(values)) {
-    if (!urlKeys.has(key)) {
-      data[key] = value;
+  const data: Record<string, WidgetData> = {};
+  const parsedValues = formValuesRecordSchema.safeParse(values);
+  if (parsedValues.success) {
+    for (const [key, value] of Object.entries(parsedValues.data)) {
+      if (!urlKeys.has(key)) {
+        data[key] = value;
+      }
     }
   }
 

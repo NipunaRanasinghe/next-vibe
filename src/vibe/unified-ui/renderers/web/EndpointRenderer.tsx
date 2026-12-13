@@ -20,14 +20,19 @@ import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import type {
   DefaultValues,
   FieldError,
-  Path,
+  FieldValues,
   UseFormProps,
   UseFormReturn,
 } from "react-hook-form";
 import { get, useForm } from "react-hook-form";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
-import { EndpointErrorTypes, WidgetType } from "../../../core/definition/enums";
+import {
+  EndpointErrorTypes,
+  Methods,
+  WidgetType,
+} from "../../../core/definition/enums";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { TranslatedKeyType } from "../../../core/i18n/core/scoped-translation";
 import {
@@ -279,16 +284,41 @@ interface EndpointRendererProps<TEndpoint extends CreateApiEndpointAny> {
  * it was optional)" apart from "typed a value the rules reject".
  * `touched` / `dirty` are react-hook-form's touchedFields / dirtyFields trees.
  */
-export function listUntouchedInvalidFields<TTouched, TDirty>(
+const contentBlocksSchema: z.ZodType<ContentBlock[]> = z.array(
+  z.union([
+    z.object({ type: z.literal("text"), text: z.string() }),
+    z.object({
+      type: z.literal("image"),
+      data: z.string(),
+      mimeType: z.string(),
+    }),
+  ]),
+);
+
+function isResolvedLazyWidget(
+  value: React.ElementType | undefined,
+): value is React.ComponentType & {
+  cliWidget: boolean;
+  resolved: React.ComponentType;
+} {
+  return (
+    typeof value === "function" &&
+    "cliWidget" in value &&
+    "resolved" in value &&
+    typeof value.resolved === "function"
+  );
+}
+
+export function listUntouchedInvalidFields(
   invalidFields: readonly string[],
-  touched: TTouched,
-  dirty: TDirty,
+  touched: FieldValues,
+  dirty: FieldValues,
 ): string {
   return invalidFields
     .filter(
       (field) =>
-        !get<TTouched, boolean | undefined>(touched, field) &&
-        !get<TDirty, boolean | undefined>(dirty, field),
+        !get<FieldValues, boolean | undefined>(touched, field) &&
+        !get<FieldValues, boolean | undefined>(dirty, field),
     )
     .join(", ")
     .slice(0, 400);
@@ -328,11 +358,11 @@ function describeReadError({
   accessDeniedLabel: string;
 }): { title: string; message?: string; retry: boolean } {
   const { t: widgetT } = hooksTranslation.scopedT(locale);
-  const endpointT = endpoint.scopedTranslation.scopedT(locale).t;
+  const endpointTranslator = endpoint.scopedTranslation.scopedT(locale);
   if (status === 401 || status === 403) {
     return {
       title: accessDeniedLabel,
-      message: endpointT(
+      message: endpointTranslator.t(
         endpoint.errorTypes[EndpointErrorTypes.FORBIDDEN].description,
       ),
       retry: false,
@@ -346,7 +376,7 @@ function describeReadError({
     };
   }
   if (canRetryRecordRead(status)) {
-    const title = endpointT(endpoint.titleShort ?? endpoint.title);
+    const title = endpointTranslator.t(endpoint.titleShort ?? endpoint.title);
     return {
       title: widgetT("widgets.recordState.loadFailed", { title }),
       // Client-side failures (timeout, offline) carry a human message;
@@ -469,53 +499,50 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
   const CustomRender = useMemo((): typeof lazyRender => {
     // Select the implementation once per configured renderer. A cold lazy
     // resolving after its first render must not remount its live form.
-    const resolved: React.ComponentType | undefined =
-      lazyRender &&
-      typeof lazyRender === "function" &&
-      "cliWidget" in lazyRender &&
-      "resolved" in lazyRender &&
-      lazyRender.resolved !== null &&
-      lazyRender.resolved !== undefined
-        ? (lazyRender.resolved as React.ComponentType)
-        : lazyRender &&
-            typeof lazyRender === "object" &&
-            "_payload" in lazyRender &&
-            (
-              lazyRender as {
-                _payload: {
-                  _status: number;
-                  _result: { default: React.ComponentType };
-                };
-              }
-            )._payload._status === 1
-          ? (
-              lazyRender as {
-                _payload: {
-                  _status: number;
-                  _result: { default: React.ComponentType };
-                };
-              }
-            )._payload._result.default
-          : undefined;
+    const resolved: React.ComponentType | undefined = isResolvedLazyWidget(
+      lazyRender,
+    )
+      ? lazyRender.resolved
+      : lazyRender &&
+          typeof lazyRender === "object" &&
+          "_payload" in lazyRender &&
+          (
+            lazyRender as {
+              _payload: {
+                _status: number;
+                _result: { default: React.ComponentType };
+              };
+            }
+          )._payload._status === 1
+        ? (
+            lazyRender as {
+              _payload: {
+                _status: number;
+                _result: { default: React.ComponentType };
+              };
+            }
+          )._payload._result.default
+        : undefined;
     return resolved ?? lazyRender;
   }, [lazyRender]);
 
   // Create internal form if none provided (for display-only mode like tool calls)
   const internalFormConfig: UseFormProps<EndpointFormValues<TEndpoint>> =
-    useMemo(
-      () => ({
+    useMemo(() => {
+      const defaultValuesSchema = z.custom<
+        DefaultValues<EndpointFormValues<TEndpoint>>
+      >((value) => typeof value === "object" && value !== null);
+      const parsedDefaults = defaultValuesSchema.safeParse(data ?? {});
+      return {
         // formSchema validates request-data ∪ url-path-params — the same merged
         // set EndpointFormValues holds — and is a concrete z.ZodObject zodResolver
         // accepts (endpoint.requestSchema alone omits url-path-param fields).
         resolver: zodResolver(endpoint.formSchema, {
           error: createFormErrorMap(locale),
         }),
-        defaultValues: (data ?? {}) as DefaultValues<
-          EndpointFormValues<TEndpoint>
-        >,
-      }),
-      [endpoint.formSchema, data, locale],
-    );
+        defaultValues: parsedDefaults.success ? parsedDefaults.data : undefined,
+      };
+    }, [endpoint.formSchema, data, locale]);
   const internalForm =
     useForm<EndpointFormValues<TEndpoint>>(internalFormConfig);
 
@@ -550,11 +577,11 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
     !disabled &&
     !responseOnly &&
     onSubmit &&
-    endpoint.method !== "GET" &&
+    endpoint.method !== Methods.GET &&
     generatedFields &&
     adminConfirmation !== "owner" &&
     (confirmationCopy ||
-      (endpoint.method === "DELETE" &&
+      (endpoint.method === Methods.DELETE &&
         !inlineButtonInfo.hasSubmitButton &&
         generatedFields.showSubmitButton !== false)),
   );
@@ -619,6 +646,7 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
                     submit: (): void | Promise<void> => onSubmit(values),
                   },
             );
+            return undefined;
           },
           (errors) => {
             // Report the failing fields and rules without collecting form values.
@@ -873,7 +901,8 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
       disabled,
       response,
       endpointMutations,
-      t: endpoint.scopedTranslation.scopedT(locale).t,
+      t: (key, params): TranslatedKeyType =>
+        endpoint.scopedTranslation.scopedT(locale).t(key, params),
       navigation,
       endpoint,
       form,
@@ -905,7 +934,7 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
 
   if (
     admin &&
-    endpoint.method === "GET" &&
+    endpoint.method === Methods.GET &&
     !disabled &&
     !responseOnly &&
     "usage" in endpoint.fields &&
@@ -1024,19 +1053,22 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
     "content" in data &&
     Array.isArray(data.content)
   ) {
-    return (
-      <ContentBlocksRenderer
-        blocks={data.content as ContentBlock[]}
-        platform={platformProp}
-      />
-    );
+    const parsedBlocks = contentBlocksSchema.safeParse(data.content);
+    if (parsedBlocks.success) {
+      return (
+        <ContentBlocksRenderer
+          blocks={parsedBlocks.data}
+          platform={platformProp}
+        />
+      );
+    }
   }
 
   const adminRead =
     admin &&
     platformProp === Platform.NEXT_PAGE &&
     !user.isPublic &&
-    endpoint.method === "GET" &&
+    endpoint.method === Methods.GET &&
     !disabled &&
     !responseOnly &&
     endpointMutations?.read;
@@ -1105,7 +1137,7 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
   // Check if there are any request fields
   const hasRequest =
     "usage" in endpoint.fields && endpoint.fields.usage.request;
-  const confirmationT = endpoint.scopedTranslation.scopedT(locale).t;
+  const confirmationTranslator = endpoint.scopedTranslation.scopedT(locale);
   const confirmation =
     confirmGeneratedSubmit && generatedFields ? (
       <AdminDestructiveConfirmation
@@ -1116,11 +1148,11 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
             setPendingConfirmation(undefined);
           }
         }}
-        title={confirmationT(
+        title={confirmationTranslator.t(
           confirmationCopy?.title ?? generatedFields.title ?? endpoint.title,
         )}
         description={
-          confirmationT(
+          confirmationTranslator.t(
             confirmationCopy?.description ??
               generatedFields.description ??
               endpoint.description,
@@ -1129,7 +1161,7 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
             .scopedT(locale)
             .t("widgets.adminForm.confirmDescription")
         }
-        actionLabel={confirmationT(
+        actionLabel={confirmationTranslator.t(
           confirmationCopy?.actionLabel ??
             generatedFields.adminForm?.submitText ??
             generatedFields.submitButton?.text ??
@@ -1168,13 +1200,13 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
       widget ??
       (CustomRender ? (
         <CustomRender
-          fieldName={"" as Path<TEndpoint["types"]["RequestOutput"]>}
+          fieldName=""
           field={withValueNonStrict(endpoint.fields, data, null)}
           inlineButtonInfo={inlineButtonInfo}
         />
       ) : (
         <LazyWidgetRenderer
-          fieldName={"" as Path<TEndpoint["types"]["RequestOutput"]>}
+          fieldName=""
           field={withValueNonStrict(endpoint.fields, data, null)}
           inlineButtonInfo={inlineButtonInfo}
         />
@@ -1276,7 +1308,7 @@ export function EndpointRenderer<TEndpoint extends CreateApiEndpointAny>({
     return (
       <LazyWidgetRenderer
         key={fieldName}
-        fieldName={fieldName as Path<TEndpoint["types"]["RequestOutput"]>}
+        fieldName={fieldName}
         field={withValueNonStrict(field, fieldValue, data)}
       />
     );

@@ -44,7 +44,7 @@ export function FormAlertWidget<
     );
   }
 
-  if (response && response.success === false) {
+  if (response && !response.success) {
     const alert: FormAlertState = {
       variant: "destructive",
       // `response.message` is already fully interpolated - nothing left to fill in.

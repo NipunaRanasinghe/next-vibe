@@ -6,7 +6,7 @@
 "use client";
 import { Badge } from "next-vibe/ui/components/badge";
 import type { JSX } from "react";
-import type z from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import { cn } from "../../../_shared/cn";
@@ -20,8 +20,16 @@ import {
   useWidgetContext,
   useWidgetForm,
 } from "../../../_shared/use-widget-context";
-import { findEnumLabel, findEnumToneClass } from "./shared";
+import { type BadgeValue, findEnumLabel, findEnumToneClass } from "./shared";
 import type { BadgeWidgetConfig, BadgeWidgetSchema } from "./types";
+
+const badgeValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.undefined(),
+]);
 
 /**
  * Badge Widget - Displays badges with variant-based styling
@@ -113,20 +121,28 @@ export function BadgeWidget<
   const sizeClass = getBadgeSizeClass(size);
 
   // Get value from form for request fields, otherwise from value
-  let value: z.output<BadgeWidgetSchema> | undefined = undefined;
+  let value: BadgeValue = undefined;
   if (usage?.request && fieldName && form) {
-    value = form.watch(fieldName);
+    const watched = badgeValueSchema.safeParse(form.watch(fieldName));
+    if (watched.success) {
+      value = watched.data;
+    }
     if (!value && "value" in field) {
-      value = field.value;
+      const parsed = badgeValueSchema.safeParse(field.value);
+      if (parsed.success) {
+        value = parsed.data;
+      }
     }
   } else if ("value" in field) {
-    value = field.value;
+    const parsed = badgeValueSchema.safeParse(field.value);
+    if (parsed.success) {
+      value = parsed.data;
+    }
   }
 
   // Per-value tone from the definition (e.g. a status colour per enum value).
-  const getToneClass:
-    | ((value: z.output<BadgeWidgetSchema>) => string)
-    | undefined = field.getClassName;
+  const getToneClass: ((value: BadgeValue) => string) | undefined =
+    field.getClassName;
   // Otherwise the enum's semantic colour (explicit option tone, or derived
   // from the value: draft grey, paid green, overdue red, ...). A definition
   // that sets its own variant keeps it.

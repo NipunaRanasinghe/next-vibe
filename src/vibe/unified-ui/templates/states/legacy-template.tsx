@@ -18,8 +18,8 @@ export function LegacyTemplate({
   pickerMode,
   children,
 }: EndpointTemplateProps): JSX.Element {
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
-  const title = t(endpoint.titleShort ?? endpoint.title);
+  const translator = endpoint.scopedTranslation.scopedT(locale);
+  const title = translator.t(endpoint.titleShort ?? endpoint.title);
   const feedback = (
     <ToolPageStateView
       state={state}

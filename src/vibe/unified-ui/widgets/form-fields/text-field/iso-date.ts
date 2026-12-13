@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const zodTypeSchema = z.custom<z.ZodType>((val) => val instanceof z.ZodType);
+
 /**
  * True when a text field's schema is a calendar day (`z.iso.date()`), also
  * inside optional, nullable and default wrappers. Such fields get the shared
@@ -11,8 +13,10 @@ export function isIsoDateSchema(schema: z.ZodType | undefined): boolean {
     if (current instanceof z.ZodISODate) {
       return true;
     }
-    const inner = Reflect.get(current.def, "innerType");
-    current = inner instanceof z.ZodType ? inner : undefined;
+    const parsedInner = zodTypeSchema.safeParse(
+      Reflect.get(current.def, "innerType"),
+    );
+    current = parsedInner.success ? parsedInner.data : undefined;
   }
   return false;
 }

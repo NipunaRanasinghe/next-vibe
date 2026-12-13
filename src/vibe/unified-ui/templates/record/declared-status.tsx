@@ -178,7 +178,7 @@ function DeclaredStatusbar({
     return (): void => controller.abort();
   }, [key, logger]);
 
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const translator = endpoint.scopedTranslation.scopedT(locale);
   const model = readRecordStatus(endpoint, status, data);
   if (!model.options.length || model.value === undefined) {
     return null;
@@ -248,7 +248,7 @@ function DeclaredStatusbar({
       locale={locale}
       options={model.options.map((option) => ({
         value: option.value,
-        label: t(option.label),
+        label: translator.t(option.label),
       }))}
       value={model.value}
       onSelect={choose}

@@ -29,14 +29,13 @@ type MutationData<TRequest, TUrlVariables> =
     ? // TRequest is never, check TUrlVariables
       [TUrlVariables] extends [never]
       ? // Both are never - allow empty object
-        // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-        { requestData?: undefined | never; urlPathParams?: undefined | never }
+        { requestData?: undefined; urlPathParams?: undefined }
       : // Only TUrlVariables exists
-        { requestData?: undefined | never; urlPathParams: TUrlVariables }
+        { requestData?: undefined; urlPathParams: TUrlVariables }
     : // TRequest exists, check TUrlVariables
       [TUrlVariables] extends [never]
       ? // Only TRequest exists
-        { requestData: TRequest; urlPathParams?: undefined | never }
+        { requestData: TRequest; urlPathParams?: undefined }
       : // Both exist
         { requestData: TRequest; urlPathParams: TUrlVariables };
 

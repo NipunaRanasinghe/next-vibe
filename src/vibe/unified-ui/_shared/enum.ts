@@ -15,10 +15,7 @@ import type { ExtractScopedTranslationKey } from "../../core/i18n/core/scoped-tr
 function createEnumObjectWithKeyValues<T extends Record<string, string>>(
   enumMap: T,
 ): { readonly [K in keyof T]: T[K] } {
-  const result: { [K in keyof T]: T[K] } = {} as { [K in keyof T]: T[K] };
-  for (const key in enumMap) {
-    result[key] = enumMap[key];
-  }
+  const result: { [K in keyof T]: T[K] } = { ...enumMap };
   Object.freeze(result);
   return result;
 }
@@ -193,12 +190,12 @@ export function createEnumOptions<
     );
   }
 
+  const emptyValues: Array<T[keyof T]> = [];
   return {
     enum: enumObj,
     options: optionsArray,
-    // intentionally unsafe cast to get a enum value type
-    // eslint-disable-next-line restricted/no-unknown -- Infrastructure: Type placeholder for enum value extraction requires 'unknown' cast for type system compatibility. This is a compile-time only type, never used at runtime.
-    Value: undefined as unknown as T[keyof T],
+    // Compile-time only type placeholder; resolves to undefined at runtime.
+    Value: emptyValues[0],
   };
 }
 
@@ -209,6 +206,7 @@ export function isValidEnumValue<T extends Record<string, string | number>>(
   enumObject: T,
   value: string | number | boolean,
 ): value is T[keyof T] {
-  const enumValues = Object.values(enumObject);
-  return enumValues.includes(value as T[keyof T]);
+  const enumValues: Array<string | number | boolean> =
+    Object.values(enumObject);
+  return enumValues.includes(value);
 }

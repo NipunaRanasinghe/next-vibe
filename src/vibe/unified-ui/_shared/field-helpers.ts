@@ -8,7 +8,7 @@
  * - Field extraction from endpoint definitions
  */
 
-import type { z, ZodTypeAny } from "zod";
+import { z, type ZodTypeAny } from "zod";
 
 import type { InferSchemaFromField } from "../../core/definition/endpoint";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
@@ -39,6 +39,15 @@ export type ExtractedField<TKey extends string> = UnifiedField<
   FieldUsageConfig,
   AnyChildrenConstrain<TKey, FieldUsageConfig>
 >;
+
+type FieldEntry =
+  | ExtractedField<string>
+  | AnyChildrenConstrain<string, FieldUsageConfig>
+  | BaseWidgetConfig<FieldUsageConfig, SchemaTypes>;
+
+const fieldEntrySchema = z.custom<FieldEntry>(
+  (val) => typeof val === "object" && val !== null,
+);
 
 type FieldVisibility = Pick<
   BaseWidgetConfig<FieldUsageConfig, SchemaTypes>,
@@ -78,8 +87,14 @@ export function readFieldVisibility(
  */
 export function extractAllFields<const TKey extends string>(
   fields: ExtractedField<TKey> | AnyChildrenConstrain<TKey, FieldUsageConfig>,
+  parentPath?: string,
+): Array<[string, ExtractedField<TKey>]>;
+export function extractAllFields(
+  fields:
+    | ExtractedField<string>
+    | AnyChildrenConstrain<string, FieldUsageConfig>,
   parentPath = "",
-): Array<[string, ExtractedField<TKey>]> {
+): Array<[string, FieldEntry]> {
   if (!fields || typeof fields !== "object") {
     return [];
   }
@@ -87,53 +102,41 @@ export function extractAllFields<const TKey extends string>(
   // Handle object-union fields - add as leaf (widget handles variant switching)
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- `in` narrowing required: TS cannot distribute schemaType through nested union-of-unions
   if ("schemaType" in fields && fields.schemaType === "object-union") {
-    const fullPath = parentPath ? `${parentPath}` : "";
-    // oxlint-disable-next-line typescript/no-explicit-any
-    return fullPath ? [[fullPath, fields as any]] : [];
+    return parentPath ? [[parentPath, fields]] : [];
   }
 
   // Only object fields with children can be flattened
-  // Assign to structural variable: UnifiedField union is too wide (100+ members)
-  // for direct constraint check, but all members carry schemaType
-  // oxlint-disable-next-line typescript/no-explicit-any
-  const structField = fields as any as { schemaType: SchemaTypes };
   if (
-    !hasChildren(structField) ||
-    typeof structField.children !== "object" ||
-    structField.children === null ||
-    Array.isArray(structField.children)
+    !hasChildren(fields) ||
+    typeof fields.children !== "object" ||
+    fields.children === null ||
+    Array.isArray(fields.children)
   ) {
     return [];
   }
 
-  // oxlint-disable-next-line typescript/no-explicit-any
-  const result: Array<[string, any]> = [];
+  const result: Array<[string, FieldEntry]> = [];
 
-  for (const [fieldName, fieldDef] of Object.entries(structField.children)) {
-    if (typeof fieldDef === "object" && fieldDef !== null) {
+  for (const [fieldName, fieldDef] of Object.entries(fields.children)) {
+    const parsedField = fieldEntrySchema.safeParse(fieldDef);
+    if (parsedField.success) {
       const fullPath = parentPath ? `${parentPath}.${fieldName}` : fieldName;
-      result.push([fullPath, fieldDef]);
+      result.push([fullPath, parsedField.data]);
     }
   }
 
-  // Assert at return boundary - safe: children from hasChildren-narrowed fields
-  // structurally satisfy AnyChildrenConstrain by construction.
-  return result as Array<[string, ExtractedField<TKey>]>;
+  return result;
 }
 
 /**
  * Extract translation function from endpoint definition
  */
-export function getTranslatorFromEndpoint<
-  TEndpoint extends CreateApiEndpointAny,
->(
-  endpoint: TEndpoint,
-): (locale: CountryLanguage) => {
-  t: <K extends string>(key: K, params?: TParams) => string;
+export function getTranslatorFromEndpoint(endpoint: CreateApiEndpointAny): (
+  locale: CountryLanguage,
+) => {
+  t: (key: string, params?: TParams) => string;
 } {
-  return endpoint.scopedTranslation.scopedT as (locale: CountryLanguage) => {
-    t: <K extends string>(key: K, params?: TParams) => string;
-  };
+  return endpoint.scopedTranslation.scopedT;
 }
 
 /**
@@ -154,31 +157,36 @@ export function arrayFieldPath(
  * Used by built-in renderers where fields are passed generically.
  * The value type is preserved from the caller for type safety at call sites.
  */
-export function withValueNonStrict<TField, TValue>(
-  field: TField,
-  value: TValue,
+export function withValueNonStrict(
+  field: FieldEntry,
+  value: WidgetData | undefined,
   parentValue: WidgetData | undefined | null,
 ): DispatchField<
   string,
   ZodTypeAny,
   FieldUsageConfig,
   AnyChildrenConstrain<string, ConstrainedChildUsage<FieldUsageConfig>>
-> {
-  // Callers pass UnifiedField or child field types that have no existing `value` property.
-  // The spread safely produces the correct runtime shape. The two-step cast routes through
-  // the concrete augmented type (sufficient overlap with ExtractedField) to reach DispatchField,
-  // bypassing the conditional type that prevents direct assignability proof.
-  const augmented = {
-    ...(field as ExtractedField<string>),
+>;
+export function withValueNonStrict(
+  field: FieldEntry,
+  value: WidgetData | undefined,
+  parentValue: WidgetData | undefined | null,
+):
+  | DispatchField<
+      string,
+      ZodTypeAny,
+      FieldUsageConfig,
+      AnyChildrenConstrain<string, ConstrainedChildUsage<FieldUsageConfig>>
+    >
+  | (FieldEntry & {
+      value: WidgetData | undefined;
+      parentValue: WidgetData | undefined | null;
+    }) {
+  return {
+    ...field,
     value,
     parentValue,
   };
-  return augmented as DispatchField<
-    string,
-    ZodTypeAny,
-    FieldUsageConfig,
-    AnyChildrenConstrain<string, ConstrainedChildUsage<FieldUsageConfig>>
-  >;
 }
 
 /**
@@ -226,7 +234,10 @@ export interface InlineButtonInfo {
  * Only scans fields that match the usage (request/response/both)
  */
 export function scanForInlineButtons<const TKey extends string>(
-  field: ExtractedField<TKey> | BaseWidgetConfig<FieldUsageConfig, SchemaTypes>,
+  field:
+    | ExtractedField<TKey>
+    | AnyChildrenConstrain<TKey, FieldUsageConfig>
+    | BaseWidgetConfig<FieldUsageConfig, SchemaTypes>,
 ): InlineButtonInfo {
   const result: InlineButtonInfo = {
     hasSubmitButton: false,
@@ -252,12 +263,8 @@ export function scanForInlineButtons<const TKey extends string>(
   }
 
   // Check children for inline buttons (recursive)
-  // oxlint-disable-next-line typescript/no-explicit-any
-  const structField = field as any as { schemaType: SchemaTypes };
-  if (hasChildren(structField)) {
-    for (const [fieldName, childField] of Object.entries(
-      structField.children,
-    )) {
+  if (hasChildren(field)) {
+    for (const [fieldName, childField] of Object.entries(field.children)) {
       // Check if this child is a backButton field
       if (fieldName === "backButton") {
         result.hasBackButton = true;
@@ -284,10 +291,9 @@ export function scanForInlineButtons<const TKey extends string>(
       }
 
       // Recursively scan child
-      if (typeof childField === "object" && childField !== null) {
-        const childInfo = scanForInlineButtons(
-          childField as BaseWidgetConfig<FieldUsageConfig, SchemaTypes>,
-        );
+      const parsedChild = fieldEntrySchema.safeParse(childField);
+      if (parsedChild.success) {
+        const childInfo = scanForInlineButtons(parsedChild.data);
         result.hasSubmitButton =
           result.hasSubmitButton || childInfo.hasSubmitButton;
         result.hasBackButton = result.hasBackButton || childInfo.hasBackButton;

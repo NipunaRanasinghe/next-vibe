@@ -113,12 +113,12 @@ export function useResourceLinks(
           permissionsRegistry.validateEndpointAccess(endpoint, user, platform)
             .allowed
         ) {
-          const { t } = endpoint.scopedTranslation.scopedT(locale);
+          const translator = endpoint.scopedTranslation.scopedT(locale);
           destinations.set(key, {
             endpoint,
             title:
               toolCopy.get(getPreferredName(endpointToUrlSegment(endpoint)))
-                ?.title ?? t(endpoint.titleShort ?? endpoint.title),
+                ?.title ?? translator.t(endpoint.titleShort ?? endpoint.title),
           });
         }
       }

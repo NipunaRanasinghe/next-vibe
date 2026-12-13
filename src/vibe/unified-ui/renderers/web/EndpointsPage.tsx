@@ -28,6 +28,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import type { FieldValues, UseFormReturn } from "react-hook-form";
+import { z } from "zod";
 
 import {
   useToolCompanyId,
@@ -37,6 +39,7 @@ import {
 import { endpointToUrlSegment } from "../../../core/core-utils/path";
 import type { NavigationStackEntry } from "../../../core/definition/endpoint";
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
+import { Methods } from "../../../core/definition/enums";
 import { resolveResourceView } from "../../../core/definition/resource-view-resolver";
 import type { UiKind } from "../../../core/definition/ui-metadata";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
@@ -116,6 +119,100 @@ import {
 import { ToolPageStateView } from "../../templates/states/view";
 import { EndpointRenderer, type SubmitButtonConfig } from "./EndpointRenderer";
 
+interface ResolvedReadOperation {
+  form: UseFormReturn;
+  response: ResponseType<WidgetData> | undefined;
+  data: WidgetData | undefined;
+  error: ErrorResponseType | null;
+  status: "idle" | "loading" | "error" | "success";
+  isLoading: boolean;
+  isLoadingFresh: boolean;
+  isFetching: boolean;
+  isCachedData: boolean;
+  cacheKey?: string;
+  submitForm: () => Promise<void>;
+  refetch: () => Promise<ResponseType<WidgetData>>;
+  remove: () => void;
+}
+
+interface ResolvedCreateOperation {
+  form: UseFormReturn;
+  response: ResponseType<WidgetData> | undefined;
+  isSubmitting: boolean;
+  onSubmit: () => Promise<void>;
+}
+
+interface ResolvedUpdateOperation {
+  form: UseFormReturn;
+  response: ResponseType<WidgetData> | undefined;
+  isSubmitting: boolean;
+  submit: (data: FieldValues) => Promise<void>;
+}
+
+interface ResolvedDeleteOperation {
+  form: UseFormReturn;
+  response: ResponseType<WidgetData> | undefined;
+  isSubmitting: boolean;
+  submit: () => Promise<void>;
+  submitForm: () => Promise<void>;
+}
+
+interface ResolvedEndpointState {
+  read?: ResolvedReadOperation;
+  create?: ResolvedCreateOperation;
+  update?: ResolvedUpdateOperation;
+  delete?: ResolvedDeleteOperation;
+}
+
+const resolvedEndpointStateSchema = z.custom<ResolvedEndpointState>(
+  (value) => typeof value === "object" && value !== null,
+);
+
+const resourceReadSchema = z.custom<Parameters<typeof useResourceRead>[2]>(
+  (value) => typeof value === "object" && value !== null,
+);
+
+const mutationOptionsSchema = z.custom<
+  ApiMutationOptions<WidgetData, WidgetData, WidgetData>
+>((value) => typeof value === "object" && value !== null);
+
+const mutationOnSuccessSchema = z.custom<
+  NonNullable<
+    ApiMutationOptions<WidgetData, WidgetData, WidgetData>["onSuccess"]
+  >
+>((value) => typeof value === "function");
+
+const recordObjectSchema = z.custom<Record<string, WidgetData>>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
+const widgetDataValueSchema = z.custom<WidgetData>(() => true);
+
+function isPickerRecord(
+  value: WidgetData,
+): value is Record<string, WidgetData> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function formatPickerText(value: WidgetData): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null ||
+    value === undefined
+  ) {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return JSON.stringify(value);
+}
+
 interface ToolEndpointTemplateProps {
   endpoint: CreateApiEndpointAny;
   locale: CountryLanguage;
@@ -124,7 +221,7 @@ interface ToolEndpointTemplateProps {
   pathParams: WidgetData;
   initialRequest: WidgetData;
   values: WidgetData;
-  read?: ReturnType<typeof useEndpoint>["read"];
+  read?: ResolvedReadOperation;
   resourceCanvas?: boolean;
   admin: NonNullable<React.ContextType<typeof AdminRecordContext>>;
   children: ReactNode;
@@ -215,7 +312,7 @@ function ToolEndpointTemplate({
     back: { label: admin.browseLabel, onClick: admin.browse },
     retry: read ? (): void => void read.refetch() : undefined,
   };
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const endpointTranslator = endpoint.scopedTranslation.scopedT(locale);
   // The outermost tool page owns the frame; nested template pages render inline.
   const framed = (page: React.JSX.Element): React.JSX.Element =>
     parentFrame || pickerMode ? (
@@ -223,7 +320,7 @@ function ToolEndpointTemplate({
     ) : (
       <ToolPageFrame
         locale={locale}
-        title={t(endpoint.titleShort ?? endpoint.title)}
+        title={endpointTranslator.t(endpoint.titleShort ?? endpoint.title)}
         width={pageWidths[ui.canvas === "workspace" ? "collection" : ui.kind]}
         record={ui.kind === "record"}
       >
@@ -268,7 +365,7 @@ function ToolEndpointTemplate({
     scopeKind: ui.scope,
     basis: currentData
       ? "read"
-      : endpoint.method === "GET"
+      : endpoint.method === Methods.GET
         ? "unread"
         : response?.success === true
           ? "action-result"
@@ -473,8 +570,8 @@ function EndpointsPageInternal<
     }
     const overridePush = navigationOverrideRaw.push;
     const wrappedPush = overridePush
-      ? <TEndpoint extends CreateApiEndpointAny>(
-          ep: TEndpoint,
+      ? (
+          ep: CreateApiEndpointAny,
           options?: Parameters<typeof navigationPush>[1],
         ): void => {
           overridePush(ep, options, navigationPush);
@@ -484,7 +581,7 @@ function EndpointsPageInternal<
       ...base,
       ...navigationOverrideRaw,
       push: wrappedPush,
-    } as ReturnType<typeof useNavigationStack>;
+    };
   }, [
     navigationOverrideRaw,
     navigationStack,
@@ -597,9 +694,12 @@ function EndpointsPageInternal<
 
     // For POST/PUT endpoints, wrap to add navigation AFTER onSuccess
     if (isMutationEndpoint && (endpoint.POST ?? endpoint.PUT)) {
-      const callerOnSuccess = callerMutationOptions?.onSuccess as
-        | ApiMutationOptions<WidgetData, WidgetData, WidgetData>["onSuccess"]
-        | undefined;
+      const parsedCallerOnSuccess = mutationOnSuccessSchema.safeParse(
+        callerMutationOptions?.onSuccess,
+      );
+      const callerOnSuccess = parsedCallerOnSuccess.success
+        ? parsedCallerOnSuccess.data
+        : undefined;
 
       return {
         ...callerMutationOptions,
@@ -653,6 +753,7 @@ function EndpointsPageInternal<
             }
             successCallback?.();
           }
+          return undefined;
         },
       };
     }
@@ -671,9 +772,12 @@ function EndpointsPageInternal<
   // Create wrapped PATCH mutation options with finalNavigation handling
   const patchMutationOptionsWithNav = useMemo(() => {
     const patchEndpoint = endpoint.PATCH;
-    const existingPatchOptions = endpointOptions?.update?.mutationOptions as
-      | ApiMutationOptions<WidgetData, WidgetData, WidgetData>
-      | undefined;
+    const parsedPatchOptions = mutationOptionsSchema.safeParse(
+      endpointOptions?.update?.mutationOptions,
+    );
+    const existingPatchOptions = parsedPatchOptions.success
+      ? parsedPatchOptions.data
+      : undefined;
 
     if (!patchEndpoint) {
       return existingPatchOptions;
@@ -732,6 +836,7 @@ function EndpointsPageInternal<
           }
           successCallback?.();
         }
+        return undefined;
       },
     };
   }, [
@@ -745,9 +850,12 @@ function EndpointsPageInternal<
   // Create wrapped DELETE mutation options with finalNavigation handling
   const deleteMutationOptionsWithNav = useMemo(() => {
     const deleteEndpoint = endpoint.DELETE;
-    const existingDeleteOptions = endpointOptions?.delete?.mutationOptions as
-      | ApiMutationOptions<WidgetData, WidgetData, WidgetData>
-      | undefined;
+    const parsedDeleteOptions = mutationOptionsSchema.safeParse(
+      endpointOptions?.delete?.mutationOptions,
+    );
+    const existingDeleteOptions = parsedDeleteOptions.success
+      ? parsedDeleteOptions.data
+      : undefined;
 
     if (!deleteEndpoint) {
       return existingDeleteOptions;
@@ -806,6 +914,7 @@ function EndpointsPageInternal<
           }
           successCallback?.();
         }
+        return undefined;
       },
       // DELETE is idempotent: a 404 means the target is already gone (other
       // tab, double tap, a reply row the stream replaced). Close the delete
@@ -847,11 +956,13 @@ function EndpointsPageInternal<
   // endpointInstance, keep our render-only hook from applying events twice.
   const finalEndpointOptions = useMemo((): UseEndpointOptionsBase<T> => {
     const getEndpointDef = endpoint.GET;
+    const parsedEvents =
+      getEndpointDef && "events" in getEndpointDef
+        ? recordObjectSchema.safeParse(getEndpointDef.events)
+        : undefined;
     const hasEvents =
-      getEndpointDef &&
-      "events" in getEndpointDef &&
-      getEndpointDef.events &&
-      Object.keys(getEndpointDef.events).length > 0;
+      parsedEvents?.success === true &&
+      Object.keys(parsedEvents.data).length > 0;
 
     const baseOptions: UseEndpointOptionsBase<T> = {
       ...endpointOptions,
@@ -880,27 +991,45 @@ function EndpointsPageInternal<
     const result: UseEndpointOptionsBase<T> = { ...baseOptions };
 
     if (mutationOptionsWithNav) {
-      result.create = {
+      const createOptsSchema = z.custom<UseEndpointOptionsBase<T>["create"]>(
+        (value) => typeof value === "object" && value !== null,
+      );
+      const parsedCreate = createOptsSchema.safeParse({
         ...endpointOptions?.create,
         ...baseOptions.create,
         mutationOptions: mutationOptionsWithNav,
-      } as typeof result.create;
+      });
+      if (parsedCreate.success) {
+        result.create = parsedCreate.data;
+      }
     }
 
     if (patchMutationOptionsWithNav) {
-      result.update = {
+      const updateOptsSchema = z.custom<UseEndpointOptionsBase<T>["update"]>(
+        (value) => typeof value === "object" && value !== null,
+      );
+      const parsedUpdate = updateOptsSchema.safeParse({
         ...endpointOptions?.update,
         ...baseOptions.update,
         mutationOptions: patchMutationOptionsWithNav,
-      } as typeof result.update;
+      });
+      if (parsedUpdate.success) {
+        result.update = parsedUpdate.data;
+      }
     }
 
     if (deleteMutationOptionsWithNav) {
-      result.delete = {
+      const deleteOptsSchema = z.custom<UseEndpointOptionsBase<T>["delete"]>(
+        (value) => typeof value === "object" && value !== null,
+      );
+      const parsedDelete = deleteOptsSchema.safeParse({
         ...endpointOptions?.delete,
         ...baseOptions.delete,
         mutationOptions: deleteMutationOptionsWithNav,
-      } as typeof result.delete;
+      });
+      if (parsedDelete.success) {
+        result.delete = parsedDelete.data;
+      }
     }
 
     return result;
@@ -914,17 +1043,24 @@ function EndpointsPageInternal<
     deleteMutationOptionsWithNav,
   ]);
 
+  const parsedFinalOptions = z
+    .custom<UseEndpointOptions<T>>(() => true)
+    .parse(finalEndpointOptions);
   const ownEndpointState = useEndpoint(
     endpoint,
-    finalEndpointOptions as UseEndpointOptions<T>,
+    parsedFinalOptions,
     logger,
     user,
   );
-  const endpointState = (providedEndpointInstance ??
-    ownEndpointState) as ReturnType<typeof useEndpoint>;
+  const parsedEndpointState = resolvedEndpointStateSchema.safeParse(
+    providedEndpointInstance ?? ownEndpointState,
+  );
+  const endpointState: ResolvedEndpointState = parsedEndpointState.success
+    ? parsedEndpointState.data
+    : {};
 
   // Extract response and data based on endpoint type
-  let response;
+  let response: ResponseType<WidgetData> | undefined;
   let responseData: WidgetData | undefined;
   let isLoading = false;
 
@@ -948,7 +1084,7 @@ function EndpointsPageInternal<
         const prefillData = (endpointOptions?.update?.autoPrefillData ??
           endpointOptions?.create?.autoPrefillData) as WidgetData | undefined;
         if (prefillData) {
-          response = { success: true, data: prefillData } as typeof response;
+          response = { success: true, data: prefillData };
         }
       }
       responseData = response?.success === true ? response.data : undefined;
@@ -1006,7 +1142,7 @@ function EndpointsPageInternal<
       update: endpointState.update
         ? {
             submit: async (data: Record<string, WidgetData>): Promise<void> => {
-              await endpointState.update?.submit(data as never);
+              await endpointState.update?.submit(data);
               if (endpointState.read) {
                 await endpointState.read.refetch();
               }
@@ -1080,10 +1216,11 @@ function EndpointsPageInternal<
     setBaseMounted(true);
   }
 
+  const parsedResourceRead = resourceReadSchema.safeParse(endpointState.read);
   const resourceRead = useResourceRead(
     activeEndpoint,
     resourcePlan?.view,
-    endpointState.read,
+    parsedResourceRead.success ? parsedResourceRead.data : undefined,
   );
   const resourceCanvas =
     resourcePlan &&
@@ -1161,12 +1298,8 @@ function EndpointsPageInternal<
                 isSubmitting={false}
                 data={
                   responseData ??
-                  (finalEndpointOptions.create?.autoPrefillData as
-                    | WidgetData
-                    | undefined) ??
-                  (finalEndpointOptions.update?.autoPrefillData as
-                    | WidgetData
-                    | undefined)
+                  finalEndpointOptions.create?.autoPrefillData ??
+                  finalEndpointOptions.update?.autoPrefillData
                 }
                 className={className}
                 response={response}
@@ -1379,7 +1512,7 @@ function StackEntryRenderer({
   }
 
   const { endpoint } = entry;
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const endpointTranslator = endpoint.scopedTranslation.scopedT(locale);
 
   return (
     <Dialog
@@ -1401,9 +1534,11 @@ function StackEntryRenderer({
       <DialogContent className="sm:max-w-[600px] max-w-[90vw] max-h-[min(80dvh,calc(100dvh-80px))] overflow-y-auto">
         {!isCliPlatform(platform) && (
           <>
-            <DialogTitle className="sr-only">{t(endpoint.title)}</DialogTitle>
+            <DialogTitle className="sr-only">
+              {endpointTranslator.t(endpoint.title)}
+            </DialogTitle>
             <DialogDescription className="sr-only">
-              {t(endpoint.description)}
+              {endpointTranslator.t(endpoint.description)}
             </DialogDescription>
           </>
         )}
@@ -1414,12 +1549,11 @@ function StackEntryRenderer({
 }
 
 function getPickerItemId(item: WidgetData): string {
-  if (typeof item !== "object" || item === null || Array.isArray(item)) {
-    return String(item);
+  if (!isPickerRecord(item)) {
+    return formatPickerText(item);
   }
-  const obj = item as Record<string, WidgetData>;
-  if ("id" in obj) {
-    return String(obj["id"] ?? "");
+  if ("id" in item) {
+    return formatPickerText(item["id"] ?? "");
   }
   return JSON.stringify(item);
 }
@@ -1457,7 +1591,10 @@ function CliPickerSelect({
   );
 
   const readResult = endpointInstance.read;
-  const data = readResult?.data;
+  const parsedReadData = widgetDataValueSchema.safeParse(readResult?.data);
+  const data: WidgetData | undefined = parsedReadData.success
+    ? parsedReadData.data
+    : undefined;
 
   // Extract items from the response — handle both array root and nested array fields
   const items: WidgetData[] = useMemo(() => {
@@ -1465,12 +1602,15 @@ function CliPickerSelect({
       return [];
     }
     if (Array.isArray(data)) {
-      return data as WidgetData[];
+      return data;
+    }
+    if (!isPickerRecord(data)) {
+      return [];
     }
     // Look for the first array-valued top-level key
-    for (const val of Object.values(data as Record<string, WidgetData>)) {
+    for (const val of Object.values(data)) {
       if (Array.isArray(val)) {
-        return val as WidgetData[];
+        return val;
       }
     }
     return [];
@@ -1479,16 +1619,15 @@ function CliPickerSelect({
   // Extract label from an item using pickerLabelField or heuristic
   const labelField = entry.pickerLabelField;
   const getLabel = (item: WidgetData): string => {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) {
-      return String(item);
+    if (!isPickerRecord(item)) {
+      return formatPickerText(item);
     }
-    const obj = item as Record<string, WidgetData>;
-    if (labelField && labelField in obj) {
-      return String(obj[labelField] ?? "");
+    if (labelField && labelField in item) {
+      return formatPickerText(item[labelField] ?? "");
     }
     for (const key of ["name", "title", "label", "id"] as const) {
-      if (key in obj && obj[key] !== undefined && obj[key] !== null) {
-        return String(obj[key]);
+      if (key in item && item[key] !== undefined && item[key] !== null) {
+        return formatPickerText(item[key]);
       }
     }
     return JSON.stringify(item);
@@ -1665,7 +1804,7 @@ function StackEntryLayer({
   }
 
   // Render appropriate endpoint based on method
-  if (method === "GET") {
+  if (method === Methods.GET) {
     return (
       <PickerProvider onSelect={pickerCallbackWithPop}>
         <StackEntryRenderer
@@ -1702,7 +1841,7 @@ function StackEntryLayer({
     );
   }
 
-  if (method === "POST") {
+  if (method === Methods.POST) {
     return (
       <PickerProvider onSelect={pickerCallbackWithPop}>
         <StackEntryRenderer
@@ -1739,7 +1878,7 @@ function StackEntryLayer({
     );
   }
 
-  if (method === "PATCH" && entry.prefillFromGet && entry.getEndpoint) {
+  if (method === Methods.PATCH && entry.prefillFromGet && entry.getEndpoint) {
     return (
       <PickerProvider onSelect={pickerCallbackWithPop}>
         <StackEntryRenderer
@@ -1763,7 +1902,7 @@ function StackEntryLayer({
             forceMethod={method}
             endpointOptions={{
               read: {
-                urlPathParams: entry.params.urlPathParams as never,
+                urlPathParams: entry.params.urlPathParams,
               },
               update: {
                 urlPathParams: entry.params.urlPathParams,
@@ -1785,7 +1924,7 @@ function StackEntryLayer({
     );
   }
 
-  if (method === "PATCH") {
+  if (method === Methods.PATCH) {
     return (
       <PickerProvider onSelect={pickerCallbackWithPop}>
         <StackEntryRenderer
@@ -1823,7 +1962,7 @@ function StackEntryLayer({
     );
   }
 
-  if (method === "DELETE") {
+  if (method === Methods.DELETE) {
     return (
       <PickerProvider onSelect={pickerCallbackWithPop}>
         <StackEntryRenderer
@@ -1862,7 +2001,7 @@ function StackEntryLayer({
     );
   }
 
-  if (method === "PUT") {
+  if (method === Methods.PUT) {
     const endpointConfig =
       entry.prefillFromGet && entry.getEndpoint
         ? { GET: entry.getEndpoint, PUT: entry.endpoint }
@@ -1892,7 +2031,7 @@ function StackEntryLayer({
             ...(entry.prefillFromGet
               ? {
                   read: {
-                    urlPathParams: entry.params.urlPathParams as never,
+                    urlPathParams: entry.params.urlPathParams,
                   },
                 }
               : {}),

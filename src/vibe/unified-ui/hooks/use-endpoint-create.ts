@@ -4,6 +4,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -11,7 +12,6 @@ import type { DeepPartial } from "../../core/utils/type-utils";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import { deepMerge } from "./endpoint-utils";
-import type { CacheKeyRequestData } from "./query-key-builder";
 import type {
   ApiFormOptions,
   ApiFormReturn,
@@ -74,35 +74,63 @@ export function useEndpointCreate<TEndpoint extends CreateApiEndpointAny>(
   // Merge endpoint and hook options (hook takes priority)
   // Merge defaultValues separately to combine autoPrefillData and initialState
   /* eslint-disable react-compiler/react-compiler */
-  const mergedFormOptions = useMemo(() => {
-    const merged = deepMerge(
-      (primaryEndpoint.options?.formOptions ?? {}) as ApiFormOptions<
+  const mergedFormOptions = useMemo((): ApiFormOptions<
+    TEndpoint["types"]["RequestOutput"],
+    TEndpoint["types"]["FormValues"]
+  > => {
+    const formOptionsSchema = z.custom<
+      ApiFormOptions<
         TEndpoint["types"]["RequestOutput"],
         TEndpoint["types"]["FormValues"]
-      >,
-      (options.formOptions ?? {}) as ApiFormOptions<
+      >
+    >((value) => typeof value === "object" && value !== null);
+    const parsedEndpointFormOpts = formOptionsSchema.safeParse(
+      primaryEndpoint.options?.formOptions,
+    );
+    const merged = deepMerge<
+      ApiFormOptions<
         TEndpoint["types"]["RequestOutput"],
         TEndpoint["types"]["FormValues"]
-      >,
+      >
+    >(
+      parsedEndpointFormOpts.success ? parsedEndpointFormOpts.data : {},
+      options.formOptions ?? {},
+    );
+
+    const defaultValuesSchema = z.custom<
+      ApiFormOptions<
+        TEndpoint["types"]["RequestOutput"],
+        TEndpoint["types"]["FormValues"]
+      >["defaultValues"]
+    >((value) => typeof value === "object" && value !== null);
+    const parsedAutoPrefill = defaultValuesSchema.safeParse(
+      options.autoPrefillData,
+    );
+    const parsedInitialState = defaultValuesSchema.safeParse(
+      options.initialState,
     );
 
     // Merge defaultValues priority: endpoint < hook < urlPathParams < autoPrefill < initialState
     // urlPathParams are included so requestUrlPathParamsField fields are pre-filled in the form
-    const mergedDefaultValues = deepMerge(
-      primaryEndpoint.options?.formOptions?.defaultValues,
+    const mergedDefaultValues = deepMerge<
+      ApiFormOptions<
+        TEndpoint["types"]["RequestOutput"],
+        TEndpoint["types"]["FormValues"]
+      >["defaultValues"]
+    >(
+      parsedEndpointFormOpts.success
+        ? parsedEndpointFormOpts.data.defaultValues
+        : undefined,
       options.formOptions?.defaultValues,
       options.urlPathParams,
-      options.autoPrefillData,
-      options.initialState,
+      parsedAutoPrefill.success ? parsedAutoPrefill.data : undefined,
+      parsedInitialState.success ? parsedInitialState.data : undefined,
     );
 
     return {
       ...merged,
       defaultValues: mergedDefaultValues,
-    } as ApiFormOptions<
-      TEndpoint["types"]["RequestOutput"],
-      TEndpoint["types"]["FormValues"]
-    >;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- serialized keys used for stable object comparison
   }, [
     primaryEndpoint.options,
@@ -121,13 +149,7 @@ export function useEndpointCreate<TEndpoint extends CreateApiEndpointAny>(
           TEndpoint["types"]["UrlVariablesOutput"]
         >
       | undefined;
-    const hookMutOpts = options.mutationOptions as
-      | ApiMutationOptions<
-          TEndpoint["types"]["RequestOutput"],
-          TEndpoint["types"]["ResponseOutput"],
-          TEndpoint["types"]["UrlVariablesOutput"]
-        >
-      | undefined;
+    const hookMutOpts = options.mutationOptions;
     return deepMerge(endpointMutOpts, hookMutOpts);
   }, [primaryEndpoint.options, options.mutationOptions]);
 
@@ -141,7 +163,7 @@ export function useEndpointCreate<TEndpoint extends CreateApiEndpointAny>(
     mergedMutationOptions,
     {
       urlPathParams: options.urlPathParams,
-      requestData: options.initialState as CacheKeyRequestData<TEndpoint>,
+      requestData: options.initialState,
     },
   );
 

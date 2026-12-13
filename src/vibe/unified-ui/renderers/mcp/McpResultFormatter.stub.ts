@@ -15,6 +15,17 @@ import type { WidgetData } from "../../../core/utils/json";
 import type { UserRoleValue } from "../../../identity/roles/enum";
 import type { EndpointLogger } from "../../../logger/types";
 
+type StubArg =
+  | WidgetData
+  | CreateApiEndpointAny
+  | EndpointLogger
+  | InferJwtPayloadTypeFromRoles<readonly UserRoleValue[]>
+  | ResponseType<WidgetData>;
+
+function consumeStubArgs(...args: StubArg[]): number {
+  return args.length;
+}
+
 export class McpResultFormatter {
   static async formatSuccess(
     data: WidgetData,
@@ -25,19 +36,21 @@ export class McpResultFormatter {
     requestInput?: Record<string, WidgetData>,
     innerEndpoint?: CreateApiEndpointAny | null,
   ): Promise<string> {
-    void data;
-    void endpoint;
-    void locale;
-    void logger;
-    void user;
-    void requestInput;
-    void innerEndpoint;
+    consumeStubArgs(
+      data,
+      endpoint,
+      locale,
+      logger,
+      user,
+      requestInput,
+      innerEndpoint,
+    );
     // eslint-disable-next-line restricted/restricted-syntax
     throw new Error("McpResultFormatter.formatSuccess not implemented");
   }
 
   private static formatError(error: ResponseType<WidgetData>): string {
-    void error;
+    consumeStubArgs(error);
     // eslint-disable-next-line restricted/restricted-syntax
     throw new Error("McpResultFormatter.formatError not implemented");
   }

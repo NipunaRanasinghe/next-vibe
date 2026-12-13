@@ -41,8 +41,7 @@ type IconLoader = (name: string) => Promise<{ [key: string]: IconComponent }>;
  * Delegates to loadIconModule which uses import.meta.glob so both
  * Vite (TanStack) and webpack (Next.js) can statically analyze the imports.
  */
-export const loadIcon: IconLoader = (name: string) =>
-  loadIconModule(name) as Promise<{ [key: string]: IconComponent }>;
+export const loadIcon: IconLoader = (name: string) => loadIconModule(name);
 
 /**
  * Helper to create emoji icon components
@@ -508,10 +507,15 @@ export const ICON_REGISTRY = {
  */
 export type IconKey = keyof typeof ICON_REGISTRY;
 
+function isIconKey(key: string): key is IconKey {
+  return Object.hasOwn(ICON_REGISTRY, key);
+}
+
 /**
  * DB enum array for Zod/Drizzle
  */
-export const IconKeyDB = Object.keys(ICON_REGISTRY) as readonly IconKey[];
+export const IconKeyDB: readonly IconKey[] =
+  Object.keys(ICON_REGISTRY).filter(isIconKey);
 
 /**
  * Icon categories for better organization
@@ -521,7 +525,7 @@ export const IconKeyDB = Object.keys(ICON_REGISTRY) as readonly IconKey[];
 export const ICON_CATEGORIES = {
   all: {
     name: "ui.iconPicker.categories.all",
-    icons: Object.keys(ICON_REGISTRY) as IconKey[],
+    icons: [...IconKeyDB],
   },
   general: {
     name: "ui.iconPicker.categories.general",
@@ -912,9 +916,15 @@ export const ICON_CATEGORIES = {
   { readonly name: UITranslationKey; readonly icons: IconKey[] }
 >;
 
-export const ICON_CATEGORIES_LIST = Object.entries(ICON_CATEGORIES) as [
+export type CategoryKey = keyof typeof ICON_CATEGORIES;
+
+function isCategoryKey(key: string): key is CategoryKey {
+  return Object.hasOwn(ICON_CATEGORIES, key);
+}
+
+export const ICON_CATEGORIES_LIST: [
   CategoryKey,
   (typeof ICON_CATEGORIES)[CategoryKey],
-][];
-
-export type CategoryKey = keyof typeof ICON_CATEGORIES;
+][] = Object.keys(ICON_CATEGORIES)
+  .filter(isCategoryKey)
+  .map((key) => [key, ICON_CATEGORIES[key]]);

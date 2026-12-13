@@ -27,10 +27,12 @@ import {
 } from "ink";
 import type { JSX, ReactNode } from "react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 
 import { getEnvAvailability } from "../../../agent/env-availability";
 import { AgentAvailabilityProvider } from "../../../agent/env-availability-store";
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
+import { Methods } from "../../../core/definition/enums";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { WidgetData } from "../../../core/utils/json";
 import type { JwtPayloadType } from "../../../identity/auth/types";
@@ -142,6 +144,24 @@ function quote(v: string): string {
   return v.includes(" ") ? `"${v}"` : v;
 }
 
+function formatCliArgValue(value: WidgetData): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null ||
+    value === undefined
+  ) {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return JSON.stringify(value);
+}
+
 function buildExampleCommand(
   endpoint: CreateApiEndpointAny,
   formValues: Record<string, WidgetData>,
@@ -175,10 +195,10 @@ function buildExampleCommand(
     if (key === firstArgKey) {
       if (Array.isArray(value)) {
         for (const entry of value) {
-          parts.push(quote(String(entry)));
+          parts.push(quote(formatCliArgValue(entry)));
         }
       } else {
-        parts.push(quote(String(value)));
+        parts.push(quote(formatCliArgValue(value)));
       }
       continue;
     }
@@ -189,7 +209,9 @@ function buildExampleCommand(
       }
     }
 
-    const strValue = String(value);
+    const strValue = Array.isArray(value)
+      ? value.map(formatCliArgValue).join(",")
+      : formatCliArgValue(value);
 
     // Convert camelCase to kebab-case for CLI flags
     const kebabKey = key.replaceAll(
@@ -327,9 +349,9 @@ function InkEndpointPage<
     );
   }
 
-  const { t } = activeEndpoint.scopedTranslation.scopedT(locale);
-  const title = t(activeEndpoint.title);
-  const description = t(activeEndpoint.description);
+  const activeTranslator = activeEndpoint.scopedTranslation.scopedT(locale);
+  const title = activeTranslator.t(activeEndpoint.title);
+  const description = activeTranslator.t(activeEndpoint.description);
   const method = activeEndpoint.method;
 
   // Custom widget endpoints (noFormElement: true) own their entire layout.
@@ -338,28 +360,45 @@ function InkEndpointPage<
     "noFormElement" in activeEndpoint.fields &&
     activeEndpoint.fields.noFormElement === true;
 
-  const endpointOptions =
-    initialData && activeEndpoint
-      ? activeEndpoint.method === "GET"
-        ? { read: { initialData: initialData as never } }
-        : activeEndpoint.method === "DELETE"
-          ? {
-              delete: {
-                urlPathParams: initialData as never,
-                autoPrefillData: initialData as never,
-              },
-            }
-          : activeEndpoint.method === "PATCH"
-            ? { update: { autoPrefillData: initialData as never } }
-            : { create: { autoPrefillData: initialData as never } }
-      : undefined;
+  type GenericEndpointMap = {
+    GET?: CreateApiEndpointAny;
+    POST?: CreateApiEndpointAny;
+    PUT?: CreateApiEndpointAny;
+    PATCH?: CreateApiEndpointAny;
+    DELETE?: CreateApiEndpointAny;
+  };
+  type GenericEndpointsPageProps = Parameters<
+    typeof EndpointsPage<GenericEndpointMap>
+  >[0];
+  const parsedEndpointOptions = z
+    .custom<GenericEndpointsPageProps["endpointOptions"]>(() => true)
+    .safeParse(
+      initialData && activeEndpoint
+        ? activeEndpoint.method === Methods.GET
+          ? { read: { initialData } }
+          : activeEndpoint.method === Methods.DELETE
+            ? {
+                delete: {
+                  urlPathParams: initialData,
+                  autoPrefillData: initialData,
+                },
+              }
+            : activeEndpoint.method === Methods.PATCH
+              ? { update: { autoPrefillData: initialData } }
+              : { create: { autoPrefillData: initialData } }
+        : undefined,
+    );
+  const endpointOptions = parsedEndpointOptions.success
+    ? parsedEndpointOptions.data
+    : undefined;
+  const genericEndpoint: GenericEndpointMap = endpoint;
 
   if (isCustomWidget) {
     return (
       <Box flexDirection="column">
         <InkErrorBoundary label={LABEL_ENDPOINTS_PAGE}>
-          <EndpointsPage
-            endpoint={endpoint as never}
+          <EndpointsPage<GenericEndpointMap>
+            endpoint={genericEndpoint}
             locale={locale}
             user={user}
             logger={logger}
@@ -420,8 +459,8 @@ function InkEndpointPage<
         flexDirection="column"
       >
         <InkErrorBoundary label={LABEL_ENDPOINTS_PAGE}>
-          <EndpointsPage
-            endpoint={endpoint as never}
+          <EndpointsPage<GenericEndpointMap>
+            endpoint={genericEndpoint}
             locale={locale}
             user={user}
             logger={logger}
@@ -544,7 +583,9 @@ function setupAgentControl(pid: number): {
   }
   // Duck-typed ReadStream: PassThrough with TTY properties Ink needs.
   // Full structural conformance is impractical; Ink only uses read/readable/setRawMode/isTTY.
-  const stdinProxy = rawProxy as never as NodeJS.ReadStream;
+  const stdinProxy = z
+    .custom<NodeJS.ReadStream>((value) => value instanceof PassThrough)
+    .parse(rawProxy);
 
   // Capture frames via stdout proxy. Ink writes frames in multiple chunks
   // (erase sequences + content). We accumulate all writes and extract the
@@ -554,49 +595,64 @@ function setupAgentControl(pid: number): {
 
   // Create a stdout proxy stream with TTY properties so Ink renders
   // interactive frames even when the real stdout is piped/redirected.
-  const stdoutProxy = Object.assign(new PassThrough(), {
-    isTTY: true as const,
-    columns: process.stdout.columns || 180,
-    rows: process.stdout.rows || 40,
-    getColorDepth: (): number => 8,
-    hasColors: (): boolean => true,
-    cursorTo: (): boolean => true,
-    clearLine: (): boolean => true,
-    moveCursor: (): boolean => true,
-    getWindowSize: (): [number, number] => [
-      process.stdout.columns || 180,
-      process.stdout.rows || 40,
-    ],
-  }) as never as NodeJS.WriteStream;
+  const stdoutProxy = z
+    .custom<NodeJS.WriteStream>((value) => value instanceof PassThrough)
+    .parse(
+      Object.assign(new PassThrough(), {
+        isTTY: true as const,
+        columns: process.stdout.columns || 180,
+        rows: process.stdout.rows || 40,
+        getColorDepth: (): number => 8,
+        hasColors: (): boolean => true,
+        cursorTo: (): boolean => true,
+        clearLine: (): boolean => true,
+        moveCursor: (): boolean => true,
+        getWindowSize: (): [number, number] => [
+          process.stdout.columns || 180,
+          process.stdout.rows || 40,
+        ],
+      }),
+    );
 
   // Intercept all writes to the stdout proxy to capture frame content
-  stdoutProxy.write = new Proxy(stdoutProxy.write, {
-    apply(target, thisArg, argArray): boolean {
-      const chunk = argArray[0] as string | Uint8Array;
-      const text =
-        typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-      frameBuffer.push(text);
-      scheduleFrameCapture();
-      return Reflect.apply(target, thisArg, argArray) as boolean;
-    },
-  });
+  const origStdoutWrite = stdoutProxy.write.bind(stdoutProxy);
+  const interceptedStdoutWrite: NodeJS.WriteStream["write"] = (
+    chunk: string | Uint8Array,
+    encodingOrCallback?: BufferEncoding | ((err?: Error | null) => void),
+    callback?: (err?: Error | null) => void,
+  ): boolean => {
+    const text =
+      typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+    frameBuffer.push(text);
+    scheduleFrameCapture();
+    if (typeof encodingOrCallback === "function") {
+      return origStdoutWrite(chunk, encodingOrCallback);
+    }
+    return origStdoutWrite(chunk, encodingOrCallback, callback);
+  };
+  stdoutProxy.write = interceptedStdoutWrite;
 
   // Capture stderr for error log
   const origStderrWrite = process.stderr.write.bind(process.stderr);
-  process.stderr.write = new Proxy(process.stderr.write, {
-    apply(target, thisArg, argArray): boolean {
-      const chunk = argArray[0] as string | Uint8Array;
-      const text =
-        typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
-      if (text.trim()) {
-        errorLog.push(text.trim());
-        if (errorLog.length > 100) {
-          errorLog.splice(0, errorLog.length - 100);
-        }
+  const interceptedStderrWrite: NodeJS.WriteStream["write"] = (
+    chunk: string | Uint8Array,
+    encodingOrCallback?: BufferEncoding | ((err?: Error | null) => void),
+    callback?: (err?: Error | null) => void,
+  ): boolean => {
+    const text =
+      typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+    if (text.trim()) {
+      errorLog.push(text.trim());
+      if (errorLog.length > 100) {
+        errorLog.splice(0, errorLog.length - 100);
       }
-      return Reflect.apply(target, thisArg, argArray) as boolean;
-    },
-  });
+    }
+    if (typeof encodingOrCallback === "function") {
+      return origStderrWrite(chunk, encodingOrCallback);
+    }
+    return origStderrWrite(chunk, encodingOrCallback, callback);
+  };
+  process.stderr.write = interceptedStderrWrite;
 
   // Write frame file throttled to at most once per second.
   // Ink calls onRender after it has written the frame to stdout.

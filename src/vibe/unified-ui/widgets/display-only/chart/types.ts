@@ -20,7 +20,10 @@ import type {
 export const ChartDataPointSchema = z.object({
   x: z.string(),
   y: z.number(),
-  label: z.string().optional() as z.ZodType<TranslatedKeyType | undefined>,
+  label: z
+    .string()
+    .refine((val): val is TranslatedKeyType => typeof val === "string")
+    .optional(),
   color: z.string().optional(),
 });
 

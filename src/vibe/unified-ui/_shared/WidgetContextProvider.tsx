@@ -56,21 +56,14 @@ export function WidgetContextProvider<TEndpoint extends CreateApiEndpointAny>({
     if (!exposeFormForE2E || typeof window === "undefined" || !context.form) {
       return;
     }
-    type SetValueFn = (
-      name: string,
-      value: string | number | boolean,
-      options?: {
-        shouldValidate?: boolean;
-        shouldDirty?: boolean;
-        shouldTouch?: boolean;
-      },
-    ) => void;
-    type E2EWindow = Window & { __formSetValue?: SetValueFn };
-    const formSetValue = context.form.setValue as SetValueFn;
-    (window as E2EWindow).__formSetValue = formSetValue;
+    const formSetValue = context.form.setValue;
+    const e2eWindow: Window & {
+      __formSetValue?: typeof formSetValue;
+    } = window;
+    e2eWindow.__formSetValue = formSetValue;
     return () => {
-      if ((window as E2EWindow).__formSetValue === formSetValue) {
-        delete (window as E2EWindow).__formSetValue;
+      if (e2eWindow.__formSetValue === formSetValue) {
+        delete e2eWindow.__formSetValue;
       }
     };
   }, [context.form, exposeFormForE2E]);

@@ -56,17 +56,16 @@ export function FieldFrame(props: FieldFrameProps): JSX.Element {
   );
 }
 
-function FieldFrameContent({
-  label,
-  description,
-  required,
-  theme,
-  styles,
-  persistentHelp,
-  validationMessage,
-  t,
-  children,
-}: FieldFrameProps): JSX.Element {
+function FieldFrameContent(props: FieldFrameProps): JSX.Element {
+  const {
+    label,
+    description,
+    required,
+    theme,
+    styles,
+    persistentHelp,
+    validationMessage,
+  } = props;
   const { formItemId, formDescriptionId, formMessageId, invalid } =
     useFormField();
   const locale = useWidgetLocale();
@@ -113,13 +112,13 @@ function FieldFrameContent({
           {description}
         </FormDescription>
       )}
-      {children({
+      {props.children({
         id: formItemId,
         "aria-describedby": describedBy || undefined,
         "aria-invalid": hasError,
         "aria-required": required || undefined,
       })}
-      <FormMessage t={(key) => validationMessage ?? t(key)}>
+      <FormMessage t={(key) => validationMessage ?? props.t(key)}>
         {validationMessage}
       </FormMessage>
     </>

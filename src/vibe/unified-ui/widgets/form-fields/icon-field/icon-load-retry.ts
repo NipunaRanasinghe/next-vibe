@@ -60,7 +60,7 @@ export function startLazyIconLoad({
   };
 
   const isBackgroundOrOffline = (): boolean =>
-    getVisibility() === "hidden" || checkOnline() === false;
+    getVisibility() === "hidden" || !checkOnline();
 
   const attempt = async (): Promise<void> => {
     try {

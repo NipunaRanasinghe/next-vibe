@@ -1,7 +1,7 @@
 "use client";
 
 import React, { type JSX, Suspense, useContext } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
 import { FieldDataType, WidgetType } from "../../../core/definition/enums";
@@ -42,7 +42,7 @@ export function WidgetRenderer<TEndpoint extends CreateApiEndpointAny>({
     suspendToParent || (rootBoundary && fieldName === "");
 
   return (
-    <WidgetErrorBoundary locale={locale!}>
+    <WidgetErrorBoundary locale={locale}>
       {renderWidget(
         { fieldName, field, inlineButtonInfo },
         hasTemplateBoundary,
@@ -307,12 +307,18 @@ function entryForField(field: {
  * Must run before the synchronous CLI/MCP fast renderer, which cannot suspend —
  * an unresolved lazy widget there produces no output.
  */
+const fieldTreeNodeSchema = z.custom<FieldTreeNode>(
+  (value) => typeof value === "object" && value !== null,
+);
+
 export function prewarmBuiltinWidgets(
   endpoint: CreateApiEndpointAny,
 ): Promise<void> {
   const entries = new Set<LazyWidgetEntry>();
-  // oxlint-disable-next-line typescript/no-explicit-any -- dispatch-boundary: untyped field-tree walk, same pattern as scanForInlineButtons
-  collectEntries(endpoint.fields as any as FieldTreeNode, entries, new Set());
+  const parsedFields = fieldTreeNodeSchema.safeParse(endpoint.fields);
+  if (parsedFields.success) {
+    collectEntries(parsedFields.data, entries, new Set());
+  }
   return Promise.all(
     [...entries].filter((e) => !e.resolved).map((e) => e.resolve()),
   ).then(() => undefined);

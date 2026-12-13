@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { UseFormReturn } from "react-hook-form";
+import { z } from "zod";
 
 import type { EndpointReadOptions } from "../../core/definition/create";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
@@ -58,13 +59,23 @@ import { useEndpointSubscription } from "./use-endpoint-subscription";
  * @param logger - Logger instance for debugging
  * @returns Object with all available operations based on endpoint methods
  */
+const endpointReadOptionsSchema = z.custom<
+  EndpointReadOptions<never, never, never>
+>((value) => typeof value === "object" && value !== null);
+
+const widgetDataRecordSchema = z.custom<Record<string, WidgetData>>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
+
+const widgetDataValueSchema = z.custom<WidgetData>(() => true);
+
 // Public overload: options required/optional based on endpoint requirements
 export function useEndpoint<
   T extends Partial<Record<Methods, CreateApiEndpointAny>>,
-  TOptional extends boolean = OptionsOptional<T>,
 >(
   endpoints: T,
-  options: TOptional extends true
+  options: OptionsOptional<T> extends true
     ? UseEndpointOptions<T> | undefined
     : UseEndpointOptions<T>,
   logger: EndpointLogger,
@@ -105,9 +116,12 @@ export function useEndpoint<
   // Extract endpoint read options if it's a GET endpoint.
   // readEndpoint is always endpoints.GET so its options are always EndpointReadOptions.
   // The union type can't be narrowed structurally here, so we cast safely.
-  const endpointReadOptions = readEndpoint?.options as
-    | EndpointReadOptions<never, never, never>
-    | undefined;
+  const parsedReadOptions = endpointReadOptionsSchema.safeParse(
+    readEndpoint?.options,
+  );
+  const endpointReadOptions = parsedReadOptions.success
+    ? parsedReadOptions.data
+    : undefined;
 
   const readQueryEnabled =
     options?.read?.queryOptions?.enabled ??
@@ -214,25 +228,30 @@ export function useEndpoint<
   // ceiling; cache presence refines it.
   const subscribeEnabled =
     (options?.subscribeToEvents ?? false) && read?.response !== undefined;
+  const parsedReadValues = widgetDataRecordSchema.safeParse(
+    read?.form.getValues(),
+  );
   useEndpointSubscription(
     readEndpoint,
     subscribeEnabled,
     readUrlPathParams,
-    read?.form.getValues() as Record<string, WidgetData> | undefined,
+    parsedReadValues.success ? parsedReadValues.data : undefined,
     logger,
     read?.cacheKey,
     user,
     locale,
-    readQueryEnabled !== false,
+    readQueryEnabled,
   );
 
   // Use the appropriate operation based on endpoint type
-  const autoPrefillData = useMemo(() => {
-    if (autoPrefillEnabled && read?.response?.success) {
-      return read.response.data;
+  const readResponse = read?.response;
+  const autoPrefillData = useMemo((): WidgetData | undefined => {
+    if (autoPrefillEnabled && readResponse?.success) {
+      const parsed = widgetDataValueSchema.safeParse(readResponse.data);
+      return parsed.success ? parsed.data : undefined;
     }
-    return;
-  }, [autoPrefillEnabled, read?.response]);
+    return undefined;
+  }, [autoPrefillEnabled, readResponse]);
 
   // Merge create options - only use hook-provided options (endpoint-level options not accessible due to dynamic endpoint selection)
   const createFormOptions = useMemo(() => {
@@ -256,17 +275,18 @@ export function useEndpoint<
   }, [options?.create?.mutationOptions]);
 
   const createInitialState = useMemo(() => {
-    return options?.create?.initialState as
-      | DeepPartial<PrimaryMutationRequest<T>>
-      | undefined;
+    return options?.create?.initialState;
   }, [options?.create?.initialState]);
 
   const createAutoPrefillData = useMemo(():
     | DeepPartial<PrimaryMutationRequest<T>>
     | undefined => {
-    return (autoPrefillData ?? options?.create?.autoPrefillData) as
-      | DeepPartial<PrimaryMutationRequest<T>>
-      | undefined;
+    const raw = autoPrefillData ?? options?.create?.autoPrefillData;
+    const prefillSchema = z.custom<DeepPartial<PrimaryMutationRequest<T>>>(
+      (value) => value !== undefined,
+    );
+    const parsed = prefillSchema.safeParse(raw);
+    return parsed.success ? parsed.data : undefined;
   }, [autoPrefillData, options?.create?.autoPrefillData]);
 
   const createUrlPathParams =
@@ -288,11 +308,14 @@ export function useEndpoint<
   );
 
   // Calculate the appropriate reset data for form clearing
-  const resetData = useMemo(() => {
+  const resetData = useMemo((): WidgetData | undefined => {
     if (autoPrefillData) {
       return autoPrefillData;
     }
-    return createFormOptions.defaultValues;
+    const parsed = widgetDataValueSchema.safeParse(
+      createFormOptions.defaultValues,
+    );
+    return parsed.success ? parsed.data : undefined;
   }, [autoPrefillData, createFormOptions.defaultValues]);
 
   // Merge delete options - only use hook-provided options (endpoint-level options not accessible due to dynamic endpoint selection)
@@ -339,10 +362,13 @@ export function useEndpoint<
     if (!createOperation) {
       return undefined;
     }
+    const parsedValues = widgetDataValueSchema.safeParse(
+      createOperation.form.getValues(),
+    );
 
     return {
       ...createOperation,
-      values: createOperation.form.getValues(),
+      values: parsedValues.success ? parsedValues.data : undefined,
       setValue: createOperation.form.setValue.bind(createOperation.form),
       onSubmit: createOperation.submitForm,
       reset: (): void => createOperation.form.reset(resetData || {}),
@@ -362,7 +388,7 @@ export function useEndpoint<
       return null;
     }
 
-    const { t: scopedT } = primaryEndpoint.scopedTranslation.scopedT(locale);
+    const primaryTranslator = primaryEndpoint.scopedTranslation.scopedT(locale);
     const { t: reactT } = reactScopedTranslation.scopedT(locale);
 
     // Check for success state
@@ -371,10 +397,12 @@ export function useEndpoint<
       return {
         variant: "success",
         title: {
-          message: scopedT(primaryEndpoint.successTypes.title),
+          message: primaryTranslator.t(primaryEndpoint.successTypes.title),
         },
         message: {
-          message: scopedT(primaryEndpoint.successTypes.description),
+          message: primaryTranslator.t(
+            primaryEndpoint.successTypes.description,
+          ),
         },
       };
     }
@@ -395,10 +423,10 @@ export function useEndpoint<
         return {
           variant: "destructive",
           title: {
-            message: scopedT(errorConfig.title),
+            message: primaryTranslator.t(errorConfig.title),
           },
           message: {
-            message: scopedT(errorConfig.description),
+            message: primaryTranslator.t(errorConfig.description),
           },
         };
       }
@@ -444,17 +472,18 @@ export function useEndpoint<
   }, [options?.update?.mutationOptions]);
 
   const updateInitialState = useMemo(() => {
-    return options?.update?.initialState as
-      | DeepPartial<PatchRequest<T>>
-      | undefined;
+    return options?.update?.initialState;
   }, [options?.update?.initialState]);
 
   const updateAutoPrefillData = useMemo(():
     | DeepPartial<PatchRequest<T>>
     | undefined => {
-    return (autoPrefillData ?? options?.update?.autoPrefillData) as
-      | DeepPartial<PatchRequest<T>>
-      | undefined;
+    const raw = autoPrefillData ?? options?.update?.autoPrefillData;
+    const prefillSchema = z.custom<DeepPartial<PatchRequest<T>>>(
+      (value) => value !== undefined,
+    );
+    const parsed = prefillSchema.safeParse(raw);
+    return parsed.success ? parsed.data : undefined;
   }, [autoPrefillData, options?.update?.autoPrefillData]);
 
   const updateUrlPathParams =
@@ -476,7 +505,12 @@ export function useEndpoint<
   );
 
   // Memoize update operation wrapper
-  const updateValues = updateOperation?.form.watch();
+  const parsedUpdateValues = widgetDataValueSchema.safeParse(
+    updateOperation?.form.watch(),
+  );
+  const updateValues: WidgetData | undefined = parsedUpdateValues.success
+    ? parsedUpdateValues.data
+    : undefined;
   const update = useMemo(() => {
     if (!updateOperation) {
       return undefined;
@@ -510,17 +544,23 @@ export function useEndpoint<
   }, [updateOperation, updateValues, resetData]);
 
   // Memoize return object for stable reference
-  return useMemo(
-    () =>
-      ({
-        alert,
-        read: read ?? undefined,
-        create,
-        update,
-        delete: deleteOperation ?? undefined,
-        isLoading,
-        error,
-      }) as EndpointReturn<T>,
-    [alert, read, create, update, deleteOperation, isLoading, error],
-  );
+  return useMemo((): EndpointReturn<T> => {
+    const returnSchema = z.custom<EndpointReturn<T>>(
+      (value) => typeof value === "object" && value !== null,
+    );
+    const assembled = {
+      alert,
+      read: read ?? undefined,
+      create,
+      update,
+      delete: deleteOperation ?? undefined,
+      isLoading,
+      error,
+    };
+    const parsed = returnSchema.safeParse(assembled);
+    if (parsed.success) {
+      return parsed.data;
+    }
+    return returnSchema.parse(assembled);
+  }, [alert, read, create, update, deleteOperation, isLoading, error]);
 }

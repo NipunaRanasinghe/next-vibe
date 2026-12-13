@@ -78,15 +78,14 @@ export function ChartWidget<
     ? TEndpoint["scopedTranslation"]["ScopedTranslationKey"]
     : never),
   TUsage extends FieldUsageConfig,
-  TSchemaType extends "primitive" | "widget",
 >(
-  props: TSchemaType extends "primitive"
-    ? ReactRequestResponseWidgetProps<
+  props:
+    | ReactRequestResponseWidgetProps<
         TEndpoint,
         TUsage,
         ChartWidgetConfig<TKey, ChartWidgetSchema, TUsage, "primitive">
       >
-    : ReactStaticWidgetProps<
+    | ReactStaticWidgetProps<
         TEndpoint,
         TUsage,
         ChartWidgetConfig<TKey, never, TUsage, "widget">
@@ -200,7 +199,7 @@ export function ChartWidget<
           .filter((d: ChartDataPoint) => d.y > 0) // Filter out zero values for pie chart
           .map((d: ChartDataPoint) => {
             // Translate labels - tField() returns original string if key not found
-            const rawLabel = String(d.label ?? d.x ?? "Unknown");
+            const rawLabel = d.label ?? d.x ?? "Unknown";
             const translatedLabel = tField(rawLabel);
 
             // Store color if available
@@ -209,7 +208,7 @@ export function ChartWidget<
             }
 
             return {
-              x: String(translatedLabel),
+              x: translatedLabel,
               y: d.y,
             };
           }) ?? [];
@@ -278,14 +277,14 @@ export function ChartWidget<
     // Check if we're dealing with time-series data (ISO dates)
     const firstXValue = chartData.data[0]?.data[0]?.x ?? "";
     const isTimeSeries = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(
-      String(firstXValue),
+      firstXValue,
     );
 
     // For time series, use date indices; for categorical, format labels
     let xTickLabels: string[] = [];
     if (isTimeSeries) {
       // Use numeric indices for time series to avoid scaling issues
-      const allDates = chartData.data[0]?.data.map((d) => String(d.x)) ?? [];
+      const allDates = chartData.data[0]?.data.map((d) => d.x) ?? [];
       xTickLabels = allDates.map((dateStr) => {
         const date = new Date(dateStr);
         return date.toLocaleDateString(locale, {
@@ -363,7 +362,7 @@ export function ChartWidget<
           }
           tickFormat={(t: string | number) => {
             if (isTimeSeries) {
-              const index = typeof t === "number" ? t : parseInt(String(t));
+              const index = typeof t === "number" ? t : parseInt(t);
               return xTickLabels[index] || "";
             }
             return String(t);

@@ -30,11 +30,9 @@ export async function resolveEndpoint(
     const underscored = sanitized.replaceAll("/", PATH_SEPARATOR);
 
     // If the last segment is an HTTP method, use it directly — no guessing.
-    const lastSegment: Methods = sanitized
-      .split("/")
-      .at(-1)
-      ?.toUpperCase() as Methods;
-    if (lastSegment && Methods[lastSegment]) {
+    const lastSegment = sanitized.split("/").at(-1)?.toUpperCase();
+    const methodNames: ReadonlySet<string> = new Set(Object.values(Methods));
+    if (lastSegment && methodNames.has(lastSegment)) {
       return (await getEndpoint(underscored)) ?? null;
     }
 

@@ -100,9 +100,12 @@ export function kanbanColumnRequest(
       );
     case "cursor":
     case "complete":
+    default:
       return undefined;
   }
 }
+
+const kanbanWidgetDataSchema = z.custom<WidgetData>(() => true);
 
 /**
  * One kanban column that loads its own rows, like Odoo: the first
@@ -151,7 +154,10 @@ export function KanbanColumnRows({
     logger,
     user,
   });
-  const data: WidgetData = query.data ?? null;
+  const parsedData = kanbanWidgetDataSchema.safeParse(query.data);
+  const data: WidgetData = parsedData.success
+    ? (parsedData.data ?? null)
+    : null;
   const settled = !query.isFetching && (query.isSuccess || query.isError);
   useEffect(() => {
     if (settled) {

@@ -138,7 +138,7 @@ export function ResourceBulkEditDialog({
   onSettled: () => void;
 }): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
-  const { t: targetT } = endpoint.scopedTranslation.scopedT(locale);
+  const targetTranslator = endpoint.scopedTranslation.scopedT(locale);
   const user = useWidgetUser();
   const logger = useWidgetLogger();
   const selectId = useId();
@@ -154,7 +154,7 @@ export function ResourceBulkEditDialog({
   const labelOf = (key: string): string => {
     const field = fields.find(([candidate]) => candidate === key)?.[1];
     const label = field ? fieldLabel(field) : undefined;
-    return label ? targetT(label) : key;
+    return label ? targetTranslator.t(label) : key;
   };
   const count = number.format(keys.length);
 

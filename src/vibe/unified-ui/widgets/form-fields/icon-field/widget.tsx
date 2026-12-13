@@ -40,7 +40,6 @@ import { getTheme } from "../_shared/constants";
 import { FieldInfoTooltip } from "../_shared/field-info-tooltip";
 import { getFieldStyleClassName } from "../_shared/styling";
 import { getFieldValidationState } from "../_shared/validation";
-import type { IconKey } from "./icons";
 import type { IconFieldWidgetConfig } from "./types";
 
 export function IconFieldWidget<
@@ -132,7 +131,7 @@ export function IconFieldWidget<
 
             <FormControl>
               <IconPicker
-                value={formField.value as IconKey | undefined}
+                value={formField.value}
                 onChange={(iconKey) => formField.onChange(iconKey)}
                 className={styleClassName.inputClassName}
                 size={field.size || "default"}

@@ -4,7 +4,7 @@
  * Uses: endpoint.path + endpoint.method + urlPathParams + cacheKey request fields
  */
 
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { InferSchemaFromField } from "../../core/definition/endpoint";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
@@ -12,7 +12,13 @@ import type { FieldUsage } from "../../core/definition/enums";
 import type { WidgetData } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
 import type { EndpointLogger } from "../../logger/types";
+import { hasChildren } from "../_shared/type-guards";
 import type { FormQueryParams } from "./store";
+
+const formQueryParamsSchema = z.custom<FormQueryParams>(
+  (value) =>
+    typeof value === "object" && value !== null && !Array.isArray(value),
+);
 
 /**
  * Flatten intersection types to plain objects so conditional type checks
@@ -122,7 +128,9 @@ export function buildKey<TEndpoint extends CreateApiEndpointAny>(
   endpoint: TEndpoint,
   urlPathParams: TEndpoint["types"]["UrlVariablesOutput"],
   logger: EndpointLogger,
-  requestData: CacheKeyRequestInput<TEndpoint>,
+  requestData?:
+    | CacheKeyRequestInput<TEndpoint>
+    | Partial<TEndpoint["types"]["RequestOutput"]>,
 ): string {
   const baseKey = `${prefix}-${endpoint.path.join("-")}-${endpoint.method}`;
 
@@ -136,8 +144,7 @@ export function buildKey<TEndpoint extends CreateApiEndpointAny>(
     !(
       typeof urlPathParams === "object" &&
       !Array.isArray(urlPathParams) &&
-      Object.keys(urlPathParams as TEndpoint["types"]["UrlVariablesOutput"])
-        .length === 0
+      Object.keys(urlPathParams).length === 0
     )
   ) {
     try {
@@ -154,23 +161,18 @@ export function buildKey<TEndpoint extends CreateApiEndpointAny>(
 
   // 2. Request fields marked includeInCacheKey: true
   // endpoint.fields is an ObjectWidgetConfig with children (a Record of field definitions)
-  if (requestData) {
-    const children =
-      "children" in endpoint.fields
-        ? (endpoint.fields.children as Record<
-            string,
-            { includeInCacheKey?: boolean }
-          >)
-        : undefined;
-    if (children) {
+  if (requestData && hasChildren(endpoint.fields)) {
+    const parsedData = formQueryParamsSchema.safeParse(requestData);
+    if (parsedData.success) {
       const cacheKeyFields: FormQueryParams = {};
-      const data = requestData as FormQueryParams;
-      for (const [key, field] of Object.entries(children)) {
+      const data = parsedData.data;
+      for (const [key, field] of Object.entries(endpoint.fields.children)) {
         // Absent, undefined and null are all the SAME "not keyed" state — they
         // must produce identical keys. `{subFolderId: undefined}` serializing
         // differently from `{}` split the WS channel between subscriber and
         // emitter, silently dropping every event on that channel.
         if (
+          "includeInCacheKey" in field &&
           field.includeInCacheKey &&
           data[key] !== undefined &&
           data[key] !== null

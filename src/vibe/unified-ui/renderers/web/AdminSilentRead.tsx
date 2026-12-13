@@ -34,13 +34,13 @@ export function AdminSilentRead({
   const [silent, setSilent] = useState(false);
   const needsFeedback = Boolean(fallback);
 
-  useEffect(() => {
+  useEffect((): (() => void) | undefined => {
     if (!needsFeedback) {
-      return;
+      return undefined;
     }
     const content = containerRef.current;
     if (!(content instanceof HTMLElement)) {
-      return;
+      return undefined;
     }
     const measure = (): void => {
       cancelAnimationFrame(frameRef.current);

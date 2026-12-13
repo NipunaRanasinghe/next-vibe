@@ -19,6 +19,7 @@ import { Info } from "next-vibe/ui/components/icons/Info";
 import { MultiSelect } from "next-vibe/ui/components/multi-select";
 import { Span } from "next-vibe/ui/components/span";
 import type { JSX } from "react";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import { cn } from "../../../_shared/cn";
@@ -38,6 +39,8 @@ import { FieldInfoTooltip } from "../_shared/field-info-tooltip";
 import { getFieldStyleClassName } from "../_shared/styling";
 import { getFieldValidationState } from "../_shared/validation";
 import type { MultiSelectFieldWidgetConfig } from "./types";
+
+const stringArraySchema = z.array(z.coerce.string());
 
 export function MultiSelectFieldWidget<
   TEndpoint extends CreateApiEndpointAny,
@@ -82,8 +85,9 @@ export function MultiSelectFieldWidget<
         const styleClassName = getFieldStyleClassName(validationState, theme);
         const { style } = theme;
 
-        const multiselectValue: string[] = Array.isArray(formField.value)
-          ? formField.value.map(String)
+        const parsedMultiselect = stringArraySchema.safeParse(formField.value);
+        const multiselectValue: string[] = parsedMultiselect.success
+          ? parsedMultiselect.data
           : [];
 
         return (

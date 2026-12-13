@@ -41,6 +41,8 @@ export function resolveActionEvaluation(
           effects: outcome.effects,
         },
       };
+    default:
+      return { kind: "invalid" };
   }
 }
 
@@ -77,6 +79,6 @@ export function formatActionAmount(
   const fractionSeparator = new Intl.NumberFormat(toIntlLocale(locale))
     .formatToParts(1.1)
     .find(({ type }) => type === "decimal")?.value;
-  const amount = `${negative ? "−" : ""}${integer}${digits ? `${fractionSeparator ?? "."}${[...digits].map((digit) => formatter.format(Number(digit))).join("")}` : ""}`;
+  const amount = `${negative ? "−" : ""}${integer}${digits ? `${fractionSeparator ?? "."}${Array.from(digits, (digit) => formatter.format(Number(digit))).join("")}` : ""}`;
   return unit.kind === "money" ? `${unit.currency} ${amount}` : amount;
 }

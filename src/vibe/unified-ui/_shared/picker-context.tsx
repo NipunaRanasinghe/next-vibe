@@ -29,15 +29,15 @@ const PickerContext = createContext<((value: WidgetData) => void) | undefined>(
  * Returns undefined when not in picker mode (normal navigation).
  * TValue is the type of the value returned to the caller — enforced at the call site.
  */
-export function usePickerCallback<TValue extends WidgetData>():
-  | ((value: TValue) => void)
-  | undefined {
+export function usePickerCallback<
+  TValue extends WidgetData = WidgetData,
+>(): TValue extends WidgetData ? ((value: TValue) => void) | undefined : never;
+export function usePickerCallback(): ((value: WidgetData) => void) | undefined {
   const cb = useContext(PickerContext);
   if (!cb) {
     return undefined;
   }
-  // Cast: context carries WidgetData, type safety is enforced at EntityPickerField call site
-  return cb as (value: TValue) => void;
+  return cb;
 }
 
 /**

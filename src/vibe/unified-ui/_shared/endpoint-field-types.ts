@@ -3,6 +3,8 @@
  * Provides full type inference from definition.POST.fields to form components
  */
 
+import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import type { FieldDataType, WidgetType } from "../../core/definition/enums";
 import type { Countries } from "../../core/i18n/core/config";
 import type { IconKey } from "../widgets/form-fields/icon-field/icons";
 import type { PrefillDisplayConfig } from "./field-config-types";
@@ -19,8 +21,8 @@ export interface EndpointFieldStructure<TKey extends string> {
   discriminator?: string;
   variants?: readonly EndpointFieldStructure<TKey>[];
   ui?: {
-    type: string;
-    fieldType?: string;
+    type: WidgetType;
+    fieldType?: FieldDataType;
     label?: TKey;
     placeholder?: TKey;
     description?: TKey;
@@ -55,14 +57,23 @@ export interface EndpointFieldStructure<TKey extends string> {
     prefillDisplay?: PrefillDisplayConfig<TKey>;
   };
 }
+function isEndpointFieldStructure<TKey extends string>(
+  value: EndpointFieldStructure<TKey> | CreateApiEndpointAny["fields"],
+): value is EndpointFieldStructure<TKey> {
+  return typeof value === "object" && value !== null;
+}
+
 /**
  * Get runtime field structure by path
  * Supports object, object-optional, and object-union types
  */
 export function getFieldStructureByPath<TKey extends string>(
-  fields: EndpointFieldStructure<TKey>,
+  fields: EndpointFieldStructure<TKey> | CreateApiEndpointAny["fields"],
   path: string,
 ): EndpointFieldStructure<TKey> | null {
+  if (!isEndpointFieldStructure(fields)) {
+    return null;
+  }
   const parts = path.split(".");
   let current = fields;
 
@@ -73,21 +84,15 @@ export function getFieldStructureByPath<TKey extends string>(
 
     // Handle object-union types
     if (current.schemaType === "object-union") {
-      const unionField = current as EndpointFieldStructure<TKey> & {
-        variants?: readonly EndpointFieldStructure<TKey>[];
-      };
-
       // Look for the field in any variant (all variants should have the discriminator field)
       // For other fields, we return the first match (assuming variants have consistent field definitions)
-      if (unionField.variants && Array.isArray(unionField.variants)) {
-        for (const variant of unionField.variants) {
+      if (current.variants) {
+        for (const variant of current.variants) {
           if (
             variant.schemaType === "object" ||
             variant.schemaType === "object-optional"
           ) {
-            const variantChildren = variant.children as
-              | Record<string, EndpointFieldStructure<TKey>>
-              | undefined;
+            const variantChildren = variant.children;
             if (variantChildren && part in variantChildren) {
               current = variantChildren[part];
               break; // Found in this variant, continue with next part

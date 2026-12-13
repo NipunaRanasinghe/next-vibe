@@ -291,7 +291,10 @@ export class SchemaUIHandler {
       if (field.type === "confirm") {
         value = await confirm({
           message,
-          default: field.defaultValue as boolean | undefined,
+          default:
+            typeof field.defaultValue === "boolean"
+              ? field.defaultValue
+              : undefined,
         });
       } else if (field.type === "list" && field.choices) {
         value = await select({

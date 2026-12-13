@@ -30,6 +30,10 @@ import { scopedTranslation as reactScopedTranslation } from "../../../hooks/i18n
 import { computePaginationBounds } from "./range";
 import type { PaginationWidgetConfig } from "./types";
 
+function toFormPath(path: string): string {
+  return path;
+}
+
 /**
  * Pagination widget with page navigation and items per page selector
  * Flexible and generic for reuse across the application
@@ -100,7 +104,7 @@ export function PaginationWidget<
   const handlePageChange = (newPage: number): void => {
     // Pagination is auto-refreshed via onChange action in field definition
     if (form) {
-      form.setValue(`${fieldName}.page` as string, newPage);
+      form.setValue(toFormPath(`${fieldName}.page`), newPage);
     }
   };
 
@@ -108,8 +112,8 @@ export function PaginationWidget<
     const limitValue = Number.parseInt(newLimit, 10);
     // Pagination is auto-refreshed via onChange action in field definition
     if (form) {
-      form.setValue(`${fieldName}.limit` as string, limitValue);
-      form.setValue(`${fieldName}.page` as string, 1); // Reset to page 1
+      form.setValue(toFormPath(`${fieldName}.limit`), limitValue);
+      form.setValue(toFormPath(`${fieldName}.page`), 1); // Reset to page 1
     }
   };
 

@@ -175,9 +175,9 @@ export function createLiveFrame({
    */
   renderFrame?: (data: WidgetData) => Promise<string>;
 }): LiveFrame {
-  const isLive = stream.isTTY === true && (stream.columns ?? 0) > 0;
+  const isLive = stream.isTTY && (stream.columns ?? 0) > 0;
   /** Scrolling needs raw keyboard/mouse input, which only a TTY stdin gives us. */
-  const canScroll = isLive && input.isTTY === true;
+  const canScroll = isLive && input.isTTY;
 
   /** Permanent lines committed via writeAbove — never rewritten. */
   const log: string[] = [];

@@ -41,5 +41,5 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
     platform: Platform.CLI,
     toolExecutionContext: makeHeadlessContext(undefined, undefined, "UTC"),
   });
-  return result as ResponseType<TEndpoint["types"]["ResponseOutput"]>;
+  return result;
 }

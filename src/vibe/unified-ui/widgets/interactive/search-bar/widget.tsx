@@ -77,8 +77,7 @@ export function SearchBarWidget<
   SearchBarWidgetConfig<
     TEndpoint["scopedTranslation"]["ScopedTranslationKey"],
     TSchema,
-    TUsage,
-    "primitive"
+    TUsage
   >
 >): JSX.Element | null {
   const locale = useWidgetLocale();
@@ -135,7 +134,9 @@ export function SearchBarWidget<
             <FormControl>
               <Input
                 name={formField.name}
-                value={formField.value ?? ""}
+                value={
+                  typeof formField.value === "string" ? formField.value : ""
+                }
                 onChange={(e) => formField.onChange(e.target.value)}
                 onBlur={formField.onBlur}
                 onKeyDown={(e) => {

@@ -11,7 +11,7 @@ import { ExternalLink } from "next-vibe/ui/components/link";
 import { Span } from "next-vibe/ui/components/span";
 import type { ReactElement } from "react";
 import { useMemo } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
 import type { ReactRequestResponseWidgetProps } from "../../../_shared/react-types";
@@ -36,6 +36,21 @@ interface CodeQualityItem {
   message: string;
 }
 
+const codeQualityListRuntimeSchema = z.array(
+  z.object({
+    file: z.string(),
+    line: z.number().optional(),
+    column: z.number().optional(),
+    rule: z.string().optional(),
+    severity: z.union([
+      z.literal("error"),
+      z.literal("warning"),
+      z.literal("info"),
+    ]),
+    message: z.string(),
+  }),
+);
+
 /**
  * Code Quality List React Widget
  */
@@ -58,18 +73,12 @@ export default function CodeQualityListWidget<
   const { usage } = field;
 
   // Get value from form for request fields, otherwise from field.value
-  // field.value is typed as the inferred schema output; cast to the concrete type
-  // since TSchema is constrained to CodeQualityListSchema (a ZodArray)
-  type CodeQualityListOutput = z.output<CodeQualityListSchema>;
-  let value: CodeQualityListOutput | undefined;
-  if (usage.request && fieldName && form) {
-    value = form.watch(fieldName);
-    if (!value) {
-      value = field.value as CodeQualityListOutput | undefined;
-    }
-  } else {
-    value = field.value as CodeQualityListOutput | undefined;
-  }
+  const parsedValue = codeQualityListRuntimeSchema.safeParse(
+    usage.request && fieldName && form
+      ? form.watch(fieldName) || field.value
+      : field.value,
+  );
+  const value = parsedValue.success ? parsedValue.data : undefined;
 
   const { t } = unifiedInterfaceScopedTranslation.scopedT(locale);
 
@@ -82,10 +91,11 @@ export default function CodeQualityListWidget<
       typeof response.data === "object" &&
       !Array.isArray(response.data)
     ) {
-      const data = response.data;
-      const scheme = data[field.editorUriSchemaFieldKey];
-      if (typeof scheme === "string") {
-        return scheme;
+      const parsedScheme = z
+        .string()
+        .safeParse(Reflect.get(response.data, field.editorUriSchemaFieldKey));
+      if (parsedScheme.success) {
+        return parsedScheme.data;
       }
     }
     // Default to vscode://file/ if not provided

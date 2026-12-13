@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { CreateApiEndpointAny } from "../../../core/definition/endpoint-base";
+import { Methods } from "../../../core/definition/enums";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import { permissionsRegistry } from "../../../core/permissions/registry";
 import { parseError } from "../../../core/utils/parse-error";
@@ -74,7 +75,7 @@ export function useCollectionCreateAction(
         }
         if (
           candidate &&
-          candidate.method !== "GET" &&
+          candidate.method !== Methods.GET &&
           sharedPrefix(endpoint.path, candidate.path) >= minimum &&
           permissionsRegistry.validateEndpointAccess(candidate, user, platform)
             .allowed
@@ -97,9 +98,11 @@ export function useCollectionCreateAction(
   if (!target || target.source !== endpoint || target.locale !== locale) {
     return undefined;
   }
-  const { t } = target.endpoint.scopedTranslation.scopedT(locale);
+  const targetTranslator = target.endpoint.scopedTranslation.scopedT(locale);
   return {
-    title: t(target.endpoint.titleShort ?? target.endpoint.title),
+    title: targetTranslator.t(
+      target.endpoint.titleShort ?? target.endpoint.title,
+    ),
     open: (): void => push(target.endpoint, { renderInModal: false }),
   };
 }

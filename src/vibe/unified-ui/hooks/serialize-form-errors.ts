@@ -12,6 +12,7 @@
  */
 
 import type { FieldErrors, FieldValues } from "react-hook-form";
+import { z } from "zod";
 
 export interface SerializedFieldError {
   /** Dotted path: "email", "address.city", "items.2.name", "items.root" */
@@ -125,6 +126,10 @@ function stripRefs<TFieldValues extends FieldValues>(
   }
 }
 
+const errorTreeNodeSchema = z.custom<ErrorTreeNode>(
+  (value) => typeof value === "object" && value !== null,
+);
+
 /** Flatten a FieldErrors tree to `{field, type, message}` rows. Never throws. */
 export function flattenFormErrors<TFieldValues extends FieldValues>(
   errors: FieldErrors<TFieldValues>,
@@ -132,8 +137,10 @@ export function flattenFormErrors<TFieldValues extends FieldValues>(
   const out: SerializedFieldError[] = [];
   try {
     // Re-parsed into the structural node shape the walker reads
-    const root: ErrorTreeNode = JSON.parse(stripRefs(errors));
-    walk(root, "", 0, out, new WeakSet());
+    const parsed = errorTreeNodeSchema.safeParse(JSON.parse(stripRefs(errors)));
+    if (parsed.success) {
+      walk(parsed.data, "", 0, out, new WeakSet());
+    }
   } catch {
     // Unparseable (cannot happen for stripRefs output) - return what we have
   }

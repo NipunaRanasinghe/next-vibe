@@ -5,6 +5,7 @@ import { Span } from "next-vibe/ui/components/span";
 import type { JSX } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { SpacingSize } from "../../../../core/definition/enums";
 import { cn } from "../../../_shared/cn";
 import type { ReactStaticWidgetProps } from "../../../_shared/react-types";
 import type { FieldUsageConfig } from "../../../_shared/types";
@@ -29,18 +30,22 @@ export function SeparatorWidget<
   SeparatorWidgetConfig<TKey, FieldUsageConfig, TSchemaType>
 >): JSX.Element {
   const t = useWidgetTranslation<TEndpoint>();
-  const { spacingTop = "normal", spacingBottom = "normal", label } = field;
+  const {
+    spacingTop = SpacingSize.NORMAL,
+    spacingBottom = SpacingSize.NORMAL,
+    label,
+  } = field;
 
   const topSpacing =
-    spacingTop === "compact"
+    spacingTop === SpacingSize.COMPACT
       ? "mt-2"
-      : spacingTop === "normal"
+      : spacingTop === SpacingSize.NORMAL
         ? "mt-4"
         : "mt-6";
   const bottomSpacing =
-    spacingBottom === "compact"
+    spacingBottom === SpacingSize.COMPACT
       ? "mb-2"
-      : spacingBottom === "normal"
+      : spacingBottom === SpacingSize.NORMAL
         ? "mb-4"
         : "mb-6";
 

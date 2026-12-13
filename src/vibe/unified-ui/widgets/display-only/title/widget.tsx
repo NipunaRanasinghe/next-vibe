@@ -10,6 +10,7 @@ import { Title } from "next-vibe/ui/components/title";
 import type { JSX } from "react";
 
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { parseError } from "../../../../core/utils/parse-error";
 import { cn } from "../../../_shared/cn";
 import type {
   ReactRequestResponseWidgetProps,
@@ -143,7 +144,7 @@ export function TitleWidget<
       countValue = getCount(response);
     } catch (error) {
       // Silently ignore errors in getCount
-      logger.warn(`Error in getCount function: ${error}`);
+      logger.warn(`Error in getCount function: ${parseError(error).message}`);
     }
   }
 

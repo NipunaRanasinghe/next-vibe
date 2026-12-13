@@ -42,6 +42,10 @@ interface ScopedTranslationType<TKey extends string = string> {
   ScopedTranslationKey: TKey;
 }
 
+function bindScopeForInference(scope: ScopedTranslationType): boolean {
+  return typeof scope === "object";
+}
+
 /**
  * Create a widget-only field for scoped translations
  */
@@ -61,9 +65,10 @@ export function widgetField<
   _scopedTranslation: TScopedTranslation,
   ui: TUIConfig,
 ): TUIConfig & { schemaType: "widget"; schema: never } {
+  const emptyNever: never[] = [];
   return {
     schemaType: "widget" as const,
-    schema: undefined as never,
+    schema: emptyNever[0],
     ...ui,
   };
 }
@@ -235,8 +240,7 @@ export function requestField<
   usage: { request: "data"; response?: never };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { request: "data" },
@@ -256,8 +260,7 @@ export function searchBarField<
     SearchBarWidgetConfig<
       NoInfer<TScopedTranslation["ScopedTranslationKey"]>,
       TSchema,
-      { request: "data"; response?: never },
-      "primitive"
+      { request: "data"; response?: never }
     >,
     "usage" | "schemaType"
   >,
@@ -268,8 +271,7 @@ export function searchBarField<
   usage: { request: "data"; response?: never };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { request: "data" },
@@ -283,7 +285,7 @@ export function searchBarField<
  * Accepts all widgets - type safety is enforced by individual widget configs
  */
 export function responseField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TSchema extends z.ZodTypeAny,
   const TConfig extends DistributiveOmit<
     RequestResponseWidgetConfig<
@@ -301,8 +303,7 @@ export function responseField<
   usage: { request?: never; response: true };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { response: true },
@@ -314,7 +315,7 @@ export function responseField<
  * Scoped request+response field creator for scoped translations
  */
 export function requestResponseField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TSchema extends z.ZodTypeAny,
   const TConfig extends DistributiveOmit<
     FormFieldWidgetConfig<
@@ -331,8 +332,7 @@ export function requestResponseField<
   usage: { request: "data"; response: true };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { request: "data", response: true },
@@ -344,7 +344,7 @@ export function requestResponseField<
  * Scoped request URL path params field creator for scoped translations
  */
 export function requestUrlPathParamsField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TSchema extends z.ZodTypeAny,
   const TConfig extends DistributiveOmit<
     FormFieldWidgetConfig<
@@ -361,8 +361,7 @@ export function requestUrlPathParamsField<
   usage: { request: "urlPathParams"; response?: never };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { request: "urlPathParams" },
@@ -374,7 +373,7 @@ export function requestUrlPathParamsField<
  * Scoped request URL path params + response field creator for scoped translations
  */
 export function requestUrlPathParamsResponseField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TSchema extends z.ZodTypeAny,
   const TConfig extends DistributiveOmit<
     FormFieldWidgetConfig<
@@ -391,8 +390,7 @@ export function requestUrlPathParamsResponseField<
   usage: { request: "urlPathParams"; response: true };
   schemaType: "primitive";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { request: "urlPathParams", response: true },
@@ -406,7 +404,7 @@ export function requestUrlPathParamsResponseField<
  * Config includes usage and child directly
  */
 export function responseArrayOptionalField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TChild extends ArrayChildConstraint<
     NoInfer<TScopedTranslation["ScopedTranslationKey"]>,
     ConstrainedChildUsage<{ request?: never; response: true }>
@@ -427,8 +425,7 @@ export function responseArrayOptionalField<
   usage: { request?: never; response: true };
   schemaType: "array-optional";
 } {
-  // scopedTranslation is only used for type inference
-  void scopedTranslation;
+  bindScopeForInference(scopedTranslation);
   return {
     ...config,
     usage: { response: true },
@@ -441,7 +438,7 @@ export function responseArrayOptionalField<
  * Single config param includes usage + children. First param is scopedTranslation for type inference.
  */
 export function objectField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TUsage extends FieldUsageConfig,
   const TConfig extends DistributiveOmit<
     ObjectWidgetConfig<
@@ -470,7 +467,7 @@ export function objectField<
  * Scoped response array field (NEW FLAT API)
  */
 export function responseArrayField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TChild extends ArrayChildConstraint<
     NoInfer<TScopedTranslation["ScopedTranslationKey"]>,
     ConstrainedChildUsage<{ request?: never; response: true }>
@@ -503,7 +500,7 @@ export function responseArrayField<
  * Scoped request data array field (NEW FLAT API)
  */
 export function requestDataArrayField<
-  TScopedTranslation extends ScopedTranslationType<string>,
+  TScopedTranslation extends ScopedTranslationType,
   TChild extends ArrayChildConstraint<
     NoInfer<TScopedTranslation["ScopedTranslationKey"]>,
     ConstrainedChildUsage<{ request: "data"; response?: never }>
@@ -620,18 +617,16 @@ export function deleteButton<
   TTargetEndpoint,
   undefined
 > {
-  return navigateButtonField<
-    TScopedTranslation,
-    TUsage,
-    TTargetEndpoint,
-    undefined
-  >(_scopedTranslation, {
-    ...config,
-    renderInModal: true,
-    icon: config.icon ?? "trash",
-    variant: config.variant ?? "destructive",
-    popNavigationOnSuccess: config.popNavigationOnSuccess,
-  });
+  return navigateButtonField<TScopedTranslation, TUsage, TTargetEndpoint>(
+    _scopedTranslation,
+    {
+      ...config,
+      renderInModal: true,
+      icon: config.icon ?? "trash",
+      variant: config.variant ?? "destructive",
+      popNavigationOnSuccess: config.popNavigationOnSuccess,
+    },
+  );
 }
 
 /**
@@ -662,30 +657,17 @@ export function backButton<
   prefillFromGet: false;
 } {
   return {
+    ...config,
     schemaType: "widget" as const,
-    usage: config.usage,
     type: WidgetType.NAVIGATE_BUTTON,
-    label: config?.label,
     icon: config?.icon ?? ("arrow-left" as const),
     variant: config?.variant ?? ("outline" as const),
-    size: config?.size,
-    className: config?.className,
-    inline: config?.inline,
-    hidden: config?.hidden,
-    order: config?.order,
-    columns: config?.columns,
     targetEndpoint: undefined,
     extractParams: undefined,
-    prefillFromGet: false,
+    prefillFromGet: false as const,
     getEndpoint: undefined,
     renderInModal: false,
     popNavigationOnSuccess: undefined,
-  } as TConfig & {
-    schemaType: "widget";
-    type: WidgetType.NAVIGATE_BUTTON;
-    targetEndpoint: undefined;
-    getEndpoint: undefined;
-    prefillFromGet: false;
   };
 }
 

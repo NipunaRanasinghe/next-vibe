@@ -238,6 +238,8 @@ export function useReportComparison(
             [],
           );
         }
+        default:
+          return null;
       }
     },
   });
