@@ -12,6 +12,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
+import { withHttpFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { chatFolders, chatMessages, chatThreads } from "../../../../../db";
@@ -67,10 +68,15 @@ export class voteRepository {
         .limit(1);
 
       if (!messageWithThread) {
-        return fail({
-          message: t("post.errors.notFound.title"),
-          errorType: ErrorResponseTypes.NOT_FOUND,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("post.errors.notFound.title"),
+            errorType: ErrorResponseTypes.NOT_FOUND,
+          }),
+          "handler-result",
+          "chat-vote-message-missing",
+        );
       }
 
       const { message, thread } = messageWithThread;
@@ -96,10 +102,15 @@ export class voteRepository {
       if (
         !(await canReadMessage(user, thread, folder ?? null, logger, locale))
       ) {
-        return fail({
-          message: t("post.errors.notFound.title"),
-          errorType: ErrorResponseTypes.NOT_FOUND,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("post.errors.notFound.title"),
+            errorType: ErrorResponseTypes.NOT_FOUND,
+          }),
+          "handler-result",
+          "chat-vote-message-access-denied",
+        );
       }
 
       // Get current metadata

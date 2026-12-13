@@ -1367,6 +1367,43 @@ it("bootstraps the lead and CSRF cookies before the first document POST", async 
   });
 });
 
+it("recovers a guest lead for the first web vitals POST from a degraded public document", async () => {
+  const leadId = crypto.randomUUID();
+  spyOn(geo, "geoCountryForIp").mockResolvedValue(null);
+  const create = spyOn(leadOps, "createAnonymousLead").mockResolvedValue(leadId);
+  const path = `/api/${defaultLocale}/analytics/web-vitals`;
+  const beacon = (route = path): NextRequest => {
+    const incoming = request(route, "POST", "theme=dark");
+    incoming.headers.set("origin", new URL(coreEnv.NEXT_PUBLIC_APP_URL).origin);
+    incoming.headers.set(
+      "referer",
+      new URL(`/${defaultLocale}/story`, coreEnv.NEXT_PUBLIC_APP_URL).href,
+    );
+    incoming.headers.set("sec-fetch-site", "same-origin");
+    incoming.headers.set("sec-fetch-mode", "cors");
+    incoming.headers.set("sec-fetch-dest", "empty");
+    incoming.headers.set(DOCUMENT_LEAD_HEADER, "degraded");
+    return incoming;
+  };
+  const recovered = await proxy(beacon());
+  expect(recovered.headers.get("x-middleware-next")).toBe("1");
+  expect(recovered.cookies.get(LEAD_ID_COOKIE_NAME)?.value).toBe(leadId);
+  expect(recovered.cookies.has(CSRF_TOKEN_COOKIE_NAME)).toBe(true);
+  expect(recovered.headers.get("x-middleware-request-cookie")).toContain(
+    `${LEAD_ID_COOKIE_NAME}=${leadId}`,
+  );
+
+  const afterCookieLoss = beacon();
+  afterCookieLoss.headers.set(DOCUMENT_LEAD_HEADER, "cookie-set");
+  const crossOrigin = beacon();
+  crossOrigin.headers.set("origin", "https://example.net");
+  const otherTelemetry = beacon(`/api/${defaultLocale}/leads/tracking`);
+  for (const other of [afterCookieLoss, crossOrigin, otherTelemetry]) {
+    expect((await middleware(other, options)).status).toBe(401);
+  }
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
 it("shares an ongoing lead lookup only with the same visitor", async () => {
   const guest = crypto.randomUUID();
   const anotherGuest = crypto.randomUUID();

@@ -59,7 +59,10 @@ import type {
   SignupPostRequestOutput,
   SignupPostResponseOutput,
 } from "./definition";
-import { signupDomainStatus } from "./disposable-mx";
+import {
+  signupDomainStatus,
+  type UndeliverableDomainReason,
+} from "./disposable-mx";
 import { findUserByNormalizedEmail } from "./email-guard";
 import {
   emailDomain,
@@ -366,10 +369,13 @@ export class SignupRepository {
     // Listed domains first, then the MX host (rotating temp-mail domains).
     const disposableByDomain = isDisposableEmail(email);
     const domain = emailDomain(email);
+    let deliveryReason: UndeliverableDomainReason | undefined;
     const status = disposableByDomain
       ? "disposable"
       : domain
-        ? await checkDomain(domain)
+        ? await checkDomain(domain, undefined, (reason) => {
+            deliveryReason = reason;
+          })
         : "undeliverable";
     if (status === "disposable") {
       logger.info("Signup blocked: disposable email", {
@@ -445,6 +451,7 @@ export class SignupRepository {
         }),
         "handler-result",
         "signup-address-undeliverable",
+        { deliveryReason: deliveryReason ?? (domain ? "unreported" : "invalid-domain") },
       );
     }
     return success();

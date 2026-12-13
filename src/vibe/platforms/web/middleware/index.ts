@@ -638,6 +638,37 @@ export async function middleware(
         return statusResponse;
       }
 
+      const vitalsReferer = request.headers.get("referer");
+      const vitalsFetchMode = request.headers.get("sec-fetch-mode");
+      if (
+        request.method === "POST" &&
+        path === `/api/${locale}/analytics/web-vitals` &&
+        leadIdCheck === LeadIdCheckResult.MISSING &&
+        authHeader === null &&
+        !request.cookies.has(AUTH_TOKEN_COOKIE_NAME) &&
+        readDocumentLeadState(request.headers.get(DOCUMENT_LEAD_HEADER)) ===
+          "degraded" &&
+        request.headers.get("sec-fetch-site") === "same-origin" &&
+        (vitalsFetchMode === "cors" || vitalsFetchMode === "same-origin") &&
+        request.headers.get("sec-fetch-dest") === "empty" &&
+        matchesAppOrigin(
+          request.headers.get("origin"),
+          coreEnv.NEXT_PUBLIC_APP_URL,
+        ) === true &&
+        vitalsReferer !== null &&
+        matchesAppOrigin(vitalsReferer, coreEnv.NEXT_PUBLIC_APP_URL) === true &&
+        isPublicDocumentPath(URL.parse(vitalsReferer)?.pathname ?? "")
+      ) {
+        // The degraded public document served HTML before it could provision
+        // a lead. Its own first vitals POST can recover that guest identity.
+        const vitalsResponse = await createLeadId(request, locale, deadlineMs);
+        if (vitalsResponse.cookies.has(LEAD_ID_COOKIE_NAME)) {
+          stampCsrfCookie(request, vitalsResponse);
+        }
+        addCorsHeaders(request, vitalsResponse, path);
+        return vitalsResponse;
+      }
+
       // Imported character avatars are public-read for every viewer (including
       // verified search crawlers without cookies), regardless of extension.
       if (

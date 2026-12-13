@@ -176,9 +176,11 @@ async function hasAddress(domain: string): Promise<boolean> {
     if (answer.status === "fulfilled") {
       return answer.value.length > 0;
     }
+    if (!(answer.reason instanceof Error)) {
+      return true;
+    }
     const error = answer.reason;
     return !(
-      error instanceof Error &&
       "code" in error &&
       typeof error.code === "string" &&
       NO_MX_CODES.has(error.code)
@@ -186,10 +188,13 @@ async function hasAddress(domain: string): Promise<boolean> {
   });
 }
 
+export type UndeliverableDomainReason = "null-mx" | "no-mx-or-address";
+
 /** Explicit null MX rejects mail. A domain without MX can receive via A/AAAA. */
 export async function signupDomainStatus(
   domain: string,
   addressLookup = hasAddress,
+  reportUndeliverable?: (reason: UndeliverableDomainReason) => void,
 ): Promise<"ok" | "disposable" | "undeliverable"> {
   const hosts = await cachedMx(domain);
   if (hosts === null) {
@@ -199,9 +204,11 @@ export async function signupDomainStatus(
     return "disposable";
   }
   if (hosts.length) {
-    return hosts.some((host) => host !== "." && host !== "")
-      ? "ok"
-      : "undeliverable";
+    if (hosts.some((host) => host !== "." && host !== "")) {
+      return "ok";
+    }
+    reportUndeliverable?.("null-mx");
+    return "undeliverable";
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -211,7 +218,11 @@ export async function signupDomainStatus(
         timer = setTimeout(() => resolve(true), MX_LOOKUP_TIMEOUT_MS);
       }),
     ]);
-    return implicitMx ? "ok" : "undeliverable";
+    if (implicitMx) {
+      return "ok";
+    }
+    reportUndeliverable?.("no-mx-or-address");
+    return "undeliverable";
   } catch {
     return "ok";
   } finally {
