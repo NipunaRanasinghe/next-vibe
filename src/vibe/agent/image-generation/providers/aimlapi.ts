@@ -410,7 +410,8 @@ export async function generateWithAimlapi(params: {
     if (providerJobId) {
       onProviderJobId?.(providerJobId);
     }
-    if (!response.ok || !data) {
+    const imageUrl = data?.data?.find((item) => item.url)?.url ?? undefined;
+    if (!response.ok || !data || !imageUrl) {
       const errorMessage = errorTextOf(data, text);
       const error = data?.error;
       const moderationStage =
@@ -425,7 +426,7 @@ export async function generateWithAimlapi(params: {
         moderationStage === "input";
       const refusalKind = inputModeration
         ? "inputModeration"
-        : response.status === 400 && data
+        : data && (response.status === 400 || response.ok)
           ? AIMLAPI_POLICY_REFUSALS.find(({ pattern }) =>
               pattern.test(errorMessage.trim()),
             )?.kind
@@ -459,7 +460,7 @@ export async function generateWithAimlapi(params: {
               : OperationalOutcome.AIMLAPI_SEEDREAM_USAGE_POLICY_REFUSED,
           );
         }
-        if (inputModeration || refusalKind === "safetySystem") {
+        if (inputModeration || refusalKind === "safetySystem" || response.ok) {
           logger.error("[AIMLAPI Images] Provider content refusal", evidence);
         } else {
           logger.info(
@@ -474,6 +475,18 @@ export async function generateWithAimlapi(params: {
             kind: "contentPolicy",
             message: t("post.errors.providerPromptRejected"),
           },
+        });
+      }
+      if (response.ok && data) {
+        logger.error("[AIMLAPI Images] No image URL in response", {
+          model: providerModel,
+          status: response.status,
+          providerJobId: providerJobId ?? null,
+          error: errorMessage.slice(0, 300),
+        });
+        return fail({
+          message: t("post.errors.noImageUrl"),
+          errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
         });
       }
       const detail = `${errorMessage} (HTTP ${String(response.status)})`;
@@ -496,17 +509,6 @@ export async function generateWithAimlapi(params: {
       });
     }
 
-    const imageUrl = data.data?.find((item) => item.url)?.url ?? undefined;
-    if (!imageUrl) {
-      logger.error("[AIMLAPI Images] No image URL in response", {
-        model: providerModel,
-        error: errorTextOf(data, text).slice(0, 300),
-      });
-      return fail({
-        message: t("post.errors.noImageUrl"),
-        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-      });
-    }
     const spent = data.meta?.usage?.usd_spent;
     const upstreamCostUsd =
       typeof spent === "number" && Number.isFinite(spent) && spent >= 0

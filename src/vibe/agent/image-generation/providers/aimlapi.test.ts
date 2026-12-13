@@ -295,6 +295,39 @@ describe("generateWithAimlapi", () => {
     }
   });
 
+  test("classifies a successful HTTP response with a policy refusal and no image", async () => {
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      const { fetchImpl } = scriptedFetch([
+        json({ data: [], message: "This request cannot be processed due to Provider's usage policy violation." }),
+        json({ data: [] }),
+      ]);
+      const params = {
+        providerModel: "google/gemini-nano-banana-2.1",
+        prompt: "fixture",
+        safetyIdentifier,
+        logger,
+        locale: "en-GLOBAL",
+        fetchImpl,
+      } satisfies Parameters<typeof generateWithAimlapi>[0];
+      expect(await generateWithAimlapi(params)).toMatchObject({
+        success: true,
+        data: { imageUrl: "", refusal: { kind: "contentPolicy" } },
+      });
+      expect(error).toHaveBeenLastCalledWith(
+        "[AIMLAPI Images] Provider content refusal",
+        expect.objectContaining({ status: 200, refusalKind: "usagePolicy" }),
+      );
+      expect((await generateWithAimlapi(params)).success).toBe(false);
+      expect(error).toHaveBeenLastCalledWith(
+        "[AIMLAPI Images] No image URL in response",
+        expect.objectContaining({ status: 200 }),
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   test("Gemini image: 1K at the asked ratio, a square when none, reference in image_urls", async () => {
     const reply = (): Response =>
       json({

@@ -789,6 +789,9 @@ export class ImageGenerationRepository {
 
       const { refusal } = generationResult.data;
       if (refusal) {
+        if (refusal.kind === "contentPolicy") {
+          providerAttempt.outcome = "content-refusal";
+        }
         // The user pays nothing for a refusal, but the provider may still have
         // billed it: record that as absorbed cost so the hourly Venice drain
         // check can explain the wallet debit.
