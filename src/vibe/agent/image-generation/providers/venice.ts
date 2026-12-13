@@ -10,6 +10,7 @@ import {
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { fetchPublicUrl } from "next-vibe/core/utils/ssrf-guard";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
+import { withHttpFailureSource } from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
@@ -53,6 +54,8 @@ const VENICE_QWEN_EDIT_PROMPT_LIMIT = 1500;
 const VENICE_EDIT_REFERENCE_HEADER_CHARS = 128 * 1024;
 const VENICE_RETRY_WAIT_MS = 3000;
 const VENICE_RETRY_MAX_WAIT_MS = 8000;
+
+const NON_IMAGE_MEDIA_TYPE = /^(audio|video)\//i;
 
 interface VeniceImageResponse {
   id?: string;
@@ -687,8 +690,26 @@ async function editWithVenice(params: {
     // a base64 data URI: decode it, never fetch it. Only a public third-party
     // URL is fetched, SSRF-guarded and fixture-aware.
     let refBase64: string;
+    const refuseNonImageReference = (mimeType: string): ResponseType<never> =>
+      withHttpFailureSource(
+        logger,
+        fail({
+          message: t("post.inputMediaUrl.description"),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+          expected: true,
+        }),
+        "handler-result",
+        "venice-edit-reference-type-unsupported",
+        {
+          model: providerModel,
+          mediaType: mimeType.split("/")[0]?.toLowerCase(),
+        },
+      );
     const inline = parseBase64DataUri(inputMediaUrl);
     if (inline) {
+      if (NON_IMAGE_MEDIA_TYPE.test(inline.mimeType)) {
+        return refuseNonImageReference(inline.mimeType);
+      }
       refBase64 = inline.base64;
     } else {
       const referenceFetchEvidence: {
@@ -743,7 +764,12 @@ async function editWithVenice(params: {
           errorType: ErrorResponseTypes.NOT_FOUND,
         });
       }
-      if (isHtmlReferenceContentType(refRes.headers.get("content-type"))) {
+      const contentType = refRes.headers.get("content-type")?.trim() ?? "";
+      if (NON_IMAGE_MEDIA_TYPE.test(contentType)) {
+        void refRes.body?.cancel().catch(() => undefined);
+        return refuseNonImageReference(contentType);
+      }
+      if (isHtmlReferenceContentType(contentType)) {
         void refRes.body?.cancel().catch(() => undefined);
         logger.info(OperationalOutcome.VENICE_EDIT_WEB_PAGE_REFERENCE, {
           model: providerModel,

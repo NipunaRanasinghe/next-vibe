@@ -794,6 +794,28 @@ it.each([404, 502])(
   },
 );
 
+it.each([true, false])("refuses a video reference before the Venice edit request (inline=%s)", async (inline) => {
+  const logger = createEndpointLogger(false, "en-US");
+  const request = mock(async () => new Response("video", {
+    headers: { "content-type": "video/mp4" },
+  }));
+  const result = await generateWithVenice({
+    providerModel: "qwen-edit-uncensored",
+    prompt: "fixture",
+    inputMediaUrl: inline ? "data:video/mp4;base64,dmlkZW8=" : "https://example.com/fixture.mp4",
+    size: ImageSize.SQUARE_1024,
+    fetchImpl: Object.assign(request, { preconnect: fetch.preconnect }),
+    locale: "en-US",
+    logger,
+  });
+  expect(result).toMatchObject({
+    success: false,
+    errorType: ErrorResponseTypes.VALIDATION_ERROR,
+    expected: true,
+  });
+  expect(request).toHaveBeenCalledTimes(inline ? 0 : 1);
+});
+
 it.each([
   { body: "<html>private fixture</html>", bodyKind: "non-json" },
   { body: "null", bodyKind: "json-without-message" },

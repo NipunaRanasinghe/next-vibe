@@ -79,6 +79,7 @@ import {
   videoClipCredits,
   videoGenModelDefinitions,
   type VideoGenModelId,
+  type VideoGenModelOption,
   videoGenModelRequiresImage,
   type VideoGenModelSelection,
 } from "./models";
@@ -196,10 +197,40 @@ function resolveSeedImageUrl(
   if (first) {
     return first.url;
   }
-  return frameReferences?.find((f) => f.role !== "last")?.url;
+  return frameReferences?.find(
+    (frame) =>
+      frame.role !== "last" && detectMediaKind(frame.url) === "image_url",
+  )?.url;
 }
 
 export class VideoGenerationRepository {
+  private static unsupportedReference(
+    url: string,
+    model: VideoGenModelOption,
+    t: VideoGenerationT,
+    logger: EndpointLogger,
+  ): ResponseType<never> | undefined {
+    const kind = detectMediaKind(url);
+    if (kind === "image_url") {
+      return undefined;
+    }
+    const input = kind === "video_url" ? "video" : "audio";
+    if (model.inputs.includes(input)) {
+      return undefined;
+    }
+    return withHttpFailureSource(
+      logger,
+      fail({
+        message: t("post.errors.imageRequiredForModel", { model: model.name }),
+        errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        expected: true,
+      }),
+      "handler-result",
+      "video-reference-type-unsupported",
+      { model: model.id, provider: model.apiProvider, referenceType: input },
+    );
+  }
+
   /**
    * Generate a video from a text prompt
    */
@@ -285,7 +316,9 @@ export class VideoGenerationRepository {
       });
     }
     const seedImageUrl = resolveSeedImageUrl(data.frameReferences);
-    const hasFrameImage = (data.frameReferences?.length ?? 0) > 0;
+    const hasFrameImage = data.frameReferences?.some(
+      (frame) => detectMediaKind(frame.url) === "image_url",
+    );
     if (hasFrameImage) {
       const imageRoute = resolveVideoGenRouteForImageInput(videoModel);
       if (!imageRoute) {
@@ -303,6 +336,17 @@ export class VideoGenerationRepository {
           },
         );
         videoModel = imageRoute;
+      }
+    }
+    for (const frame of data.frameReferences ?? []) {
+      const refusal = this.unsupportedReference(
+        frame.url,
+        videoModel,
+        t,
+        logger,
+      );
+      if (refusal) {
+        return refusal;
       }
     }
 
@@ -509,11 +553,22 @@ export class VideoGenerationRepository {
             );
           }
           const resolvedFrame = { ...frame, url };
-          if (url !== frame.url && invalidBookend(resolvedFrame)) {
-            return fail({
-              message: t("post.errors.inputMediaRequired"),
-              errorType: ErrorResponseTypes.BAD_REQUEST,
-            });
+          if (url !== frame.url) {
+            if (invalidBookend(resolvedFrame)) {
+              return fail({
+                message: t("post.errors.inputMediaRequired"),
+                errorType: ErrorResponseTypes.BAD_REQUEST,
+              });
+            }
+            const refusal = this.unsupportedReference(
+              url,
+              videoModel,
+              t,
+              logger,
+            );
+            if (refusal) {
+              return refusal;
+            }
           }
           resolvedFrameReferences.push(resolvedFrame);
         }

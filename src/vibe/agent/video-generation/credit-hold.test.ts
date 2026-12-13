@@ -25,6 +25,41 @@ import { VideoGenerationRepository } from "./repository";
 afterEach(() => mock.restore());
 
 describe("VideoGenerationRepository credit hold lifecycle", () => {
+  it.each([
+    models.VideoGenModelId.VEO_3_1_LITE,
+    models.VideoGenModelId.GEMINI_OMNI_1_2_FLASH,
+    models.VideoGenModelId.GROK_IMAGINE_VIDEO_1_5_LITE,
+  ])("rejects a video reference before reserving credits for %s", async (model) => {
+    const { t } = scopedTranslation.scopedT("en-US");
+    const logger = createEndpointLogger(false, "en-US");
+    const balance = spyOn(media, "checkMediaBalance");
+    const request = definition.POST.requestSchema.parse({
+      model,
+      prompt: "Offline input fixture",
+      frameReferences: [{ url: "https://example.test/clip.mp4", role: "reference" }],
+    });
+    const result = await VideoGenerationRepository.generateVideo(
+      request,
+      {
+        isPublic: false,
+        id: crypto.randomUUID(),
+        leadId: crypto.randomUUID(),
+        roles: [UserPermissionRole.CUSTOMER],
+      },
+      "en-US",
+      logger,
+      t,
+      rootlessToolExecutionContext(),
+      Platform.AI,
+    );
+    expect(result).toMatchObject({
+      success: false,
+      errorType: ErrorResponseTypes.VALIDATION_ERROR,
+      expected: true,
+    });
+    expect(balance).not.toHaveBeenCalled();
+  });
+
   it("reserves before dispatch, settles the hold once on success, and releases on provider failure", async () => {
     const model = models.videoGenModelOptions.find(
       ({ id, apiProvider }) =>
