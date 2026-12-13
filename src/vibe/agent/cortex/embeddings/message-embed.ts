@@ -14,7 +14,7 @@ import "server-only";
  */
 import { createHash } from "node:crypto";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { ToolExecutionContext } from "next-vibe/core/execution-context";
 import { db } from "next-vibe/database";
 
@@ -115,7 +115,25 @@ export async function embedAssistantMessageRow(
     return;
   }
   const hash = computeMessageEmbedHash(text);
+  // The writer stores trimmed content. Recheck it when saving so a result
+  // generated for earlier content cannot overwrite a newer embedding.
+  const needsEmbedding = and(
+    eq(chatMessages.id, messageId),
+    eq(chatMessages.role, ChatMessageRole.ASSISTANT),
+    eq(chatMessages.content, content.trim()),
+    or(
+      isNull(chatMessages.embedding),
+      sql`${chatMessages.embeddingHash} IS DISTINCT FROM ${hash}`,
+    ),
+  );
   try {
+    const [pending] = await db
+      .select({ id: chatMessages.id })
+      .from(chatMessages)
+      .where(needsEmbedding);
+    if (!pending) {
+      return;
+    }
     const embedding = await generateEmbedding(text, toolExecutionContext);
     if (!embedding) {
       return;
@@ -123,12 +141,7 @@ export async function embedAssistantMessageRow(
     await db
       .update(chatMessages)
       .set({ embedding, embeddingHash: hash })
-      .where(
-        and(
-          eq(chatMessages.id, messageId),
-          ne(chatMessages.embeddingHash, hash),
-        ),
-      );
+      .where(needsEmbedding);
   } catch {
     // best-effort — embedding must never break stream finalization
   }
