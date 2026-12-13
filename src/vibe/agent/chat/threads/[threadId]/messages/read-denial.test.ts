@@ -54,6 +54,8 @@ it("records the same owner-only gate for the HTTP and WS reads and keeps it serv
   };
   const logger = createEndpointLogger(false, defaultLocale);
   const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+  const request = new NextRequest("https://example.test/api/en-US/messages");
+  setHttpSecurityContext(logger, request.headers, undefined, request);
   const hasRole = spyOn(UserRolesRepository, "hasRole").mockResolvedValue(
     success(false),
   );
@@ -78,7 +80,12 @@ it("records the same owner-only gate for the HTTP and WS reads and keeps it serv
         logger,
         locale: defaultLocale,
       }),
-    ).toEqual({ kind: "deny" });
+    ).toEqual({ kind: "deny", denialPolicy: "private-thread-owner" });
+    expect(result.success ? null : httpFailureSource(result)).toEqual({
+      stage: "handler-result",
+      denialCode: "chat-thread-read-access",
+      evidence: { rootFolder: DefaultFolderId.PRIVATE, hasOwner: true },
+    });
     expect(select).toHaveBeenCalledTimes(2);
     expect(hasRole).toHaveBeenCalledTimes(2);
     for (const operation of ["list-messages", "subscribe-messages"]) {

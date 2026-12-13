@@ -24,6 +24,7 @@ import {
   defaultLocale,
 } from "../../core/i18n/core/config";
 import type { EndpointAccessDenial } from "../../core/permissions/types";
+import type { ChannelDecision } from "../../core/route/handler-realtime";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { UserPermissionRole } from "../../identity/roles/enum";
 import { createEndpointLogger } from "../../logger/server";
@@ -455,6 +456,22 @@ export function describeSubscribeIdentity(
   };
 }
 
+/** A known guest-state page can refresh against its authenticated socket. */
+export function shouldRefreshSignedInSocketPage(
+  socketAuthSource:
+    | NonNullable<Awaited<ReturnType<typeof authenticateWsRequest>>>["source"]
+    | undefined,
+  mismatch: ReturnType<typeof describeSubscribeIdentity>["identityMismatch"],
+  refreshRequested: boolean,
+  renderedBrowserListener: boolean,
+): boolean {
+  return (
+    socketAuthSource === "browser-session" &&
+    mismatch === "client-guest-socket-user" &&
+    (refreshRequested || renderedBrowserListener)
+  );
+}
+
 /**
  * Denial-path only: is `channel`'s `user/{uid}/` an older lead of the
  * logged-in socket user? One indexed lookup per denied subscribe.
@@ -571,6 +588,7 @@ type WsChannelAccess =
         | "resolver-missing"
         | "resource-denied"
         | "sign-in-required";
+      denialPolicy?: ChannelDecision["denialPolicy"];
     }
   | {
       allowed: false;
@@ -752,5 +770,6 @@ export async function authorizeWsChannel(
       decision.denial === "sign-in-required" && user.isPublic
         ? "sign-in-required"
         : "resource-denied",
+    ...(decision.denialPolicy && { denialPolicy: decision.denialPolicy }),
   };
 }

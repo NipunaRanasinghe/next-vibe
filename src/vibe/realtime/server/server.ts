@@ -99,6 +99,7 @@ import {
   isCrawlerPageUpgradeWithoutLead,
   isLeadlessAppPageUpgrade,
   isRequestedUidLinkedLead,
+  shouldRefreshSignedInSocketPage,
 } from "./ws-channel-auth";
 import { closeSockets, terminateStragglers } from "./ws-drain-sweep";
 import {
@@ -1436,6 +1437,9 @@ export function startWebSocketServer(
                     : ["channel"],
                   ip: ws.data.securityIp ?? null,
                   requestId: ws.data.requestId,
+                  ...(access.reason === "descriptor-mismatch" && {
+                    channelKeyMismatch: access.channelKeyMismatch,
+                  }),
                 });
                 return;
               }
@@ -1465,16 +1469,21 @@ export function startWebSocketServer(
                 ((identity.identityMismatch === "socket-guest-other-uid" &&
                   (staleRenderedGuestLead || renderedBrowserListener)) ||
                   signInRequiredReplay);
-              let guestIdentityRefreshNotice = shouldRefreshGuestIdentity
+              const shouldRefreshSignedInPage = shouldRefreshSignedInSocketPage(
+                ws.data.socketAuthSource,
+                identity.identityMismatch,
+                staleRenderedGuestLead,
+                renderedBrowserListener,
+              );
+              const shouldRefreshPage =
+                shouldRefreshGuestIdentity || shouldRefreshSignedInPage;
+              let guestIdentityRefreshNotice = shouldRefreshPage
                 ? "already-sent"
                 : "not-applicable";
               // Refresh through the loader without exposing the cookie or
               // admitting the channel. A dropped frame can be retried by
               // the next stale subscription on this socket.
-              if (
-                shouldRefreshGuestIdentity &&
-                !ws.data.guestIdentityRefreshSent
-              ) {
+              if (shouldRefreshPage && !ws.data.guestIdentityRefreshSent) {
                 const frame: WsGuestIdentityChangedFrame = {
                   type: "guest-identity-changed",
                 };
@@ -1523,6 +1532,7 @@ export function startWebSocketServer(
                     msg.refreshGuestIdentity === true,
                   staleRenderedGuestLead:
                     shouldRefreshGuestIdentity && staleRenderedGuestLead,
+                  signedInPageRefreshEligible: shouldRefreshSignedInPage,
                   guestIdentityRefreshNotice,
                   socketSubscribeEvidence: {
                     ...ws.data.upgradeEvidence,

@@ -44,6 +44,7 @@ export function logSecurityRejection(
     unsafeKeyCount?: number;
     authorityKeyCount?: number;
     frameValidation?: "json" | "schema" | "unsafe-key";
+    channelKeyMismatch?: "endpoint" | "path-params" | "request-data";
   },
 ): void {
   const keys = [

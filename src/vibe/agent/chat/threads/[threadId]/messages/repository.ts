@@ -388,7 +388,10 @@ export class MessagesRepository {
     ) {
       return SIGN_IN_REQUIRED_CHANNEL;
     }
-    return { kind: "deny" };
+    return thread.rootFolderId === DefaultFolderId.PRIVATE &&
+      thread.userId !== null
+      ? { kind: "deny", denialPolicy: "private-thread-owner" }
+      : { kind: "deny" };
   }
 
   /**
@@ -1217,7 +1220,9 @@ export class MessagesRepository {
               logger.warn(reason, metadata);
       if (data.rootFolderId === DefaultFolderId.INCOGNITO) {
         const headers = caller?.request?.headers;
-        const presentedLeadTag = presentedLeadDiagnosticTag(httpCallerForLogger(logger));
+        const presentedLeadTag = presentedLeadDiagnosticTag(
+          httpCallerForLogger(logger),
+        );
         refusalLog("[Chat] Incognito message list reached the server route", {
           operation: "list-messages",
           actor: user.isPublic ? "guest" : "authenticated",
@@ -1233,10 +1238,16 @@ export class MessagesRepository {
             ...(presentedLeadTag && { presentedLeadTag }),
           },
         });
-        return fail({
-          message: t("get.errors.forbidden.title"),
-          errorType: ErrorResponseTypes.FORBIDDEN,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("get.errors.forbidden.title"),
+            errorType: ErrorResponseTypes.FORBIDDEN,
+          }),
+          "handler-result",
+          "chat-incognito-message-list",
+          { source: "request-folder" },
+        );
       }
 
       logger.debug("Listing messages", {
@@ -1301,19 +1312,31 @@ export class MessagesRepository {
 
       // Reject incognito threads - they should never be accessed on server
       if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
-        return fail({
-          message: t("get.errors.forbidden.title"),
-          errorType: ErrorResponseTypes.FORBIDDEN,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("get.errors.forbidden.title"),
+            errorType: ErrorResponseTypes.FORBIDDEN,
+          }),
+          "handler-result",
+          "chat-incognito-message-list",
+          { source: "stored-folder" },
+        );
       }
 
       if (
         !(await canReadThread(thread, user, logger, locale, "list-messages"))
       ) {
-        return fail({
-          message: t("get.errors.forbidden.title"),
-          errorType: ErrorResponseTypes.FORBIDDEN,
-        });
+        return withHttpFailureSource(
+          logger,
+          fail({
+            message: t("get.errors.forbidden.title"),
+            errorType: ErrorResponseTypes.FORBIDDEN,
+          }),
+          "handler-result",
+          "chat-thread-read-access",
+          { rootFolder: thread.rootFolderId, hasOwner: thread.userId !== null },
+        );
       }
 
       const limit = messagePageSize(data.limit);

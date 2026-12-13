@@ -46,6 +46,7 @@ import {
   isAppUpgradeWithoutCookies,
   isLeadlessAppPageUpgrade,
   isCrawlerPageUpgradeWithoutLead,
+  shouldRefreshSignedInSocketPage,
 } from "./ws-channel-auth";
 
 const pg = new PGlite();
@@ -740,7 +741,11 @@ describe("WebSocket browser session authorization", () => {
           defaultLocale,
           requestId,
         ),
-      ).toEqual({ allowed: false, reason: "resource-denied" });
+      ).toEqual({
+        allowed: false,
+        reason: "resource-denied",
+        denialPolicy: "private-thread-owner",
+      });
       expect(persist).toHaveBeenCalledWith(
         "warn",
         "[Chat] Thread message access denied",
@@ -768,6 +773,16 @@ describe("WebSocket browser session authorization", () => {
 });
 
 describe("describeSubscribeIdentity", () => {
+  it("refreshes a stale guest page against a signed-in browser socket", () => {
+    const stale = describeSubscribeIdentity(loggedIn, `user/${LEAD}/ws-credits-GET`);
+    const foreign = describeSubscribeIdentity(loggedIn, `user/${OTHER}/ws-credits-GET`);
+    expect(shouldRefreshSignedInSocketPage("browser-session", stale.identityMismatch, true, false)).toBe(true);
+    expect(shouldRefreshSignedInSocketPage("browser-session", stale.identityMismatch, false, true)).toBe(true);
+    expect(shouldRefreshSignedInSocketPage("browser-session", stale.identityMismatch, false, false)).toBe(false);
+    expect(shouldRefreshSignedInSocketPage("query-token", stale.identityMismatch, true, true)).toBe(false);
+    expect(shouldRefreshSignedInSocketPage("browser-session", foreign.identityMismatch, true, true)).toBe(false);
+  });
+
   it("flags a guest-state tab whose socket is logged in", () => {
     expect(
       describeSubscribeIdentity(loggedIn, `user/${LEAD}/ws-credits-GET`),

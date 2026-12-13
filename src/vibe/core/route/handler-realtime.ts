@@ -59,6 +59,8 @@ export interface ChannelDecision {
    * identity-refresh notice instead of a bare denial.
    */
   readonly denial?: "sign-in-required";
+  /** Internal denial evidence carried to the socket log. */
+  readonly denialPolicy?: "private-thread-owner";
 }
 
 /** Deny a guest a channel that only a signed-in account can join. */

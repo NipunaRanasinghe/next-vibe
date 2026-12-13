@@ -425,9 +425,10 @@ describe("persistErrorLog", () => {
     });
     logSecurityRejection(logger, {
       endpoint: "/ws",
-      reason: "invalid-frame",
-      keys: ["descriptor.method"],
+      reason: "descriptor-mismatch",
+      keys: ["channel", "descriptor"],
       ip: "198.51.100.1",
+      channelKeyMismatch: "request-data",
     });
     await settle(1300);
     expect(fingerprintsFor(SECURITY_REJECTION_MESSAGE).size).toBe(1);
@@ -438,9 +439,10 @@ describe("persistErrorLog", () => {
     ).toContainEqual({
       securityRejectionDetail: {
         endpoint: "/ws",
-        reason: "invalid-frame",
-        keys: ["descriptor.method"],
+        reason: "descriptor-mismatch",
+        keys: ["channel", "descriptor"],
         ip: "198.51.100.1",
+        channelKeyMismatch: "request-data",
       },
     });
   });
