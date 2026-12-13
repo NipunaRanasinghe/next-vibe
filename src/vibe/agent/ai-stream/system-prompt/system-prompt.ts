@@ -214,7 +214,8 @@ export const identityFragment: SystemPromptFragment = {
       chatScopedTranslation.scopedT(params.locale).t("config.appName");
     const today = new Date().toISOString().split("T")[0];
     const isPublicForum =
-      rootFolderId === "public" || rootFolderId === "shared";
+      rootFolderId === DefaultFolderId.PUBLIC ||
+      rootFolderId === DefaultFolderId.SHARED;
 
     if (headless) {
       if (isPublicForum) {
@@ -288,7 +289,8 @@ export const headlessContextFragment: SystemPromptFragment = {
     }
     const { rootFolderId } = params;
     const isPublicForum =
-      rootFolderId === "public" || rootFolderId === "shared";
+      rootFolderId === DefaultFolderId.PUBLIC ||
+      rootFolderId === DefaultFolderId.SHARED;
     const folderNote = buildHeadlessFolderNote(rootFolderId);
 
     if (isPublicForum) {

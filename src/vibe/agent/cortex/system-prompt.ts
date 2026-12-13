@@ -3,8 +3,12 @@ import "server-only";
 
 import type { sql as sqlTag } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { ToolExecutionContext } from "next-vibe/core/execution-context";
+import {
+  DefaultFolderId,
+  type ToolExecutionContext,
+} from "next-vibe/core/execution-context";
 import { languageConfig } from "next-vibe/core/i18n";
+import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { getLanguageAndCountryFromLocale } from "next-vibe/core/i18n/core/language-utils";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
@@ -116,7 +120,8 @@ export const cortexFragment: SystemPromptFragment = {
   priority: 190,
   build: async (params) => {
     const { user, logger, locale, rootFolderId } = params;
-    const isIncognito = params.isIncognito || rootFolderId === "incognito";
+    const isIncognito =
+      params.isIncognito || rootFolderId === DefaultFolderId.INCOGNITO;
 
     const { country } = getLanguageAndCountryFromLocale(locale);
     const countryInfo = languageConfig.countryInfo[country];
@@ -140,7 +145,7 @@ export const cortexFragment: SystemPromptFragment = {
         !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN),
     };
 
-    const isPublicFolder = rootFolderId === "public";
+    const isPublicFolder = rootFolderId === DefaultFolderId.PUBLIC;
     const blockCortex = !userId || isIncognito || isPublicFolder;
 
     if (blockCortex) {
@@ -424,17 +429,17 @@ export function renderCortexFragment(
   const documentsPath = data.localeRoots.documents;
 
   const memDir = data.tree.find(
-    (e) => e.kind === "dir" && e.path === memoriesPath,
-  ) as CortexDirEntry | undefined;
+    (e): e is CortexDirEntry => e.kind === "dir" && e.path === memoriesPath,
+  );
   const docDir = data.tree.find(
-    (e) => e.kind === "dir" && e.path === documentsPath,
-  ) as CortexDirEntry | undefined;
+    (e): e is CortexDirEntry => e.kind === "dir" && e.path === documentsPath,
+  );
   const skillDir = data.tree.find(
-    (e) => e.kind === "dir" && e.path === "/skills",
-  ) as CortexDirEntry | undefined;
+    (e): e is CortexDirEntry => e.kind === "dir" && e.path === "/skills",
+  );
   const favDir = data.tree.find(
-    (e) => e.kind === "dir" && e.path === "/favorites",
-  ) as CortexDirEntry | undefined;
+    (e): e is CortexDirEntry => e.kind === "dir" && e.path === "/favorites",
+  );
 
   const isEmptyWorkspace =
     (memDir?.totalCount ?? 0) === 0 &&
@@ -530,7 +535,7 @@ export function renderCortexTree(data: {
   const lines: string[] = ["/ (cortex)"];
 
   for (let i = 0; i < visibleDirs.length; i++) {
-    const dir = visibleDirs[i]!;
+    const dir = visibleDirs[i];
     const isLast = i === visibleDirs.length - 1 && extraLeafs.length === 0;
     const branch = isLast ? TREE_LAST : TREE_BRANCH;
     const childIndent = isLast ? TREE_SPACE : TREE_PIPE;
@@ -543,7 +548,7 @@ export function renderCortexTree(data: {
     const children = dir.children;
     const hasHiddenAfter = dir.hiddenCount > 0;
     for (let j = 0; j < children.length; j++) {
-      const child = children[j]!;
+      const child = children[j];
       const childIsLast = j === children.length - 1 && !hasHiddenAfter;
       const childBranch = childIsLast ? TREE_LAST : TREE_BRANCH;
       const contentIndent =
@@ -562,7 +567,7 @@ export function renderCortexTree(data: {
         const subIndent = childIndent + (childIsLast ? TREE_SPACE : TREE_PIPE);
         const subHasHidden = child.hiddenCount > 0;
         for (let k = 0; k < child.children.length; k++) {
-          const subChild = child.children[k]!;
+          const subChild = child.children[k];
           const subChildIsLast =
             k === child.children.length - 1 && !subHasHidden;
           const subChildBranch = subChildIsLast ? TREE_LAST : TREE_BRANCH;
@@ -888,7 +893,7 @@ function parseEmbeddingText(value: string): number[] {
 }
 
 interface VectorSearchPgliteArgs extends Omit<VectorSearchOpts, "logger"> {
-  db: NodePgDatabase<Record<string, never>>;
+  db: NodePgDatabase;
   cortexNodes: CortexNodesTableType;
   chatMessages: ChatMessagesTableType;
   CortexNodeType: CortexNodeTypeShape;
@@ -1012,7 +1017,7 @@ interface MemoryFile {
 async function loadMemoryContext(
   userId: string,
   memoriesPath: string,
-  locale: string,
+  locale: CountryLanguage,
 ): Promise<{
   pinned: MemoryFile[];
   recent: MemoryFile[];
@@ -1054,10 +1059,7 @@ async function loadMemoryContext(
     if (file.isDeleted) {
       continue;
     }
-    const fm = file.frontmatter as Record<
-      string,
-      string | number | boolean | string[]
-    > | null;
+    const fm = file.frontmatter;
     if (fm?.archived === true || fm?.isArchived === true) {
       archivedCount++;
       continue;
@@ -1082,9 +1084,7 @@ async function loadMemoryContext(
   // Overlay virtual template files - only if they have meaningful content (not pure placeholders)
   try {
     const { getMemoryTemplates } = await import("./seeds/templates");
-    const templates = getMemoryTemplates(
-      locale as Parameters<typeof getMemoryTemplates>[0],
-    );
+    const templates = getMemoryTemplates(locale);
     for (const tpl of templates) {
       // Only inject if not in DB yet and it's a direct file under memoriesPath/*/*.md
       if (existingPaths.has(tpl.path)) {
@@ -1140,7 +1140,7 @@ const DOC_TREE_MAX_SHOWN_PER_DIR = 6;
 async function buildTrimmedDocTree(
   userId: string,
   documentsPath: string,
-  locale: string,
+  locale: CountryLanguage,
 ): Promise<TrimmedDocDir[]> {
   const { db } = await import("next-vibe/database");
   const { cortexNodes } = await import("./db");
@@ -1156,7 +1156,7 @@ async function buildTrimmedDocTree(
   // Single query: get top-level dirs + their file counts + recent files via window function
   const rows = await db.execute<{
     dir_path: string;
-    file_count: number;
+    file_count: number | string;
     file_path: string | null;
     rn: number;
   }>(sql`
@@ -1194,13 +1194,13 @@ async function buildTrimmedDocTree(
   // Group rows by dir_path
   const dirMap = new Map<string, { fileCount: number; files: string[] }>();
   for (const row of rows.rows) {
-    const dirPath = String(row.dir_path);
+    const dirPath = row.dir_path;
     const fileCount = Number(row.file_count ?? 0);
     if (!dirMap.has(dirPath)) {
       dirMap.set(dirPath, { fileCount, files: [] });
     }
     if (row.file_path) {
-      dirMap.get(dirPath)!.files.push(String(row.file_path));
+      dirMap.get(dirPath)!.files.push(row.file_path);
     }
   }
 
@@ -1217,8 +1217,7 @@ async function buildTrimmedDocTree(
   try {
     const { getDocumentTemplates } = await import("./seeds/templates");
     const { getRemovedTemplatePaths } = await import("./repository");
-    const localeParam = locale as Parameters<typeof getDocumentTemplates>[0];
-    const docTemplates = getDocumentTemplates(localeParam);
+    const docTemplates = getDocumentTemplates(locale);
     const templateDirPath = `${documentsPath}/templates`;
 
     // NOTE: Do NOT inject empty default subdirs - they're clutter until the user has files there.
@@ -1464,8 +1463,11 @@ async function loadFavoritesForCortex(
         rawSlug && !UUID_RE.test(rawSlug) ? rawSlug : canonicalSkillId;
       // Use the favorite's own slug as display name (e.g. "thea-brilliant" > "thea" for system prompt)
       const displayName = row.customVariantName ?? externalId;
-      const sel = row.modelSelection as { manualModelId?: string } | null;
-      const resolvedModelId = sel?.manualModelId ?? null;
+      const selection = row.modelSelection;
+      const resolvedModelId =
+        selection && "manualModelId" in selection
+          ? (selection.manualModelId ?? null)
+          : null;
       return {
         id: externalId,
         name: displayName,

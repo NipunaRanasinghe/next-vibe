@@ -187,9 +187,7 @@ const typecheck = {
 // --------------------------------------------------------
 const oxlint: CheckConfig["oxlint"] = {
   enabled: true,
-  // Type-aware rules stay off in vibe check and the deploy gate until the
-  // existing findings are fixed (queued); the editor keeps them on below.
-  typeAware: false,
+  typeAware: true,
   configPath: ".tmp/.oxlintrc.json",
   cachePath: ".tmp/oxlint-cache",
   lintableExtensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
@@ -758,6 +756,16 @@ const oxlint: CheckConfig["oxlint"] = {
     global: "readonly",
   },
   overrides: [
+    {
+      // CommonJS imports and unannotated JavaScript callbacks supply untyped values.
+      files: ["**/*.cjs", "**/*.mjs"],
+      rules: { "typescript/no-unsafe-assignment": "off" },
+    },
+    {
+      // The smoke result starts with null and receives strings from Playwright.
+      files: ["ha/edge-smoke/edge-smoke.mjs"],
+      rules: { "typescript/restrict-template-expressions": "off" },
+    },
     {
       // vibe ui platform wrappers legitimately use native HTML elements
       // (head, audio, video, html) that Next.js/a11y rules disallow in app code.

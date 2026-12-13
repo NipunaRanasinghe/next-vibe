@@ -15,6 +15,7 @@ import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
 import { runOnLongRunningPool } from "../../database";
 import { runWithPgCaller } from "../../database/query-context";
 import { parseTrustedJwtPayload } from "../../identity/auth/trusted-payload";
+import type { JwtPayloadType } from "../../identity/auth/types";
 import type { UserRoleValue } from "../../identity/roles/enum";
 import {
   filterUserPermissionRoles,
@@ -45,6 +46,7 @@ import {
   resolveEndpointAccessDenial,
 } from "../permissions/denial-message";
 import { permissionsRegistry } from "../permissions/registry";
+import type { EndpointAccessResult } from "../permissions/types";
 import type { WidgetData } from "../utils/json";
 import { parseError } from "../utils/parse-error";
 import { checkPrototypeIntegrity } from "../utils/prototype-guard";
@@ -297,6 +299,30 @@ async function noopReleaseHold(): Promise<void> {
   // No credit hold was acquired for this endpoint invocation.
 }
 
+type HandlerAccess<TUser extends JwtPayloadType> =
+  | { allowed: true; user: TUser }
+  | Extract<EndpointAccessResult, { allowed: false }>;
+
+// The handler's role-specific user contract starts after the permission check.
+// Pass the original identity through for public routes and CLI auth bypass.
+function authorizeHandlerUser<TEndpoint extends CreateApiEndpointAny>(
+  endpoint: TEndpoint,
+  user: JwtPayloadType,
+  platform: Platform,
+): HandlerAccess<InferJwtPayloadTypeFromRoles<TEndpoint["allowedRoles"]>>;
+function authorizeHandlerUser(
+  endpoint: CreateApiEndpointAny,
+  user: JwtPayloadType,
+  platform: Platform,
+): HandlerAccess<JwtPayloadType> {
+  const access = permissionsRegistry.validateEndpointAccess(
+    endpoint,
+    user,
+    platform,
+  );
+  return access.allowed ? { allowed: true, user } : access;
+}
+
 export function createGenericHandler<T extends CreateApiEndpointAny>(
   options: ApiHandlerOptions<T>,
 ): GenericHandlerReturnType<T> {
@@ -325,7 +351,8 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
 
     // For inline endpoints (`createEndpoint` from create.ts) this resolves to a
     // pass-through that returns the key unchanged - their copy IS the key.
-    const { t } = endpoint.scopedTranslation.scopedT(locale);
+    const translation = endpoint.scopedTranslation.scopedT(locale);
+    const t = translation.t.bind(translation);
     const { t: tCredits } = creditsScopedTranslation.scopedT(locale);
 
     // 0. A polluted Object.prototype can fill any optional field on any object
@@ -340,7 +367,7 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
     }
 
     // 1. Authenticate user - call authRepository directly if user not provided
-    let user: InferJwtPayloadTypeFromRoles<T["allowedRoles"]>;
+    let requestUser: JwtPayloadType;
     if (providedUser !== undefined) {
       const trusted = parseTrustedJwtPayload(providedUser);
       if (!trusted.ok) {
@@ -360,7 +387,7 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
           "authentication",
         );
       }
-      user = providedUser as InferJwtPayloadTypeFromRoles<T["allowedRoles"]>;
+      requestUser = trusted.payload;
     } else {
       const { AuthRepository } = await import("../../identity/auth/repository");
       const authUser = await AuthRepository.getAuthMinimalUser(
@@ -384,20 +411,20 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
         );
       }
 
-      user = authUser as InferJwtPayloadTypeFromRoles<T["allowedRoles"]>;
+      requestUser = authUser;
     }
 
     if (platform === Platform.NEXT_API && request) {
       setHttpRefusalIdentity(logger, {
-        userId: user.isPublic ? null : user.id,
-        leadId: user.leadId ?? null,
+        userId: requestUser.isPublic ? null : requestUser.id,
+        leadId: requestUser.leadId ?? null,
       });
     }
 
     // 2. Validate endpoint access (platform + permissions)
-    const accessValidation = permissionsRegistry.validateEndpointAccess(
+    const accessValidation = authorizeHandlerUser<T>(
       endpoint,
-      user,
+      requestUser,
       platform,
     );
 
@@ -405,7 +432,7 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       const denialCode = endpointAccessDenialCode(accessValidation.denial);
       logger.debug(`[Generic Handler] Endpoint access denied`, {
         routePath: `${endpoint.path.join("/")}/${endpoint.method}`,
-        userId: user.isPublic ? "public" : user.id,
+        userId: requestUser.isPublic ? "public" : requestUser.id,
         reason: denialCode,
       });
       return withHttpFailureSource(
@@ -416,6 +443,7 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       );
     }
 
+    const { user } = accessValidation;
     // Audit trail for admin HTTP requests: admin GETs leave no DB row, so
     // without this an admin read (or a hijacked admin identity) is invisible.
     if (
@@ -458,13 +486,11 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
         toolExecutionContext,
       };
       const patch = await requestDefaults(defaultsCtx, {
-        requestData: data as Partial<T["types"]["RequestInput"]>,
-        urlPathParams: urlPathParams as Partial<
-          T["types"]["UrlVariablesInput"]
-        >,
+        requestData: data,
+        urlPathParams: urlPathParams,
       });
       if (patch && Object.keys(patch).length > 0) {
-        resolvedData = { ...data, ...patch } as typeof data;
+        resolvedData = { ...data, ...patch };
         // Keep the parser's null prototype (see next-request-parser
         // detachPrototypes): Zod must never read a missing field from
         // Object.prototype.
@@ -485,10 +511,8 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       },
       {
         method: endpoint.method,
-        requestData: resolvedData as z.input<typeof roleFilteredRequestSchema>,
-        urlParameters: urlPathParams as z.input<
-          typeof endpoint.requestUrlPathParamsSchema
-        >,
+        requestData: resolvedData,
+        urlParameters: urlPathParams,
         locale,
         endpointPath: `${endpoint.path.join("/")}/${endpoint.method}`,
       },
@@ -533,11 +557,12 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       platform,
     );
     const mergedDefaults = { ...definitionDefaults, ...fieldDefaults };
-    if (Object.keys(mergedDefaults).length > 0) {
-      const reqData = validationResult.data.requestData as Record<
-        string,
-        string | number | boolean | null | undefined
-      >;
+    const reqData = validationResult.data.requestData;
+    if (
+      typeof reqData === "object" &&
+      reqData !== null &&
+      Object.keys(mergedDefaults).length > 0
+    ) {
       const defaultCtx: ServerDefaultContext = {
         user,
         locale,
@@ -545,10 +570,10 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
         toolExecutionContext,
       };
       for (const [key, resolver] of Object.entries(mergedDefaults)) {
-        if (reqData[key] === undefined && resolver) {
+        if (Reflect.get(reqData, key) === undefined && resolver) {
           const resolved = await resolver(defaultCtx);
           if (resolved !== undefined) {
-            reqData[key] = resolved as string | number | boolean | null;
+            Object.assign(reqData, { [key]: resolved });
           }
         }
       }
@@ -752,10 +777,8 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       const handlerStartedAt = performance.now();
       const runHandler = (): ReturnType<typeof handler> =>
         handler({
-          data: validationResult.data
-            .requestData as T["types"]["RequestOutput"],
-          urlPathParams: validationResult.data
-            .urlPathParams as T["types"]["UrlVariablesOutput"],
+          data: validationResult.data.requestData,
+          urlPathParams: validationResult.data.urlPathParams,
           user,
           t,
           locale: validationResult.data.locale,
@@ -891,11 +914,9 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       await runAfterHandlerMessaging<T>(
         options,
         {
-          responseData: responseValidation.data as T["types"]["ResponseOutput"],
-          urlPathParams: validationResult.data
-            .urlPathParams as T["types"]["UrlVariablesOutput"],
-          requestData: validationResult.data
-            .requestData as T["types"]["RequestOutput"],
+          responseData: responseValidation.data,
+          urlPathParams: validationResult.data.urlPathParams,
+          requestData: validationResult.data.requestData,
           t,
           locale: validationResult.data.locale,
           user,
@@ -906,7 +927,7 @@ export function createGenericHandler<T extends CreateApiEndpointAny>(
       // Preserve response metadata from the handler result
       return {
         success: true,
-        data: responseValidation.data as T["types"]["ResponseOutput"],
+        data: responseValidation.data,
         ...(result.isErrorResponse && { isErrorResponse: true as const }),
         ...(result.performance && { performance: result.performance }),
         ...(result.headers && { headers: result.headers }),

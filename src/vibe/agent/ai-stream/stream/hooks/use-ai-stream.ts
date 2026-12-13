@@ -853,13 +853,12 @@ export function useAIStream(): UseAIStreamReturn {
         // Browser network drops already logged as canonical error rows by
         // callApi under the same requestId stay at debug here.
         (isExpectedNonApiResponse || transportAlreadyReported
-          ? logger.debug
+          ? logger.debug.bind(logger)
           : isCreditRefusal
-            ? logger.info
+            ? logger.info.bind(logger)
             : isBrowserNetworkLoss || isConsentRefusal
-              ? logger.warn
-              : logger.error
-        ).bind(logger)(label, {
+              ? logger.warn.bind(logger)
+              : logger.error.bind(logger))(label, {
           requestId: attempt.requestId,
           errorKey: errorType.errorKey,
           errorCode: errorType.errorCode,
@@ -945,15 +944,7 @@ export function useAIStream(): UseAIStreamReturn {
       });
       return true;
     },
-    [
-      logger,
-      t,
-      streamMutation,
-      locale,
-      storeSetPending,
-      holdForConsent,
-      user,
-    ],
+    [logger, t, streamMutation, locale, storeSetPending, holdForConsent, user],
   );
 
   /**

@@ -70,11 +70,13 @@ import {
   WS_SERVICE_RESTART_CODE,
 } from "./drop-cause";
 
+type WireEvent = Partial<WsWireMessage["data"]>;
+
 /**
- * Internal wire handler — accepts wire-protocol data (WsWireMessage["data"]).
- * This is the widest Zod output type; consumers narrow it via generics.
+ * Subscriptions can type the fields they read from the wire envelope. The
+ * channel and event select the matching payload when the listener is called.
  */
-type WireHandler = EventHandler<WsWireMessage["data"]>;
+type WireHandler = { handle(data: WireEvent): void }["handle"];
 
 /**
  * Per-channel subscription state. The physical WS connection is shared; this
@@ -2397,10 +2399,10 @@ function addListener(
 /**
  * Subscribe to a WS channel. Returns an unsubscribe function that removes the
  * handler and, when the channel has no handlers left, unsubscribes server-side.
- * The caller's generic `T` is the inferred event payload from the endpoint
- * definition; it threads through unconstrained so the handler is fully typed.
+ * The caller can use the endpoint's inferred envelope type or type only the
+ * fields its listener reads.
  */
-export function subscribeToChannel<T = WsWireMessage["data"]>(
+export function subscribeToChannel<T extends WireEvent = WsWireMessage["data"]>(
   channel: string,
   event: string,
   handler: EventHandler<T>,
@@ -2430,7 +2432,7 @@ export function subscribeToChannel<T = WsWireMessage["data"]>(
     resumeFromSeq,
     canReadServerSnapshot,
   );
-  return addListener(state, event, handler as WireHandler, channel);
+  return addListener(state, event, handler, channel);
 }
 
 /**

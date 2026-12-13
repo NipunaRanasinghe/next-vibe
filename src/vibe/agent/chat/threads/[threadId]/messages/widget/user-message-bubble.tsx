@@ -24,6 +24,7 @@ import {
 } from "@/_pages/chat/lib/design-tokens";
 
 import type { ChatMessage } from "../../../../db";
+import { ChatMessageRole } from "../../../../enum";
 import type messagesDefinition from "../definition";
 import { scopedTranslation } from "../i18n";
 import { useMessageGroupName } from "./embedded-context";
@@ -69,7 +70,8 @@ function UserMessageBubbleInner({
   }, [onCancelQueued, message.id, message.content]);
 
   const character =
-    message.role === "user" || message.role === "assistant"
+    message.role === ChatMessageRole.USER ||
+    message.role === ChatMessageRole.ASSISTANT
       ? message.skill
       : undefined;
 

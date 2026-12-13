@@ -35,7 +35,7 @@ import "server-only";
 
 import type { JSONValue } from "ai";
 
-import { isJsonRecord } from "./routing";
+import { isJsonRecord, parseJsonValue } from "./routing";
 
 /** OpenRouter generation ids ("gen-<digits>-<alnum>"). Bounded for logs/URLs. */
 const GENERATION_ID = /^gen-[a-z0-9_-]{1,120}$/i;
@@ -97,12 +97,8 @@ function requestModel(body: RequestInit["body"]): string | null {
   if (typeof body !== "string") {
     return null;
   }
-  try {
-    const parsed: JSONValue = JSON.parse(body);
-    return isJsonRecord(parsed) ? boundedName(parsed["model"]) : null;
-  } catch {
-    return null;
-  }
+  const parsed = parseJsonValue(body);
+  return isJsonRecord(parsed) ? boundedName(parsed["model"]) : null;
 }
 
 function requestUrl(input: RequestInfo | URL): string {
@@ -267,7 +263,7 @@ export class OpenRouterGenerationAttempts {
       const copy = response.clone();
       this.readInBackground(async (): Promise<void> => {
         try {
-          this.readPayload(attempt, decodeJson(await copy.text()));
+          this.readPayload(attempt, parseJsonValue(await copy.text()));
           this.finish(attempt, "body");
         } catch {
           this.finish(attempt, "body-error");
@@ -305,7 +301,7 @@ export class OpenRouterGenerationAttempts {
     const copy = response.clone();
     this.readInBackground(async (): Promise<void> => {
       try {
-        const payload = decodeJson(await copy.text());
+        const payload = parseJsonValue(await copy.text());
         this.readPayload(attempt, payload);
         const jobId =
           isJsonRecord(payload) && typeof payload["id"] === "string"
@@ -348,7 +344,7 @@ export class OpenRouterGenerationAttempts {
     const copy = response.clone();
     this.readInBackground(async (): Promise<void> => {
       try {
-        const payload = decodeJson(await copy.text());
+        const payload = parseJsonValue(await copy.text());
         if (
           !isJsonRecord(payload) ||
           typeof payload["status"] !== "string" ||
@@ -427,7 +423,7 @@ export class OpenRouterGenerationAttempts {
         if (line.startsWith("data:")) {
           const data = line.slice(5).trim();
           if (data.length > 0 && data !== "[DONE]") {
-            this.readPayload(attempt, decodeJson(data));
+            this.readPayload(attempt, parseJsonValue(data));
           }
         }
         newline = text.indexOf("\n", start);
@@ -531,13 +527,4 @@ function snapshot(attempt: TrackedAttempt): GenerationAttemptRecord {
     startedAt: attempt.startedAt,
     endedAt: attempt.endedAt,
   };
-}
-
-function decodeJson(text: string): JSONValue | undefined {
-  try {
-    const value: JSONValue = JSON.parse(text);
-    return value;
-  } catch {
-    return undefined;
-  }
 }

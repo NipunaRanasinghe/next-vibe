@@ -299,8 +299,8 @@ export async function processNextQueuedMessage(
     queuedSettings: savedSettings,
     ...cleanMetadata
   } = metadata ?? {};
-  void isQueued;
-  void savedSettings;
+  isQueued;
+  savedSettings;
 
   const dequeueNow = new Date();
   await db
@@ -415,11 +415,11 @@ export async function processNextQueuedMessage(
       errorCode === ErrorResponseTypes.PAYMENT_REQUIRED.errorCode &&
       !user.isPublic;
     const logFn = creditRefusalShown
-      ? logger.info
+      ? logger.info.bind(logger)
       : errorCode >= 500
-        ? logger.error
-        : logger.warn;
-    logFn.bind(logger)(
+        ? logger.error.bind(logger)
+        : logger.warn.bind(logger);
+    logFn(
       creditRefusalShown
         ? OperationalOutcome.QUEUED_MESSAGE_CREDIT_REFUSED
         : "[Queue] Failed to start stream for queued message",

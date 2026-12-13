@@ -48,6 +48,7 @@ import {
 } from "../../../../../text-to-speech/content-processing";
 import type { TtsModelId } from "../../../../../text-to-speech/models";
 import type { ChatMessage } from "../../../../db";
+import { ChatMessageRole } from "../../../../enum";
 import { useChatBootContext } from "../../../../hooks/context";
 import { DeletedMediaPlaceholder } from "../../../../storage/deleted-media-placeholder";
 import type { CollapseStateStore } from "../hooks/use-collapse-state";
@@ -544,7 +545,7 @@ const MessagesList = memo(function MessagesList({
       allMessages
         .filter(
           (msg) =>
-            msg.role === "tool" &&
+            msg.role === ChatMessageRole.TOOL &&
             msg.metadata?.toolCall?.waitingForConfirmation,
         )
         .map((msg) => ({
@@ -642,11 +643,12 @@ const MessagesList = memo(function MessagesList({
     (messageId: string, formData: FieldValues): void => {
       const updatedArgs: Record<string, string | number | boolean | null> = {};
       for (const [key, value] of Object.entries(formData)) {
-        if (
+        if (value === null) {
+          updatedArgs[key] = null;
+        } else if (
           typeof value === "string" ||
           typeof value === "number" ||
-          typeof value === "boolean" ||
-          value === null
+          typeof value === "boolean"
         ) {
           updatedArgs[key] = value;
         }
@@ -695,7 +697,8 @@ const MessagesList = memo(function MessagesList({
   const firstPendingToolIndex = useMemo(() => {
     return allMessages.findIndex(
       (msg) =>
-        msg.role === "tool" && msg.metadata?.toolCall?.waitingForConfirmation,
+        msg.role === ChatMessageRole.TOOL &&
+        msg.metadata?.toolCall?.waitingForConfirmation,
     );
   }, [allMessages]);
 
@@ -778,7 +781,10 @@ const MessagesList = memo(function MessagesList({
     return (
       <>
         {allMessages.map((message, index) => {
-          if (message.role === "tool" && message.metadata?.toolCall) {
+          if (
+            message.role === ChatMessageRole.TOOL &&
+            message.metadata?.toolCall
+          ) {
             return renderToolMessage(
               message,
               message.id,
@@ -786,7 +792,7 @@ const MessagesList = memo(function MessagesList({
             );
           }
 
-          if (message.role === "error") {
+          if (message.role === ChatMessageRole.ERROR) {
             return (
               <ErrorMessageBubble
                 key={message.id}
@@ -797,7 +803,7 @@ const MessagesList = memo(function MessagesList({
             );
           }
 
-          if (message.role === "assistant") {
+          if (message.role === ChatMessageRole.ASSISTANT) {
             if (message.metadata?.isCompacting) {
               return renderCompacting(message, message.id);
             }
@@ -955,7 +961,7 @@ const MessageActionsWrapper = memo(function MessageActionsWrapper({
   // Using primaryId (the first message) would anchor the new response at the wrong place.
   const lastAssistantId = useMemo(() => {
     for (let i = allMessages.length - 1; i >= 0; i--) {
-      if (allMessages[i].role === "assistant") {
+      if (allMessages[i].role === ChatMessageRole.ASSISTANT) {
         return allMessages[i].id;
       }
     }
@@ -1084,7 +1090,8 @@ const MessageAuthorHeader = memo(function MessageAuthorHeader({
 
   // Get character for assistant messages
   const character =
-    primary.role === "assistant" || primary.role === "user"
+    primary.role === ChatMessageRole.ASSISTANT ||
+    primary.role === ChatMessageRole.USER
       ? primary.skill
       : null;
 

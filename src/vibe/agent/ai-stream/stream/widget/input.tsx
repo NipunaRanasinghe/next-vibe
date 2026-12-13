@@ -60,7 +60,7 @@ import { formatCreditAmount } from "@/products/credit-money";
 
 import { isIncognitoFolder } from "../../../chat/config";
 import { getAgentMessageMaxLength } from "../../../chat/constants";
-import { NEW_MESSAGE_ID } from "../../../chat/enum";
+import { NEW_MESSAGE_ID, ThreadStreamingState } from "../../../chat/enum";
 import foldersDefinition from "../../../chat/folders/[rootFolderId]/definition";
 import rootPermissionsDefinition from "../../../chat/folders/[rootFolderId]/root-permissions/definition";
 import { useChatBootContext } from "../../../chat/hooks/context";
@@ -508,7 +508,7 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
   // Use outputs[] capability flags instead of the removed modelRole field.
   const isImageModel =
     currentModel?.outputs?.includes("image") === true &&
-    currentModel?.outputs?.includes("text") !== true;
+    !currentModel?.outputs?.includes("text");
   // Audio-gen models never reach the chat stream pipeline - always false here.
   const isAudioModel = false;
   // isGenerativeModel: pure generator - no streaming conversation, hides voice/call mode
@@ -516,7 +516,7 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
   // Show image size/quality settings only for image-only output models
   const hasImageOutputSettings =
     currentModel?.outputs?.includes("image") === true &&
-    currentModel?.outputs?.includes("text") !== true;
+    !currentModel?.outputs?.includes("text");
   // Determine which file types can be uploaded based on model capability OR bridge model availability.
   // If the current model natively accepts the modality, allow upload directly.
   // Otherwise, check if a bridge model (vision/STT) is available to convert the upload.
@@ -708,7 +708,7 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
         .mutateAsync({ urlPathParams: { id: taskId } })
         .then((result) => {
           if (!result.success || !activeThreadId) {
-            return;
+            return undefined;
           }
           apiClient.updateEndpointData(
             messagesDefinition.GET,
@@ -745,8 +745,9 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
     activeThreadId && activeThreadId !== NEW_MESSAGE_ID
       ? messagesQuery.data?.streamingState
       : undefined;
-  const isActivelyStreaming = cacheStreamingState === "streaming";
-  const isWaiting = cacheStreamingState === "waiting";
+  const isActivelyStreaming =
+    cacheStreamingState === ThreadStreamingState.STREAMING;
+  const isWaiting = cacheStreamingState === ThreadStreamingState.WAITING;
   const showStopButton =
     isActivelyStreaming ||
     isAborting ||
@@ -876,7 +877,7 @@ export function ChatInput({ className }: ChatInputProps): JSX.Element {
         onTogglePause={voice.togglePause}
         onTranscribeToInput={voice.transcribeToInput}
         onSendVoice={handleSendVoice}
-        onRetry={voice.retryTranscription}
+        onRetry={() => void voice.retryTranscription()}
         onDownloadAudio={voice.downloadSavedAudio}
         locale={locale}
       />

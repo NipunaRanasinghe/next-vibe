@@ -132,10 +132,12 @@ export async function sendMessage(
       sendStage = "check-attachments";
       const failed = await findUnreadableAttachment(params.attachments);
       if (failed) {
-        (isBackingFileGone(failed.errorName) ? logger.info : logger.error).bind(
-          logger,
-        )(
-          isBackingFileGone(failed.errorName)
+        const backingFileGone = isBackingFileGone(failed.errorName);
+        const log = backingFileGone
+          ? logger.info.bind(logger)
+          : logger.error.bind(logger);
+        log(
+          backingFileGone
             ? OperationalOutcome.CHAT_ATTACHMENT_FILE_GONE
             : "Chat attachment is unreadable before send",
           {

@@ -15,7 +15,7 @@ import {
   type ResponseType,
   success,
 } from "next-vibe/core/route/response.schema";
-import type { WidgetData } from "next-vibe/core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "next-vibe/core/utils/json";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { db } from "next-vibe/database";
 import { EXECUTE_TOOL_ALIAS } from "next-vibe/execute-tool/constants";
@@ -77,7 +77,7 @@ async function materializeOwnPrivateChain(
       id: string;
       name: string;
       parentId: string | null;
-      rootFolderId: string;
+      rootFolderId: DefaultFolderId;
     }> = await db
       .select({
         id: chatFolders.id,
@@ -311,9 +311,8 @@ export async function runWsProviderStream(params: {
     // and the catalog text must not reach the system prompt either — a prompt
     // that says "call generate_image({...}) directly" makes the model emit a
     // (provider-rejected) tool call instead of producing its native output.
-    const receiverModelSupportsTools = data.model
-      ? getChatModelById(data.model)?.supportsTools !== false
-      : true;
+    const receiverModelSupportsTools =
+      getChatModelById(data.model)?.supportsTools ?? true;
 
     if (
       receiverModelSupportsTools &&
@@ -443,24 +442,36 @@ export async function runWsProviderStream(params: {
                 options: Parameters<NonNullable<CoreTool["execute"]>>[1],
               ): Promise<WidgetData> => {
                 const { callbackMode, ...input } = args;
-                const envelope = await baseExecute(
-                  {
-                    toolName: prefixedName,
-                    input,
-                    ...(callbackMode !== undefined && { callbackMode }),
-                  },
-                  options,
+                const result = WidgetDataSchema.safeParse(
+                  await baseExecute(
+                    {
+                      toolName: prefixedName,
+                      input,
+                      ...(callbackMode !== undefined && { callbackMode }),
+                    },
+                    options,
+                  ),
                 );
+                if (!result.success) {
+                  logger.error("[WsProvider] Invalid remote tool result", {
+                    toolName: prefixedName,
+                  });
+                  return fail({
+                    message: t("errors.toolExecutionFailed"),
+                    errorType: ErrorResponseTypes.INTERNAL_ERROR,
+                  });
+                }
+                const envelope = result.data;
                 // The round-trip returns the execute-tool ENVELOPE ({result})
                 // — a native tool surfaces the tool's own result to the model.
                 if (
                   envelope &&
                   typeof envelope === "object" &&
                   !Array.isArray(envelope) &&
+                  !(envelope instanceof Date) &&
                   "result" in envelope
                 ) {
-                  const unwrapped: Record<string, WidgetData> = envelope;
-                  return unwrapped["result"];
+                  return envelope["result"];
                 }
                 return envelope;
               },
