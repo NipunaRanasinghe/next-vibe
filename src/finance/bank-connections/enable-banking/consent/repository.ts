@@ -865,6 +865,8 @@ export async function resolveEnableBankingAccount(
     accountReference: string;
     consentUntil: string;
     actorId: string;
+    institution: { name: string; country: string };
+    currency: string | null;
   }>
 > {
   if (!(await canManageConsent(actorId, companyId, logger, locale))) {
@@ -877,6 +879,9 @@ export async function resolveEnableBankingAccount(
       consentId: consents.id,
       expiry: consents.consentUntil,
       identifiers: accounts.identifiersEncrypted,
+      bankName: consents.bankName,
+      bankCountry: consents.bankCountry,
+      currency: accounts.currency,
     })
     .from(accounts)
     .innerJoin(consents, eq(consents.id, accounts.consentId))
@@ -903,6 +908,8 @@ export async function resolveEnableBankingAccount(
           accountReference: parsed.data.uid,
           consentUntil: row.expiry.toISOString(),
           actorId,
+          institution: { name: row.bankName, country: row.bankCountry },
+          currency: row.currency,
         });
       }
     }

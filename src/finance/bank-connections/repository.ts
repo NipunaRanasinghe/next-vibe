@@ -196,7 +196,10 @@ function configuredAdapter(reference: string): BankFeedAdapter | undefined {
 async function readFeedBalance(
   adapter: BankFeedAdapter,
   mappingId: string,
-  feedId: string,
+  feed: {
+    institution: { name: string; country: string };
+    currency: string | null;
+  },
   today: string,
   now: Date,
   logger: EndpointLogger,
@@ -204,16 +207,13 @@ async function readFeedBalance(
   if (!adapter.readBalance) {
     return;
   }
-  const [feed] = await db
-    .select({ currency: enableBankingConsentAccounts.currency })
-    .from(enableBankingConsentAccounts)
-    .where(eq(enableBankingConsentAccounts.id, feedId));
-  const balance = await adapter.readBalance(feed?.currency ?? null, today);
+  const balance = await adapter.readBalance(feed.currency, today);
   if (!balance.success) {
     logger.error("Bank feed sync could not read the account balance", {
       provider: "enable-banking",
       stage: "balance",
       reason: balance.reason,
+      bankInstitution: feed.institution,
       ...(balance.providerRequestId && {
         providerRequestId: balance.providerRequestId,
       }),
@@ -526,14 +526,7 @@ export async function syncBankFeed(
     }
   }
   if (windowsRead > 0) {
-    await readFeedBalance(
-      adapter,
-      mapping.id,
-      input.feedId,
-      today,
-      now,
-      logger,
-    );
+    await readFeedBalance(adapter, mapping.id, access.data, today, now, logger);
   }
   const suppliers = await supplierTotals(
     input.companyId,

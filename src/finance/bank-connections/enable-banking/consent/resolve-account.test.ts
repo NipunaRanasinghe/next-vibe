@@ -31,10 +31,11 @@ beforeAll(async () => {
     CREATE TABLE user_roles (id uuid PRIMARY KEY, user_id uuid, role text);
     CREATE TABLE companies (id uuid PRIMARY KEY, is_active boolean NOT NULL);
     CREATE TABLE finance_enable_banking_consents (
-      id uuid PRIMARY KEY, actor_id uuid, company_id uuid, consent_until timestamptz, revoked_at timestamptz
+      id uuid PRIMARY KEY, actor_id uuid, company_id uuid, consent_until timestamptz,
+      revoked_at timestamptz, bank_name text, bank_country text
     );
     CREATE TABLE finance_enable_banking_consent_accounts (
-      id uuid PRIMARY KEY, consent_id uuid, identifiers_encrypted text NOT NULL
+      id uuid PRIMARY KEY, consent_id uuid, identifiers_encrypted text NOT NULL, currency text
     );
   `);
   await pg.query("INSERT INTO user_roles VALUES ($1, $2, $3)", [
@@ -44,7 +45,7 @@ beforeAll(async () => {
   ]);
   await pg.query("INSERT INTO companies VALUES ($1, true)", [company]);
   await pg.query(
-    "INSERT INTO finance_enable_banking_consents VALUES ($1, $2, $3, $4, NULL)",
+    "INSERT INTO finance_enable_banking_consents VALUES ($1, $2, $3, $4, NULL, 'Fixture Bank', 'AT')",
     [consent, actor, company, future],
   );
 });
@@ -59,7 +60,7 @@ async function storeAccount(plaintext: string, key = secret) {
     key,
   );
   await pg.query(
-    "INSERT INTO finance_enable_banking_consent_accounts VALUES ($1, $2, $3)",
+    "INSERT INTO finance_enable_banking_consent_accounts VALUES ($1, $2, $3, 'EUR')",
     [id, consent, encrypted],
   );
   return id;
@@ -110,6 +111,8 @@ test("consent distinguishes absent or inaccessible accounts from stored data fai
       accountReference: uid,
       consentUntil: future.toISOString(),
       actorId: actor,
+      institution: { name: "Fixture Bank", country: "AT" },
+      currency: "EUR",
     },
   });
   expect(error).not.toHaveBeenCalled();
