@@ -2,7 +2,8 @@
 Description=Report user-facing edge 503s every minute
 
 [Timer]
-OnBootSec=2min
+# Stagger 30s from ha-host-evidence.timer so the two collectors do not spike CPU together.
+OnBootSec=2min 30s
 OnUnitInactiveSec=60s
 AccuracySec=5s
 
