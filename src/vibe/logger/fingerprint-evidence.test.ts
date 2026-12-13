@@ -895,6 +895,42 @@ it("groups Brave's confirmed reader variants apart from Firefox-compatible repor
   ).not.toBe(fingerprint);
 });
 
+it("keeps Chrome iOS translator stages attributable at the recorded severity", () => {
+  const message = "[client] Uncaught error [third-party-script: Google Translate for Chrome iOS]: ra";
+  const translation = { errorSource: "third-party-script", chromeIosTranslationFailure: "startup" };
+  const key = fingerprintFromEvidence("error", "Error", message, [translation]);
+  expect(key).toBeDefined();
+  expect(fingerprintFromEvidence("error", "Error", message, [
+    { ...translation, route: "/fr-FR/story" },
+  ])).toBe(key);
+  expect(fingerprintFromEvidence("error", "Error", message, [
+    { ...translation, chromeIosTranslationFailure: "recursion" },
+  ])).not.toBe(key);
+  expect(fingerprintFromEvidence("warn", "Error", message, [translation])).not.toBe(key);
+  expect(fingerprintFromEvidence("error", "Error", message, [
+    { errorSource: "third-party-script" },
+  ])).not.toBe(key);
+});
+
+it("groups the injected translator stylesheet independently of app styles", () => {
+  const message = "[client] Resource failed to load: <link>";
+  const evidence = {
+    tag: "link",
+    resourceOwner: "Google Translate",
+    resourceFailureKind: "no-resource-timing",
+    resourceOrigin: "cross-origin",
+    foreignElement: true,
+  };
+  const key = fingerprintFromEvidence("warn", null, message, [evidence]);
+  expect(key).toBeDefined();
+  expect(fingerprintFromEvidence("warn", null, message, [
+    { ...evidence, resource: "https://www.gstatic.com/fixture.css" },
+  ])).toBe(key);
+  expect(fingerprintFromEvidence("warn", null, message, [
+    { ...evidence, resourceOwner: null },
+  ])).not.toBe(key);
+});
+
 it("keeps a later event-loop stall from replacing an early sample", () => {
   const message = "[EventLoop] Elevated lag";
   const evidence = {

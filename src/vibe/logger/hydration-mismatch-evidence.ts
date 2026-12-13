@@ -246,6 +246,26 @@ export function isHydrationTextMismatch(message: string): boolean {
   return HYDRATION_ERROR_PATTERN.test(message);
 }
 
+/** React #418 supplies the mismatched node kind before URL redaction. */
+export function hydrationMismatchKind(
+  message: string,
+): "text" | "html" | "unavailable" | undefined {
+  if (!/^Minified React error #418\b/.test(message)) {
+    return undefined;
+  }
+  const query = /https:\/\/react\.dev\/errors\/418\?([^\s]+)/.exec(
+    message,
+  )?.[1];
+  const kind = query ? new URLSearchParams(query).get("args[]") : null;
+  if (kind === "text") {
+    return "text";
+  }
+  if (kind === "HTML") {
+    return "html";
+  }
+  return "unavailable";
+}
+
 let located = false;
 
 /**

@@ -41,13 +41,105 @@ function classify(
   message: string,
   extra: Pick<
     ErrorSourceInput,
-    "filename" | "lineno" | "stack" | "iosBrave" | "xIosEmbeddedBrowser"
+    | "filename"
+    | "lineno"
+    | "stack"
+    | "iosBrave"
+    | "iosGlassiu"
+    | "xIosEmbeddedBrowser"
+    | "chromeIosGoogleTranslateFrame"
   > = {},
 ): ReturnType<typeof classifyErrorSource> {
   return classifyErrorSource({ message, pageOrigin, pageUrl, ...extra });
 }
 
 describe("classifyErrorSource", () => {
+  it("attributes the menu timeout only with the Glassiu host and document-only stack", () => {
+    const message = "sparkGM timeout: GM.registerMenuCommand";
+    const stack = `@${pageUrl}:18:27`;
+    const result = classify(message, { stack, iosGlassiu: true });
+    expect(result.injectedBy).toBe("Glassiu iOS userscript bridge");
+    expect(errorSourceTag(result)).toBe("[injected-global: sparkGM (Glassiu iOS)]");
+    expect(classify(message, { stack }).injectedBy).toBeNull();
+    expect(classify(message, {
+      stack: `@${pageOrigin}/_next/static/chunks/app.js:1:27`,
+      iosGlassiu: true,
+    }).errorSource).toBe("our-bundle");
+    expect(classify(message, {
+      stack: `${stack}\nrender@${pageOrigin}/_next/static/chunks/app.js:1:27`,
+      iosGlassiu: true,
+    }).injectedBy).toBeNull();
+  });
+
+  it("attributes only the observed Chrome iOS translator stack shapes", () => {
+    const startup = {
+      message: "ra",
+      filename: pageUrl,
+      stack: `uh@\nth@\nYr@\nAs@\n@\n@\nanonymous@\n@${pageUrl}:415:45`,
+      kind: "startup" as const,
+    };
+    const rejection = {
+      message: "TypeError: undefined is not an object (evaluating 'a.L')",
+      filename: "",
+      stack: "@\n@\n@\nEi@\n@\n@\nPromise@[native code]\nHi@\nNx@\n@\n@\n@\n@",
+      kind: "rejection" as const,
+    };
+    const recursion = {
+      message: "Maximum call stack size exceeded.",
+      filename: "undefined",
+      stack: `@\n@\n@\n${"Dk@\nBk@\n".repeat(30)}Dk@\n`,
+      kind: "recursion" as const,
+    };
+
+    const navigationRejections = [
+      {
+        message: "Error: Na",
+        filename: "",
+        stack: "@\nEi@\n@",
+        kind: "rejection" as const,
+      },
+      {
+        message: "Error: Ma`prod",
+        filename: "",
+        stack: `${"@\nEi@\n@\n@\nPromise@[native code]\nHi@\n".repeat(3)}Nx@\n@\n@\n@\n@`,
+        kind: "rejection" as const,
+      },
+    ];
+    const navigationRecursion = {
+      ...recursion,
+      stack: `@\n${recursion.stack}`,
+    };
+
+    for (const { message, filename, stack, kind } of [
+      startup,
+      rejection,
+      recursion,
+      ...navigationRejections,
+      navigationRecursion,
+    ]) {
+      const report = classify(message, { filename, stack, chromeIosGoogleTranslateFrame: "present" });
+      expect(report.errorSource).toBe("third-party-script");
+      expect(report.chromeIosTranslationFailure).toBe(kind);
+      expect(errorSourceTag(report)).toContain("Google Translate for Chrome iOS");
+      expect(classify(message, { filename, stack }).chromeIosTranslationFailure).toBeUndefined();
+      expect(classify(message, {
+        filename,
+        stack: `${stack}\nrender@${pageOrigin}/_next/static/chunks/app.js:1:19`,
+        chromeIosGoogleTranslateFrame: "present",
+      }).chromeIosTranslationFailure).toBeUndefined();
+      expect(classify(message, {
+        filename,
+        stack,
+        chromeIosGoogleTranslateFrame: "seen-on-document",
+      }).chromeIosGoogleTranslateFrame).toBe("seen-on-document");
+      expect(classify(message, {
+        filename: `${pageOrigin}/_next/static/chunks/app.js`,
+        stack,
+        chromeIosGoogleTranslateFrame: "present",
+      }).chromeIosTranslationFailure).toBeUndefined();
+    }
+  });
+
   it("attributes the Firefox-compatible reader global to the observed Brave host", () => {
     const message = "undefined is not an object (evaluating 'window.__firefox__.reader')";
     const stack = `global code@${pageUrl}:1:19`;

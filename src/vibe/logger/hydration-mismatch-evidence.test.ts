@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 
 import {
   compareHydratedText,
+  hydrationMismatchKind,
   isHydrationTextMismatch,
   locateHydrationMismatch,
   readHydrationClientEnvironment,
@@ -201,5 +202,20 @@ describe("isHydrationTextMismatch", () => {
     expect(isHydrationTextMismatch("Minified React error #419; visit")).toBe(
       false,
     );
+  });
+
+  it("extracts only React's bounded mismatch kind before error URL redaction", () => {
+    expect(hydrationMismatchKind(
+      "Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]=fixture",
+    )).toBe("text");
+    expect(hydrationMismatchKind(
+      "Minified React error #418; visit https://react.dev/errors/418?args%5B%5D=HTML",
+    )).toBe("html");
+    expect(hydrationMismatchKind(
+      "Minified React error #418; visit https://react.dev/errors/418?args[]=other",
+    )).toBe("unavailable");
+    expect(hydrationMismatchKind(
+      "Minified React error #419; visit https://react.dev/errors/418?args[]=text",
+    )).toBeUndefined();
   });
 });

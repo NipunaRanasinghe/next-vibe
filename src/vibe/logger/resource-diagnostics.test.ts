@@ -20,6 +20,7 @@ import {
   describeConnectionTiming,
   describeResourceResponse,
   isApplicationBundlePath,
+  isGoogleTranslateStylesheet,
   resourceSourceKind,
   resourceTiming,
   responseMediaType,
@@ -28,6 +29,14 @@ import {
 } from "./resource-diagnostics";
 
 describe("browser failure attribution", () => {
+  it("recognizes the Google Translate stylesheet without treating other assets as injected", () => {
+    const path = "/_/translate_http/_/ss/k=fixture/m=el_main_css";
+    expect(isGoogleTranslateStylesheet(`https://www.gstatic.com${path}`)).toBe(true);
+    expect(isGoogleTranslateStylesheet(`https://cdn.example.test${path}`)).toBe(false);
+    expect(isGoogleTranslateStylesheet("https://www.gstatic.com/other/example.css")).toBe(false);
+    expect(isGoogleTranslateStylesheet(path)).toBe(false);
+  });
+
   it("joins only local attachment targets across locales and image loaders", async () => {
     const origin = "https://example.test";
     const file = "/api/en-GLOBAL/vibe/agent/chat/threads/files/thread/image.webp";

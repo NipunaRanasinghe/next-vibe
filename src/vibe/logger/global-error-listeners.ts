@@ -71,16 +71,18 @@ import {
   hasVisibleMarkdownImageFallback,
   identifyBrowserAutomation,
 } from "./client-context";
-import type { ErrorSourceResult } from "./error-source";
+import type { ErrorSourceInput, ErrorSourceResult } from "./error-source";
 import {
   browserExtensionFailureKind,
   classifyErrorSource,
   errorSourceTag,
+  isChromeIosTranslationMessage,
   isForeignErrorSource,
   scriptProxyFromFrame,
   serverRenderErrorEvidence,
 } from "./error-source";
 import {
+  hydrationMismatchKind,
   isHydrationTextMismatch,
   locateHydrationMismatch,
   readHydrationClientEnvironment,
@@ -94,6 +96,7 @@ import {
   describeUrl,
   executingScriptEvidence,
   isApplicationBundlePath,
+  isGoogleTranslateStylesheet,
   navigationTimingEvidence,
   resourceSourceKind,
   resourceTiming,
@@ -307,6 +310,30 @@ function extensionOrigin(stack: string | undefined): string | null {
   return match?.[1] ?? null;
 }
 
+let chromeIosTranslateFrameSeen = false;
+
+function chromeIosGoogleTranslateFrame(
+  message: string,
+  userAgent: string,
+): ErrorSourceInput["chromeIosGoogleTranslateFrame"] {
+  if (
+    !isChromeIosTranslationMessage(message) ||
+    !/\bCriOS\//i.test(userAgent) ||
+    !/\b(?:iPhone|iPad|iPod)\b/i.test(userAgent)
+  ) {
+    return undefined;
+  }
+  if (
+    getDomEnvironmentHints()
+      .extensionMarkers.split(",")
+      .includes("googleTranslateFrame")
+  ) {
+    chromeIosTranslateFrameSeen = true;
+    return "present";
+  }
+  return chromeIosTranslateFrameSeen ? "seen-on-document" : undefined;
+}
+
 /**
  * Where an uncaught error came from (our bundle, an extension, a script an
  * in-app browser injected, ...). Never used to drop a report: it tags the
@@ -324,7 +351,14 @@ function attributeErrorSource(input: {
     pageOrigin: getCurrentOrigin(),
     pageUrl: getCurrentUrl(),
     iosBrave: isIosBraveWebKit(userAgent, getMaxTouchPoints()),
+    iosGlassiu:
+      /\bGlassiu\/\d/i.test(userAgent) &&
+      /\b(?:iPhone|iPad|iPod)\b/i.test(userAgent),
     xIosEmbeddedBrowser: /\bTwitter for iPhone\//i.test(userAgent),
+    chromeIosGoogleTranslateFrame: chromeIosGoogleTranslateFrame(
+      input.message,
+      userAgent,
+    ),
   });
 }
 
@@ -814,6 +848,13 @@ function sourceReport(
         ? { embeddedBrowser: "x-ios" }
         : {}),
       ...(scriptProxy ? { scriptProxy } : {}),
+      ...(source.chromeIosTranslationFailure
+        ? {
+            chromeIosTranslationFailure: source.chromeIosTranslationFailure,
+            chromeIosGoogleTranslateFrame:
+              source.chromeIosGoogleTranslateFrame ?? null,
+          }
+        : {}),
       ...(source.errorSource === "browser-extension"
         ? {
             extensionFailureKind: browserExtensionFailureKind(message),
@@ -1314,6 +1355,12 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       const script = target instanceof HTMLScriptElement ? target : null;
       const nextScriptStrategy = script?.getAttribute("data-nscript");
       const link = target instanceof HTMLLinkElement ? target : null;
+      const linkStylesheet = link?.relList.contains("stylesheet") ?? false;
+      const foreignElement = !applicationBundle && !isReactRendered(target);
+      const resourceOwner =
+        foreignElement && linkStylesheet && isGoogleTranslateStylesheet(src)
+          ? "Google Translate"
+          : null;
       const scriptOrLink = script !== null || link !== null;
       const resourceFailedAt = Date.now();
       const visibilityAtFailure = getVisibilityState();
@@ -1339,7 +1386,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
               ? {
                   linkPreload: link.relList.contains("preload"),
                   linkModulePreload: link.relList.contains("modulepreload"),
-                  linkStylesheet: link.relList.contains("stylesheet"),
+                  linkStylesheet,
                   linkDestination:
                     link.as === "font" ||
                     link.as === "script" ||
@@ -1389,6 +1436,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         source: "window.error.resource",
         tag,
         resource,
+        ...(resourceOwner ? { resourceOwner } : {}),
         // describeUrl keeps only http(s): a null resource with a
         // cross-origin, absolute src was a non-web scheme. Prod 2026-11-25:
         // "body > script" failures on /story with no resource timing at all,
@@ -1438,7 +1486,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
         ...navigationTimingEvidence(),
         ...resourceTiming(src),
         // Next's loader also creates app asset elements outside React.
-        foreignElement: !applicationBundle && !isReactRendered(target),
+        foreignElement,
         ancestors: ancestorChain(target),
       };
       if (
@@ -2001,6 +2049,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
     }
     if (
       dom &&
+      !attributed.chromeIosTranslationFailure &&
       isBrowserTranslatorRecursionException({
         isTrusted: event.isTrusted,
         errorName: error.name,
@@ -2017,6 +2066,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       return;
     }
     const report = sourceReport("Uncaught error", error.message, attributed);
+    const mismatchKind = hydrationMismatchKind(error.message);
     const foreignPage = foreignPageEvidence(
       attributed,
       null,
@@ -2036,6 +2086,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       browserTransportDetail: {
         ...context.browserTransportDetail,
         exceptionStackShape: readExceptionStackShape(error.stack),
+        ...(mismatchKind ? { hydrationMismatchKind: mismatchKind } : {}),
       },
       ...renderLoopMetadata(error.message),
       ...(attributed.errorSource === "our-bundle"
@@ -2078,6 +2129,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
             browserLanguage,
             browserTransportDetail: {
               ...navigation,
+              ...(mismatchKind ? { hydrationMismatchKind: mismatchKind } : {}),
               hydrationHtmlLang: htmlLang,
               hydrationComparison: receipt,
             },
@@ -2889,6 +2941,7 @@ function handleUnhandledRejection(
     }
     const dom = getDomEnvironmentHints();
     if (
+      !attributed.chromeIosTranslationFailure &&
       isTranslatorInjectedRejection({
         stack: details.reasonStack,
         translatedClass: dom.translatedClass,

@@ -133,8 +133,12 @@ export interface ErrorSourceInput {
   /** Full URL of the current page, to recognise inline/document frames. */
   pageUrl?: string | null;
   iosBrave?: boolean;
+  iosGlassiu?: boolean;
   xIosEmbeddedBrowser?: boolean;
+  chromeIosGoogleTranslateFrame?: "present" | "seen-on-document";
 }
+
+type ChromeIosTranslationFailure = "startup" | "rejection" | "recursion";
 
 export interface ErrorSourceResult {
   errorSource: ErrorSource;
@@ -152,6 +156,10 @@ export interface ErrorSourceResult {
   extensionName: string | null;
   /** Top stack frame URL (or the event file) the classification used. */
   topFrameUrl: string | null;
+  /** Confirmed Chrome iOS page translator script signature. */
+  chromeIosTranslationFailure?: ChromeIosTranslationFailure;
+  /** Whether the translator frame is still present in this document. */
+  chromeIosGoogleTranslateFrame?: ErrorSourceInput["chromeIosGoogleTranslateFrame"];
 }
 
 const EXTENSION_URL =
@@ -172,6 +180,31 @@ const BRAVE_IOS_READER_ERRORS = new Set([
 ]);
 const WEBKIT_GLOBAL_DOCUMENT_FRAME =
   /^global code@(https?:\/\/[^\s]+):\d+:\d+\s*$/;
+const GLASSIU_USERSCRIPT_INJECTOR = "Glassiu iOS userscript bridge";
+const GLASSIU_MENU_TIMEOUT = "sparkGM timeout: GM.registerMenuCommand";
+const WEBKIT_ANONYMOUS_DOCUMENT_FRAME = /^@(https?:\/\/[^\s]+):\d+:\d+\s*$/;
+const CHROME_IOS_TRANSLATOR_STARTUP =
+  /^uh@\r?\nth@\r?\nYr@\r?\nAs@\r?\n@\r?\n@\r?\nanonymous@\r?\n@(https?:\/\/[^\s]+):\d+:\d+\s*$/;
+const CHROME_IOS_TRANSLATOR_REJECTION =
+  /^@\r?\n@\r?\n@\r?\nEi@\r?\n@\r?\n@\r?\nPromise@\[native code\]\r?\nHi@\r?\nNx@(?:\r?\n@){4}\s*$/;
+const CHROME_IOS_TRANSLATOR_NESTED_REJECTION =
+  /^(?:@\r?\nEi@\r?\n@\r?\n@\r?\nPromise@\[native code\]\r?\nHi@\r?\n){3}Nx@(?:\r?\n@){4}\s*$/;
+const CHROME_IOS_TRANSLATOR_SHORT_REJECTION = /^@\r?\nEi@\r?\n@\s*$/;
+const CHROME_IOS_TRANSLATOR_RECURSION =
+  /^@(?:\r?\n@){2,3}(?:\r?\nDk@\r?\nBk@){4,}(?:\r?\nDk@)?\s*$/;
+const TRANSLATOR_PROPERTY_ERROR =
+  "undefined is not an object (evaluating 'a.L')";
+
+export function isChromeIosTranslationMessage(message: string): boolean {
+  return (
+    message === "ra" ||
+    message === "Maximum call stack size exceeded." ||
+    message === "Error: Na" ||
+    message === "Error: Ma`prod" ||
+    message === TRANSLATOR_PROPERTY_ERROR ||
+    message === `TypeError: ${TRANSLATOR_PROPERTY_ERROR}`
+  );
+}
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -204,6 +237,55 @@ function parseUrl(raw: string, base: string): URL | null {
 function stripHash(url: string): string {
   const hash = url.indexOf("#");
   return hash === -1 ? url : url.slice(0, hash);
+}
+
+function chromeIosTranslationFailure(
+  input: ErrorSourceInput,
+  stack: string,
+  filename: string,
+): ChromeIosTranslationFailure | undefined {
+  if (!input.chromeIosGoogleTranslateFrame) {
+    return undefined;
+  }
+  const eventFile = filename ? parseUrl(filename, input.pageOrigin) : null;
+  if (
+    eventFile &&
+    (eventFile.origin !== input.pageOrigin ||
+      SCRIPT_PATH.test(eventFile.pathname))
+  ) {
+    return undefined;
+  }
+  if (input.message === "ra") {
+    const startupFrame = CHROME_IOS_TRANSLATOR_STARTUP.exec(stack)?.[1];
+    const documentUrl = startupFrame
+      ? parseUrl(startupFrame, input.pageOrigin)
+      : null;
+    if (
+      documentUrl?.origin === input.pageOrigin &&
+      !SCRIPT_PATH.test(documentUrl.pathname) &&
+      stripHash(documentUrl.href) === stripHash(eventFile?.href ?? "")
+    ) {
+      return "startup";
+    }
+  }
+  if (
+    ((input.message === TRANSLATOR_PROPERTY_ERROR ||
+      input.message === `TypeError: ${TRANSLATOR_PROPERTY_ERROR}`) &&
+      CHROME_IOS_TRANSLATOR_REJECTION.test(stack)) ||
+    (input.message === "Error: Na" &&
+      CHROME_IOS_TRANSLATOR_SHORT_REJECTION.test(stack)) ||
+    (input.message === "Error: Ma`prod" &&
+      CHROME_IOS_TRANSLATOR_NESTED_REJECTION.test(stack))
+  ) {
+    return "rejection";
+  }
+  if (
+    input.message === "Maximum call stack size exceeded." &&
+    CHROME_IOS_TRANSLATOR_RECURSION.test(stack)
+  ) {
+    return "recursion";
+  }
+  return undefined;
 }
 
 /** Classify where an uncaught browser error came from. */
@@ -241,6 +323,40 @@ export function classifyErrorSource(
         : "event-filename",
       extensionName,
     };
+  }
+
+  const translationFailure = chromeIosTranslationFailure(
+    input,
+    stack,
+    filename,
+  );
+  if (translationFailure) {
+    return {
+      ...base,
+      errorSource: "third-party-script",
+      chromeIosTranslationFailure: translationFailure,
+      chromeIosGoogleTranslateFrame: input.chromeIosGoogleTranslateFrame,
+    };
+  }
+
+  if (input.iosGlassiu && input.message === GLASSIU_MENU_TIMEOUT) {
+    const frame = WEBKIT_ANONYMOUS_DOCUMENT_FRAME.exec(stack)?.[1];
+    const documentUrl = frame ? parseUrl(frame, input.pageOrigin) : null;
+    const page = input.pageUrl
+      ? parseUrl(input.pageUrl, input.pageOrigin)
+      : null;
+    if (
+      documentUrl?.origin === input.pageOrigin &&
+      !SCRIPT_PATH.test(documentUrl.pathname) &&
+      stripHash(documentUrl.href) === stripHash(page?.href ?? "")
+    ) {
+      return {
+        ...base,
+        errorSource: "injected-global",
+        injectedGlobal: "sparkGM",
+        injectedBy: GLASSIU_USERSCRIPT_INJECTOR,
+      };
+    }
   }
 
   // Both functions report the original document URL even after client
@@ -375,6 +491,9 @@ export function errorSourceTag(result: ErrorSourceResult): string | null {
       if (result.injectedBy === BRAVE_IOS_READER_INJECTOR) {
         return `[injected-global: ${name} (Brave iOS reader)]`;
       }
+      if (result.injectedBy === GLASSIU_USERSCRIPT_INJECTOR) {
+        return `[injected-global: ${name} (Glassiu iOS)]`;
+      }
       return `[injected-global: ${name}]`;
     }
     case "browser-extension": {
@@ -385,8 +504,11 @@ export function errorSourceTag(result: ErrorSourceResult): string | null {
     }
     case "opaque-cross-origin":
       return "[opaque-cross-origin]";
-    case "our-bundle":
     case "third-party-script":
+      return result.chromeIosTranslationFailure
+        ? "[third-party-script: Google Translate for Chrome iOS]"
+        : null;
+    case "our-bundle":
     case "inline-or-unknown":
       return null;
     default: {

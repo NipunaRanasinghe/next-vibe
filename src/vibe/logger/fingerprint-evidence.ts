@@ -1023,6 +1023,16 @@ function getEvidence(
     const applicationBundle = field("applicationBundle") === true;
     const resourceOrigin = field("resourceOrigin");
     const responseStatus = field("responseStatus");
+    const resourceOwner = field("resourceOwner");
+    if (tag === "link" && resourceOwner === "Google Translate") {
+      return [
+        tag,
+        resourceOwner,
+        failureKind,
+        responseStatus,
+        field("responseSource"),
+      ];
+    }
     // A genuinely broken non-bundle same-origin asset (HTTP 4xx/5xx) keeps its
     // path so missing static images or broken media routes stay distinct.
     const brokenSameOriginAsset =
@@ -1207,6 +1217,15 @@ function foreignSourceEvidence(
       : null;
   };
   const errorSource = field("errorSource");
+  const translationFailure = field("chromeIosTranslationFailure");
+  if (
+    errorSource === "third-party-script" &&
+    (translationFailure === "startup" ||
+      translationFailure === "rejection" ||
+      translationFailure === "recursion")
+  ) {
+    return ["browser-translator", "google", "chrome-ios", translationFailure];
+  }
   if (typeof errorSource !== "string" || !isForeignErrorSource(errorSource)) {
     return undefined;
   }

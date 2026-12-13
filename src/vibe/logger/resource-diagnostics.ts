@@ -8,6 +8,7 @@
 import { getCurrentScript } from "next-vibe/ui/lib/dom";
 import { getCurrentOrigin, getCurrentUrl } from "next-vibe/ui/lib/location";
 
+import { parseUrl } from "../core/utils/parse-url";
 import { sanitizeTelemetryUrl } from "../core/utils/telemetry-url";
 import {
   EDGE_REQUEST_TIMING_METRIC,
@@ -41,6 +42,16 @@ const RECENT_RESOURCE_END_MS = 60_000;
 /** Identify same-origin build files by their privacy-filtered public paths. */
 export function isApplicationBundlePath(path: string | null): boolean {
   return path !== null && NEXT_BUNDLE_PATH.test(path);
+}
+
+/** Recognize Google Translate's generated stylesheet path. */
+export function isGoogleTranslateStylesheet(src: string | null): boolean {
+  const url = src ? parseUrl(src) : null;
+  return (
+    url?.origin === "https://www.gstatic.com" &&
+    url.pathname.startsWith("/_/translate_http/_/ss/") &&
+    url.pathname.endsWith("/m=el_main_css")
+  );
 }
 
 type ScriptLocationEvidence = {
