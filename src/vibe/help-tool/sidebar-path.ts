@@ -25,7 +25,7 @@ export function parseSidebarPathFromSearch(search: {
 function toolNavigationViewer(viewer: JwtPayloadType): string {
   return JSON.stringify([
     viewer.isPublic ? ["guest"] : ["user", viewer.id],
-    viewer.roles.toSorted(),
+    viewer.roles.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
   ]);
 }
 

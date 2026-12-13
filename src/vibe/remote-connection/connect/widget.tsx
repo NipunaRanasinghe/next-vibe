@@ -144,7 +144,7 @@ export function RemoteConnectWidget({
   const backButton = <NavigateButtonWidget field={field.children.backButton} />;
 
   const isAdmin =
-    !user.isPublic && user.roles?.includes(UserPermissionRole.ADMIN) === true;
+    !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN);
 
   if (user.isPublic) {
     return (

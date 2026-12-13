@@ -13,15 +13,16 @@
  *   payload       ← payloadType (zod schema on the event declaration)
  */
 
-import type { z } from "zod";
-
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { RemoteEventContext } from "../../core/route/handler-realtime";
 import type { WidgetData } from "../../core/utils/json";
 import { WidgetDataSchema } from "../../core/utils/json";
 import type { EndpointLogger } from "../../logger/types";
 import { buildEventFieldSchema } from "../core/event-field-schema";
-import type { AnyEndpointEventEnvelope } from "../core/structured-events";
+import {
+  type AnyEndpointEventEnvelope,
+  readEndpointEvents,
+} from "../core/structured-events";
 import type { RegistryRouteModule } from "../server/ws-channel-registry";
 
 function gateEnvelope(
@@ -34,21 +35,7 @@ function gateEnvelope(
   urlPathParams: Record<string, WidgetData>;
   payload: WidgetData;
 } | null {
-  const eventDecl = (
-    endpoint.events as
-      | Record<
-          string,
-          {
-            responseFields?:
-              | readonly string[]
-              | Record<string, readonly string[] | true>;
-            requestFields?: readonly string[];
-            urlPathParamsFields?: readonly string[];
-            payloadType?: z.ZodTypeAny;
-          }
-        >
-      | undefined
-  )?.[envelope.eventName];
+  const eventDecl = readEndpointEvents(endpoint)?.[envelope.eventName];
 
   const responseGate = buildEventFieldSchema(
     endpoint.responseSchema,

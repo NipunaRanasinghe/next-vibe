@@ -141,7 +141,7 @@ export class RemoteConnectionInstanceRepository {
       loopLocation,
     } = data;
 
-    const isAdmin = user.roles?.includes(UserPermissionRole.ADMIN) === true;
+    const isAdmin = user.roles.includes(UserPermissionRole.ADMIN);
 
     // These fields are admin-only — customers can only rename and disconnect.
     const adminOnlyFields = [
@@ -345,7 +345,7 @@ export class RemoteConnectionInstanceRepository {
             errorKey: result.errorType.errorKey,
             transportMode: transportMode ?? row.transportMode,
           });
-        } else if (result.data.updated !== true) {
+        } else if (!result.data.updated) {
           logger.warn("[PATCH] Peer did not confirm mirrored settings", {
             instanceId: targetInstanceId,
             transportMode: transportMode ?? row.transportMode,

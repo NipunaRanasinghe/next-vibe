@@ -881,7 +881,7 @@ export function RemoteConnectionsListContainer(): JSX.Element {
   const isPickerMode = !!onPick;
   const isCloud = envClient.NEXT_PUBLIC_VIBE_MODE === VibeMode.CLOUD;
   const isAdmin =
-    !user.isPublic && user.roles?.includes(UserPermissionRole.ADMIN) === true;
+    !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN);
   const showBillingHeader = isInteractive && !isPickerMode && !isToolsPage;
   const hasError = response?.success === false;
   const platform = useWidgetPlatform();

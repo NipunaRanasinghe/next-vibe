@@ -22,10 +22,7 @@ export class LocalPubSubAdapter implements PubSubAdapter {
   // not add its per-channel relay handler on top (see PubSubAdapter docs).
   readonly deliversToLocalSockets = true;
 
-  private readonly serverHandlers = new Map<
-    string,
-    PubSubMessageHandler<AnyEndpointEventEnvelope>
-  >();
+  private readonly serverHandlers = new Map<string, PubSubMessageHandler>();
 
   constructor(
     private readonly replay: MemoryReplayBuffer = new MemoryReplayBuffer(),
@@ -46,14 +43,8 @@ export class LocalPubSubAdapter implements PubSubAdapter {
     }
   }
 
-  subscribe<T extends AnyEndpointEventEnvelope>(
-    channel: string,
-    handler: PubSubMessageHandler<T>,
-  ): void {
-    this.serverHandlers.set(
-      channel,
-      handler as PubSubMessageHandler<AnyEndpointEventEnvelope>,
-    );
+  subscribe(channel: string, handler: PubSubMessageHandler): void {
+    this.serverHandlers.set(channel, handler);
   }
 
   whenSubscribed(): Promise<void> {

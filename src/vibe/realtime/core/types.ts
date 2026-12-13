@@ -110,28 +110,27 @@ export const WS_BROWSER_HEARTBEAT_FRAME = '{"type":"heartbeat"}';
 /** Browser document revision, distinct from the revision serving the upgrade. */
 export const WS_DOCUMENT_BUILD_PARAM = "pageBuild";
 
+const wsWireMessageSchema: z.ZodType<WsWireMessage> = z.object({
+  channel: z.string(),
+  event: z.string(),
+  data: z.custom<AnyEndpointEventEnvelope>(() => true),
+  seq: z.number().optional().default(0),
+});
+
+const wsWireBatchSchema: z.ZodType<WsWireBatch> = z.object({
+  type: z.literal("batch"),
+  events: z.array(wsWireMessageSchema),
+});
+
+const wsWireFrameSchema: z.ZodType<WsWireFrame> = z.union([
+  wsWireBatchSchema,
+  wsWireMessageSchema,
+]);
+
 export function parseWsFrame(raw: string): WsWireFrame | null {
   try {
-    const frame = JSON.parse(raw) as WsWireFrame;
-    if (frame === null || typeof frame !== "object" || Array.isArray(frame)) {
-      return null;
-    }
-    if (
-      "type" in frame &&
-      frame.type === "batch" &&
-      Array.isArray(frame.events)
-    ) {
-      return frame;
-    }
-    if (
-      "channel" in frame &&
-      typeof frame.channel === "string" &&
-      "event" in frame &&
-      typeof frame.event === "string"
-    ) {
-      return frame;
-    }
-    return null;
+    const result = wsWireFrameSchema.safeParse(JSON.parse(raw));
+    return result.success ? result.data : null;
   } catch {
     return null;
   }
@@ -258,7 +257,9 @@ export interface WsChannelDescriptor<
 > {
   readonly endpointPath: readonly string[];
   readonly method: Methods;
-  readonly urlPathParams: TEndpoint["types"]["UrlVariablesOutput"];
+  readonly urlPathParams: 0 extends 1 & TEndpoint["types"]["UrlVariablesOutput"]
+    ? Record<string, string>
+    : TEndpoint["types"]["UrlVariablesOutput"];
   // Exactly the input buildWsChannel accepts — the endpoint's cache-key fields,
   // or the flat record at the type-erased boundary. Flows into buildWsChannel and
   // resolveChannel with no cast.
@@ -388,21 +389,19 @@ export function parseWsClientMessage(
     // below would assign it onto their output and swap its prototype. The
     // HTTP body parser drops and refuses such keys; frames do the same.
     let unsafeKey = false;
-    const parsed: WsFrameJson = JSON.parse(
-      raw,
-      (key: string, value: WsFrameJson) => {
+    const result = clientMessageSchema.safeParse(
+      JSON.parse(raw, (key: string, value: WsFrameJson) => {
         if (key === "__proto__") {
           unsafeKey = true;
           return undefined;
         }
         return value;
-      },
+      }),
     );
     if (unsafeKey) {
       onInvalidKeys?.(["__proto__"], "unsafe-key");
       return null;
     }
-    const result = clientMessageSchema.safeParse(parsed);
     if (result.success) {
       return result.data;
     }

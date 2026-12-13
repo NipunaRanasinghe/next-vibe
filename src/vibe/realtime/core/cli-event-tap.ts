@@ -22,11 +22,14 @@
 import "server-only";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
-import type { WidgetData } from "../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import type { EndpointLogger } from "../../logger/types";
 import { applyPartialToCache } from "../../unified-ui/hooks/cache-merger";
 import { addEventObserver } from "./event-observers";
-import type { AnyEndpointEventEnvelope } from "./structured-events";
+import {
+  type AnyEndpointEventEnvelope,
+  readEndpointEvents,
+} from "./structured-events";
 
 export interface CliEventTap {
   /** Register the repaint callback. Fires on every accepted event. */
@@ -42,10 +45,8 @@ export interface CliEventTap {
  * frame. Cheap enough to call on every CLI execution.
  */
 export function endpointHasEvents(endpoint: CreateApiEndpointAny): boolean {
-  const events = endpoint.events;
-  return (
-    events !== undefined && events !== null && Object.keys(events).length > 0
-  );
+  const events = readEndpointEvents(endpoint);
+  return events !== undefined && Object.keys(events).length > 0;
 }
 
 /**
@@ -58,7 +59,7 @@ function insertMissingForEvent(
   endpoint: CreateApiEndpointAny,
   eventName: string,
 ): boolean {
-  const declaration = endpoint.events?.[eventName];
+  const declaration = readEndpointEvents(endpoint)?.[eventName];
   return declaration?.operation === "upsert";
 }
 
@@ -81,7 +82,7 @@ export function startCliEventTap({
   initialData?: WidgetData;
 }): CliEventTap {
   const endpointPathKey = endpoint.path.join("/");
-  const endpointMethod = endpoint.method;
+  const endpointMethod: string = endpoint.method;
 
   let accumulated: WidgetData = initialData ?? {};
   let subscriber: ((data: WidgetData) => void) | null = null;
@@ -94,13 +95,15 @@ export function startCliEventTap({
       // Another endpoint emitted during this execution (nested call). Not ours.
       return;
     }
-    const partial: WidgetData = envelope.responseData ?? envelope.payload;
-    if (partial === undefined || partial === null) {
+    const parsedPartial = WidgetDataSchema.safeParse(
+      envelope.responseData ?? envelope.payload,
+    );
+    if (!parsedPartial.success || parsedPartial.data === null) {
       return;
     }
     accumulated = applyPartialToCache(
       accumulated,
-      partial,
+      parsedPartial.data,
       insertMissingForEvent(endpoint, envelope.eventName),
     );
     subscriber?.(accumulated);

@@ -22,7 +22,6 @@ import type {
   ISeriesApi,
   SeriesDefinition,
   SeriesType,
-  Time,
   UTCTimestamp,
 } from "lightweight-charts";
 import { Badge } from "next-vibe/ui/components/badge";
@@ -64,6 +63,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 import { cn } from "../../../../unified-ui/_shared/cn";
 import {
@@ -176,8 +176,14 @@ function timestampToISO(utcSeconds: number): string {
   return new Date(utcSeconds * 1000).toISOString();
 }
 
+const utcTimestampSchema = z.custom<UTCTimestamp>(
+  (val) => typeof val === "number" && Number.isFinite(val),
+);
+
 function toChartTime(isoTimestamp: Date): UTCTimestamp {
-  return Math.floor(new Date(isoTimestamp).getTime() / 1000) as UTCTimestamp;
+  return utcTimestampSchema.parse(
+    Math.floor(new Date(isoTimestamp).getTime() / 1000),
+  );
 }
 
 function deduplicatePoints(
@@ -400,7 +406,7 @@ function getChartColors(): {
 
 // ─── Chart Renderer (Multi-Pane) ─────────────────────────────────────────────
 
-type LwcSeries = ISeriesApi<SeriesType, Time>;
+type LwcSeries = ISeriesApi<SeriesType>;
 
 interface PaneState {
   chart: IChartApi;
@@ -718,14 +724,19 @@ function useMultiPaneRenderer(
     onCrosshairMoveRef.current(null);
     const outerContainer = paneContainerRef.current;
     if (!outerContainer) {
-      return;
+      return undefined;
     }
 
     const run = { cancelled: false };
 
     const asyncSetup = async (): Promise<void> => {
-      const { createChart, ColorType, LineSeries } =
-        await import("lightweight-charts");
+      const {
+        createChart,
+        ColorType,
+        CrosshairMode,
+        LineSeries,
+        MismatchDirection,
+      } = await import("lightweight-charts");
 
       if (run.cancelled) {
         return;
@@ -773,7 +784,7 @@ function useMultiPaneRenderer(
             horzLines: { color: colors.borderColor },
           },
           crosshair: {
-            mode: 1,
+            mode: CrosshairMode.Normal,
           },
           timeScale: {
             borderColor: colors.borderColor,
@@ -846,7 +857,10 @@ function useMultiPaneRenderer(
                     : undefined;
               } else if (logical !== null && logical !== undefined) {
                 // Other pane: look up by logical index (shared time axis)
-                const d = lwcS.dataByIndex(logical, -1);
+                const d = lwcS.dataByIndex(
+                  logical,
+                  MismatchDirection.NearestLeft,
+                );
                 val =
                   d !== null &&
                   d !== undefined &&
@@ -933,13 +947,19 @@ function useMultiPaneRenderer(
             clearTimeout(panTimerRef.current);
           }
           panTimerRef.current = setTimeout(() => {
-            const visibleFrom = range.from as number;
+            const visibleFrom =
+              typeof range.from === "number" ? range.from : null;
+            const visibleTo = typeof range.to === "number" ? range.to : null;
             const oldestLoaded = oldestLoadedRef.current;
-            if (oldestLoaded === null) {
+            if (
+              visibleFrom === null ||
+              visibleTo === null ||
+              oldestLoaded === null
+            ) {
               return;
             }
             const oldestLoadedSec = oldestLoaded / 1000;
-            const visibleSpan = (range.to as number) - visibleFrom;
+            const visibleSpan = visibleTo - visibleFrom;
             const threshold = oldestLoadedSec + visibleSpan * 0.2;
             if (visibleFrom < threshold) {
               onPanBackRef.current(timestampToISO(oldestLoadedSec));
@@ -1050,7 +1070,7 @@ function useMultiPaneRenderer(
 
   useEffect(() => {
     if (!chartReadyGen || series.length === 0 || panesRef.current.size === 0) {
-      return;
+      return undefined;
     }
     renderSeriesData(
       series,
@@ -1541,7 +1561,7 @@ function PaneDragHandle({
   useEffect(() => {
     const el = handleElRef.current;
     if (!el) {
-      return;
+      return undefined;
     }
     const handler = (e: MouseEvent): void => {
       e.preventDefault();
@@ -1556,8 +1576,14 @@ function PaneDragHandle({
       const belowChart = container.querySelector<HTMLDivElement>(
         `#vs-pane-${String(paneBelow)}`,
       );
-      const aboveEl = aboveChart?.parentElement as HTMLDivElement | null;
-      const belowEl = belowChart?.parentElement as HTMLDivElement | null;
+      const aboveEl =
+        aboveChart?.parentElement instanceof HTMLDivElement
+          ? aboveChart.parentElement
+          : null;
+      const belowEl =
+        belowChart?.parentElement instanceof HTMLDivElement
+          ? belowChart.parentElement
+          : null;
       if (!aboveEl || !belowEl) {
         return;
       }
@@ -1710,7 +1736,10 @@ function ResolutionPicker({
       return (): void => undefined;
     }
     const handler = (e: MouseEvent): void => {
-      if (!overflowRef.current?.contains(e.target as Node)) {
+      if (
+        !(e.target instanceof Node) ||
+        !overflowRef.current?.contains(e.target)
+      ) {
         setOverflowOpen(false);
       }
     };
@@ -1899,7 +1928,7 @@ export function GraphChartView(): React.JSX.Element {
   // 2. Overlay with localStorage per-graph toggle state (no server round-trip needed)
   useEffect(() => {
     if (!graph?.id) {
-      return;
+      return undefined;
     }
     const hidden = new Set<string>();
     const serverConfig = graph.config.nodes;
@@ -1912,12 +1941,10 @@ export function GraphChartView(): React.JSX.Element {
     try {
       const stored = getLocalItem(`vs-hidden-${graph.id}`, logger);
       if (stored !== null) {
-        const parsed = JSON.parse(stored) as string[];
-        if (Array.isArray(parsed)) {
-          for (const id of parsed) {
-            if (typeof id === "string") {
-              hidden.add(id);
-            }
+        const parsed = z.array(z.string()).safeParse(JSON.parse(stored));
+        if (parsed.success) {
+          for (const id of parsed.data) {
+            hidden.add(id);
           }
         }
       }
@@ -2204,7 +2231,9 @@ export function GraphChartView(): React.JSX.Element {
       navigation.push(archiveDef.default.POST, {
         urlPathParams: { id: graph.id },
         renderInModal: true,
-        onSuccessCallback: () => outerMutations?.read?.refetch?.(),
+        onSuccessCallback: () => {
+          void outerMutations?.read?.refetch?.();
+        },
       });
     })();
   }, [navigation, graph, outerMutations]);
@@ -2218,7 +2247,9 @@ export function GraphChartView(): React.JSX.Element {
       navigation.push(promoteDef.default.POST, {
         urlPathParams: { id: graph.id },
         renderInModal: true,
-        onSuccessCallback: () => outerMutations?.read?.refetch?.(),
+        onSuccessCallback: () => {
+          void outerMutations?.read?.refetch?.();
+        },
       });
     })();
   }, [navigation, graph, outerMutations]);

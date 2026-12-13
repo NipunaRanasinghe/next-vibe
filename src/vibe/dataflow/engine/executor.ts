@@ -133,11 +133,11 @@ export async function executeNode(
   // Gated nodes (downstream of a signal): only run when signal fired
   if (!replaying && isGatedByEvaluator(nodeId, ctx)) {
     if (readOnly) {
-      return;
+      return undefined;
     }
     const fired = findGatingSignals(nodeId, ctx).filter((s) => s.fired);
     if (fired.length === 0) {
-      return;
+      return undefined;
     }
   }
 
@@ -150,7 +150,7 @@ export async function executeNode(
         nodeId,
         maybeScaleUp(stored, seriesResolution, ctx),
       );
-      return;
+      return undefined;
     }
   }
 
@@ -205,7 +205,7 @@ export async function executeNode(
       nodeId,
       graphId,
     });
-    return;
+    return undefined;
   }
 
   if (replaying) {
@@ -247,20 +247,36 @@ export async function executeNode(
       ) {
         const ts = item.timestamp;
         const f = item.fired;
+        const parsedTs =
+          ts instanceof Date
+            ? ts
+            : typeof ts === "string" || typeof ts === "number"
+              ? new Date(ts)
+              : new Date(Number.NaN);
         const signal: SignalEvent = {
-          timestamp: ts instanceof Date ? ts : new Date(String(ts)),
+          timestamp: parsedTs,
           fired: Boolean(f),
         };
         if (
           "meta" in item &&
           item.meta !== null &&
           typeof item.meta === "object" &&
-          !Array.isArray(item.meta)
+          !Array.isArray(item.meta) &&
+          !(item.meta instanceof Date)
         ) {
-          signal.meta = item.meta as Record<
-            string,
-            string | number | boolean | null
-          >;
+          const cleanMeta: Record<string, string | number | boolean | null> =
+            {};
+          for (const [k, v] of Object.entries(item.meta)) {
+            if (
+              typeof v === "string" ||
+              typeof v === "number" ||
+              typeof v === "boolean" ||
+              v === null
+            ) {
+              cleanMeta[k] = v;
+            }
+          }
+          signal.meta = cleanMeta;
         }
         return [signal];
       }
@@ -549,5 +565,5 @@ function coerce(val: MappedValue): WidgetData {
     }
     return out;
   }
-  return val as WidgetData;
+  return val;
 }

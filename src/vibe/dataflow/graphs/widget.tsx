@@ -342,7 +342,7 @@ export function GraphListContainer(): React.JSX.Element {
       navigation.push(editDef.default.PUT, {
         urlPathParams: { id: "new" },
         onSuccessCallback: () => {
-          endpointMutations?.read?.refetch?.();
+          void endpointMutations?.read?.refetch?.();
         },
       });
     })();
@@ -355,7 +355,9 @@ export function GraphListContainer(): React.JSX.Element {
         navigation.push(archiveDef.default.POST, {
           urlPathParams: { id: graph.id },
           renderInModal: true,
-          onSuccessCallback: () => endpointMutations?.read?.refetch?.(),
+          onSuccessCallback: () => {
+            void endpointMutations?.read?.refetch?.();
+          },
         });
       })();
     },
@@ -369,7 +371,9 @@ export function GraphListContainer(): React.JSX.Element {
         navigation.push(deleteDef.default.DELETE, {
           urlPathParams: { id: graph.id },
           renderInModal: true,
-          onSuccessCallback: () => endpointMutations?.read?.refetch?.(),
+          onSuccessCallback: () => {
+            void endpointMutations?.read?.refetch?.();
+          },
         });
       })();
     },
@@ -377,7 +381,7 @@ export function GraphListContainer(): React.JSX.Element {
   );
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   // ── Loading ──────────────────────────────────────────────────────────────────

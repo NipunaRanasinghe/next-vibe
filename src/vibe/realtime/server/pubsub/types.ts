@@ -40,10 +40,7 @@ export interface PubSubAdapter {
   publish(channel: string, event: string, data: AnyEndpointEventEnvelope): void;
 
   /** Subscribe to a channel. Handler is called for every received message. */
-  subscribe<T extends AnyEndpointEventEnvelope>(
-    channel: string,
-    handler: PubSubMessageHandler<T>,
-  ): void;
+  subscribe(channel: string, handler: PubSubMessageHandler): void;
 
   /**
    * Resolves once a subscribe() is actually active (Redis acked SUBSCRIBE).

@@ -42,7 +42,7 @@ export class GraphEditRepository {
       }
       return {
         ...result,
-        data: { newId: result.data.id } as GraphEditPutResponseOutput,
+        data: { newId: result.data.id },
       };
     }
     return VibeSenseRepository.editGraph(

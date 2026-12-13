@@ -16,19 +16,19 @@ export class SyncProvidersRepository {
     const { t } = scopedTranslation.scopedT(locale);
 
     const labels: Record<string, string> = {
-      memories: String(t("providers.memories")),
-      documents: String(t("providers.documents")),
-      skills: String(t("providers.skills")),
-      favorites: String(t("providers.favorites")),
-      threads: String(t("providers.threads")),
+      memories: t("providers.memories"),
+      documents: t("providers.documents"),
+      skills: t("providers.skills"),
+      favorites: t("providers.favorites"),
+      threads: t("providers.threads"),
     };
 
     const descriptions: Record<string, string> = {
-      memories: String(t("providerDescriptions.memories")),
-      documents: String(t("providerDescriptions.documents")),
-      skills: String(t("providerDescriptions.skills")),
-      favorites: String(t("providerDescriptions.favorites")),
-      threads: String(t("providerDescriptions.threads")),
+      memories: t("providerDescriptions.memories"),
+      documents: t("providerDescriptions.documents"),
+      skills: t("providerDescriptions.skills"),
+      favorites: t("providerDescriptions.favorites"),
+      threads: t("providerDescriptions.threads"),
     };
 
     const providers = [...getSyncProviders().values()].map((p) => ({

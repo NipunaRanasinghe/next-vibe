@@ -463,7 +463,12 @@ class WsConnection {
       const raw =
         typeof event.data === "string"
           ? event.data
-          : new TextDecoder().decode(event.data as ArrayBuffer);
+          : event.data instanceof ArrayBuffer || ArrayBuffer.isView(event.data)
+            ? new TextDecoder().decode(event.data)
+            : "";
+      if (!raw) {
+        return;
+      }
       const frame = parseWsFrame(raw);
       if (!frame) {
         return;
@@ -472,9 +477,7 @@ class WsConnection {
       // Unwrap batched frames — the batching emitter sends multiple events in a
       // single POST to the WS proxy; the proxy delivers them as one frame.
       const msgs: ReadonlyArray<WsWireMessage> =
-        "type" in frame && frame.type === "batch"
-          ? frame.events
-          : [frame as WsWireMessage];
+        "type" in frame ? frame.events : [frame];
 
       for (const msg of msgs) {
         // The bridge transport is a regular scope:"user" event riding the peer's

@@ -13,7 +13,9 @@ import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
+import { Methods } from "../core/definition/enums";
 import { coreClientEnv } from "../core/env-client";
+import { Environment } from "../env/env-util";
 import { resolveEndpoint } from "../unified-ui/hooks/resolve-endpoint";
 import { useEndpoint } from "../unified-ui/hooks/use-endpoint";
 import { preloadEndpointWidget } from "../unified-ui/hooks/use-navigation-stack";
@@ -29,7 +31,7 @@ async function loadOverviewEndpoint(
   alias: string,
 ): Promise<CreateApiEndpointAny | null> {
   let endpoint = await resolveEndpoint(alias).catch(() => null);
-  if (!endpoint && coreClientEnv.NODE_ENV !== "production") {
+  if (!endpoint && coreClientEnv.NODE_ENV !== Environment.PRODUCTION) {
     const { getEndpoint } = await import("@/generated/endpoints/endpoint-dev");
     endpoint = await getEndpoint(alias);
   }
@@ -149,7 +151,7 @@ function LoadedOverview({
   }, [actionAlias, companyId, onReportAction, reportAlias]);
   useEffect(() => {
     if (settled) {
-      return;
+      return undefined;
     }
     const timer = setTimeout(() => setElapsed(cycle), 12000);
     return (): void => clearTimeout(timer);
@@ -240,7 +242,7 @@ export function CatalogOverview({
   if (!resolved || resolved.alias !== alias || resolved.attempt !== attempt) {
     return <OverviewLoading t={t} company={!!companyId} />;
   }
-  if (!resolved.endpoint || resolved.endpoint.method !== "GET") {
+  if (!resolved.endpoint || resolved.endpoint.method !== Methods.GET) {
     return (
       <OverviewError
         t={t}

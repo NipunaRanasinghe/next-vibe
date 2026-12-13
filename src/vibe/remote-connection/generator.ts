@@ -17,6 +17,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, getApiDir } from "@/env/paths";
 
 import { getPreferredToolName } from "../core/core-utils/path";
@@ -34,6 +36,7 @@ import {
   writeGeneratedFile,
 } from "../core/generators/shared/utils";
 import type { CountryLanguage } from "../core/i18n/core/config";
+import { type WidgetData, WidgetDataSchema } from "../core/utils/json";
 import { parseError } from "../core/utils/parse-error";
 import type { UserPermissionRoleValue } from "../identity/roles/enum";
 import {
@@ -200,17 +203,28 @@ class RemoteCapabilitiesGenerator {
     defFile: string,
     logger: EndpointLogger,
   ): Promise<Record<string, CreateApiEndpointAny> | null> {
+    const moduleSchema = z.object({
+      default: z
+        .record(
+          z.string(),
+          z.custom<CreateApiEndpointAny>(
+            (val) => typeof val === "object" && val !== null,
+          ),
+        )
+        .optional(),
+    });
     const tryImport = async (): Promise<{
       default?: Record<string, CreateApiEndpointAny>;
     } | null> => {
       try {
-        return (await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-            defFile,
-          )
-        )) as {
-          default?: Record<string, CreateApiEndpointAny>;
-        };
+        const mod = moduleSchema.safeParse(
+          await import(
+            /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+              defFile,
+            )
+          ),
+        );
+        return mod.success ? mod.data : null;
       } catch (error) {
         const msg = parseError(error).message;
         if (msg.includes("before initialization")) {
@@ -218,13 +232,14 @@ class RemoteCapabilitiesGenerator {
             setTimeout(resolve, 10);
           });
           try {
-            return (await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
-                defFile,
-              )
-            )) as {
-              default?: Record<string, CreateApiEndpointAny>;
-            };
+            const mod = moduleSchema.safeParse(
+              await import(
+                /* webpackIgnore: true */ /* turbopackIgnore: true */ toImportUrl(
+                  defFile,
+                )
+              ),
+            );
+            return mod.success ? mod.data : null;
           } catch (retryError) {
             logger.warn(
               `Could not load definition: ${defFile} - ${parseError(retryError).message}`,
@@ -331,9 +346,7 @@ class RemoteCapabilitiesGenerator {
     }
 
     // Must include this role or a higher role
-    const permissionRoles = filterUserPermissionRoles(
-      allowedRoles as readonly (typeof UserPermissionRoleValue)[],
-    );
+    const permissionRoles = filterUserPermissionRoles(definition.allowedRoles);
 
     if (role === UserPermissionRole.PUBLIC) {
       return permissionRoles.includes(UserPermissionRole.PUBLIC);
@@ -364,7 +377,8 @@ class RemoteCapabilitiesGenerator {
     const capabilities: RemoteToolCapability[] = [];
     for (const { definition } of loaded) {
       try {
-        const { t } = definition.scopedTranslation.scopedT(locale);
+        const scoped = definition.scopedTranslation.scopedT(locale);
+        const t = (key: string): string => scoped.t(key);
         const toolName = getPreferredToolName(definition);
 
         const title = t(definition.title);
@@ -392,10 +406,15 @@ class RemoteCapabilitiesGenerator {
 
         // Serialize fields - JSON.stringify drops render/function refs,
         // then walk the result and resolve all translatable string values.
+        const parsedFields = z
+          .record(z.string(), WidgetDataSchema)
+          .safeParse(
+            JSON.parse(
+              RemoteCapabilitiesGenerator.serializeFields(definition.fields),
+            ),
+          );
         const fields = RemoteCapabilitiesGenerator.translateFieldStrings(
-          JSON.parse(
-            RemoteCapabilitiesGenerator.serializeFields(definition.fields),
-          ) as RemoteToolCapability["fields"],
+          parsedFields.success ? parsedFields.data : {},
           t,
         );
 
@@ -450,15 +469,20 @@ class RemoteCapabilitiesGenerator {
       ) {
         return value;
       }
-      const type = Reflect.get(value, "type");
-      if (type !== "default" && type !== "prefault") {
+      const typeProp = z
+        .string()
+        .safeParse(Object.getOwnPropertyDescriptor(value, "type")?.value).data;
+      if (typeProp !== "default" && typeProp !== "prefault") {
         return value;
       }
       // Copy own keys without touching the defaultValue getter.
       return Object.fromEntries(
         Object.keys(value)
           .filter((prop) => prop !== "defaultValue")
-          .map((prop) => [prop, Reflect.get(value, prop)]),
+          .map((prop) => [
+            prop,
+            Object.getOwnPropertyDescriptor(value, prop)?.value,
+          ]),
       );
     });
   }
@@ -487,10 +511,17 @@ class RemoteCapabilitiesGenerator {
     const walk = (
       value: RemoteToolCapability["fields"],
     ): RemoteToolCapability["fields"] => {
-      const out: RemoteToolCapability["fields"] = {};
-      for (const [key, val] of Object.entries(
-        value as Record<string, RemoteToolCapability["fields"]>,
-      )) {
+      if (
+        value === null ||
+        value === undefined ||
+        typeof value !== "object" ||
+        Array.isArray(value) ||
+        value instanceof Date
+      ) {
+        return value;
+      }
+      const out: Record<string, WidgetData> = {};
+      for (const [key, val] of Object.entries(value)) {
         if (
           TRANSLATABLE_KEYS.has(key) &&
           typeof val === "string" &&
@@ -504,9 +535,10 @@ class RemoteCapabilitiesGenerator {
         } else if (
           val !== null &&
           typeof val === "object" &&
-          !Array.isArray(val)
+          !Array.isArray(val) &&
+          !(val instanceof Date)
         ) {
-          out[key] = walk(val as RemoteToolCapability["fields"]);
+          out[key] = walk(val);
         } else {
           out[key] = val;
         }
@@ -529,14 +561,14 @@ class RemoteCapabilitiesGenerator {
     const collapsed = raw.replaceAll(
       /^( *"[^"]+": )\[(\n\s+(?:"[^"]*"|true|false|null|-?\d+(?:\.\d+)?|{}),?\s*)+\n\s*\]/gm,
       (match, prefix: string) => {
-        const arrayPart = match.slice((prefix as string).length);
+        const arrayPart = match.slice(prefix.length);
         const inner = arrayPart.slice(1, -1).trim();
         const items = inner
           .split(/,\s*\n\s*/)
           .map((s) => s.trim())
           .filter(Boolean);
         const inlined = `[${items.join(", ")}]`;
-        return (prefix as string).length + inlined.length <= 80
+        return prefix.length + inlined.length <= 80
           ? `${prefix}${inlined}`
           : match;
       },

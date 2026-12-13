@@ -35,6 +35,7 @@ import {
   isPrivateAddress,
 } from "../../core/utils/ssrf-guard";
 import { db } from "../../database";
+import { Environment } from "../../env/env-util";
 import type { JwtPrivatePayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import registerEndpoints from "../connect-reverse/definition";
@@ -74,8 +75,8 @@ export class RemoteConnectionConnectRepository {
     }
     const isDev =
       allowsPrivateTargets() ||
-      envClient.NODE_ENV === "development" ||
-      envClient.NODE_ENV === "test";
+      envClient.NODE_ENV === Environment.DEVELOPMENT ||
+      envClient.NODE_ENV === Environment.TEST;
     if (!isDev && isPrivateAddress(parsed.hostname)) {
       return "Remote URL must not point to a private or loopback address";
     }

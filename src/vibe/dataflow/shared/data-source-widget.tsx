@@ -41,6 +41,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -64,7 +65,7 @@ import { MultiWidgetRenderer } from "../../unified-ui/renderers/web/MultiWidgetR
 import { GraphResolution } from "../enum";
 import graphsDefinitions from "../graphs/definition";
 import { scopedTranslation as vibeSenseT } from "../i18n";
-import { type Resolution, RESOLUTION_MS, type TimeSeries } from "./fields";
+import { type Resolution, RESOLUTION_MS } from "./fields";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -131,9 +132,13 @@ const RANGE_PRESETS = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+const utcTimestampSchema = z.custom<UTCTimestamp>(
+  (val) => typeof val === "number" && Number.isFinite(val),
+);
+
 function toChartTime(ts: Date | string): UTCTimestamp {
   const d = typeof ts === "string" ? new Date(ts) : ts;
-  return Math.floor(d.getTime() / 1000) as UTCTimestamp;
+  return utcTimestampSchema.parse(Math.floor(d.getTime() / 1000));
 }
 
 function formatValue(v: number): string {
@@ -255,7 +260,7 @@ function RangePresetPicker({
 
 // ─── Single-Pane Chart ────────────────────────────────────────────────────────
 
-type LwcSeries = ISeriesApi<SeriesType, Time>;
+type LwcSeries = ISeriesApi<SeriesType>;
 
 interface ChartState {
   chart: IChartApi;
@@ -295,7 +300,7 @@ function useSimpleChart(
     };
 
     void (async (): Promise<void> => {
-      const { createChart, ColorType, LineSeries } =
+      const { createChart, ColorType, CrosshairMode, LineSeries } =
         await import("lightweight-charts");
       if (run.cancelled) {
         return;
@@ -337,7 +342,7 @@ function useSimpleChart(
           vertLines: { color: colors.borderColor },
           horzLines: { color: colors.borderColor },
         },
-        crosshair: { mode: 1 },
+        crosshair: { mode: CrosshairMode.Normal },
         timeScale: {
           borderColor: colors.borderColor,
           timeVisible: showTime,
@@ -462,8 +467,22 @@ export function DataSourceChartWidget({
   const response = useWidgetResponse();
   const mutations = useWidgetEndpointMutations();
   const form = useWidgetForm<CreateApiEndpointAny>();
-  const responseData: { result?: TimeSeries } | undefined =
-    useWidgetValue<CreateApiEndpointAny>();
+  const rawResponseData = z
+    .object({
+      result: z
+        .array(
+          z.object({
+            timestamp: z.union([z.date(), z.string()]),
+            value: z.number(),
+          }),
+        )
+        .optional(),
+    })
+    .passthrough()
+    .safeParse(useWidgetValue<CreateApiEndpointAny>());
+  const responseData = rawResponseData.success
+    ? rawResponseData.data
+    : undefined;
 
   const [resolution, setResolution] = useState<Resolution>(
     GraphResolution.ONE_DAY,
@@ -525,7 +544,7 @@ export function DataSourceChartWidget({
     } as const;
     form.setValue("resolution", GraphResolution.ONE_DAY, opts);
     form.setValue("range", range, opts);
-    void submit();
+    submit();
   }, [form, range, submit]);
 
   const patchForm = useCallback(
@@ -547,7 +566,7 @@ export function DataSourceChartWidget({
       if (patch.range !== undefined) {
         form.setValue("range", patch.range, opts);
       }
-      void submit?.();
+      submit?.();
     },
     [form, submit],
   );
@@ -577,14 +596,11 @@ export function DataSourceChartWidget({
     const nodeId = sourceEndpoint.path.join("_").replaceAll("-", "_");
     const params: Record<string, string | number | boolean | null> = {};
     for (const name of Object.keys(filters)) {
-      const value = form?.getValues(name);
-      if (
-        typeof value === "string" ||
-        typeof value === "number" ||
-        typeof value === "boolean" ||
-        value === null
-      ) {
-        params[name] = value;
+      const parsed = z
+        .union([z.string(), z.number(), z.boolean(), z.null()])
+        .safeParse(form?.getValues(name));
+      if (parsed.success) {
+        params[name] = parsed.data;
       }
     }
     navigation.push(graphsDefinitions.POST, {
@@ -800,7 +816,7 @@ export function DataSourceChartWidget({
             type="button"
             size="sm"
             disabled={isLoading}
-            onClick={() => void submit?.()}
+            onClick={() => submit?.()}
           >
             {t("dataSourceWidget.applyFilters")}
           </Button>
@@ -828,7 +844,7 @@ export function DataSourceChartWidget({
           <EmptyBlock
             size="page"
             title={t("dataSourceWidget.loadError")}
-            action={{ label: admin.retryLabel, onClick: () => void submit?.() }}
+            action={{ label: admin.retryLabel, onClick: () => submit?.() }}
           />
         )}
         {isEmpty && (

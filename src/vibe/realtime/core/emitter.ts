@@ -34,12 +34,13 @@ import { getLocalBroadcast } from "./local-broadcast";
 import type { ResolvedRelayContext } from "./relay-context";
 import type { RemoteEventRelayPayload } from "./relay-hook";
 import { hasRemoteRelay, pushRemote } from "./relay-hook";
-import type {
-  AnyEndpointEventEnvelope,
-  EmitChannelKind,
-  EmitDataRuntime,
-  EmitResult,
-  EndpointEmitter,
+import {
+  type AnyEndpointEventEnvelope,
+  type EmitChannelKind,
+  type EmitDataRuntime,
+  type EmitResult,
+  type EndpointEmitter,
+  readEndpointEvents,
 } from "./structured-events";
 import type { WsWireMessage } from "./types";
 
@@ -139,12 +140,14 @@ function publishWsEvent<T extends AnyEndpointEventEnvelope>(
         }
         broadcastSinkUnreachable = true;
         const cause =
-          err instanceof Error && err.cause instanceof Error ? err.cause : err;
-        const causeMessage = cause instanceof Error ? cause.message : "";
+          err instanceof Error && err.cause instanceof Error
+            ? err.cause
+            : err instanceof Error
+              ? err
+              : undefined;
+        const causeMessage = cause ? cause.message : "";
         const causeCode =
-          cause instanceof Error &&
-          "code" in cause &&
-          typeof cause.code === "string"
+          cause && "code" in cause && typeof cause.code === "string"
             ? cause.code
             : "";
         logger.error(
@@ -155,7 +158,7 @@ function publishWsEvent<T extends AnyEndpointEventEnvelope>(
             broadcastSinkEvidence: {
               processUptimeMs: Math.round(process.uptime() * 1000),
             },
-            proxyDisabled: serverSystemEnv.VIBE_DISABLE_PROXY === true,
+            proxyDisabled: serverSystemEnv.VIBE_DISABLE_PROXY,
           },
         );
         return undefined;
@@ -273,13 +276,23 @@ interface EmitterOptions {
 
 export type ChannelBinding<TEndpoint extends CreateApiEndpointAny> =
   (HasNoUrlParams<TEndpoint> extends true
-    ? Record<never, never>
-    : { readonly urlPathParams: ChannelUrlParams<TEndpoint> }) &
-    (HasNoCacheKey<TEndpoint> extends true
-      ? Record<never, never>
-      : { readonly requestData: ChannelRequestData<TEndpoint> }) & {
-      readonly kindOverride?: EmitChannelKind;
-    } & EmitterOptions;
+    ? HasNoCacheKey<TEndpoint> extends true
+      ? { readonly kindOverride?: EmitChannelKind }
+      : {
+          readonly requestData: ChannelRequestData<TEndpoint>;
+          readonly kindOverride?: EmitChannelKind;
+        }
+    : HasNoCacheKey<TEndpoint> extends true
+      ? {
+          readonly urlPathParams: ChannelUrlParams<TEndpoint>;
+          readonly kindOverride?: EmitChannelKind;
+        }
+      : {
+          readonly urlPathParams: ChannelUrlParams<TEndpoint>;
+          readonly requestData: ChannelRequestData<TEndpoint>;
+          readonly kindOverride?: EmitChannelKind;
+        }) &
+    EmitterOptions;
 
 /**
  * The single trailing argument of `createEndpointEmitter`, conditional on the
@@ -336,8 +349,13 @@ export function createEndpointEmitter<TEndpoint extends CreateApiEndpointAny>(
   logger: EndpointLogger,
   user: JwtPayloadType,
   ...rest: ChannelArgs<TEndpoint>
-): EndpointEmitter<TEndpoint> {
-  const [channel] = rest;
+): EndpointEmitter<TEndpoint>;
+export function createEndpointEmitter(
+  endpoint: CreateApiEndpointAny,
+  logger: EndpointLogger,
+  user: JwtPayloadType,
+  channel?: ChannelKeyView & EmitterOptions,
+): (eventName: string, data?: EmitDataRuntime) => EmitResult {
   const options: EmitterOptions = channel ?? {};
   const userId = user.isPublic ? user.leadId : user.id;
 
@@ -384,7 +402,7 @@ export function createEndpointEmitter<TEndpoint extends CreateApiEndpointAny>(
   // fields (e.g. `favorite-deleted`, whose only payload is the channel's
   // urlPathParams). Those callers invoke the emitter as `emit("event-name")`, so
   // the runtime arg is genuinely absent — read every field through optional access.
-  return ((eventName: string, data?: EmitDataRuntime) => {
+  return (eventName: string, data?: EmitDataRuntime): EmitResult => {
     const envelope: AnyEndpointEventEnvelope = {
       endpointPath: endpoint.path,
       endpointMethod: endpoint.method,
@@ -414,7 +432,7 @@ export function createEndpointEmitter<TEndpoint extends CreateApiEndpointAny>(
 
     let delivered = false;
     if (!knownEmpty) {
-      if (options?.batcher) {
+      if (options.batcher) {
         options.batcher.emit(deliveryChannel, "__event__", envelope);
       } else {
         publishWsEvent(
@@ -435,17 +453,17 @@ export function createEndpointEmitter<TEndpoint extends CreateApiEndpointAny>(
     let relayed = false;
     // `!user.isPublic` narrows the JwtPayloadType union to the private variant,
     // so `user.id` is available without a cast.
-    if (!user.isPublic && options?.fanOut !== false) {
-      const eventsMap = endpoint.events;
+    if (!user.isPublic && options.fanOut !== false) {
+      const eventsMap = readEndpointEvents(endpoint);
       const eventDecl = eventsMap?.[eventName];
       if (eventDecl?.remoteEvent === true) {
-        const remoteEvent: RemoteEventRelayPayload<AnyEndpointEventEnvelope> = {
+        const remoteEvent: RemoteEventRelayPayload = {
           userId: user.id,
           logger,
           syncDomain: eventDecl.syncDomain,
           envelope,
-          targetInstanceId: options?.targetInstanceId,
-          resolvedRelayContext: options?.resolvedRelayContext,
+          targetInstanceId: options.targetInstanceId,
+          resolvedRelayContext: options.resolvedRelayContext,
         };
         // Registration hook, not an import: the bridge needs a database, which a
         // CLI/MCP install does not have. `relayed` reports whether a bridge was
@@ -461,13 +479,7 @@ export function createEndpointEmitter<TEndpoint extends CreateApiEndpointAny>(
       relayed,
       dropped: !delivered && !relayed,
     } satisfies EmitResult;
-    // Irreducible impl→facade boundary: one runtime function (EmitDataRuntime →
-    // EmitResult) cannot be statically assigned to EmitEventNamed, which is a
-    // UNION of per-event overloads. TypeScript has no way to widen a single
-    // signature to an overload union, so this is the one place the erased impl is
-    // re-typed as its typed facade — through `any` per the standard pattern.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  }) as EndpointEmitter<TEndpoint>;
+  };
 }
 
 /**

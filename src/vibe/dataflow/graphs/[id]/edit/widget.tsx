@@ -94,6 +94,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 import { pathToAliasMap } from "@/generated/endpoints/alias-map";
 import { getEndpoint } from "@/generated/endpoints/endpoint";
@@ -413,30 +414,53 @@ function useEndpointNodeInfo(
             return { path, info: DEFAULT_INFO };
           }
           // Follow codebase pattern: "children" in endpoint.fields
-          const children =
+          const checkSchema = z.object({
+            kind: z.string(),
+            value: z.number().optional(),
+          });
+          const innerDefSchema = z
+            .object({
+              typeName: z.string().optional(),
+              checks: z.array(checkSchema).optional(),
+            })
+            .passthrough();
+          const fieldDefSchema = z
+            .object({
+              typeName: z.string().optional(),
+              values: z.array(z.string()).optional(),
+              checks: z.array(checkSchema).optional(),
+              innerType: z
+                .object({ _def: innerDefSchema.optional() })
+                .passthrough()
+                .optional(),
+            })
+            .passthrough();
+          const childFieldSchema = z
+            .object({
+              fieldType: z.enum(FieldDataType).optional(),
+              usage: z
+                .object({
+                  request: z.string().optional(),
+                  response: z.boolean().optional(),
+                })
+                .passthrough()
+                .optional(),
+              label: z.string().optional(),
+              schema: z
+                .object({ _def: fieldDefSchema.optional() })
+                .passthrough()
+                .optional(),
+            })
+            .passthrough();
+          const parsedChildren =
             "children" in endpoint.fields
-              ? (endpoint.fields.children as Record<
-                  string,
-                  {
-                    fieldType?: FieldDataType;
-                    usage?: { request?: string; response?: boolean };
-                    label?: string;
-                    schema?: {
-                      _def?: {
-                        typeName?: string;
-                        values?: string[];
-                        checks?: Array<{ kind: string; value?: number }>;
-                        innerType?: {
-                          _def?: {
-                            typeName?: string;
-                            checks?: Array<{ kind: string; value?: number }>;
-                          };
-                        };
-                      };
-                    };
-                  }
-                >)
-              : undefined;
+              ? z
+                  .record(z.string(), childFieldSchema)
+                  .safeParse(endpoint.fields.children)
+              : null;
+          const children = parsedChildren?.success
+            ? parsedChildren.data
+            : undefined;
           const handles = children ? extractHandles(children) : DEFAULT_HANDLES;
           const { paramFields, outputFields } = children
             ? extractParamFields(children)
@@ -623,7 +647,6 @@ interface VibeNodeData {
     | string
     | GraphConfig["nodes"][string]
     | HandleInfo
-    | NodeCategory
     | boolean
     | undefined;
 }
@@ -729,7 +752,7 @@ function flowToConfig(
 
   return {
     ...original,
-    nodes: { ...original.nodes, ...nodeConfigs } as GraphConfig["nodes"],
+    nodes: { ...original.nodes, ...nodeConfigs },
     edges: graphEdges,
     positions,
   };
@@ -2429,7 +2452,7 @@ function EditFormInner({
       setEdges(flow.edges);
       setDirty(false);
       setTimeout((): void => {
-        reactFlow.fitView({ padding: 0.2 });
+        void reactFlow.fitView({ padding: 0.2 });
         setTimeout((): void => {
           loadingRef.current = false;
           setDirty(false);
@@ -2606,7 +2629,7 @@ function EditFormInner({
         position: pos,
         data: {
           nodeId,
-          nodeConfig: nodeConfig as GraphConfig["nodes"][string],
+          nodeConfig,
           label: resolvedPath,
           handles: info.handles,
           category: info.category,
@@ -2721,7 +2744,7 @@ function EditFormInner({
                 ...n,
                 data: {
                   ...n.data,
-                  nodeConfig: updated as GraphConfig["nodes"][string],
+                  nodeConfig: updated,
                   label: updated.endpointPath ?? "",
                 },
               }
@@ -2823,7 +2846,7 @@ function EditFormInner({
     }
     const configWithWorkingNodes: GraphConfig = {
       ...graphConfig,
-      nodes: workingNodes as GraphConfig["nodes"],
+      nodes: workingNodes,
     };
     const newConfig = flowToConfig(configWithWorkingNodes, nodes, edges);
     const trigger: TriggerConfig =

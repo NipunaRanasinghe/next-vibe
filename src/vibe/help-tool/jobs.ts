@@ -5,7 +5,6 @@ import {
 
 import { isToolDiscoverable } from "../agent/chat/settings/tool-preferences";
 import type { EndpointMeta, UiJobId } from "../core/definition/endpoints-meta";
-import { Methods } from "../core/definition/enums";
 import type { CountryLanguage } from "../core/i18n/core/config";
 import { permissionsRegistry } from "../core/permissions/registry";
 import type { JwtPayloadType } from "../identity/auth/types";
@@ -83,7 +82,7 @@ export function isPublicPlatformRead(
   navigation?: CategoryDefinitionSerialized["navigation"],
 ): boolean {
   return (
-    endpoint.method === Methods.GET &&
+    endpoint.method === "GET" &&
     endpoint.ui?.scope === "platform" &&
     endpoint.ui.kind !== "action" &&
     !endpoint.uiHints?.companyInput &&
@@ -134,7 +133,7 @@ export function scopeToolsPageCatalog(
       isPublicPlatformRead(entry, user) ||
       (scope === "company" &&
         companyRole !== undefined &&
-        (entry.method === Methods.GET ||
+        (entry.method === "GET" ||
           (companyRole !== CompanyMemberRole.VIEWER &&
             (companyRole !== CompanyMemberRole.MEMBER ||
               entry.category === "pos"))))

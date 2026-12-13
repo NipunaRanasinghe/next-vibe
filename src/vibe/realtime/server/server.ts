@@ -296,6 +296,24 @@ function describeUpgradeHeaders(headers: Headers): {
   };
 }
 
+const broadcastEventItemSchema: z.ZodType<WsBatchEvent> = z.object({
+  channel: z.string(),
+  event: z.string(),
+  data: z.custom<AnyEndpointEventEnvelope>(() => true),
+});
+
+const broadcastBodySchema = z.union([
+  z.object({
+    type: z.literal("batch"),
+    events: z.array(broadcastEventItemSchema),
+  }),
+  z.object({
+    channel: z.string(),
+    event: z.string(),
+    data: z.custom<WsWireMessage["data"]>(() => true),
+  }),
+]);
+
 export function broadcastLocalToAll(
   channel: string,
   event: string,
@@ -552,7 +570,7 @@ function subscribeToChannel(
   // would deliver every published event twice to every socket.
   const adapter = getPubSubAdapter();
   if (isNewChannel && !adapter.deliversToLocalSockets) {
-    adapter.subscribe<AnyEndpointEventEnvelope>(channel, (event, data, seq) => {
+    adapter.subscribe(channel, (event, data, seq) => {
       broadcastLocalToAll(channel, event, data, seq);
     });
   }
@@ -705,24 +723,13 @@ export function startWebSocketServer(
         }
         recordWsBroadcastPost();
         try {
-          const body = await req.json();
-          if (
-            body !== null &&
-            typeof body === "object" &&
-            "type" in body &&
-            (body as { type: string }).type === "batch"
-          ) {
-            const batchBody = body as {
-              type: "batch";
-              events: WsBatchEvent[];
-            };
-            broadcastLocalBatch(batchBody.events);
+          const parsedBody = broadcastBodySchema.safeParse(await req.json());
+          if (!parsedBody.success) {
+            return new Response("Invalid broadcast body", { status: 400 });
+          }
+          if ("type" in parsedBody.data) {
+            broadcastLocalBatch(parsedBody.data.events);
           } else {
-            const singleBody = body as {
-              channel: string;
-              event: string;
-              data: WsWireMessage["data"];
-            };
             // Publish through the pub/sub adapter (NOT broadcastLocalToAll
             // directly): the adapter fans out to WS sockets AND fires any
             // in-process server-side subscribers (KeyedRemoteSignal). This makes
@@ -730,9 +737,9 @@ export function startWebSocketServer(
             // another process reaches BOTH WS-client subscribers and in-hub
             // inline subscribers, so publish/subscribe co-locate freely.
             getPubSubAdapter().publish(
-              singleBody.channel,
-              singleBody.event,
-              singleBody.data,
+              parsedBody.data.channel,
+              parsedBody.data.event,
+              parsedBody.data.data,
             );
           }
           return new Response("ok", { status: 200 });
@@ -954,50 +961,54 @@ export function startWebSocketServer(
               fetchSite,
               ...upgradeOrigin,
             });
-          (cookiesClearedByBrowser || crawlerPageWithoutLead || leadlessAppPage
-            ? logger.info
-            : logger.warn
-          ).bind(logger)(
-            cookiesClearedByBrowser
-              ? OperationalOutcome.WS_UPGRADE_SESSION_COOKIES_CLEARED
-              : crawlerPageWithoutLead
-                ? OperationalOutcome.WS_CRAWLER_PAGE_UPGRADE_REFUSED
-                : leadlessAppPage
-                  ? OperationalOutcome.WS_LEADLESS_PAGE_UPGRADE_REFUSED
-                  : "[WS] Rejected upgrade - no lead id (cookie or query)",
-            {
-              endpoint: "/ws",
-              status: 401,
-              requestId,
-              firstDropRequestId,
-              documentBuildId,
-              ingressRequestId,
-              requestedChannel: channel !== null,
-              browserHandshake: req.headers.has("origin"),
-              authElapsedMs,
-              clientAborted: req.signal.aborted,
-              identityMode: verifiedCrawler
-                ? "verified-crawler"
-                : req.headers.has("origin")
-                  ? "browser"
-                  : "non-browser",
-              fetchSite,
-              hasLeadCookie: credentials.leadCookieState !== "absent",
-              ...credentials,
-              userAgent,
-              ...upgradeOrigin,
-              ip,
-              verifiedCrawler: verifiedCrawler?.id ?? null,
-              declaredCrawler: declaredCrawler?.crawler ?? null,
-              // A retry of an earlier upgrade from the same tab (the browser
-              // client's reconnect loop) versus its first attempt.
-              clientRetry,
-              hasCookieHeader: cookieHeader.length > 0,
-              cookieNames: describeCookieNames(cookieHeader),
-              hasQueryToken: url.searchParams.has("token"),
-              hasQueryLeadId: url.searchParams.has("leadId"),
-            },
-          );
+          const refusalMessage = cookiesClearedByBrowser
+            ? OperationalOutcome.WS_UPGRADE_SESSION_COOKIES_CLEARED
+            : crawlerPageWithoutLead
+              ? OperationalOutcome.WS_CRAWLER_PAGE_UPGRADE_REFUSED
+              : leadlessAppPage
+                ? OperationalOutcome.WS_LEADLESS_PAGE_UPGRADE_REFUSED
+                : "[WS] Rejected upgrade - no lead id (cookie or query)";
+          const refusalMeta = {
+            endpoint: "/ws",
+            status: 401,
+            requestId,
+            firstDropRequestId,
+            documentBuildId,
+            ingressRequestId,
+            requestedChannel: channel !== null,
+            browserHandshake: req.headers.has("origin"),
+            authElapsedMs,
+            clientAborted: req.signal.aborted,
+            identityMode: verifiedCrawler
+              ? "verified-crawler"
+              : req.headers.has("origin")
+                ? "browser"
+                : "non-browser",
+            fetchSite,
+            hasLeadCookie: credentials.leadCookieState !== "absent",
+            ...credentials,
+            userAgent,
+            ...upgradeOrigin,
+            ip,
+            verifiedCrawler: verifiedCrawler?.id ?? null,
+            declaredCrawler: declaredCrawler?.crawler ?? null,
+            // A retry of an earlier upgrade from the same tab (the browser
+            // client's reconnect loop) versus its first attempt.
+            clientRetry,
+            hasCookieHeader: cookieHeader.length > 0,
+            cookieNames: describeCookieNames(cookieHeader),
+            hasQueryToken: url.searchParams.has("token"),
+            hasQueryLeadId: url.searchParams.has("leadId"),
+          };
+          if (
+            cookiesClearedByBrowser ||
+            crawlerPageWithoutLead ||
+            leadlessAppPage
+          ) {
+            logger.info(refusalMessage, refusalMeta);
+          } else {
+            logger.warn(refusalMessage, refusalMeta);
+          }
           return new Response("Missing lead id", { status: 401 });
         }
         const { user, source: socketAuthSource } = auth;
@@ -1271,11 +1282,28 @@ export function startWebSocketServer(
           const upstream = ws.data.proxyWs;
           upstream.addEventListener("message", (event): void => {
             try {
-              ws.send(
-                typeof event.data === "string"
-                  ? event.data
-                  : (event.data as ArrayBuffer),
-              );
+              if (
+                typeof event.data === "string" ||
+                event.data instanceof ArrayBuffer
+              ) {
+                ws.send(event.data);
+              } else if (ArrayBuffer.isView(event.data)) {
+                const bytes =
+                  event.data.buffer instanceof ArrayBuffer
+                    ? new Uint8Array(
+                        event.data.buffer,
+                        event.data.byteOffset,
+                        event.data.byteLength,
+                      )
+                    : Uint8Array.from(
+                        new Uint8Array(
+                          event.data.buffer,
+                          event.data.byteOffset,
+                          event.data.byteLength,
+                        ),
+                      );
+                ws.send(bytes);
+              }
             } catch {
               // Socket may be closing - silently skip
             }
@@ -1290,7 +1318,7 @@ export function startWebSocketServer(
         }
         // Normal /ws connection - register initial channels from query param
         recordWsOpen();
-        wsClients.add(ws as ServerWebSocket<WsConnectionData>);
+        wsClients.add(ws);
         if (isWebSocketDrainActive() && ws.data.selfHub !== true) {
           ws.close(WS_SERVER_RESTART_CODE, WS_SERVER_DRAIN_REASON);
           return;
@@ -1318,10 +1346,7 @@ export function startWebSocketServer(
           subscribeToChannel(ws, channel);
         }
         if (ws.data.connectorInstanceId) {
-          connectorSockets.set(
-            ws.data.connectorInstanceId,
-            ws as ServerWebSocket<WsConnectionData>,
-          );
+          connectorSockets.set(ws.data.connectorInstanceId, ws);
         }
         logger.debug(
           `[WS] Connection opened (channels: ${initialChannels.join(", ") || "none"})`,
@@ -1333,7 +1358,9 @@ export function startWebSocketServer(
         // Proxy connection - forward browser → upstream
         if (ws.data.proxyWs) {
           try {
-            ws.data.proxyWs.send(raw as string | ArrayBuffer);
+            ws.data.proxyWs.send(
+              typeof raw === "string" ? raw : new Uint8Array(raw),
+            );
           } catch {
             // Upstream socket may be closing - silently skip
           }
@@ -1506,10 +1533,7 @@ export function startWebSocketServer(
               );
               return;
             }
-            subscribeToChannel(
-              ws as ServerWebSocket<WsConnectionData>,
-              msg.channel,
-            );
+            subscribeToChannel(ws, msg.channel);
             if (msg.replay) {
               await syncSubscription(ws, msg.channel, msg.since, logger, {
                 frameReceivedAt,
@@ -1518,10 +1542,7 @@ export function startWebSocketServer(
               });
             }
           } else if (msg.type === "unsubscribe") {
-            unsubscribeFromChannel(
-              ws as ServerWebSocket<WsConnectionData>,
-              msg.channel,
-            );
+            unsubscribeFromChannel(ws, msg.channel);
             logger.debug(`[WS] Unsubscribed from ${msg.channel}`);
           }
           // Unknown frame types are silently dropped.
@@ -1544,7 +1565,7 @@ export function startWebSocketServer(
           ws.data.proxyWs.close();
           return;
         }
-        wsClients.delete(ws as ServerWebSocket<WsConnectionData>);
+        wsClients.delete(ws);
         const { connectorInstanceId } = ws.data;
         // A peer that reconnected already holds a newer socket; this one is the
         // half-open leftover. Prod 12-05..12-07 (L-XnK2): connector idle cuts
@@ -1567,7 +1588,7 @@ export function startWebSocketServer(
         const diagnosis = shuttingDown
           ? null
           : diagnoseWsClose(ws.data, code, reason, Date.now(), heartbeatLagMs);
-        unsubscribeFromAll(ws as ServerWebSocket<WsConnectionData>);
+        unsubscribeFromAll(ws);
         if (diagnosis?.kind === "idle-timeout") {
           const cleanClientSleep = isCleanIdleBrowserSleep(
             diagnosis,
@@ -1585,35 +1606,34 @@ export function startWebSocketServer(
             !cleanClientSleep &&
             !abandonedHandshake &&
             isCleanIdleConnectorSleep(diagnosis);
-          const logFn =
-            cleanClientSleep || abandonedHandshake || cleanConnectorSleep
-              ? logger.info
-              : logger.warn;
-          logFn(
-            cleanClientSleep
-              ? OperationalOutcome.WS_IDLE_REAPED
-              : abandonedHandshake
-                ? OperationalOutcome.WS_ABANDONED_HANDSHAKE_REAPED
-                : cleanConnectorSleep
-                  ? OperationalOutcome.WS_CONNECTOR_IDLE_REAPED
-                  : diagnosis.meta.idleEvidence === "silent-window"
-                    ? "[WS] Socket closed after inactivity without a close reason"
-                    : "[WS] Closed idle socket - client stopped answering pings",
-            {
-              ...diagnosis.meta,
-              transportPeerPort: ws.data.transportPeerPort ?? null,
-              ...connectorEvidence,
-              socketCloseEvidence: {
-                authSource: ws.data.socketAuthSource ?? null,
-                browserHandshake: ws.data.browserHandshake ?? null,
-                restartFrameSupported: ws.data.restartFrame === true,
-                selfHub: ws.data.selfHub === true,
-                hadSubscriptions: diagnosis.meta.channelCount > 0,
-                deniedSubscriptions: ws.data.deniedSubscriptions ?? 0,
-                ...ws.data.upgradeEvidence,
-              },
+          const idleMessage = cleanClientSleep
+            ? OperationalOutcome.WS_IDLE_REAPED
+            : abandonedHandshake
+              ? OperationalOutcome.WS_ABANDONED_HANDSHAKE_REAPED
+              : cleanConnectorSleep
+                ? OperationalOutcome.WS_CONNECTOR_IDLE_REAPED
+                : diagnosis.meta.idleEvidence === "silent-window"
+                  ? "[WS] Socket closed after inactivity without a close reason"
+                  : "[WS] Closed idle socket - client stopped answering pings";
+          const idleMeta = {
+            ...diagnosis.meta,
+            transportPeerPort: ws.data.transportPeerPort ?? null,
+            ...connectorEvidence,
+            socketCloseEvidence: {
+              authSource: ws.data.socketAuthSource ?? null,
+              browserHandshake: ws.data.browserHandshake ?? null,
+              restartFrameSupported: ws.data.restartFrame === true,
+              selfHub: ws.data.selfHub === true,
+              hadSubscriptions: diagnosis.meta.channelCount > 0,
+              deniedSubscriptions: ws.data.deniedSubscriptions ?? 0,
+              ...ws.data.upgradeEvidence,
             },
-          );
+          };
+          if (cleanClientSleep || abandonedHandshake || cleanConnectorSleep) {
+            logger.info(idleMessage, idleMeta);
+          } else {
+            logger.warn(idleMessage, idleMeta);
+          }
         } else if (
           diagnosis?.kind === "dropped" ||
           diagnosis?.kind === "status-code"
@@ -1691,7 +1711,7 @@ export function startWebSocketServer(
       // first, so the browser's "[WS Client] Connection lost" row says the
       // server restarted (deploy/restart) instead of an anonymous 1006.
       closeAllWsClients(WS_SERVER_RESTART_REASON);
-      server.stop(true);
+      void server.stop(true);
     },
     clientCount: () => ({
       clients: [...wsClients].filter((ws) => ws.data.selfHub !== true).length,

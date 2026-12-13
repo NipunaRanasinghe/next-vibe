@@ -285,7 +285,7 @@ export function measureToolPage(): ToolPageMeasure {
     )
     .map(
       (el) =>
-        `${el.tagName.toLowerCase()}.${String(el.getAttribute("class") ?? "").slice(0, 60)}`,
+        `${el.tagName.toLowerCase()}.${(el.getAttribute("class") ?? "").slice(0, 60)}`,
     );
   const unlabelledFields = [
     ...content.querySelectorAll(
@@ -321,7 +321,7 @@ export function measureToolPage(): ToolPageMeasure {
     ) {
       culprit = culprit.parentElement;
     }
-    insetCulprit = `${culprit.tagName.toLowerCase()}.${String(culprit.getAttribute("class") ?? "").slice(0, 140)}`;
+    insetCulprit = `${culprit.tagName.toLowerCase()}.${(culprit.getAttribute("class") ?? "").slice(0, 140)}`;
   }
   let launcherOffset = 0;
   const grid = launcher?.querySelector("[data-tools-app]")?.parentElement;

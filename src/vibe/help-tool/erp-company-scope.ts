@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import type { NavigationStackEntry } from "../core/definition/endpoint";
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
-import type { WidgetData } from "../core/utils/json";
+import { Methods } from "../core/definition/enums";
+import { type WidgetData, WidgetDataSchema } from "../core/utils/json";
 
 /**
  * Categories whose tools work on one company: their `companyId` input follows
@@ -47,7 +48,9 @@ function companyInput(
   if (Object.hasOwn(endpoint.requestSchema.shape, "companyId")) {
     return { kind: "data" };
   }
-  for (const [group, field] of Object.entries(endpoint.requestSchema.shape)) {
+  for (const [group, field] of Object.entries<z.core.$ZodType>(
+    endpoint.requestSchema.shape,
+  )) {
     let schema: z.core.$ZodType = field;
     while (
       schema instanceof z.ZodOptional ||
@@ -92,16 +95,20 @@ export function readWorkspaceCompanyOverride(
   inputs: ToolInputs,
 ): string | undefined {
   const field = companyInput(endpoint);
-  const companyId =
+  const parsedCompanyId = WidgetDataSchema.safeParse(
     field?.kind === "path"
       ? inputs.urlPathParams?.companyId
       : field?.group
         ? requestGroup(inputs.data?.[field.group])?.companyId
         : field
           ? inputs.data?.companyId
-          : undefined;
-  return typeof companyId === "string" && companyId !== ""
-    ? companyId
+          : undefined,
+  );
+  const rawCompanyId = parsedCompanyId.success
+    ? parsedCompanyId.data
+    : undefined;
+  return typeof rawCompanyId === "string" && rawCompanyId !== ""
+    ? rawCompanyId
     : undefined;
 }
 
@@ -146,7 +153,7 @@ export function hasFixedRecordCompany(
   ) {
     return false;
   }
-  if (endpoint.method !== "GET") {
+  if (endpoint.method !== Methods.GET) {
     return companyInput(endpoint) === undefined;
   }
   if (!(endpoint.responseSchema instanceof z.ZodObject)) {

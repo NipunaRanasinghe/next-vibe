@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -6,7 +6,7 @@ import type { WidgetData } from "../../core/utils/json";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { UserRoleValue } from "../../identity/roles/enum";
 import type { EndpointLogger } from "../../logger/types";
-import type { SyncDomain } from "./sync-domain";
+import { SYNC_DOMAINS, type SyncDomain } from "./sync-domain";
 
 // ============================================================================
 // DEEP PARTIAL
@@ -153,10 +153,10 @@ export interface EndpointEventDeclaration<
         ? NestedEventPayload<TResponseOutput, TResFields>
         : TResFields extends readonly (keyof TResponseOutput)[]
           ? Pick<TResponseOutput, TResFields[number]>
-          : Record<never, never>,
+          : Record<string, never>,
       TReqFields extends readonly (keyof TRequestOutput)[]
         ? Pick<TRequestOutput, TReqFields[number]>
-        : Record<never, never>,
+        : Record<string, never>,
       TUrlFields extends readonly (keyof TUrlVariablesOutput)[]
         ? Pick<TUrlVariablesOutput, TUrlFields[number]>
         : TUrlVariablesOutput,
@@ -169,10 +169,10 @@ export interface EndpointEventDeclaration<
         ? NestedEventPayload<TResponseOutput, TResFields>
         : TResFields extends readonly (keyof TResponseOutput)[]
           ? Pick<TResponseOutput, TResFields[number]>
-          : Record<never, never>,
+          : Record<string, never>,
       TReqFields extends readonly (keyof TRequestOutput)[]
         ? Pick<TRequestOutput, TReqFields[number]>
-        : Record<never, never>,
+        : Record<string, never>,
       TUrlFields extends readonly (keyof TUrlVariablesOutput)[]
         ? Pick<TUrlVariablesOutput, TUrlFields[number]>
         : TUrlVariablesOutput,
@@ -437,14 +437,14 @@ type _FlatResponsePayload<TResponseOutput, TSpec> =
     ? _ExtractArraySpec<TSpec> extends ReadonlyArray<infer TKey>
       ? [TKey] extends [keyof TResponseOutput]
         ? Pick<TResponseOutput, TKey>
-        : Record<never, never>
-      : Record<never, never>
-    : Record<never, never>;
+        : Record<string, never>
+      : Record<string, never>
+    : Record<string, never>;
 
 type _NestedResponsePayload<TResponseOutput, TSpec> = [
   _ExtractObjectSpec<TSpec>,
 ] extends [never]
-  ? Record<never, never>
+  ? Record<string, never>
   : NestedEventPayload<TResponseOutput, _ExtractObjectSpec<TSpec>>;
 
 // Resolves an event's responseData payload from its responseFields spec.
@@ -452,20 +452,20 @@ type _EventResponsePayload<TResponseOutput, TArg> = TArg extends {
   responseFields: infer TSpec;
 }
   ? [TSpec] extends [never]
-    ? Record<never, never>
+    ? Record<string, never>
     : // Use Extract to isolate each branch without distributing the union
       [_ExtractArraySpec<TSpec>] extends [never]
       ? // No array branch → must be nested object spec
         _NestedResponsePayload<TResponseOutput, TSpec>
       : // Has array branch → flat Pick
         _FlatResponsePayload<TResponseOutput, TSpec>
-  : Record<never, never>;
+  : Record<string, never>;
 
 export type EventResponsePayloads<TResponseOutput, TEvents> = [
   TEvents,
 ] extends [never]
   ? // never events → index-signature so structural checks against Record<string,any> pass
-    Record<string, Record<never, never>>
+    Record<string, Record<string, never>>
   : {
       // `as string extends K ? never : K` strips the [K: string] index signature from
       // EndpointEventsMap, keeping only concrete literal event keys. Without this,
@@ -475,29 +475,29 @@ export type EventResponsePayloads<TResponseOutput, TEvents> = [
         responseFields: infer TSpec;
       }
         ? _EventResponsePayload<TResponseOutput, { responseFields: TSpec }>
-        : Record<never, never>;
+        : Record<string, never>;
     };
 
-/** requestData per event: requestFields → RequestOutput → Record<never,never> */
+/** requestData per event: requestFields → RequestOutput → Record<string,never> */
 export type EventRequestPayloads<TRequestOutput, TEvents> = [TEvents] extends [
   never,
 ]
-  ? Record<string, Record<never, never>>
+  ? Record<string, Record<string, never>>
   : {
       [K in keyof TEvents as string extends K ? never : K]: TEvents[K] extends {
         requestFields: infer TSpec;
       }
         ? TSpec extends readonly (keyof TRequestOutput)[]
           ? Pick<TRequestOutput, TSpec[number]>
-          : Record<never, never>
-        : Record<never, never>;
+          : Record<string, never>
+        : Record<string, never>;
     };
 
 /** urlPathParams per event: urlPathParamsFields → UrlVariablesOutput (full output if not declared) */
 export type EventUrlPayloads<TUrlVariablesOutput, TEvents> = [TEvents] extends [
   never,
 ]
-  ? Record<string, Record<never, never>>
+  ? Record<string, Record<string, never>>
   : {
       [K in keyof TEvents as string extends K ? never : K]: TEvents[K] extends {
         urlPathParamsFields: infer TSpec;
@@ -517,7 +517,7 @@ export type EventUrlPayloads<TUrlVariablesOutput, TEvents> = [TEvents] extends [
 export type EventEmitUrlPayloads<TUrlVariablesOutput, TEvents> = [
   TEvents,
 ] extends [never]
-  ? Record<string, Record<never, never>>
+  ? Record<string, Record<string, never>>
   : {
       [K in keyof TEvents as string extends K ? never : K]: TEvents[K] extends {
         urlPathParamsFields: infer TSpec;
@@ -590,13 +590,19 @@ export type EventTypes<TEvents> = [TEvents] extends [never]
  * Consumers read `EmitData<…>["responseData"]` etc. directly, so the concrete
  * field type is always inferred — no widening, fully type-safe.
  */
+type _IsEmptyPayload<T> = [keyof T] extends [never]
+  ? true
+  : [T] extends [Record<string, never>]
+    ? true
+    : false;
+
 // A field is present-and-required only when it carries real data. Empty
-// (never / Record<never,never>) fields become optional so the caller may omit
+// (never / Record<string, never>) fields become optional so the caller may omit
 // them — `emit("skill-deleted", { responseData })` with no requestData/payload.
 type _EmitField<K extends string, T> = [T] extends [never]
   ? { readonly [_ in K]?: never }
-  : [keyof T] extends [never]
-    ? { readonly [_ in K]?: Record<never, never> }
+  : _IsEmptyPayload<T> extends true
+    ? { readonly [_ in K]?: Record<string, never> }
     : { readonly [_ in K]: T };
 
 export type EmitData<TResponseData, TRequestData, TUrlPathParams, TPayload> =
@@ -666,11 +672,11 @@ type _EmitSignature<
   data: EmitData<
     K extends keyof TResponsePayloads
       ? TResponsePayloads[K]
-      : Record<never, never>,
+      : Record<string, never>,
     K extends keyof TRequestPayloads
       ? TRequestPayloads[K]
-      : Record<never, never>,
-    K extends keyof TUrlPayloads ? TUrlPayloads[K] : Record<never, never>,
+      : Record<string, never>,
+    K extends keyof TUrlPayloads ? TUrlPayloads[K] : Record<string, never>,
     K extends keyof TPayloadTypes ? TPayloadTypes[K] : never
   >,
 ) => EmitResult;
@@ -683,11 +689,7 @@ type _EmitSignature<
  */
 type _EmitArgs<K extends string, TData> = [
   keyof {
-    [
-      P in keyof TData as Record<never, never> extends Pick<TData, P>
-        ? never
-        : P
-    ]: 1;
+    [P in keyof TData as Omit<TData, P> extends TData ? never : P]: 1;
   },
 ] extends [never]
   ? [event: K, data?: TData]
@@ -732,13 +734,13 @@ export type EmitEventNamed<
           EmitData<
             K extends keyof TResponsePayloads
               ? TResponsePayloads[K]
-              : Record<never, never>,
+              : Record<string, never>,
             K extends keyof TRequestPayloads
               ? TRequestPayloads[K]
-              : Record<never, never>,
+              : Record<string, never>,
             K extends keyof TUrlPayloads
               ? TUrlPayloads[K]
-              : Record<never, never>,
+              : Record<string, never>,
             K extends keyof TPayloadTypes ? TPayloadTypes[K] : never
           >
         >
@@ -805,6 +807,54 @@ export function eventDeclarationHasFields(declaration: _AnyEventDecl): boolean {
     return fields.length > 0;
   }
   return Object.keys(fields).length > 0;
+}
+
+const eventFieldSpecSchema = z.union([
+  z.array(z.string()),
+  z.record(z.string(), z.union([z.array(z.string()), z.literal(true)])),
+]);
+
+const runtimeEventDeclarationSchema = z.object({
+  operation: z
+    .enum([
+      "append",
+      "merge",
+      "upsert",
+      "remove",
+      "check",
+      "listen",
+      "retry",
+      "send",
+      "status",
+      "tunnel",
+    ])
+    .optional(),
+  remoteEvent: z.boolean().optional(),
+  syncDomain: z.enum(SYNC_DOMAINS).optional(),
+  responseFields: eventFieldSpecSchema.optional(),
+  requestFields: z.array(z.string()).optional(),
+  urlPathParamsFields: z.array(z.string()).optional(),
+  payloadType: z
+    .custom<z.ZodTypeAny>(
+      (value): value is z.ZodTypeAny => value instanceof z.ZodType,
+    )
+    .optional(),
+});
+
+export type RuntimeEventDeclaration = z.infer<
+  typeof runtimeEventDeclarationSchema
+>;
+
+const runtimeEndpointEventsSchema = z.record(
+  z.string(),
+  runtimeEventDeclarationSchema,
+);
+
+export function readEndpointEvents(
+  endpoint: CreateApiEndpointAny,
+): Record<string, RuntimeEventDeclaration> | undefined {
+  const parsed = runtimeEndpointEventsSchema.safeParse(endpoint.events);
+  return parsed.success ? parsed.data : undefined;
 }
 
 // ============================================================================

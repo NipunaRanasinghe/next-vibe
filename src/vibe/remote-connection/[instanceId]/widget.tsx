@@ -40,6 +40,7 @@ import { WidgetShell } from "next-vibe/ui/components/widget-shell";
 import type { JSX } from "react";
 import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { z } from "zod";
 
 import { Methods } from "../../core/definition/enums";
 import { coreClientEnv } from "../../core/env-client";
@@ -196,7 +197,11 @@ function SyncScopeEditor({
   t: ReturnType<typeof scopedTranslation.scopedT>["t"];
 }): JSX.Element {
   const { setValue } = useFormContext();
-  const syncScope = useWatch({ name: "syncScope" }) as SyncScope | undefined;
+  const rawSyncScope: Record<string, boolean | undefined> | null | undefined = z
+    .record(z.string(), z.boolean().optional())
+    .nullable()
+    .optional()
+    .safeParse(useWatch({ name: "syncScope" })).data;
   const user = useWidgetUser();
   const logger = useWidgetLogger();
   const syncProvidersEndpoint = useEndpoint(
@@ -209,9 +214,8 @@ function SyncScopeEditor({
     syncProvidersEndpoint.read?.data?.providers ?? [];
 
   const current: Record<string, boolean> = {};
-  const scopeRecord = syncScope as Record<string, boolean | undefined> | null;
   for (const p of providers) {
-    current[p.key] = scopeRecord?.[p.key] ?? false;
+    current[p.key] = rawSyncScope?.[p.key] ?? false;
   }
 
   const toggle = (key: string): void => {
@@ -329,7 +333,7 @@ function ViewWidget({
     form?.watch("instanceId") ||
     instanceIdProp;
   const isAdmin =
-    !user.isPublic && user.roles?.includes(UserPermissionRole.ADMIN) === true;
+    !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN);
 
   if (user.isPublic) {
     return (
@@ -371,7 +375,7 @@ function ViewWidget({
     );
   }
 
-  const isConnected = status.isConnected === true;
+  const isConnected = status.isConnected;
 
   if (!isConnected) {
     return (
@@ -771,7 +775,7 @@ function EditWidget({ field }: RemoteConnectionByIdWidgetProps): JSX.Element {
   const emptyField = useMemo(() => ({}), []);
 
   const isAdmin =
-    !user.isPublic && user.roles?.includes(UserPermissionRole.ADMIN) === true;
+    !user.isPublic && user.roles.includes(UserPermissionRole.ADMIN);
   const children = field.children;
 
   return (

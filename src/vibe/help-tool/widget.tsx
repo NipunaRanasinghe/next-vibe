@@ -136,8 +136,10 @@ import {
 } from "../core/core-utils/path";
 import type { NavigationStackEntry } from "../core/definition/endpoint";
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
+import { Methods } from "../core/definition/enums";
 import { coreClientEnv } from "../core/env-client";
 import { parseError } from "../core/utils/parse-error";
+import { Environment } from "../env/env-util";
 import { EXECUTE_TOOL_ALIAS } from "../execute-tool/constants";
 import { UserPermissionRole } from "../identity/roles/enum";
 import { scopedTranslation as roleTranslation } from "../identity/roles/i18n";
@@ -281,7 +283,7 @@ async function resolveToolsEndpoint(
     const { getEndpoint } = await import("@/generated/endpoints/endpoint");
     return getEndpoint(name);
   }
-  if (coreClientEnv.NODE_ENV === "production") {
+  if (coreClientEnv.NODE_ENV === Environment.PRODUCTION) {
     return null;
   }
 
@@ -656,7 +658,7 @@ export function HelpToolsWidget(): JSX.Element {
   });
   useEffect(() => {
     if (!isAdminLayout || (!canUsePalette && !activeInstanceId)) {
-      return;
+      return undefined;
     }
     return addWindowListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -713,7 +715,10 @@ export function HelpToolsWidget(): JSX.Element {
         workspaceCompanies?.some(({ id }) => id === boundCompanyId))
     ) {
       setSelectedAdminEndpoint(endpointDef, params);
-      if (endpointDef.method !== "GET" && Object.keys(params).length > 0) {
+      if (
+        endpointDef.method !== Methods.GET &&
+        Object.keys(params).length > 0
+      ) {
         urlNavStackRef.current?._seedStack({
           endpoint: endpointDef,
           params: splitToolInputs(endpointDef, params),
@@ -992,7 +997,7 @@ export function HelpToolsWidget(): JSX.Element {
   }>();
   useEffect(() => {
     if (!recentStorageId) {
-      return;
+      return undefined;
     }
     const storageId = recentStorageId;
     let cancelled = false;
@@ -1445,7 +1450,7 @@ export function HelpToolsWidget(): JSX.Element {
   );
   const connectedInstances = useMemo(() => {
     const resp = connectionsState?.read?.response;
-    if (!resp || resp.success !== true) {
+    if (!resp || !resp.success) {
       return [];
     }
     return resp.data.connections;
@@ -1943,8 +1948,8 @@ export function HelpToolsWidget(): JSX.Element {
           scoped && readWorkspaceCompanyOverride(endpointDef, scoped);
         const viewAsRole = form.getValues("viewAsRole");
         const canPrefill = prefill?.fromShell
-          ? !viewAsRole || endpointDef.method === "GET"
-          : isAdminUser && !viewAsRole && endpointDef.method === "GET";
+          ? !viewAsRole || endpointDef.method === Methods.GET
+          : isAdminUser && !viewAsRole && endpointDef.method === Methods.GET;
         if (
           (companyId &&
             !workspace?.companies.some(({ id }) => id === companyId)) ||
@@ -2088,7 +2093,7 @@ export function HelpToolsWidget(): JSX.Element {
         ++selectionRevision.current;
         setUnavailableSelection(false);
         setIsRestoringTool(false);
-        if (urlNavStack && endpointDef.method !== "GET") {
+        if (urlNavStack && endpointDef.method !== Methods.GET) {
           // The overview opens actions in the tool pane. Keep the stack entry
           // so the form receives its prefill and success navigation.
           setSelectedAdminEndpoint(endpointDef);
@@ -2136,7 +2141,7 @@ export function HelpToolsWidget(): JSX.Element {
       onSubmit();
     } else {
       endpointMutations?.read?.remove?.();
-      endpointMutations?.read?.refetch?.();
+      void endpointMutations?.read?.refetch?.();
     }
   }, [
     endpointMutations,
@@ -3042,7 +3047,7 @@ export function HelpToolsWidget(): JSX.Element {
       endpoint: CreateApiEndpointAny,
     ): JSX.Element => {
       switch (endpoint.method) {
-        case "GET":
+        case Methods.GET:
           return (
             <EndpointsPage
               {...toolPageProps}
@@ -3056,7 +3061,7 @@ export function HelpToolsWidget(): JSX.Element {
               }}
             />
           );
-        case "PATCH":
+        case Methods.PATCH:
           return (
             <EndpointsPage
               {...toolPageProps}
@@ -3065,7 +3070,7 @@ export function HelpToolsWidget(): JSX.Element {
               endpointOptions={{ update: mutationOptions }}
             />
           );
-        case "DELETE":
+        case Methods.DELETE:
           return (
             <EndpointsPage
               {...toolPageProps}
@@ -3074,7 +3079,7 @@ export function HelpToolsWidget(): JSX.Element {
               endpointOptions={{ delete: mutationOptions }}
             />
           );
-        case "PUT":
+        case Methods.PUT:
           return (
             <EndpointsPage
               {...toolPageProps}
@@ -3083,7 +3088,7 @@ export function HelpToolsWidget(): JSX.Element {
               endpointOptions={{ create: mutationOptions }}
             />
           );
-        case "POST":
+        case Methods.POST:
           return (
             <EndpointsPage
               {...toolPageProps}

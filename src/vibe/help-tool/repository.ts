@@ -41,7 +41,9 @@ import type { CountryLanguage } from "../core/i18n/core/config";
 import { getLanguageFromLocale } from "../core/i18n/core/language-utils";
 import type { InferJwtPayloadTypeFromRoles } from "../core/route/handler-roles";
 import { type ResponseType, success } from "../core/route/response.schema";
+import { WidgetDataSchema } from "../core/utils/json";
 import { parseError } from "../core/utils/parse-error";
+import { Environment } from "../env/env-util";
 import {
   filterUserPermissionRoles,
   PlatformMarker,
@@ -129,18 +131,18 @@ export class HelpRepository {
       const schemaPlatform = HelpRepository.isCompactPlatform(platform)
         ? Platform.AI
         : platform;
-      const requestDataSchema = generateSchemaForUsage(
+      const requestDataSchema: z.ZodTypeAny = generateSchemaForUsage(
         endpoint.fields,
         FieldUsage.RequestData,
         userRoles,
         schemaPlatform,
-      ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
-      const urlPathParamsSchema = generateSchemaForUsage(
+      );
+      const urlPathParamsSchema: z.ZodTypeAny = generateSchemaForUsage(
         endpoint.fields,
         FieldUsage.RequestUrlParams,
         userRoles,
         schemaPlatform,
-      ) as z.ZodObject<Record<string, z.ZodTypeAny>> | z.ZodNever;
+      );
       const combinedShape: Record<string, z.ZodTypeAny> = {};
       if (requestDataSchema instanceof z.ZodObject) {
         Object.assign(combinedShape, requestDataSchema.shape);
@@ -151,64 +153,84 @@ export class HelpRepository {
       if (Object.keys(combinedShape).length === 0) {
         return null;
       }
-      const schema = zodSchemaToJsonSchema(z.object(combinedShape));
+      const schemaParsed = z
+        .record(z.string(), WidgetDataSchema)
+        .safeParse(zodSchemaToJsonSchema(z.object(combinedShape)));
+      if (!schemaParsed.success) {
+        return null;
+      }
+      const schema = schemaParsed.data;
       // Model / voice ids no configured provider can serve are not offered.
       dropEnumValues(schema, unavailableModelIds);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const topLevelFields: Record<string, any> = {};
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const fieldsObj = endpoint.fields as any;
+      const topLevelFields: Record<string, { description?: string }> = {};
       if (
-        fieldsObj &&
-        typeof fieldsObj === "object" &&
-        "children" in fieldsObj
+        endpoint.fields &&
+        typeof endpoint.fields === "object" &&
+        "children" in endpoint.fields &&
+        endpoint.fields.children &&
+        typeof endpoint.fields.children === "object"
       ) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const children = (fieldsObj as any).children;
-        if (children && typeof children === "object") {
-          Object.assign(topLevelFields, children);
-        }
-      }
-      enrichJsonSchemaFromFields(schema, topLevelFields);
-
-      if (
-        locale &&
-        schema &&
-        typeof schema === "object" &&
-        "properties" in schema
-      ) {
-        const props = (
-          schema as {
-            properties: Record<
-              string,
-              Record<string, string | number | boolean | null | string[]>
-            >;
+        const childrenParsed = z
+          .record(
+            z.string(),
+            z.object({
+              description: z.string().optional(),
+              fieldType: z.string().optional(),
+            }),
+          )
+          .safeParse(endpoint.fields.children);
+        const enrichFields: Record<string, { fieldType?: string }> = {};
+        if (childrenParsed.success) {
+          for (const [k, v] of Object.entries(childrenParsed.data)) {
+            topLevelFields[k] = { description: v.description };
+            if (v.fieldType !== undefined) {
+              enrichFields[k] = { fieldType: v.fieldType };
+            }
           }
-        ).properties;
-        const { t } = endpoint.scopedTranslation.scopedT(locale);
-        for (const [key, prop] of Object.entries(props)) {
-          if (prop && typeof prop === "object" && !prop.description) {
-            const field = topLevelFields[key];
+        }
+        enrichJsonSchemaFromFields(schema, enrichFields);
+      } else {
+        enrichJsonSchemaFromFields(schema, {});
+      }
+
+      if (locale && "properties" in schema) {
+        const props = schema.properties;
+        if (
+          props &&
+          typeof props === "object" &&
+          !Array.isArray(props) &&
+          !(props instanceof Date)
+        ) {
+          const scoped = endpoint.scopedTranslation.scopedT(locale);
+          for (const [key, prop] of Object.entries(props)) {
             if (
-              field &&
-              typeof field === "object" &&
-              "description" in field &&
-              typeof field.description === "string"
+              prop &&
+              typeof prop === "object" &&
+              !Array.isArray(prop) &&
+              !(prop instanceof Date) &&
+              !prop.description
             ) {
-              try {
-                prop.description = t(field.description);
-              } catch {
-                /* missing translation - skip */
+              const field = topLevelFields[key];
+              if (field?.description) {
+                try {
+                  prop.description = scoped.t(field.description);
+                } catch {
+                  /* missing translation - skip */
+                }
               }
             }
           }
         }
       }
 
-      if (schema && "~standard" in schema) {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { "~standard": _std, ...clean } = schema;
+      if ("~standard" in schema) {
+        const clean: Record<string, (typeof schema)[string]> = {};
+        for (const [k, v] of Object.entries(schema)) {
+          if (k !== "~standard") {
+            clean[k] = v;
+          }
+        }
         return clean;
       }
       return schema;
@@ -286,7 +308,7 @@ export class HelpRepository {
       (isCompact ? COMPACT_DEFAULT_PAGE_SIZE : HUMAN_DEFAULT_PAGE_SIZE);
     const currentPage = data.page ?? 1;
 
-    const isDev = envClient.NODE_ENV !== "production";
+    const isDev = envClient.NODE_ENV !== Environment.PRODUCTION;
     const currentEnv: "development" | "production" = isDev
       ? "development"
       : "production";

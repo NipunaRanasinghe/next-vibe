@@ -217,18 +217,17 @@ const prepareReplySchema = z.tuple([
   z.array(z.string()),
 ]);
 
+const redisWireMessageSchema: z.ZodType<RedisWireMessage> = z.object({
+  seq: z.number().optional(),
+  event: z.string(),
+  data: z.custom<AnyEndpointEventEnvelope>(() => true),
+});
+
 /** Parse one Redis wire message (pub/sub frame or replay entry). */
 function parseRedisWireMessage(raw: string): RedisWireMessage | null {
   try {
-    const parsed = JSON.parse(raw) as RedisWireMessage;
-    if (
-      parsed === null ||
-      typeof parsed !== "object" ||
-      typeof parsed.event !== "string"
-    ) {
-      return null;
-    }
-    return parsed;
+    const parsed = redisWireMessageSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -400,11 +399,8 @@ export class RedisPubSubAdapter implements PubSubAdapter {
     ]).catch(() => undefined); // never rejects; a failure is Redis unreachable
   }
 
-  subscribe<T extends AnyEndpointEventEnvelope>(
-    channel: string,
-    handler: PubSubMessageHandler<T>,
-  ): void {
-    this.handlers.set(channel, handler as PubSubMessageHandler);
+  subscribe(channel: string, handler: PubSubMessageHandler): void {
+    this.handlers.set(channel, handler);
 
     // Never rejects: a SUBSCRIBE that fails during an outage is re-issued on
     // the next `ready` (resubscribeAll); a waiting replay just proceeds.

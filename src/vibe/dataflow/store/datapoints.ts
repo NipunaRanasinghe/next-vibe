@@ -136,7 +136,7 @@ async function runRetentionCleanup(
   // Row count-based cleanup - keep only the most recent maxRows rows
   if (config.maxRows !== undefined && config.maxRows > 0) {
     const countResult = await db
-      .select({ count: sql<number>`count(*)` })
+      .select({ count: sql<string | number>`count(*)` })
       .from(pipelineDatapoints)
       .where(eq(pipelineDatapoints.nodeId, nodeId));
 
@@ -154,7 +154,7 @@ async function runRetentionCleanup(
           LIMIT ${excess}
         )
       `);
-      deletedRows += Number(result.rowCount ?? 0);
+      deletedRows += result.rowCount ?? 0;
     }
   }
 

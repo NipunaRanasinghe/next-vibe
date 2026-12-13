@@ -48,5 +48,9 @@ export function resolutionBucketExpr(
       return sql<string>`date_trunc('week', ${col})::timestamptz`;
     case GraphResolution.ONE_MONTH:
       return sql<string>`date_trunc('month', ${col})::timestamptz`;
+    default: {
+      const exhaustive: never = resolution;
+      return exhaustive;
+    }
   }
 }

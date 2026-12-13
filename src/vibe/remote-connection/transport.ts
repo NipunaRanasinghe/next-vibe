@@ -11,6 +11,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { BEARER_LEAD_ID_SEPARATOR, LEAD_ID_COOKIE_NAME } from "@/env/constants";
 
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
@@ -18,7 +20,7 @@ import { Methods } from "../core/definition/enums";
 import type { CountryLanguage } from "../core/i18n/core/config";
 import type { ResponseType } from "../core/route/response.schema";
 import { ErrorResponseTypes, fail } from "../core/route/response.schema";
-import type { WidgetData } from "../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../core/utils/json";
 import type { RemoteCallParams, RemoteCallResult } from "./types";
 
 export class RemoteTransport {
@@ -125,7 +127,10 @@ export class RemoteTransport {
       );
       let parsed: Record<string, WidgetData> | null = null;
       try {
-        parsed = (await response.json()) as Record<string, WidgetData>;
+        const jsonResult = z
+          .record(z.string(), WidgetDataSchema)
+          .safeParse(await response.json());
+        parsed = jsonResult.success ? jsonResult.data : null;
       } catch {
         parsed = null;
       }
@@ -200,12 +205,17 @@ export class RemoteTransport {
     const rawUrlPathParams = (
       params as { urlPathParams?: Record<string, string> }
     ).urlPathParams;
-    const parsedPathParams = rawUrlPathParams
-      ? (definition.requestUrlPathParamsSchema.parse(
-          rawUrlPathParams,
-        ) as Record<string, string>)
+    const parsedPathParamsResult = rawUrlPathParams
+      ? z
+          .record(z.string(), z.string())
+          .safeParse(
+            definition.requestUrlPathParamsSchema.parse(rawUrlPathParams),
+          )
       : undefined;
-    const resolvedPath = (definition.path as string[])
+    const parsedPathParams = parsedPathParamsResult?.success
+      ? parsedPathParamsResult.data
+      : undefined;
+    const resolvedPath = [...definition.path]
       .map((segment) =>
         parsedPathParams && segment.startsWith("[") && segment.endsWith("]")
           ? (parsedPathParams[segment.slice(1, -1)] ?? segment)
@@ -218,7 +228,7 @@ export class RemoteTransport {
       method: definition.method,
       token: connection.token,
       leadId: connection.leadId,
-      body: input as Record<string, WidgetData> | undefined,
+      body: input,
       timeoutMs,
     });
     if (raw.networkError) {
@@ -228,19 +238,24 @@ export class RemoteTransport {
         response: fail({
           message: t("error.message"),
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-        }) as ResponseType<TDef["types"]["ResponseOutput"]>,
+        }),
         status: 0,
         networkError: true,
       };
     }
     if (raw.body !== null) {
-      return {
-        response: JSON.parse(JSON.stringify(raw.body)) as ResponseType<
-          TDef["types"]["ResponseOutput"]
-        >,
-        status: raw.status,
-        networkError: false,
-      };
+      const validated = z
+        .custom<ResponseType<TDef["types"]["ResponseOutput"]>>(
+          (val) => typeof val === "object" && val !== null && "success" in val,
+        )
+        .safeParse(raw.body);
+      if (validated.success) {
+        return {
+          response: validated.data,
+          status: raw.status,
+          networkError: false,
+        };
+      }
     }
     const { scopedTranslation } = await import("@/_pages/shared/i18n");
     const { t } = scopedTranslation.scopedT(locale);
@@ -251,7 +266,7 @@ export class RemoteTransport {
           raw.status === 401
             ? ErrorResponseTypes.UNAUTHORIZED
             : ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
-      }) as ResponseType<TDef["types"]["ResponseOutput"]>,
+      }),
       status: raw.status,
       networkError: false,
     };

@@ -105,13 +105,7 @@ function signalChannel(
   userId: string,
   logger: EndpointLogger,
 ): string {
-  const base = buildUserWsChannel(
-    ref.endpoint,
-    userId,
-    {} as never,
-    {} as never,
-    logger,
-  );
+  const base = buildUserWsChannel(ref.endpoint, userId, {}, {}, logger);
   return `${base}/${ref.eventName}/${ref.key}`;
 }
 
@@ -313,14 +307,11 @@ export const KeyedRemoteSignal = {
 
       // In-process fast path: co-located with the hub → adapter handler, no WS.
       if (getLocalBroadcast()) {
-        getPubSubAdapter().subscribe<AnyEndpointEventEnvelope>(
-          channel,
-          (event, data) => {
-            if (event === ref.eventName) {
-              tryResolve(data);
-            }
-          },
-        );
+        getPubSubAdapter().subscribe(channel, (event, data) => {
+          if (event === ref.eventName) {
+            tryResolve(data);
+          }
+        });
         unsubAdapter = (): void => getPubSubAdapter().unsubscribe(channel);
         markReady();
         return;
@@ -539,7 +530,13 @@ export const KeyedRemoteSignal = {
           const raw =
             typeof event.data === "string"
               ? event.data
-              : new TextDecoder().decode(event.data as ArrayBuffer);
+              : event.data instanceof ArrayBuffer ||
+                  ArrayBuffer.isView(event.data)
+                ? new TextDecoder().decode(event.data)
+                : "";
+          if (!raw) {
+            return;
+          }
           const frame = parseWsFrame(raw);
           if (!frame) {
             logger.warn(
@@ -552,9 +549,7 @@ export const KeyedRemoteSignal = {
             return;
           }
           const msgs: ReadonlyArray<WsWireMessage> =
-            "type" in frame && frame.type === "batch"
-              ? frame.events
-              : [frame as WsWireMessage];
+            "type" in frame ? frame.events : [frame];
           logger.debug("[KeyedRemoteSignal] hub WS message received", {
             channel,
             msgEvents: msgs.map((m) => m.event),
@@ -626,14 +621,22 @@ export const KeyedRemoteSignal = {
           // Every signal delivery passes here (each stream cancel, each tool
           // control event): a 2xx is the normal path, only a rejection by the
           // hub is worth a warning.
-          (res.ok ? logger.debug : logger.warn).bind(logger)(
-            "[KeyedRemoteSignal] loopback publish response",
-            {
-              channel,
-              status: res.status,
-              broadcastUrl,
-            },
-          );
+          const logMeta = {
+            channel,
+            status: res.status,
+            broadcastUrl,
+          };
+          if (res.ok) {
+            logger.debug(
+              "[KeyedRemoteSignal] loopback publish response",
+              logMeta,
+            );
+          } else {
+            logger.warn(
+              "[KeyedRemoteSignal] loopback publish response",
+              logMeta,
+            );
+          }
           return undefined;
         })
         .catch((err: Error) => {
@@ -705,7 +708,9 @@ async function openHubWs(
       return new WebSocket(url);
     } catch (err) {
       logger.warn("[KeyedRemoteSignal] WebSocket construction failed", {
-        error: redactHubSocketError(err instanceof Error ? err.message : String(err)),
+        error: redactHubSocketError(
+          err instanceof Error ? err.message : String(err),
+        ),
       });
       return null;
     }
@@ -722,7 +727,9 @@ async function openHubWs(
     return new WebSocket(url);
   } catch (err) {
     logger.warn("[KeyedRemoteSignal] WebSocket construction failed", {
-      error: redactHubSocketError(err instanceof Error ? err.message : String(err)),
+      error: redactHubSocketError(
+        err instanceof Error ? err.message : String(err),
+      ),
     });
     return null;
   }

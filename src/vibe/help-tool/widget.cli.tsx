@@ -63,7 +63,7 @@ function getCategoryLabel(key: string, locale: string): string {
   if (!cat) {
     return key;
   }
-  return cat.labels?.[locale as keyof typeof cat.labels] ?? cat.label ?? key;
+  return cat.labels?.[locale] ?? cat.label ?? key;
 }
 
 function getSubCategoryLabel(
@@ -79,7 +79,7 @@ function getSubCategoryLabel(
   if (!sub) {
     return subKey;
   }
-  return sub.labels?.[locale as keyof typeof sub.labels] ?? sub.label ?? subKey;
+  return sub.labels?.[locale] ?? sub.label ?? subKey;
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -141,11 +141,9 @@ function flattenValue(
   if (Array.isArray(value)) {
     return [`${prefix}${keyPath}=${JSON.stringify(value)}`];
   }
-  if (typeof value === "object") {
+  if (typeof value === "object" && !(value instanceof Date)) {
     const results: string[] = [];
-    for (const [sk, sv] of Object.entries(
-      value as Record<string, WidgetData>,
-    )) {
+    for (const [sk, sv] of Object.entries(value)) {
       results.push(...flattenValue(`${keyPath}.${sk}`, sv, prefix, isMcp));
     }
     return results;
@@ -523,10 +521,16 @@ function renderDetailCli(tool: HelpToolItem): string {
       lines.push("");
       lines.push(chalk.bold("Examples"));
       for (const [exName, exData] of exampleEntries) {
+        if (
+          !exData ||
+          typeof exData !== "object" ||
+          Array.isArray(exData) ||
+          exData instanceof Date
+        ) {
+          continue;
+        }
         const flags: string[] = [];
-        for (const [k, v] of Object.entries(
-          exData as Record<string, WidgetData>,
-        )) {
+        for (const [k, v] of Object.entries(exData)) {
           for (const flag of flattenValue(k, v, "--", false)) {
             flags.push(flag);
           }
@@ -617,11 +621,15 @@ function renderDetailMcp(tool: HelpToolItem): string {
       lines.push("");
       lines.push("Examples:");
       for (const [exName, exData] of exampleEntries) {
-        const args = serializeExampleArgs(
-          exData as Record<string, WidgetData>,
-          "--",
-          true,
-        );
+        if (
+          !exData ||
+          typeof exData !== "object" ||
+          Array.isArray(exData) ||
+          exData instanceof Date
+        ) {
+          continue;
+        }
+        const args = serializeExampleArgs(exData, "--", true);
         lines.push(`  ${exName}: ${CLI_BINARY_NAME} ${tool.name} ${args}`);
       }
     }

@@ -215,13 +215,14 @@ export class VibeSenseRepository {
       const searchTerm = search?.trim();
       if (searchTerm) {
         const pattern = `%${searchTerm.replace(/[\\%_]/g, "\\$&")}%`;
-        conditions.push(
-          or(
-            ilike(pipelineGraphs.name, pattern),
-            ilike(pipelineGraphs.slug, pattern),
-            ilike(pipelineGraphs.description, pattern),
-          )!,
+        const searchCondition = or(
+          ilike(pipelineGraphs.name, pattern),
+          ilike(pipelineGraphs.slug, pattern),
+          ilike(pipelineGraphs.description, pattern),
         );
+        if (searchCondition) {
+          conditions.push(searchCondition);
+        }
       }
       const rows = await db
         .select()
@@ -983,7 +984,7 @@ export class VibeSenseRepository {
 
       // Check for existing datapoints - only allow hard delete if no data
       const dataCheck = await db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<string | number>`count(*)` })
         .from(pipelineDatapoints)
         .where(eq(pipelineDatapoints.graphId, id));
 
