@@ -4,6 +4,16 @@ import { randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { resolve } from "node:path";
 
+import {
+  type CountryLanguage,
+  defaultLocale,
+} from "next-vibe/core/i18n/core/config";
+import {
+  ErrorResponseTypes,
+  fail,
+  type ResponseType,
+  success,
+} from "next-vibe/core/route/response.schema";
 import { externalProcessEnv } from "next-vibe/env/derived-env";
 
 import {
@@ -17,11 +27,18 @@ import {
   type RunInput,
 } from "../../../coding-agent/providers/codex/run";
 import type { NativeEventSink } from "../../../coding-agent/runtime/native-events";
+import { scopedTranslation } from "../../stream/i18n";
+import {
+  type NativeRunAuthContext,
+  type ResolvedNativeRunPolicy,
+  resolveNativeRunPolicy,
+} from "./options/policy";
+import type { NativeRunOptions } from "./options/schema";
 import type { NativeCli } from "./tool-name";
 
 export { CodexResumeMismatchError } from "../../../coding-agent/providers/codex/run";
 
-interface NativeCliRunOptions {
+export interface NativeCliRunOptions {
   cli: Exclude<NativeCli, "claude">;
   model: string;
   /** Current user turn, after the last history message. */
@@ -33,7 +50,42 @@ interface NativeCliRunOptions {
   resumeSessionId?: string | undefined;
   resumeCursor?: string | null | undefined;
   mcpServers?: readonly StdioMcpServer[] | undefined;
+  /** Validated per-run policy produced by `resolveNativeRunPolicy`. */
+  policy?: ResolvedNativeRunPolicy | undefined;
   onEvent: NativeEventSink;
+}
+
+export interface EnforcedNativeCliRunOptions {
+  cli: Exclude<NativeCli, "claude">;
+  baseModel: string;
+  modelDisplayName?: string | undefined;
+  prompt: string;
+  history?: readonly RunHistoryMessage[] | undefined;
+  system: string;
+  /** Thread scratch dir; used when resolved policy stays in scratch mode. */
+  scratchWorkspace: string;
+  workspaceRoot: string;
+  runDir: string;
+  auth: NativeRunAuthContext;
+  threadOptions?: NativeRunOptions | undefined;
+  runOptions?: NativeRunOptions | undefined;
+  scopes?: string | undefined;
+  threadId?: string | undefined;
+  skillId?: string | undefined;
+  instanceRepoRoot?: string | undefined;
+  allowedRepoRoots?: readonly string[] | undefined;
+  requireGitRepo?: boolean | undefined;
+  resumeSessionId?: string | undefined;
+  resumeCursor?: string | null | undefined;
+  mcpServers?: readonly StdioMcpServer[] | undefined;
+  onEvent: NativeEventSink;
+  locale?: CountryLanguage | undefined;
+}
+
+export interface EnforcedNativeCliRunnerResult {
+  readonly runner: AgentRun | AntigravityRun;
+  readonly policy: ResolvedNativeRunPolicy;
+  readonly workspace: string;
 }
 
 function findRunGateway(
@@ -64,6 +116,35 @@ function findRunGateway(
     : undefined;
 }
 
+/**
+ * Strict allowlist environment for Codex / Antigravity subprocesses.
+ * Uses the owner's saved CLI login. App credentials and secrets from the server
+ * environment are never exposed to the CLI or any command it launches.
+ */
+export function buildNativeCliProcessEnv(
+  baseEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string | undefined> {
+  const externalEnv = externalProcessEnv(baseEnv);
+  return {
+    HOME: externalEnv["HOME"],
+    USERPROFILE: externalEnv["USERPROFILE"],
+    LOCALAPPDATA: externalEnv["LOCALAPPDATA"],
+    APPDATA: externalEnv["APPDATA"],
+    CODEX_HOME: externalEnv["CODEX_HOME"],
+    XDG_CONFIG_HOME: externalEnv["XDG_CONFIG_HOME"],
+    XDG_DATA_HOME: externalEnv["XDG_DATA_HOME"],
+    XDG_CACHE_HOME: externalEnv["XDG_CACHE_HOME"],
+    PATH: externalEnv["PATH"],
+    PATHEXT: externalEnv["PATHEXT"],
+    SYSTEMROOT: externalEnv["SYSTEMROOT"],
+    TMPDIR: externalEnv["TMPDIR"],
+    TMP: externalEnv["TMP"],
+    TEMP: externalEnv["TEMP"],
+    LANG: externalEnv["LANG"],
+    NODE_ENV: externalEnv["NODE_ENV"],
+  };
+}
+
 export function createNativeCliRunner({
   cli,
   model,
@@ -75,42 +156,33 @@ export function createNativeCliRunner({
   resumeSessionId,
   resumeCursor,
   mcpServers = [],
+  policy,
   onEvent,
 }: NativeCliRunOptions): AgentRun | AntigravityRun {
+  const effectiveModel = policy?.cli === cli ? policy.model : model;
+  const effectiveSandbox =
+    policy?.cli === cli ? policy.sandbox : "workspace-write";
+  const effectiveEffort = policy?.cli === cli ? policy.effort : undefined;
+  const effectiveNetworkAccess =
+    policy?.cli === cli ? policy.network === "on" : false;
+
   const input: RunInput = {
     name: "native",
     cwd: workspace,
-    model,
+    model: effectiveModel,
+    ...(effectiveEffort ? { effort: effectiveEffort } : {}),
     prompt,
     resume: resumeSessionId,
     history,
-    sandbox: "workspace-write",
+    sandbox: cli === "agy" ? "workspace-write" : effectiveSandbox,
   };
-  // Use the owner's saved CLI login. App credentials from the server environment
-  // are not needed by either CLI or the commands it launches.
-  const externalEnv = externalProcessEnv(process.env);
-  const env = {
-    HOME: externalEnv.HOME,
-    USERPROFILE: externalEnv.USERPROFILE,
-    LOCALAPPDATA: externalEnv.LOCALAPPDATA,
-    APPDATA: externalEnv.APPDATA,
-    CODEX_HOME: externalEnv.CODEX_HOME,
-    XDG_CONFIG_HOME: externalEnv.XDG_CONFIG_HOME,
-    XDG_DATA_HOME: externalEnv.XDG_DATA_HOME,
-    XDG_CACHE_HOME: externalEnv.XDG_CACHE_HOME,
-    PATH: externalEnv.PATH,
-    PATHEXT: externalEnv.PATHEXT,
-    SYSTEMROOT: externalEnv.SYSTEMROOT,
-    TMPDIR: externalEnv.TMPDIR,
-    TMP: externalEnv.TMP,
-    TEMP: externalEnv.TEMP,
-    LANG: externalEnv.LANG,
-    NODE_ENV: externalEnv.NODE_ENV,
-  };
+  const env = buildNativeCliProcessEnv(process.env);
 
   if (cli === "agy") {
     // Give this registration its own namespace so saved MCP servers and
     // permission requests from previous runs cannot match the active gateway.
+    // AntigravityRun always keeps `sandboxed: true` so telemetry/customization
+    // isolation and gateway-only permissions are never weakened.
     const gateway = findRunGateway(runDir, mcpServers);
     const gatewayName = gateway && `vibe${randomBytes(6).toString("hex")}`;
     return new AntigravityRun(
@@ -147,7 +219,7 @@ export function createNativeCliRunner({
           undefined,
           {
             ...env,
-            PCV_CODEX_BIN: process.env.PCV_CODEX_BIN,
+            PCV_CODEX_BIN: process.env["PCV_CODEX_BIN"],
           },
           workspace,
         ),
@@ -156,7 +228,14 @@ export function createNativeCliRunner({
       requestTimeoutMs: null,
       config: () => ({
         model_provider: "openai",
-        sandbox_workspace_write: { writable_roots: [], network_access: false },
+        ...(effectiveSandbox === "workspace-write"
+          ? {
+              sandbox_workspace_write: {
+                writable_roots: [],
+                network_access: effectiveNetworkAccess,
+              },
+            }
+          : {}),
         features: { apps: false, plugins: false },
         mcp_servers: Object.fromEntries(
           mcpServers.map((server) => [
@@ -177,4 +256,87 @@ export function createNativeCliRunner({
     },
     { ...input, resumeCursor },
   );
+}
+
+/**
+ * Create a Codex or Antigravity runner from a pre-validated `ResolvedNativeRunPolicy`.
+ * Refuses CLI mismatches without spawning a process or throwing.
+ */
+export function createNativeCliRunnerForPolicy(
+  options: Omit<NativeCliRunOptions, "policy" | "model"> & {
+    policy: ResolvedNativeRunPolicy;
+    locale?: CountryLanguage | undefined;
+  },
+): ResponseType<AgentRun | AntigravityRun> {
+  if (options.policy.cli !== options.cli) {
+    const { t } = scopedTranslation.scopedT(options.locale ?? defaultLocale);
+    return fail({
+      message: t("route.errors.invalidRequestData", {
+        issue: `Resolved policy targets "${options.policy.cli}", not "${options.cli}".`,
+      }),
+      errorType: ErrorResponseTypes.BAD_REQUEST,
+    });
+  }
+  return success(
+    createNativeCliRunner({
+      cli: options.cli,
+      model: options.policy.model,
+      prompt: options.prompt,
+      history: options.history,
+      system: options.system,
+      workspace: options.workspace,
+      runDir: options.runDir,
+      resumeSessionId: options.resumeSessionId,
+      resumeCursor: options.resumeCursor,
+      mcpServers: options.mcpServers,
+      policy: options.policy,
+      onEvent: options.onEvent,
+    }),
+  );
+}
+
+/**
+ * Authorize, validate policy and construct a Codex or Antigravity runner at
+ * actual run setup. Rejects unsupported or unauthorized policies before any CLI
+ * process is spawned.
+ */
+export function createEnforcedNativeCliRunner(
+  options: EnforcedNativeCliRunOptions,
+): ResponseType<EnforcedNativeCliRunnerResult> {
+  const resolved = resolveNativeRunPolicy({
+    cli: options.cli,
+    baseModel: options.baseModel,
+    modelDisplayName: options.modelDisplayName,
+    auth: options.auth,
+    threadOptions: options.threadOptions,
+    runOptions: options.runOptions,
+    scopes: options.scopes,
+    threadId: options.threadId,
+    skillId: options.skillId,
+    workspaceRoot: options.workspaceRoot,
+    instanceRepoRoot: options.instanceRepoRoot,
+    allowedRepoRoots: options.allowedRepoRoots,
+    requireGitRepo: options.requireGitRepo,
+    locale: options.locale,
+  });
+  if (!resolved.success) {
+    return resolved;
+  }
+  const policy = resolved.data;
+  const workspace = policy.repository ?? options.scratchWorkspace;
+  const runner = createNativeCliRunner({
+    cli: options.cli,
+    model: policy.model,
+    prompt: options.prompt,
+    history: options.history,
+    system: options.system,
+    workspace,
+    runDir: options.runDir,
+    resumeSessionId: options.resumeSessionId,
+    resumeCursor: options.resumeCursor,
+    mcpServers: options.mcpServers,
+    policy,
+    onEvent: options.onEvent,
+  });
+  return success({ runner, policy, workspace });
 }
