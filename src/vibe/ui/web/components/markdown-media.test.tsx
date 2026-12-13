@@ -84,4 +84,20 @@ describe("Markdown media", () => {
     expect(html).toContain("Hallucinated");
     expect(html).toContain("Final answer");
   });
+
+  it("renders a dot-only image host as text without an image request", () => {
+    expect(isRenderableMarkdownMediaSrc("https://.../")).toBe(false);
+    expect(
+      isRenderableMarkdownMediaSrc("https://%2e%2e%2e/preview.png"),
+    ).toBe(false);
+    expect(
+      isRenderableMarkdownMediaSrc("https://cdn.example.com./preview.png"),
+    ).toBe(true);
+
+    const html = renderToStaticMarkup(
+      <Markdown content="![Generated preview](https://.../)" />,
+    );
+    expect(html).toContain("Generated preview");
+    expect(html).not.toContain("<img");
+  });
 });
