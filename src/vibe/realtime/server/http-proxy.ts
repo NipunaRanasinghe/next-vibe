@@ -182,9 +182,13 @@ export function summarizeNativeBodyReads(
   }
   for (const entry of inFlightRequests.values()) {
     const startedAt = entry.nativeReadStartedAt;
-    if (startedAt !== undefined && to - startedAt >= SLOW_NATIVE_READ_MS) {
+    // The timer can catch an active read before it reaches the retention
+    // threshold for completed reads. Record any overlap with this stall.
+    const overlapMs =
+      startedAt === undefined ? 0 : to - Math.max(startedAt, from);
+    if (startedAt !== undefined && overlapMs > 0) {
       reads.push({
-        overlapMs: to - Math.max(startedAt, from),
+        overlapMs,
         detail: `${entry.method} ${routeClass(entry.path)} ${String(to - startedAt)}ms pending read`,
       });
     }

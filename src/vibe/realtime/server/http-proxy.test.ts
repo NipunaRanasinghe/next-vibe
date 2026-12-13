@@ -1091,6 +1091,55 @@ it("lets an open page response continue streaming past the header deadline", asy
   }
 });
 
+it("keeps short pending body reads that overlap the stall sample", async () => {
+  const finish = Promise.withResolvers<void>();
+  const encoder = new TextEncoder();
+  const streaming = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          async start(controller): Promise<void> {
+            controller.enqueue(encoder.encode("first "));
+            await finish.promise;
+            controller.enqueue(encoder.encode("last"));
+            controller.close();
+          },
+        }),
+      ),
+  });
+  try {
+    const startedAt = Date.now();
+    const response = await handleHttpProxy(
+      new Request("http://localhost/en-US/story?probe=fixture-private"),
+      {
+        nextPort: streaming.port ?? 0,
+        logger,
+        isShuttingDown: () => false,
+      },
+    );
+    const reading = response.text();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    // Keep the response open and derive the active read's start from the
+    // same report queried with a later window end.
+    const laterEnd = Date.now() + 1_000;
+    const pending = /GET \/en-US\/story (\d+)ms pending read/.exec(
+      summarizeNativeBodyReads(startedAt, laterEnd) ?? "",
+    );
+    const sampleEnd = laterEnd - Number(pending?.[1]) + 10;
+    const sample = summarizeNativeBodyReads(sampleEnd - 5, sampleEnd);
+    finish.resolve();
+    expect(await reading).toBe("first last");
+    expect(pending).not.toBeNull();
+    expect(sample).toContain("GET /en-US/story 10ms pending read");
+    expect(sample).not.toContain("fixture-private");
+  } finally {
+    finish.resolve();
+    await streaming.stop(true);
+  }
+});
+
 it("reports an incomplete upstream response body once with its request ID", async () => {
   const upstreamSocket = Promise.withResolvers<Socket>();
   const server = createServer((socket) => {
