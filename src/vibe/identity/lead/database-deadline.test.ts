@@ -52,6 +52,7 @@ describe("guest lead database deadline (local Postgres)", () => {
         poolTotal: 1,
         poolIdle: 0,
         poolWaiting: 1,
+        evidence: { checkoutStartedWith: { total: 1, idle: 0, waiting: 0 } },
       });
       expect(performance.now() - start).toBeLessThan(1500);
       held.release();
@@ -158,13 +159,11 @@ describe("guest lead database deadline (local Postgres)", () => {
       held.release();
       heldReleased = true;
       expect(await first).toBe("first");
-      expect(checkout).toHaveBeenCalledTimes(2);
-
-      connecting.resolve();
       expect(await results).toEqual([
         { status: "fulfilled", value: "first" },
         { status: "fulfilled", value: "second" },
       ]);
+      expect(checkout).toHaveBeenCalledTimes(3);
       expect(pool.waitingCount).toBe(0);
     } finally {
       connecting.resolve();
@@ -172,6 +171,44 @@ describe("guest lead database deadline (local Postgres)", () => {
         held.release();
       }
       await results;
+      checkout.mockRestore();
+      await pool.end();
+    }
+  });
+
+  it("hands a returned socket to a sole waiter whose checkout is still connecting", async () => {
+    const pool = new Pool({ connectionString, max: 2 });
+    const held = await pool.connect();
+    const firstCheckedOut = Promise.withResolvers<void>();
+    const resumeFirst = Promise.withResolvers<void>();
+    const connectClient = pool.connect.bind(pool);
+    const checkout = spyOn(pool, "connect").mockImplementationOnce(async () => {
+      const client = await connectClient();
+      firstCheckedOut.resolve();
+      await resumeFirst.promise;
+      return client;
+    });
+    let heldReleased = false;
+    let queryCount = 0;
+    const lookup = withLeadLookupDeadline(
+      pool,
+      performance.now() + 1500,
+      async () => ++queryCount,
+    );
+    try {
+      await firstCheckedOut.promise;
+      expect(pool.idleCount).toBe(0);
+      held.release();
+      heldReleased = true;
+      await expect(lookup).resolves.toBe(1);
+      expect(checkout).toHaveBeenCalledTimes(2);
+      expect(queryCount).toBe(1);
+    } finally {
+      resumeFirst.resolve();
+      if (!heldReleased) {
+        held.release();
+      }
+      await lookup.catch(() => undefined);
       checkout.mockRestore();
       await pool.end();
     }

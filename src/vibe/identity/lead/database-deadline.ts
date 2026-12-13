@@ -32,6 +32,7 @@ type LeadDatabaseDeadlineEvidence = {
   backendProcessId: number | null;
   timerOverrunMs: number;
   commitAcknowledgement: "pending" | "not-started";
+  checkoutStartedWith: { total: number; idle: number; waiting: number };
   lookupSocketProgress?: { bytesRead: number; bytesWritten: number };
 };
 
@@ -108,7 +109,11 @@ function takeLiveCheckout(queue: LeadCheckoutQueue): LeadCheckout | undefined {
   return undefined;
 }
 
-function dispatchLeadCheckout(pool: Pool, queue: LeadCheckoutQueue): void {
+function dispatchLeadCheckout(
+  pool: Pool,
+  queue: LeadCheckoutQueue,
+  preferReturnedClient = false,
+): void {
   // Use idle connections and free connection slots. pg counts connecting
   // clients in totalCount and pending assignments in waitingCount.
   queue.reservedSlots ??= 0;
@@ -118,8 +123,20 @@ function dispatchLeadCheckout(pool: Pool, queue: LeadCheckoutQueue): void {
     pool.totalCount -
     pool.waitingCount -
     queue.reservedSlots;
+  const unscheduledWaiters = Math.max(
+    0,
+    Math.min(queue.waiters.size, pool.options.max) - queue.pending,
+  );
+  // An existing pool.connect may still be opening a different socket. Hand a
+  // returned idle socket to the oldest live waiter even when every waiter
+  // already has a connect in progress. Only one checkout hands it a client.
+  const useReturnedClient =
+    preferReturnedClient &&
+    queue.waiters.size > 0 &&
+    queue.pending < pool.options.max &&
+    pool.idleCount > queue.reservedSlots;
   const checkoutsToStart = Math.min(
-    Math.max(0, Math.min(queue.waiters.size, pool.options.max) - queue.pending),
+    Math.max(unscheduledWaiters, useReturnedClient ? 1 : 0),
     Math.max(capacity, queue.pending === 0 ? 1 : 0),
   );
   queue.pending += checkoutsToStart;
@@ -173,9 +190,9 @@ function checkoutLeadClient(
     queues.set(pool, newQueue);
     (globalThis.__vibeGuestLeadCheckoutQueueList ??= new Set()).add(newQueue);
     pool.on("release", () => {
-      if (newQueue.waiters.size > newQueue.pending) {
+      if (newQueue.waiters.size > 0) {
         // pg marks the returned client idle after emitting release.
-        queueMicrotask(() => dispatchLeadCheckout(pool, newQueue));
+        queueMicrotask(() => dispatchLeadCheckout(pool, newQueue, true));
       }
     });
   }
@@ -250,6 +267,11 @@ async function withBoundedCheckout<T>(
   let expired = false;
   let phase: LeadDatabasePhase = "checkout";
   let phaseStartedAt = now;
+  const checkoutStartedWith = {
+    total: pool.totalCount,
+    idle: pool.idleCount,
+    waiting: pool.waitingCount,
+  };
   let lookupSocketStart:
     | { socket: Socket; bytesRead: number; bytesWritten: number }
     | undefined;
@@ -292,6 +314,7 @@ async function withBoundedCheckout<T>(
         backendProcessId,
         timerOverrunMs: Math.max(0, Math.round(observedAt - deadline)),
         commitAcknowledgement: phase === "commit" ? "pending" : "not-started",
+        checkoutStartedWith,
         // Node-visible socket progress through the deadline. Zero bytes read
         // does not distinguish an absent response from one still in the kernel.
         ...(lookupSocketStart && {
