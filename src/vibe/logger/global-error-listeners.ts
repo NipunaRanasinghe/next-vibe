@@ -1733,6 +1733,13 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
           observedRecovery && !retryableBadgeBody
             ? logger.info.bind(logger)
             : logger.warn.bind(logger);
+        const webpackPagehide =
+          !completed &&
+          applicationBundle &&
+          script?.hasAttribute("data-webpack");
+        const webpackRetryAtPagehide = webpackPagehide
+          ? chunkRetryFor(resource)
+          : null;
         log(`Resource failed to load: <${tag}>`, {
           ...details,
           ...scriptEvidence,
@@ -1782,6 +1789,15 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
                 recheckAfterMs: RESOURCE_RECHECK_MS,
               }
             : { recheckInterruptedBy: "pagehide", pagehidePersisted }),
+          ...(webpackPagehide && {
+            pagehideAfterFailureMs: Math.max(0, Date.now() - resourceFailedAt),
+            webpackRetryAtPagehide:
+              webpackRetryAtPagehide === null
+                ? "unobserved"
+                : webpackRetryAtPagehide.retryStartedAt === null
+                  ? "waiting-for-readiness"
+                  : "started",
+          }),
           ...(chunkRetrySettledAt !== null ? { chunkRetry: "failed" } : {}),
         });
       };
