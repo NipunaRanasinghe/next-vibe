@@ -66,11 +66,15 @@ function Carousel({
     if (setApi && scrollViewRef.current) {
       // Create a simple API object that mimics Embla's interface
       const api: CarouselApi = {
-        scrollPrev: () => scrollViewRef.current?.scrollTo({ x: 0 }),
-        scrollNext: () => scrollViewRef.current?.scrollToEnd(),
-        canScrollPrev: () => canScrollPrev,
-        canScrollNext: () => canScrollNext,
-      } as CarouselApi;
+        scrollPrev: (): void => {
+          scrollViewRef.current?.scrollTo({ x: 0 });
+        },
+        scrollNext: (): void => {
+          scrollViewRef.current?.scrollToEnd();
+        },
+        canScrollPrev: (): boolean => canScrollPrev,
+        canScrollNext: (): boolean => canScrollNext,
+      };
       setApi(api);
     }
   }, [setApi, canScrollPrev, canScrollNext]);

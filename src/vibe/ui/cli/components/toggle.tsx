@@ -23,14 +23,14 @@ export function Toggle({ pressed, children }: ToggleRootProps): JSX.Element {
     return (
       <Text>
         {stateLabel}
-        {children ? ` ${String(children)}` : ""}
+        {children ? <> {children}</> : null}
       </Text>
     );
   }
 
   return (
     <Text>
-      [{stateLabel}]{children ? ` ${String(children)}` : ""}
+      [{stateLabel}]{children ? <> {children}</> : null}
     </Text>
   );
 }

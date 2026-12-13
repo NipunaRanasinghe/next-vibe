@@ -222,8 +222,8 @@ export function FocusScopeProvider({
   // and overrides focus back to the correct scoped item via focus(id).
   // Both calls batch into the same React update, so the final activeId is ours.
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       const ids = itemIdsRef.current;
       if (!key.tab || ids.length === 0) {
         return;
@@ -315,8 +315,8 @@ export function Dialog({
   }, [open, focus]);
 
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (key.escape && onOpenChange) {
         onOpenChange(false);
       }

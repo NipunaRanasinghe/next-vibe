@@ -9,7 +9,4 @@ export type {
 } from "../../web/components/json-ld";
 export { serializeJsonLd } from "../../web/components/json-ld";
 
-export function JsonLd(_props: JsonLdProps): null {
-  void _props;
-  return null;
-}
+export const JsonLd: (props: JsonLdProps) => null = (): null => null;

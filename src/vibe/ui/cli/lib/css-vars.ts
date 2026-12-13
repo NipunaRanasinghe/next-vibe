@@ -2,34 +2,22 @@ export function getDocumentLang(): string {
   return "";
 }
 
-export function setDocumentLang(lang: string, dir?: "ltr" | "rtl"): void {
-  void lang;
-  void dir;
-}
+export const setDocumentLang: (
+  lang: string,
+  dir?: "ltr" | "rtl",
+) => void = (): void => undefined;
 
-export function getRootCssVar(name: string): string {
-  void name;
-  return "";
-}
+export const getRootCssVar: (name: string) => string = (): string => "";
 
-export function setRootCssVar(name: string, value: string): void {
-  void name;
-  void value;
-}
+export const setRootCssVar: (name: string, value: string) => void = (): void =>
+  undefined;
 
-export function removeRootCssVar(name: string): void {
-  void name;
-}
+export const removeRootCssVar: (name: string) => void = (): void => undefined;
 
-export function rootHasClass(className: string): boolean {
-  void className;
-  return false;
-}
+export const rootHasClass: (className: string) => boolean = (): boolean =>
+  false;
 
-export function addRootClass(className: string): void {
-  void className;
-}
+export const addRootClass: (className: string) => void = (): void => undefined;
 
-export function removeRootClass(className: string): void {
-  void className;
-}
+export const removeRootClass: (className: string) => void = (): void =>
+  undefined;

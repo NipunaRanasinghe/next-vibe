@@ -7,10 +7,8 @@ export type StyleType =
       style?: never;
     };
 
-export function applyStyleType<
-  TViewStyle extends ViewStyle | TextStyle | ImageStyle | undefined,
->(props: {
-  nativeStyle: TViewStyle;
+export function applyStyleType(props: {
+  nativeStyle: ViewStyle | TextStyle | ImageStyle | undefined;
   className: string | undefined;
 }): {
   style?: ViewStyle | TextStyle | ImageStyle;

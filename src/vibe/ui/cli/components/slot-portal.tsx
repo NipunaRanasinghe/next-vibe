@@ -12,14 +12,12 @@ export type {
 } from "../../web/components/slot-portal";
 
 /** Slots exist only in the web /tools frame; this platform renders inline. */
-export function SlotHost(props: SlotHostProps): React.JSX.Element | null {
-  void props;
-  return null;
-}
+export const SlotHost: ((props: SlotHostProps) => React.JSX.Element | null) & {
+  displayName?: string;
+} = (): null => null;
 SlotHost.displayName = "SlotHost";
 
-export function SlotPortal(props: SlotPortalProps): React.JSX.Element | null {
-  void props;
-  return null;
-}
+export const SlotPortal: ((
+  props: SlotPortalProps,
+) => React.JSX.Element | null) & { displayName?: string } = (): null => null;
 SlotPortal.displayName = "SlotPortal";

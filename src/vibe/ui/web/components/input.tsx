@@ -179,58 +179,79 @@ const keyboardInputModes = {
   React.InputHTMLAttributes<HTMLInputElement>["inputMode"]
 >;
 
-function InputInner<
-  T extends
-    | "text"
-    | "email"
-    | "tel"
-    | "url"
-    | "password"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "color"
-    | "time"
-    | "file"
-    | "hidden"
-    | undefined = undefined,
->(
-  {
-    className,
-    style,
-    type,
-    value,
-    defaultValue,
-    placeholder,
-    disabled,
-    readOnly,
-    required,
-    min,
-    max,
-    step,
-    maxLength,
-    autoComplete,
-    spellCheck,
-    accept,
-    multiple,
-    onChange,
-    onChangeText,
-    onBlur,
-    onFocus,
-    onClick,
-    onKeyPress,
-    onKeyDown,
-    keyboardType,
-    name,
-    id,
-    "aria-label": ariaLabel,
-    ...restProps
-  }: InputProps<T>,
-  ref: React.ForwardedRef<InputRefObject>,
-): React.JSX.Element {
+type WebInputType =
+  | "text"
+  | "email"
+  | "tel"
+  | "url"
+  | "password"
+  | "number"
+  | "date"
+  | "datetime-local"
+  | "color"
+  | "time"
+  | "file"
+  | "hidden"
+  | undefined;
+
+function parseInputValue<T extends WebInputType>(
+  type: T | undefined,
+  rawValue: string,
+): InferValueType<T>;
+function parseInputValue(
+  type: WebInputType,
+  rawValue: string,
+): number | string {
+  return type === "number" && rawValue !== "" ? Number(rawValue) : rawValue;
+}
+
+function Input<T extends WebInputType = undefined>({
+  className,
+  style,
+  type,
+  value,
+  defaultValue,
+  placeholder,
+  disabled,
+  readOnly,
+  required,
+  min,
+  max,
+  step,
+  maxLength,
+  autoComplete,
+  spellCheck,
+  accept,
+  multiple,
+  onChange,
+  onChangeText,
+  onBlur,
+  onFocus,
+  onClick,
+  onKeyPress,
+  onKeyDown,
+  keyboardType,
+  name,
+  id,
+  "aria-label": ariaLabel,
+  ref,
+  ...restProps
+}: InputProps<T> & {
+  ref?: React.ForwardedRef<InputRefObject>;
+}): React.JSX.Element {
   return (
     <input
-      ref={ref as React.Ref<HTMLInputElement>}
+      ref={
+        ref
+          ? (el): void => {
+              if (typeof ref === "function") {
+                ref(el);
+              } else {
+                ref.current = el;
+              }
+            }
+          : undefined
+      }
       type={type}
       inputMode={keyboardType ? keyboardInputModes[keyboardType] : undefined}
       value={
@@ -267,9 +288,7 @@ function InputInner<
       {...restProps}
       onChange={(e) => {
         const rawValue = e.target.value;
-        const typedValue: InferValueType<T> = (
-          type === "number" && rawValue !== "" ? Number(rawValue) : rawValue
-        ) as InferValueType<T>;
+        const typedValue = parseInputValue<T>(type, rawValue);
 
         const elem =
           e.currentTarget instanceof HTMLInputElement ? e.currentTarget : null;
@@ -732,24 +751,5 @@ function InputInner<
     />
   );
 }
-
-const Input = React.forwardRef(InputInner) as <
-  T extends
-    | "text"
-    | "email"
-    | "tel"
-    | "url"
-    | "password"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "color"
-    | "time"
-    | "file"
-    | "hidden"
-    | undefined = undefined,
->(
-  props: InputProps<T> & { ref?: React.ForwardedRef<InputRefObject> },
-) => React.JSX.Element;
 
 export { Input };

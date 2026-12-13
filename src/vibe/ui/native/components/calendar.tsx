@@ -58,7 +58,7 @@ export function Calendar({
     }
 
     // Range mode - check for DateRange object
-    const dateRange = selected as DateRange;
+    const dateRange = selected;
     if (dateRange.from instanceof Date) {
       if (dateRange.to instanceof Date) {
         return `${dateRange.from.toLocaleDateString()} - ${dateRange.to.toLocaleDateString()}`;

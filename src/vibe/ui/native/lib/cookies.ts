@@ -113,6 +113,5 @@ export function getRawCookieString(): string {
   return ""; // no document.cookie on native
 }
 
-export function setRawCookieString(value: string): void {
-  void value;
-}
+export const setRawCookieString: (value: string) => void = (): void =>
+  undefined;

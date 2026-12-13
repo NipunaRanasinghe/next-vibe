@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { EndpointLogger } from "../../../logger/types";
 
 export function getCurrentUrl(): string {
@@ -65,12 +67,14 @@ export function silentReplaceState(url: string): void {
 /** history.state key holding the widget navigation stack (JSON string). */
 export const HISTORY_NAV_STATE_KEY = "__vibeNav";
 
+const historyNavStateSchema = z.object({
+  [HISTORY_NAV_STATE_KEY]: z.string(),
+});
+
 /** The widget navigation state stored on the current history entry. */
 export function getHistoryNavState(): string | null {
-  const state: Record<string, string | number | null> | null =
-    window.history.state;
-  const value = state?.[HISTORY_NAV_STATE_KEY];
-  return typeof value === "string" ? value : null;
+  const parsed = historyNavStateSchema.safeParse(window.history.state);
+  return parsed.success ? parsed.data[HISTORY_NAV_STATE_KEY] : null;
 }
 
 export function historyGo(delta: number): void {

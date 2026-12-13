@@ -25,11 +25,7 @@ ToggleGroup.displayName = "ToggleGroup";
 // CLI: each item shows [on] or [off] based on whether its value matches the group value
 export function ToggleGroupItem({
   children,
-  value,
-  disabled,
 }: ToggleGroupItemProps): JSX.Element {
-  void value;
-  void disabled;
   const isMcp = useIsMcp();
 
   if (isMcp) {

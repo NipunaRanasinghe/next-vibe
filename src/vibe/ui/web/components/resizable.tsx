@@ -94,7 +94,7 @@ export function ResizableContainer({
 
   useEffect(() => {
     if (!isResizing) {
-      return;
+      return undefined;
     }
     document.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseup", handleMouseUp);

@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Text, View } from "react-native";
+import { z } from "zod";
 
 import { cn } from "../../../unified-ui/_shared/cn";
 import type {
@@ -23,9 +24,7 @@ import { convertCSSToViewStyle } from "../utils/style-converter";
 
 const ChartContext = React.createContext<ChartContextProps | null>(null);
 
-export function useChart<
-  TData extends ChartDataPoint = ChartDataPoint,
->(): ChartContextProps<TData> {
+export function useChart(): ChartContextProps {
   const context = React.useContext(ChartContext);
 
   if (!context) {
@@ -34,7 +33,7 @@ export function useChart<
     throw new Error("useChart must be used within a <ChartContainer />");
   }
 
-  return context as ChartContextProps<TData>;
+  return context;
 }
 
 export function ChartContainer<TData extends ChartDataPoint = ChartDataPoint>({
@@ -186,7 +185,6 @@ type VictoryPropsType = Record<
   string,
   | string
   | number
-  | boolean
   // eslint-disable-next-line restricted/restricted-syntax -- Chart library type definition requires generic object type for flexible configuration
   | object
   | React.ReactNode
@@ -204,6 +202,20 @@ interface VictoryComponentsInterface {
   CartesianAxis: React.ComponentType<VictoryPropsType>;
 }
 
+const victoryComponentSchema = z.custom<React.ComponentType<VictoryPropsType>>(
+  (val) =>
+    typeof val === "function" || (typeof val === "object" && val !== null),
+);
+
+const victoryModuleSchema = z.object({
+  CartesianChart: victoryComponentSchema,
+  Line: victoryComponentSchema,
+  Bar: victoryComponentSchema,
+  Area: victoryComponentSchema,
+  Pie: victoryComponentSchema,
+  CartesianAxis: victoryComponentSchema,
+});
+
 let VictoryComponents: VictoryComponentsInterface | null = null;
 let skiaInitError: Error | null = null;
 
@@ -217,7 +229,12 @@ function getVictoryComponents(): VictoryComponentsInterface | null {
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const victory = require("victory-native") as VictoryComponentsInterface;
+    const parsed = victoryModuleSchema.safeParse(require("victory-native"));
+    if (!parsed.success) {
+      skiaInitError = new Error(parsed.error.message);
+      return null;
+    }
+    const victory = parsed.data;
     VictoryComponents = {
       CartesianChart: victory.CartesianChart,
       Line: victory.Line,
@@ -228,7 +245,7 @@ function getVictoryComponents(): VictoryComponentsInterface | null {
     };
     return VictoryComponents;
   } catch (error) {
-    skiaInitError = error as Error;
+    skiaInitError = error instanceof Error ? error : new Error(String(error));
     // eslint-disable-next-line no-console -- Intentional error logging for module load failure
     console.error("Failed to load victory-native:", error);
     return null;

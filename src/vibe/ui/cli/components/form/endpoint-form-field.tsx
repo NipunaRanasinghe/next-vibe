@@ -10,14 +10,11 @@ export type {
   FormFieldError,
 } from "../../../web/components/form/endpoint-form-field";
 
-export function EndpointFormField<
+export const EndpointFormField: <
   TKey extends string,
   TFieldValues extends FieldValues,
   TName extends FieldPath<TFieldValues>,
   TEndpoint extends CreateApiEndpointAny,
 >(
   props: EndpointFormFieldProps<TKey, TFieldValues, TName, TEndpoint>,
-): JSX.Element {
-  void props;
-  return <Box />;
-}
+) => JSX.Element = (): JSX.Element => <Box />;

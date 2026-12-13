@@ -33,11 +33,19 @@ function makeChangeEvent(
   type Evt = Parameters<NonNullable<TextareaProps["onChange"]>>[0];
   const target = { value: text, name };
   const genericTarget: Evt["currentTarget"] = {
-    addEventListener: NOOP as Evt["currentTarget"]["addEventListener"],
-    removeEventListener: NOOP as Evt["currentTarget"]["removeEventListener"],
+    addEventListener: NOOP,
+    removeEventListener: NOOP,
     dispatchEvent: NOOP_BOOL,
-    getBoundingClientRect: (): DOMRect =>
-      ({
+    getBoundingClientRect: (): DOMRect => ({
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON: (): Record<string, number> => ({
         left: 0,
         top: 0,
         right: 0,
@@ -46,7 +54,8 @@ function makeChangeEvent(
         height: 0,
         x: 0,
         y: 0,
-      }) as DOMRect,
+      }),
+    }),
     value: text,
   };
   return {

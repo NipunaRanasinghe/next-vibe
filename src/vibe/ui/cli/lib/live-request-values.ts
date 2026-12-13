@@ -30,12 +30,12 @@ interface LiveRequestState {
   enterCaptureCount: number;
 }
 
-const STATE_KEY = "__vibeLiveRequestState";
+declare global {
+  var __vibeLiveRequestState: LiveRequestState | undefined;
+}
 
 function state(): LiveRequestState {
-  const holder: Record<string, LiveRequestState | undefined> =
-    globalThis as never;
-  const existing = holder[STATE_KEY];
+  const existing = globalThis.__vibeLiveRequestState;
   if (existing) {
     return existing;
   }
@@ -45,7 +45,7 @@ function state(): LiveRequestState {
     submitHandler: undefined,
     enterCaptureCount: 0,
   };
-  holder[STATE_KEY] = created;
+  globalThis.__vibeLiveRequestState = created;
   return created;
 }
 
@@ -89,7 +89,7 @@ export function isEnterCaptured(): boolean {
 export function useCaptureEnter(active: boolean): void {
   useEffect(() => {
     if (!active) {
-      return;
+      return undefined;
     }
     const st = state();
     st.enterCaptureCount += 1;

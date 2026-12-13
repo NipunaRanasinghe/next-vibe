@@ -32,7 +32,7 @@ export function Title({
   customSizeClassName,
   level,
 }: TitleProps): React.JSX.Element {
-  const levelKey = level as 1 | 2 | 3 | 4 | 5 | 6;
+  const levelKey = level;
   const nativeStyle: TextStyle | undefined = style
     ? convertCSSToTextStyle(style)
     : undefined;

@@ -12,12 +12,16 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import {
   reportStorageFailure,
   type StorageOperation,
 } from "../../../logger/storage-failure";
 import type { EndpointLogger } from "../../../logger/types";
 import type { Storage } from "../../web/lib/storage";
+
+const storageRecordSchema = z.object({ value: z.string() });
 
 function storageDir(): string {
   return join(process.cwd(), ".tmp", "storage");
@@ -90,8 +94,12 @@ export function getLocalItem(
     return null;
   }
   try {
-    const parsed = JSON.parse(raw) as { value: string };
-    return parsed.value;
+    const parsed = storageRecordSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      report(logger, "parse", key, parsed.error.message);
+      return null;
+    }
+    return parsed.data.value;
   } catch (error) {
     // Corrupt/hand-edited file: treated as absent, but reported
     report(

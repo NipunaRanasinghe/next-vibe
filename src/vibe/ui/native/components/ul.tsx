@@ -97,9 +97,7 @@ function Ul({
   ];
 
   const accessibilityRole: AccessibilityRole | undefined =
-    role && validRoles.includes(role as AccessibilityRole)
-      ? (role as AccessibilityRole)
-      : undefined;
+    role && validRoles.includes(role) ? role : undefined;
 
   // If we have click handlers, use Pressable, otherwise use View
   if (onClick || onMouseEnter || onMouseLeave) {

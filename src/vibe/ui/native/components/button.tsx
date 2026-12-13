@@ -29,15 +29,15 @@ function Button({
   title,
   // Extract web-only props to prevent passing to native primitives
   type,
-  name,
-  ref,
   suppressHydrationWarning,
   role,
   tabIndex,
   asChild,
-  draggable,
-  onDragStart,
-  ...props
+  id,
+  "data-testid": dataTestId,
+  "aria-label": ariaLabel,
+  "aria-expanded": ariaExpanded,
+  "aria-selected": ariaSelected,
 }: ButtonProps): React.JSX.Element {
   // Map web-only props to native equivalents where applicable
   const accessibilityRole =
@@ -47,11 +47,6 @@ function Button({
   const accessibilityHint = type === "submit" ? "Submit form" : undefined;
   // suppressHydrationWarning is web-only SSR prop - use in condition to satisfy linter
   const isHydrated = !suppressHydrationWarning;
-  // draggable/onDragStart are web-only drag props - void to satisfy linter
-  void draggable;
-  void onDragStart;
-  void name;
-  void ref;
   const nativeStyle = style ? convertCSSToViewStyle(style) : undefined;
 
   const handlePress =
@@ -62,7 +57,7 @@ function Button({
               // No-op for React Native
             },
           };
-          onClick(event);
+          void onClick(event);
         }
       : undefined;
 
@@ -99,12 +94,19 @@ function Button({
 
   return (
     <StyledPressable
+      id={id}
+      testID={dataTestId}
       disabled={disabled}
       onPress={handlePress}
       onPressIn={onMouseEnter}
       onPressOut={onMouseLeave}
-      accessibilityLabel={title}
+      accessibilityLabel={ariaLabel ?? title}
       accessibilityRole={accessibilityRole}
+      accessibilityState={{
+        disabled,
+        expanded: ariaExpanded,
+        selected: ariaSelected,
+      }}
       accessible={accessible && isHydrated}
       accessibilityHint={accessibilityHint}
       {...applyStyleType({
@@ -114,7 +116,6 @@ function Button({
           buttonVariants({ variant, size, className }),
         ),
       })}
-      {...props}
     >
       {asChild ? children : renderChildren(children)}
     </StyledPressable>

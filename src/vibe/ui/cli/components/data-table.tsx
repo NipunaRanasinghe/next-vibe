@@ -25,16 +25,9 @@ function renderSeparator(): JSX.Element {
 export function DataTable<TData extends RowData>({
   columns,
   data,
-  onRowPress,
   ListEmptyComponent,
   ListFooterComponent,
-  className,
-  style,
 }: DataTableProps<TData>): JSX.Element {
-  void className;
-  void style;
-  void onRowPress; // not interactive in terminal
-
   const isMcp = useIsMcp();
 
   const table = useTable({
@@ -51,7 +44,7 @@ export function DataTable<TData extends RowData>({
       if (React.isValidElement(ListEmptyComponent)) {
         return <Box>{ListEmptyComponent}</Box>;
       }
-      const EmptyComp = ListEmptyComponent as React.ComponentType;
+      const EmptyComp = ListEmptyComponent;
       return (
         <Box>
           <EmptyComp />
@@ -166,7 +159,7 @@ export function DataTable<TData extends RowData>({
     if (React.isValidElement(ListFooterComponent)) {
       return <Box>{ListFooterComponent}</Box>;
     }
-    const FooterComp = ListFooterComponent as React.ComponentType;
+    const FooterComp = ListFooterComponent;
     return (
       <Box>
         <FooterComp />

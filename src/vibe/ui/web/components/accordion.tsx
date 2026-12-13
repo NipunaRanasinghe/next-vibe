@@ -34,9 +34,11 @@ export function Accordion({
       <AccordionPrimitive.Root
         type="single"
         collapsible={collapsible}
-        value={value as string | undefined}
-        onValueChange={onValueChange as ((value: string) => void) | undefined}
-        defaultValue={defaultValue as string | undefined}
+        value={typeof value === "string" ? value : undefined}
+        onValueChange={onValueChange}
+        defaultValue={
+          typeof defaultValue === "string" ? defaultValue : undefined
+        }
         disabled={disabled}
         className={className}
         style={style}
@@ -49,9 +51,9 @@ export function Accordion({
   return (
     <AccordionPrimitive.Root
       type="multiple"
-      value={value as string[] | undefined}
-      onValueChange={onValueChange as ((value: string[]) => void) | undefined}
-      defaultValue={defaultValue as string[] | undefined}
+      value={Array.isArray(value) ? value : undefined}
+      onValueChange={onValueChange}
+      defaultValue={Array.isArray(defaultValue) ? defaultValue : undefined}
       disabled={disabled}
       className={className}
       style={style}

@@ -13,8 +13,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { reportStorageFailure } from "../../../logger/storage-failure";
 import type { EndpointLogger } from "../../../logger/types";
+
+const cookieRecordSchema = z.object({ value: z.string() });
 
 function cookiesDir(): string {
   return join(process.cwd(), ".tmp", "cookies");
@@ -42,8 +46,18 @@ export async function getCookie(
       return null;
     }
     const raw = readFileSync(path, "utf-8");
-    const parsed = JSON.parse(raw) as { value: string };
-    return parsed.value;
+    const parsed = cookieRecordSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      reportStorageFailure(logger, {
+        platform: "cli",
+        area: "file",
+        operation: "parse",
+        key: name,
+        error: parsed.error.message,
+      });
+      return null;
+    }
+    return parsed.data.value;
   } catch (error) {
     reportStorageFailure(logger, {
       platform: "cli",
@@ -110,9 +124,19 @@ export async function getAllCookies(
     for (const file of files) {
       try {
         const raw = readFileSync(join(dir, file), "utf-8");
-        const parsed = JSON.parse(raw) as { value: string };
+        const parsed = cookieRecordSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success) {
+          reportStorageFailure(logger, {
+            platform: "cli",
+            area: "file",
+            operation: "parse",
+            key: file,
+            error: parsed.error.message,
+          });
+          continue;
+        }
         const key = file.replace(/\.json$/, "");
-        cookies[key] = parsed.value;
+        cookies[key] = parsed.data.value;
       } catch (error) {
         // Skip corrupt file - but say which one
         reportStorageFailure(logger, {
@@ -143,6 +167,5 @@ export function getRawCookieString(): string {
   return ""; // no document.cookie in CLI — use getCookie() (async) instead
 }
 
-export function setRawCookieString(value: string): void {
-  void value;
-}
+export const setRawCookieString: (value: string) => void = (): void =>
+  undefined;

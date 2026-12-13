@@ -96,9 +96,7 @@ export interface ChartContextProps<
 
 const ChartContext = React.createContext<ChartContextProps | null>(null);
 
-export function useChart<
-  TData extends ChartDataPoint = ChartDataPoint,
->(): ChartContextProps<TData> {
+export function useChart(): ChartContextProps {
   const context = React.useContext(ChartContext);
 
   if (!context) {
@@ -107,7 +105,7 @@ export function useChart<
     throw new Error("useChart must be used within a <ChartContainer />");
   }
 
-  return context as ChartContextProps<TData>;
+  return context;
 }
 
 export function ChartContainer<TData extends ChartDataPoint = ChartDataPoint>({

@@ -6,6 +6,11 @@
 import { styled } from "nativewind";
 import type * as React from "react";
 import type { ImageStyle, TextStyle, ViewStyle } from "react-native";
+import { z } from "zod";
+
+const styledComponentSchema = z.custom<
+  React.ComponentType<{ style?: ViewStyle }>
+>(() => true);
 
 /**
  * Type-safe wrapper for nativewind's styled() function.
@@ -15,14 +20,17 @@ import type { ImageStyle, TextStyle, ViewStyle } from "react-native";
  * const StyledView = styledNative(View);
  * const StyledPressable = styledNative(Pressable);
  */
-// oxlint-disable-next-line no-explicit-any
-export function styledNative<T extends React.ComponentType<any>>(
+export function styledNative<T extends React.ElementType>(
   Component: T,
-): React.ComponentType<React.ComponentProps<T> & { className?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- nativewind styled() produces complex union types that exceed TS depth limits
-  return styled(Component as any, {
+): React.ComponentType<React.ComponentProps<T> & { className?: string }>;
+export function styledNative(Component: React.ElementType): React.ElementType {
+  const parsed = styledComponentSchema.safeParse(Component);
+  if (!parsed.success) {
+    return Component;
+  }
+  return styled(parsed.data, {
     className: "style",
-  }) as React.ComponentType<React.ComponentProps<T> & { className?: string }>;
+  });
 }
 
 /**
@@ -32,18 +40,174 @@ export function styledNative<T extends React.ComponentType<any>>(
  * @example
  * const StyledScrollView = styledNativeRef(ScrollView);
  */
-// oxlint-disable-next-line no-explicit-any
-export function styledNativeRef<T extends React.ComponentType<any>, R = any>(
+export function styledNativeRef<
+  T extends React.ElementType,
+  R = React.ComponentRef<T>,
+>(
   Component: T,
-): React.ForwardRefExoticComponent<
+): React.ComponentType<
   React.ComponentProps<T> & { className?: string } & React.RefAttributes<R>
-> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- nativewind styled() produces complex union types that exceed TS depth limits
-  return styled(Component as any, {
+>;
+export function styledNativeRef(
+  Component: React.ElementType,
+): React.ElementType {
+  const parsed = styledComponentSchema.safeParse(Component);
+  if (!parsed.success) {
+    return Component;
+  }
+  return styled(parsed.data, {
     className: "style",
-  }) as React.ForwardRefExoticComponent<
-    React.ComponentProps<T> & { className?: string } & React.RefAttributes<R>
-  >;
+  });
+}
+
+function toNumber(value: string | number | undefined): number | undefined {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number.parseFloat(value);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  }
+  return undefined;
+}
+
+function pickEnum<T extends string>(
+  value: string | number | undefined,
+  allowed: readonly T[],
+): T | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  return allowed.find((item) => item === value);
+}
+
+const FLEX_DIRECTIONS = [
+  "row",
+  "column",
+  "row-reverse",
+  "column-reverse",
+] as const satisfies readonly NonNullable<ViewStyle["flexDirection"]>[];
+
+const FLEX_WRAPS = [
+  "wrap",
+  "nowrap",
+  "wrap-reverse",
+] as const satisfies readonly NonNullable<ViewStyle["flexWrap"]>[];
+
+const ALIGN_ITEMS = [
+  "flex-start",
+  "flex-end",
+  "center",
+  "stretch",
+  "baseline",
+] as const satisfies readonly NonNullable<ViewStyle["alignItems"]>[];
+
+const ALIGN_SELF = [
+  "auto",
+  "flex-start",
+  "flex-end",
+  "center",
+  "stretch",
+  "baseline",
+] as const satisfies readonly NonNullable<ViewStyle["alignSelf"]>[];
+
+const ALIGN_CONTENT = [
+  "flex-start",
+  "flex-end",
+  "center",
+  "stretch",
+  "space-between",
+  "space-around",
+  "space-evenly",
+] as const satisfies readonly NonNullable<ViewStyle["alignContent"]>[];
+
+const JUSTIFY_CONTENT = [
+  "flex-start",
+  "flex-end",
+  "center",
+  "space-between",
+  "space-around",
+  "space-evenly",
+] as const satisfies readonly NonNullable<ViewStyle["justifyContent"]>[];
+
+const POSITIONS = [
+  "absolute",
+  "relative",
+  "static",
+] as const satisfies readonly NonNullable<ViewStyle["position"]>[];
+
+const VIEW_OVERFLOWS = [
+  "visible",
+  "hidden",
+  "scroll",
+] as const satisfies readonly NonNullable<ViewStyle["overflow"]>[];
+
+const IMAGE_OVERFLOWS = [
+  "visible",
+  "hidden",
+] as const satisfies readonly NonNullable<ImageStyle["overflow"]>[];
+
+const DISPLAYS = [
+  "none",
+  "flex",
+  "contents",
+] as const satisfies readonly NonNullable<ViewStyle["display"]>[];
+
+const FONT_STYLES = [
+  "normal",
+  "italic",
+] as const satisfies readonly NonNullable<TextStyle["fontStyle"]>[];
+
+const TEXT_ALIGNS = [
+  "auto",
+  "left",
+  "right",
+  "center",
+  "justify",
+] as const satisfies readonly NonNullable<TextStyle["textAlign"]>[];
+
+const TEXT_DECORATION_LINES = [
+  "none",
+  "underline",
+  "line-through",
+  "underline line-through",
+] as const satisfies readonly NonNullable<TextStyle["textDecorationLine"]>[];
+
+const TEXT_DECORATION_STYLES = [
+  "solid",
+  "double",
+  "dotted",
+  "dashed",
+] as const satisfies readonly NonNullable<TextStyle["textDecorationStyle"]>[];
+
+const TEXT_TRANSFORMS = [
+  "none",
+  "capitalize",
+  "uppercase",
+  "lowercase",
+] as const satisfies readonly NonNullable<TextStyle["textTransform"]>[];
+
+const FONT_WEIGHT_MAP: Record<string, NonNullable<TextStyle["fontWeight"]>> = {
+  normal: "normal",
+  bold: "bold",
+  "100": "100",
+  "200": "200",
+  "300": "300",
+  "400": "400",
+  "500": "500",
+  "600": "600",
+  "700": "700",
+  "800": "800",
+  "900": "900",
+};
+
+function toFontWeight(
+  value: React.CSSProperties["fontWeight"],
+): TextStyle["fontWeight"] {
+  if (value === undefined) {
+    return undefined;
+  }
+  return FONT_WEIGHT_MAP[String(value)];
 }
 
 /**
@@ -56,147 +220,145 @@ export function convertCSSToViewStyle(
   return {
     // Layout
     ...(cssStyle.width !== undefined && {
-      width: cssStyle.width as ViewStyle["width"],
+      width: cssStyle.width,
     }),
     ...(cssStyle.height !== undefined && {
-      height: cssStyle.height as ViewStyle["height"],
+      height: cssStyle.height,
     }),
     ...(cssStyle.minWidth !== undefined && {
-      minWidth: cssStyle.minWidth as ViewStyle["minWidth"],
+      minWidth: cssStyle.minWidth,
     }),
     ...(cssStyle.minHeight !== undefined && {
-      minHeight: cssStyle.minHeight as ViewStyle["minHeight"],
+      minHeight: cssStyle.minHeight,
     }),
     ...(cssStyle.maxWidth !== undefined && {
-      maxWidth: cssStyle.maxWidth as ViewStyle["maxWidth"],
+      maxWidth: cssStyle.maxWidth,
     }),
     ...(cssStyle.maxHeight !== undefined && {
-      maxHeight: cssStyle.maxHeight as ViewStyle["maxHeight"],
+      maxHeight: cssStyle.maxHeight,
     }),
 
     // Spacing
     ...(cssStyle.margin !== undefined && {
-      margin: cssStyle.margin as ViewStyle["margin"],
+      margin: cssStyle.margin,
     }),
     ...(cssStyle.marginTop !== undefined && {
-      marginTop: cssStyle.marginTop as ViewStyle["marginTop"],
+      marginTop: cssStyle.marginTop,
     }),
     ...(cssStyle.marginBottom !== undefined && {
-      marginBottom: cssStyle.marginBottom as ViewStyle["marginBottom"],
+      marginBottom: cssStyle.marginBottom,
     }),
     ...(cssStyle.marginLeft !== undefined && {
-      marginLeft: cssStyle.marginLeft as ViewStyle["marginLeft"],
+      marginLeft: cssStyle.marginLeft,
     }),
     ...(cssStyle.marginRight !== undefined && {
-      marginRight: cssStyle.marginRight as ViewStyle["marginRight"],
+      marginRight: cssStyle.marginRight,
     }),
     ...(cssStyle.padding !== undefined && {
-      padding: cssStyle.padding as ViewStyle["padding"],
+      padding: cssStyle.padding,
     }),
     ...(cssStyle.paddingTop !== undefined && {
-      paddingTop: cssStyle.paddingTop as ViewStyle["paddingTop"],
+      paddingTop: cssStyle.paddingTop,
     }),
     ...(cssStyle.paddingBottom !== undefined && {
-      paddingBottom: cssStyle.paddingBottom as ViewStyle["paddingBottom"],
+      paddingBottom: cssStyle.paddingBottom,
     }),
     ...(cssStyle.paddingLeft !== undefined && {
-      paddingLeft: cssStyle.paddingLeft as ViewStyle["paddingLeft"],
+      paddingLeft: cssStyle.paddingLeft,
     }),
     ...(cssStyle.paddingRight !== undefined && {
-      paddingRight: cssStyle.paddingRight as ViewStyle["paddingRight"],
+      paddingRight: cssStyle.paddingRight,
     }),
 
     // Background & Border
     ...(cssStyle.backgroundColor !== undefined && {
-      backgroundColor: cssStyle.backgroundColor as ViewStyle["backgroundColor"],
+      backgroundColor: cssStyle.backgroundColor,
     }),
     ...(cssStyle.borderRadius !== undefined && {
-      borderRadius: cssStyle.borderRadius as ViewStyle["borderRadius"],
+      borderRadius: cssStyle.borderRadius,
     }),
     ...(cssStyle.borderWidth !== undefined && {
-      borderWidth: cssStyle.borderWidth as ViewStyle["borderWidth"],
+      borderWidth: toNumber(cssStyle.borderWidth),
     }),
     ...(cssStyle.borderColor !== undefined && {
-      borderColor: cssStyle.borderColor as ViewStyle["borderColor"],
+      borderColor: cssStyle.borderColor,
     }),
     ...(cssStyle.borderTopWidth !== undefined && {
-      borderTopWidth: cssStyle.borderTopWidth as ViewStyle["borderTopWidth"],
+      borderTopWidth: toNumber(cssStyle.borderTopWidth),
     }),
     ...(cssStyle.borderBottomWidth !== undefined && {
-      borderBottomWidth:
-        cssStyle.borderBottomWidth as ViewStyle["borderBottomWidth"],
+      borderBottomWidth: toNumber(cssStyle.borderBottomWidth),
     }),
     ...(cssStyle.borderLeftWidth !== undefined && {
-      borderLeftWidth: cssStyle.borderLeftWidth as ViewStyle["borderLeftWidth"],
+      borderLeftWidth: toNumber(cssStyle.borderLeftWidth),
     }),
     ...(cssStyle.borderRightWidth !== undefined && {
-      borderRightWidth:
-        cssStyle.borderRightWidth as ViewStyle["borderRightWidth"],
+      borderRightWidth: toNumber(cssStyle.borderRightWidth),
     }),
 
     // Opacity
     ...(cssStyle.opacity !== undefined && {
-      opacity: cssStyle.opacity as ViewStyle["opacity"],
+      opacity: toNumber(cssStyle.opacity),
     }),
 
     // Flexbox
     ...(cssStyle.flex !== undefined && {
-      flex: cssStyle.flex as ViewStyle["flex"],
+      flex: toNumber(cssStyle.flex),
     }),
     ...(cssStyle.flexDirection !== undefined && {
-      flexDirection: cssStyle.flexDirection as ViewStyle["flexDirection"],
+      flexDirection: pickEnum(cssStyle.flexDirection, FLEX_DIRECTIONS),
     }),
     ...(cssStyle.flexWrap !== undefined && {
-      flexWrap: cssStyle.flexWrap as ViewStyle["flexWrap"],
+      flexWrap: pickEnum(cssStyle.flexWrap, FLEX_WRAPS),
     }),
     ...(cssStyle.alignItems !== undefined && {
-      alignItems: cssStyle.alignItems as ViewStyle["alignItems"],
+      alignItems: pickEnum(cssStyle.alignItems, ALIGN_ITEMS),
     }),
     ...(cssStyle.alignSelf !== undefined && {
-      alignSelf: cssStyle.alignSelf as ViewStyle["alignSelf"],
+      alignSelf: pickEnum(cssStyle.alignSelf, ALIGN_SELF),
     }),
     ...(cssStyle.alignContent !== undefined && {
-      alignContent: cssStyle.alignContent as ViewStyle["alignContent"],
+      alignContent: pickEnum(cssStyle.alignContent, ALIGN_CONTENT),
     }),
     ...(cssStyle.justifyContent !== undefined && {
-      justifyContent: cssStyle.justifyContent as ViewStyle["justifyContent"],
+      justifyContent: pickEnum(cssStyle.justifyContent, JUSTIFY_CONTENT),
     }),
     ...(cssStyle.flexGrow !== undefined && {
-      flexGrow: cssStyle.flexGrow as ViewStyle["flexGrow"],
+      flexGrow: toNumber(cssStyle.flexGrow),
     }),
     ...(cssStyle.flexShrink !== undefined && {
-      flexShrink: cssStyle.flexShrink as ViewStyle["flexShrink"],
+      flexShrink: toNumber(cssStyle.flexShrink),
     }),
     ...(cssStyle.flexBasis !== undefined && {
-      flexBasis: cssStyle.flexBasis as ViewStyle["flexBasis"],
+      flexBasis: cssStyle.flexBasis,
     }),
 
     // Positioning
     ...(cssStyle.position !== undefined && {
-      position: cssStyle.position as ViewStyle["position"],
+      position: pickEnum(cssStyle.position, POSITIONS),
     }),
     ...(cssStyle.top !== undefined && {
-      top: cssStyle.top as ViewStyle["top"],
+      top: cssStyle.top,
     }),
     ...(cssStyle.bottom !== undefined && {
-      bottom: cssStyle.bottom as ViewStyle["bottom"],
+      bottom: cssStyle.bottom,
     }),
     ...(cssStyle.left !== undefined && {
-      left: cssStyle.left as ViewStyle["left"],
+      left: cssStyle.left,
     }),
     ...(cssStyle.right !== undefined && {
-      right: cssStyle.right as ViewStyle["right"],
+      right: cssStyle.right,
     }),
     ...(cssStyle.zIndex !== undefined && {
-      zIndex: cssStyle.zIndex as ViewStyle["zIndex"],
+      zIndex: toNumber(cssStyle.zIndex),
     }),
 
     // Overflow & Display
     ...(cssStyle.overflow !== undefined && {
-      overflow: cssStyle.overflow as ViewStyle["overflow"],
+      overflow: pickEnum(cssStyle.overflow, VIEW_OVERFLOWS),
     }),
     ...(cssStyle.display !== undefined && {
-      display: cssStyle.display as ViewStyle["display"],
+      display: pickEnum(cssStyle.display, DISPLAYS),
     }),
   };
 }
@@ -211,80 +373,83 @@ export function convertCSSToTextStyle(
   return {
     // Typography
     ...(cssStyle.color !== undefined && {
-      color: cssStyle.color as TextStyle["color"],
+      color: cssStyle.color,
     }),
     ...(cssStyle.fontSize !== undefined && {
-      fontSize: cssStyle.fontSize as TextStyle["fontSize"],
+      fontSize: toNumber(cssStyle.fontSize),
     }),
     ...(cssStyle.fontWeight !== undefined && {
-      fontWeight: cssStyle.fontWeight as TextStyle["fontWeight"],
+      fontWeight: toFontWeight(cssStyle.fontWeight),
     }),
     ...(cssStyle.fontStyle !== undefined && {
-      fontStyle: cssStyle.fontStyle as TextStyle["fontStyle"],
+      fontStyle: pickEnum(cssStyle.fontStyle, FONT_STYLES),
     }),
     ...(cssStyle.fontFamily !== undefined && {
-      fontFamily: cssStyle.fontFamily as TextStyle["fontFamily"],
+      fontFamily: cssStyle.fontFamily,
     }),
     ...(cssStyle.lineHeight !== undefined && {
-      lineHeight: cssStyle.lineHeight as TextStyle["lineHeight"],
+      lineHeight: toNumber(cssStyle.lineHeight),
     }),
     ...(cssStyle.textAlign !== undefined && {
-      textAlign: cssStyle.textAlign as TextStyle["textAlign"],
+      textAlign: pickEnum(cssStyle.textAlign, TEXT_ALIGNS),
     }),
     ...(cssStyle.textDecorationLine !== undefined && {
-      textDecorationLine:
-        cssStyle.textDecorationLine as TextStyle["textDecorationLine"],
+      textDecorationLine: pickEnum(
+        cssStyle.textDecorationLine,
+        TEXT_DECORATION_LINES,
+      ),
     }),
     ...(cssStyle.textDecorationStyle !== undefined && {
-      textDecorationStyle:
-        cssStyle.textDecorationStyle as TextStyle["textDecorationStyle"],
+      textDecorationStyle: pickEnum(
+        cssStyle.textDecorationStyle,
+        TEXT_DECORATION_STYLES,
+      ),
     }),
     ...(cssStyle.textDecorationColor !== undefined && {
-      textDecorationColor:
-        cssStyle.textDecorationColor as TextStyle["textDecorationColor"],
+      textDecorationColor: cssStyle.textDecorationColor,
     }),
     ...(cssStyle.textTransform !== undefined && {
-      textTransform: cssStyle.textTransform as TextStyle["textTransform"],
+      textTransform: pickEnum(cssStyle.textTransform, TEXT_TRANSFORMS),
     }),
     ...(cssStyle.letterSpacing !== undefined && {
-      letterSpacing: cssStyle.letterSpacing as TextStyle["letterSpacing"],
+      letterSpacing: toNumber(cssStyle.letterSpacing),
     }),
 
     // Opacity
     ...(cssStyle.opacity !== undefined && {
-      opacity: cssStyle.opacity as TextStyle["opacity"],
+      opacity: toNumber(cssStyle.opacity),
     }),
 
     // Spacing (TextStyle also supports these)
     ...(cssStyle.margin !== undefined && {
-      margin: cssStyle.margin as TextStyle["margin"],
+      margin: cssStyle.margin,
     }),
     ...(cssStyle.marginTop !== undefined && {
-      marginTop: cssStyle.marginTop as TextStyle["marginTop"],
+      marginTop: cssStyle.marginTop,
     }),
     ...(cssStyle.marginBottom !== undefined && {
-      marginBottom: cssStyle.marginBottom as TextStyle["marginBottom"],
+      marginBottom: cssStyle.marginBottom,
     }),
     ...(cssStyle.marginLeft !== undefined && {
-      marginLeft: cssStyle.marginLeft as TextStyle["marginLeft"],
+      marginLeft: cssStyle.marginLeft,
     }),
     ...(cssStyle.marginRight !== undefined && {
-      marginRight: cssStyle.marginRight as TextStyle["marginRight"],
+      marginRight: cssStyle.marginRight,
     }),
     ...(cssStyle.padding !== undefined && {
-      padding: cssStyle.padding as TextStyle["padding"],
+      padding: cssStyle.padding,
     }),
     ...(cssStyle.paddingTop !== undefined && {
-      paddingTop: cssStyle.paddingTop as TextStyle["paddingTop"],
+      paddingTop: cssStyle.paddingTop,
     }),
     ...(cssStyle.paddingBottom !== undefined && {
-      paddingBottom: cssStyle.paddingBottom as TextStyle["paddingBottom"],
+      paddingBottom: cssStyle.paddingBottom,
     }),
     ...(cssStyle.paddingLeft !== undefined && {
-      paddingLeft: cssStyle.paddingLeft as TextStyle["paddingLeft"],
+      paddingLeft: cssStyle.paddingLeft,
     }),
     ...(cssStyle.paddingRight !== undefined && {
-      paddingRight: cssStyle.paddingRight as TextStyle["paddingRight"],
+      paddingRight: cssStyle.paddingRight,
     }),
   };
 }
@@ -299,86 +464,82 @@ export function convertCSSToImageStyle(
   return {
     // Layout
     ...(cssStyle.width !== undefined && {
-      width: cssStyle.width as ImageStyle["width"],
+      width: cssStyle.width,
     }),
     ...(cssStyle.height !== undefined && {
-      height: cssStyle.height as ImageStyle["height"],
+      height: cssStyle.height,
     }),
 
     // Opacity
     ...(cssStyle.opacity !== undefined && {
-      opacity: cssStyle.opacity as ImageStyle["opacity"],
+      opacity: toNumber(cssStyle.opacity),
     }),
 
     // Border
     ...(cssStyle.borderRadius !== undefined && {
-      borderRadius: cssStyle.borderRadius as ImageStyle["borderRadius"],
+      borderRadius: cssStyle.borderRadius,
     }),
     ...(cssStyle.borderWidth !== undefined && {
-      borderWidth: cssStyle.borderWidth as ImageStyle["borderWidth"],
+      borderWidth: toNumber(cssStyle.borderWidth),
     }),
     ...(cssStyle.borderColor !== undefined && {
-      borderColor: cssStyle.borderColor as ImageStyle["borderColor"],
+      borderColor: cssStyle.borderColor,
     }),
     ...(cssStyle.borderTopWidth !== undefined && {
-      borderTopWidth: cssStyle.borderTopWidth as ImageStyle["borderTopWidth"],
+      borderTopWidth: toNumber(cssStyle.borderTopWidth),
     }),
     ...(cssStyle.borderBottomWidth !== undefined && {
-      borderBottomWidth:
-        cssStyle.borderBottomWidth as ImageStyle["borderBottomWidth"],
+      borderBottomWidth: toNumber(cssStyle.borderBottomWidth),
     }),
     ...(cssStyle.borderLeftWidth !== undefined && {
-      borderLeftWidth:
-        cssStyle.borderLeftWidth as ImageStyle["borderLeftWidth"],
+      borderLeftWidth: toNumber(cssStyle.borderLeftWidth),
     }),
     ...(cssStyle.borderRightWidth !== undefined && {
-      borderRightWidth:
-        cssStyle.borderRightWidth as ImageStyle["borderRightWidth"],
+      borderRightWidth: toNumber(cssStyle.borderRightWidth),
     }),
 
     // Background color
     ...(cssStyle.backgroundColor !== undefined && {
-      backgroundColor:
-        cssStyle.backgroundColor as ImageStyle["backgroundColor"],
+      backgroundColor: cssStyle.backgroundColor,
     }),
 
     // Overflow
     ...(cssStyle.overflow !== undefined && {
-      overflow: cssStyle.overflow as ImageStyle["overflow"],
+      overflow: pickEnum(cssStyle.overflow, IMAGE_OVERFLOWS),
     }),
 
     // Positioning (ImageStyle also supports these)
     ...(cssStyle.position !== undefined && {
-      position: cssStyle.position as ImageStyle["position"],
+      position: pickEnum(cssStyle.position, POSITIONS),
     }),
     ...(cssStyle.top !== undefined && {
-      top: cssStyle.top as ImageStyle["top"],
+      top: cssStyle.top,
     }),
     ...(cssStyle.bottom !== undefined && {
-      bottom: cssStyle.bottom as ImageStyle["bottom"],
+      bottom: cssStyle.bottom,
     }),
     ...(cssStyle.left !== undefined && {
-      left: cssStyle.left as ImageStyle["left"],
+      left: cssStyle.left,
     }),
     ...(cssStyle.right !== undefined && {
-      right: cssStyle.right as ImageStyle["right"],
+      right: cssStyle.right,
     }),
 
     // Margin
     ...(cssStyle.margin !== undefined && {
-      margin: cssStyle.margin as ImageStyle["margin"],
+      margin: cssStyle.margin,
     }),
     ...(cssStyle.marginTop !== undefined && {
-      marginTop: cssStyle.marginTop as ImageStyle["marginTop"],
+      marginTop: cssStyle.marginTop,
     }),
     ...(cssStyle.marginBottom !== undefined && {
-      marginBottom: cssStyle.marginBottom as ImageStyle["marginBottom"],
+      marginBottom: cssStyle.marginBottom,
     }),
     ...(cssStyle.marginLeft !== undefined && {
-      marginLeft: cssStyle.marginLeft as ImageStyle["marginLeft"],
+      marginLeft: cssStyle.marginLeft,
     }),
     ...(cssStyle.marginRight !== undefined && {
-      marginRight: cssStyle.marginRight as ImageStyle["marginRight"],
+      marginRight: cssStyle.marginRight,
     }),
   };
 }

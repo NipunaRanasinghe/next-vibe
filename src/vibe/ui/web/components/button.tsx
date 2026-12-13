@@ -77,7 +77,7 @@ export function Button({
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>): void => {
     if (onClick) {
-      onClick({
+      void onClick({
         stopPropagation: () => e.stopPropagation(),
         clientX: e.clientX,
         clientY: e.clientY,

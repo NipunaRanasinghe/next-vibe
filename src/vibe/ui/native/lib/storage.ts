@@ -73,55 +73,39 @@ export const syncStorage = {
 
 // ─── Sync localStorage helpers (Native: no-op, use AsyncStorage instead) ─────
 
-export function getLocalItem(
+export const getLocalItem: (
   key: string,
   logger: EndpointLogger,
-): string | null {
-  void key;
-  void logger;
-  return null;
-}
+) => string | null = (): null => null;
 
-export function setLocalItem(
+export const setLocalItem: (
   key: string,
   value: string,
   logger: EndpointLogger,
-): void {
-  void key;
-  void value;
-  void logger;
-}
+) => void = (): void => undefined;
 
-export function removeLocalItem(key: string, logger: EndpointLogger): void {
-  void key;
-  void logger;
-}
+export const removeLocalItem: (
+  key: string,
+  logger: EndpointLogger,
+) => void = (): void => undefined;
 
 // ─── Sync sessionStorage helpers (Native: no-op) ──────────────────────────────
 
-export function getSessionItem(
+export const getSessionItem: (
   key: string,
   logger: EndpointLogger,
-): string | null {
-  void key;
-  void logger;
-  return null;
-}
+) => string | null = (): null => null;
 
-export function setSessionItem(
+export const setSessionItem: (
   key: string,
   value: string,
   logger: EndpointLogger,
-): void {
-  void key;
-  void value;
-  void logger;
-}
+) => void = (): void => undefined;
 
-export function removeSessionItem(key: string, logger: EndpointLogger): void {
-  void key;
-  void logger;
-}
+export const removeSessionItem: (
+  key: string,
+  logger: EndpointLogger,
+) => void = (): void => undefined;
 
 /**
  * Storage for values that can grow to MBs (web: IndexedDB).

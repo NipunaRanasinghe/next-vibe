@@ -11,15 +11,11 @@ import type { EndpointLogger } from "../../../logger/types";
  * Inside a component use `useWindowSize()` from
  * `next-vibe/ui/hooks/use-window-size` instead — it re-renders on resize.
  */
-export function getScreenWidth(_logger: EndpointLogger): number {
-  void _logger;
-  return process.stdout.columns ?? 80;
-}
+export const getScreenWidth: (logger: EndpointLogger) => number = (): number =>
+  process.stdout.columns ?? 80;
 
-export function getScreenHeight(_logger: EndpointLogger): number {
-  void _logger;
-  return process.stdout.rows ?? 24;
-}
+export const getScreenHeight: (logger: EndpointLogger) => number = (): number =>
+  process.stdout.rows ?? 24;
 
 export function getViewportLabel(): string | null {
   return `${process.stdout.columns ?? 80}x${process.stdout.rows ?? 24}`;

@@ -200,13 +200,13 @@ function wrapTextChildren(children: React.ReactNode): React.ReactNode {
     ));
   }
 
-  if (React.isValidElement(children)) {
-    const props = children.props as { children?: React.ReactNode };
-    if (props?.children) {
-      return React.cloneElement(children, {
-        ...props,
-        children: wrapTextChildren(props.children),
-      } as React.Attributes);
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    if (children.props.children) {
+      return React.cloneElement(
+        children,
+        undefined,
+        wrapTextChildren(children.props.children),
+      );
     }
   }
 

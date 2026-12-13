@@ -64,10 +64,11 @@ function wrapTextChildren(children: React.ReactNode): React.ReactNode {
       return <Text>{child}</Text>;
     }
     // Flatten Fragment children recursively
-    if (React.isValidElement(child) && child.type === React.Fragment) {
-      return wrapTextChildren(
-        (child.props as { children?: React.ReactNode }).children,
-      );
+    if (
+      React.isValidElement<{ children?: React.ReactNode }>(child) &&
+      child.type === React.Fragment
+    ) {
+      return wrapTextChildren(child.props.children);
     }
     return child;
   });
@@ -315,8 +316,8 @@ export function DropdownMenuContent({
   }, [open, focus, getTriggerFocusId, itemIds]);
 
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (key.escape) {
         setOpen(false);
       }

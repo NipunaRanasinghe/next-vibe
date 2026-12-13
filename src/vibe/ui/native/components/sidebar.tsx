@@ -407,29 +407,22 @@ Sidebar.displayName = "Sidebar";
 
 function SidebarTrigger({
   className,
-  style,
   children,
   onClick,
-  ...props
 }: SidebarTriggerProps): React.JSX.Element {
   const { toggleSidebar } = useSidebar();
-  const nativeStyle = style ? convertCSSToViewStyle(style) : undefined;
 
   const handleClick = React.useCallback(() => {
     onClick?.();
     toggleSidebar();
   }, [onClick, toggleSidebar]);
 
-  // Note: style prop is not passed to Button due to StyleType discriminated union
-  // Button uses className for styling via NativeWind (either style OR className, not both)
-  void nativeStyle; // Acknowledge nativeStyle is intentionally unused for Button
   return (
     <Button
       variant="ghost"
       size="icon"
       className={cn("h-7 w-7", className)}
       onClick={handleClick}
-      {...props}
     >
       {children || (
         <>
@@ -606,7 +599,7 @@ const SidebarGroup = React.forwardRef<
 SidebarGroup.displayName = "SidebarGroup";
 
 const SidebarGroupLabel = React.forwardRef<
-  ViewInstance | React.ElementRef<typeof Slot.View>,
+  ViewInstance,
   ViewProps & {
     asChild?: boolean;
     className?: string;
@@ -634,7 +627,7 @@ const SidebarGroupLabel = React.forwardRef<
 SidebarGroupLabel.displayName = "SidebarGroupLabel";
 
 const SidebarGroupAction = React.forwardRef<
-  React.ElementRef<typeof Pressable> | React.ElementRef<typeof Slot.Pressable>,
+  React.ElementRef<typeof Pressable>,
   PressableProps & {
     asChild?: boolean;
     className?: string;
@@ -718,7 +711,7 @@ const SidebarMenuItem = React.forwardRef<
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 const SidebarMenuButton = React.forwardRef<
-  React.ElementRef<typeof Pressable> | React.ElementRef<typeof Slot.Pressable>,
+  React.ElementRef<typeof Pressable>,
   PressableProps & {
     asChild?: boolean;
     isActive?: boolean;
@@ -783,7 +776,7 @@ const SidebarMenuButton = React.forwardRef<
 SidebarMenuButton.displayName = "SidebarMenuButton";
 
 const SidebarMenuAction = React.forwardRef<
-  React.ElementRef<typeof Pressable> | React.ElementRef<typeof Slot.Pressable>,
+  React.ElementRef<typeof Pressable>,
   PressableProps & {
     asChild?: boolean;
     showOnHover?: boolean;
@@ -917,7 +910,7 @@ const SidebarMenuSubItem = React.forwardRef<
 SidebarMenuSubItem.displayName = "SidebarMenuSubItem";
 
 const SidebarMenuSubButton = React.forwardRef<
-  React.ElementRef<typeof Pressable> | React.ElementRef<typeof Slot.Pressable>,
+  React.ElementRef<typeof Pressable>,
   PressableProps & {
     asChild?: boolean;
     size?: "sm" | "md";

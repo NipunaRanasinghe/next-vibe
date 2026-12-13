@@ -32,33 +32,32 @@ function sanitizeChildren(children: React.ReactNode): React.ReactNode {
   return children;
 }
 
-// forwardRef is a no-op in CLI - terminals have no DOM refs.
-// We accept the ref parameter to satisfy the type contract but never use it.
-export const Div = React.forwardRef<DivRefObject, DivProps>(
-  ({ className, children }: DivProps, ref: React.Ref<DivRefObject>) => {
-    void ref; // intentionally unused - no DOM in terminal
-    const { box, text, hidden } = parseClassesToInkProps(className);
+// Terminals have no DOM refs; accept RefAttributes so callers with ref type-check unchanged.
+export function Div({
+  className,
+  children,
+}: DivProps & React.RefAttributes<DivRefObject>): React.JSX.Element | null {
+  const { box, text, hidden } = parseClassesToInkProps(className);
 
-    if (hidden) {
-      return null;
-    }
+  if (hidden) {
+    return null;
+  }
 
-    // Default to column layout - matches web div block-level stacking.
-    // When `flex` class is present, parser sets flexDirection to "row"
-    // (matching CSS flex default), which overrides this via spread.
-    const boxProps = { flexDirection: "column" as const, ...box };
+  // Default to column layout - matches web div block-level stacking.
+  // When `flex` class is present, parser sets flexDirection to "row"
+  // (matching CSS flex default), which overrides this via spread.
+  const boxProps = { flexDirection: "column" as const, ...box };
 
-    // An Ink Box cannot carry text style, so `text-*` / `font-bold` on a Div
-    // would otherwise be dropped. Publish it instead: Span and the icons pick it
-    // up and merge their own on top, reproducing CSS inheritance.
-    return (
-      <Box {...boxProps}>
-        <TextStyleProvider style={text}>
-          {sanitizeChildren(children)}
-        </TextStyleProvider>
-      </Box>
-    );
-  },
-);
+  // An Ink Box cannot carry text style, so `text-*` / `font-bold` on a Div
+  // would otherwise be dropped. Publish it instead: Span and the icons pick it
+  // up and merge their own on top, reproducing CSS inheritance.
+  return (
+    <Box {...boxProps}>
+      <TextStyleProvider style={text}>
+        {sanitizeChildren(children)}
+      </TextStyleProvider>
+    </Box>
+  );
+}
 
 Div.displayName = "Div";

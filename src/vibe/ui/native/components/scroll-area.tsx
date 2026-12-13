@@ -68,13 +68,8 @@ ScrollArea.displayName = "ScrollArea";
  * This component accepts all web props for API compatibility but renders nothing.
  * The function signature matches web exactly to ensure type safety.
  */
-export function ScrollBar({
-  className,
-}: ScrollAreaBarProps): React.JSX.Element {
-  void className;
-  // React Native handles scrollbars natively - no custom rendering needed
-  // Return empty fragment to maintain component contract
-  return <></>;
-}
+export const ScrollBar: ((props: ScrollAreaBarProps) => React.JSX.Element) & {
+  displayName?: string;
+} = (): React.JSX.Element => <></>;
 
 ScrollBar.displayName = "ScrollBar";

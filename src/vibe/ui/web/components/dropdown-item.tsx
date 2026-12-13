@@ -63,14 +63,11 @@ export function DropdownItem(props: DropdownItemProps): JSX.Element {
           <span className="text-base w-6 h-6 flex items-center justify-center flex-shrink-0">
             {React.isValidElement(icon)
               ? icon
-              : typeof icon === "string"
-                ? icon
-                : React.createElement(
-                    icon as React.ComponentType<{ className?: string }>,
-                    {
-                      className: "w-6 h-6 size-6",
-                    },
-                  )}
+              : typeof icon === "function"
+                ? React.createElement(icon, {
+                    className: "w-6 h-6 size-6",
+                  })
+                : icon}
           </span>
         )}
         <div className="flex flex-col items-start flex-1 min-w-0 text-left">

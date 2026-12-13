@@ -725,14 +725,24 @@ export function setDomGuardReporter(next: DomGuardReporter): () => void {
   };
 }
 
+function capturePrototypeMethod<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key];
+}
+
 export function installDomMutationGuard(): void {
   if (installed || typeof Node === "undefined") {
     return;
   }
   installed = true;
 
-  const originalInsertBefore = Node.prototype.insertBefore;
-  const originalRemoveChild = Node.prototype.removeChild;
+  const originalInsertBefore = capturePrototypeMethod(
+    Node.prototype,
+    "insertBefore",
+  );
+  const originalRemoveChild = capturePrototypeMethod(
+    Node.prototype,
+    "removeChild",
+  );
   const textObserver =
     typeof MutationObserver === "undefined" ? null : observeTextReplacements();
 
@@ -741,7 +751,10 @@ export function installDomMutationGuard(): void {
     typeof Element !== "undefined" &&
     typeof Element.prototype.attachShadow === "function"
   ) {
-    const originalAttachShadow = Element.prototype.attachShadow;
+    const originalAttachShadow = capturePrototypeMethod(
+      Element.prototype,
+      "attachShadow",
+    );
     Element.prototype.attachShadow = function attachShadow(
       this: Element,
       init: ShadowRootInit,

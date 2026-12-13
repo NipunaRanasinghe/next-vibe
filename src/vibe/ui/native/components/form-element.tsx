@@ -26,10 +26,7 @@ export const FormElement = forwardRef(function FormElement(
   props: FormElementProps,
   ref: ForwardedRef<FormElementRefObject>,
 ) {
-  // Extract web-specific props that don't apply to View
-  // onSubmit is destructured to exclude it from props (not used in React Native)
-  const { onSubmit: _, className, children } = props;
-  void _; // Explicitly mark as intentionally unused
+  const { className, children } = props;
   const viewRef = useRef<ViewInstance>(null);
 
   useImperativeHandle(ref, (): FormElementRefObject => {

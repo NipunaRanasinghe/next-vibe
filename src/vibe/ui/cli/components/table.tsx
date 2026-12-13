@@ -82,15 +82,10 @@ export function TableFooter({
 }
 TableFooter.displayName = "TableFooter";
 
-export function TableRow({
-  className,
-  children,
-  onClick,
-}: TableRowProps): JSX.Element {
+export function TableRow({ className, children }: TableRowProps): JSX.Element {
   const isMcp = useIsMcp();
   const boxProps = parseClassesToBoxProps(className);
   const separator = useSeparatorLine();
-  void onClick; // not interactive in terminal
 
   if (isMcp) {
     const cells: React.ReactNode[] = [];
@@ -123,12 +118,8 @@ TableRow.displayName = "TableRow";
 export function TableHead({
   className,
   children,
-  onClick,
-  width,
 }: TableHeadProps): JSX.Element {
   const textProps = parseClassesToTextProps(className);
-  void onClick; // not interactive in terminal
-  void width; // width handled by className in terminal
   return (
     <Text bold {...textProps}>
       {children}
@@ -140,10 +131,8 @@ TableHead.displayName = "TableHead";
 export function TableCell({
   className,
   children,
-  colSpan,
 }: TableCellProps): JSX.Element {
   const textProps = parseClassesToTextProps(className);
-  void colSpan; // no column spanning in terminal
   return <Text {...textProps}>{children}</Text>;
 }
 TableCell.displayName = "TableCell";

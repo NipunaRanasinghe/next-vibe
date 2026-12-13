@@ -66,10 +66,9 @@ export function BreadcrumbSeparator({
 }
 BreadcrumbSeparator.displayName = "BreadcrumbSeparator";
 
-export function BreadcrumbEllipsis({
-  className,
-}: BreadcrumbEllipsisProps): JSX.Element {
-  void className;
-  return <Text dimColor>{"..."}</Text>;
-}
+export const BreadcrumbEllipsis: ((
+  props: BreadcrumbEllipsisProps,
+) => JSX.Element) & { displayName?: string } = (): JSX.Element => (
+  <Text dimColor>{"..."}</Text>
+);
 BreadcrumbEllipsis.displayName = "BreadcrumbEllipsis";

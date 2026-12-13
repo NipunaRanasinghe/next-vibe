@@ -21,19 +21,28 @@ export function DetailGrid({ children }: DetailGridProps): JSX.Element {
 }
 DetailGrid.displayName = "DetailGrid";
 
+function formatDetailValue(
+  value: DetailFieldProps["value"],
+): DetailFieldProps["value"] {
+  if (value === undefined || value === null || value === false) {
+    return "\u2014";
+  }
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "bigint" ||
+    typeof value === "boolean"
+  ) {
+    return String(value);
+  }
+  return value;
+}
+
 export function DetailField({ label, value }: DetailFieldProps): JSX.Element {
   return (
     <Box gap={1}>
       <Text dimColor>{label}:</Text>
-      {isValidElement(value) ? (
-        value
-      ) : (
-        <Text>
-          {value !== undefined && value !== null && value !== false
-            ? String(value)
-            : "\u2014"}
-        </Text>
-      )}
+      {isValidElement(value) ? value : <Text>{formatDetailValue(value)}</Text>}
     </Box>
   );
 }

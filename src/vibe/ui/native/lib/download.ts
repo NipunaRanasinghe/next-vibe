@@ -2,27 +2,21 @@ import { Linking } from "react-native";
 
 export const supportsTextFileDownload = false;
 
-export function downloadFile(
+export const downloadFile: (
   filename: string,
   content: string,
-  mimeType = "text/plain",
-): void {
-  void filename;
-  void content;
-  void mimeType;
-}
+  mimeType?: string,
+) => void = (): void => undefined;
 
-export function downloadBinaryFile(
+export const downloadBinaryFile: (
   filename: string,
   data: Uint8Array<ArrayBuffer>,
-  mimeType = "application/octet-stream",
-): void {
-  void filename;
-  void data;
-  void mimeType;
-}
+  mimeType?: string,
+) => void = (): void => undefined;
 
-export function downloadFromUrl(filename: string, url: string): void {
-  void filename;
+export function downloadFromUrl(
+  ...args: [filename: string, url: string]
+): void {
+  const [, url] = args;
   Linking.openURL(url).catch(() => undefined);
 }

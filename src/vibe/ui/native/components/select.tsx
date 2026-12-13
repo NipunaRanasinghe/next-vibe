@@ -47,10 +47,15 @@ export function Select<TValue extends string>({
   const nativeDefaultValue = defaultValue
     ? { label: defaultValue, value: defaultValue }
     : undefined;
-  const nativeOnValueChange = onValueChange
+  const handleValueChange:
+    | {
+        bivariance(nextValue: string): void;
+      }["bivariance"]
+    | undefined = onValueChange;
+  const nativeOnValueChange = handleValueChange
     ? (option?: SelectPrimitive.Option): void => {
         if (option?.value) {
-          onValueChange(option.value as TValue);
+          handleValueChange(option.value);
         }
       }
     : undefined;

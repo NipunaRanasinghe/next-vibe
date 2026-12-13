@@ -38,7 +38,7 @@ type Action =
     }
   | {
       type: ActionType["UPDATE_TOAST"];
-      toast: Partial<ToasterToast>;
+      toast: ToasterToast;
     }
   | {
       type: ActionType["DISMISS_TOAST"];
@@ -83,9 +83,7 @@ export const reducer = (state: State, action: Action): State => {
       return {
         ...state,
         toasts: state.toasts.map((t) =>
-          t.id === action.toast.id
-            ? ({ ...t, ...action.toast } as ToasterToast)
-            : t,
+          t.id === action.toast.id ? action.toast : t,
         ),
       };
 
@@ -125,6 +123,8 @@ export const reducer = (state: State, action: Action): State => {
         ...state,
         toasts: state.toasts.filter((t) => t.id !== action.toastId),
       };
+    default:
+      return state;
   }
 };
 
@@ -139,7 +139,11 @@ function dispatch(action: Action): void {
   });
 }
 
-type Toast = Omit<ToasterToast, "id">;
+type Toast = ToastRootProps & {
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  action?: ToastActionElement;
+};
 
 function toast(props: Toast): {
   id: string;
@@ -156,7 +160,7 @@ function toast(props: Toast): {
   const dismiss = (): void => dispatch({ type: "DISMISS_TOAST", toastId: id });
 
   const newToast: ToasterToast = {
-    ...(props as ToastRootProps),
+    ...props,
     id,
     title: props.title,
     description: props.description,

@@ -1,14 +1,13 @@
 import type { EndpointLogger } from "../../../logger/types";
 
-export async function copyToClipboard(
+export const copyToClipboard: (
   text: string,
-  _logger: EndpointLogger,
-): Promise<boolean> {
-  void _logger;
+  logger: EndpointLogger,
+) => Promise<boolean> = async (text: string): Promise<boolean> => {
   const Clipboard = await import("@react-native-clipboard/clipboard");
   Clipboard.default.setString(text);
   return true;
-}
+};
 
 export async function copyImageToClipboard(
   url: string,

@@ -36,7 +36,7 @@ export function RadioGroupItem({
       <Text>{RADIO_MARKER}</Text>
       <Text>
         {value}
-        {children ? ` ${String(children)}` : ""}
+        {children ? <> {children}</> : null}
       </Text>
     </Box>
   );

@@ -52,13 +52,9 @@ export function reloadPage(): void {
   // no-op on native
 }
 
-export function silentPushState(url: string): void {
-  void url;
-}
+export const silentPushState: (url: string) => void = (): void => undefined;
 
-export function silentReplaceState(url: string): void {
-  void url;
-}
+export const silentReplaceState: (url: string) => void = (): void => undefined;
 
 /** history.state key holding the widget navigation stack (JSON string). */
 export const HISTORY_NAV_STATE_KEY = "__vibeNav";
@@ -67,9 +63,7 @@ export function getHistoryNavState(): string | null {
   return null;
 }
 
-export function historyGo(delta: number): void {
-  void delta;
-}
+export const historyGo: (delta: number) => void = (): void => undefined;
 
 export function historyBack(): void {
   // no-op on native
@@ -80,11 +74,9 @@ export function replaceUrl(url: string): void {
 }
 
 export function openWithTarget(
-  url: string,
-  target: string,
-  logger: EndpointLogger,
+  ...args: [url: string, target: string, logger: EndpointLogger]
 ): void {
-  void target;
+  const [url, , logger] = args;
   Linking.openURL(url).catch((error: Error) => {
     logger.warn("Linking.openURL failed", {
       operation: "openWithTarget",

@@ -43,20 +43,20 @@ export function AudioWaveform({
         }).start();
       });
       fullHistoryRef.current = [];
-      return;
+      return undefined;
     }
 
     // Compress full history into barCount bars
     const compressHistory = (fullHistory: number[]): number[] => {
       if (fullHistory.length === 0) {
-        return Array(barCount).fill(0);
+        return Array.from({ length: barCount }, () => 0);
       }
 
       if (fullHistory.length <= barCount) {
         // Not enough samples yet, pad with zeros
         return [
           ...fullHistory,
-          ...Array(barCount - fullHistory.length).fill(0),
+          ...Array.from({ length: barCount - fullHistory.length }, () => 0),
         ];
       }
 

@@ -1,6 +1,5 @@
-export function scrollToTop(behavior?: ScrollBehavior): void {
-  void behavior;
-}
+export const scrollToTop: (behavior?: ScrollBehavior) => void = (): void =>
+  undefined;
 
 export function getScrollX(): number {
   return 0;
@@ -10,15 +9,11 @@ export function getScrollY(): number {
   return 0;
 }
 
-export function scrollToPosition(
+export const scrollToPosition: (
   x: number,
   y: number,
   behavior?: ScrollBehavior,
-): void {
-  void x;
-  void y;
-  void behavior;
-}
+) => void = (): void => undefined;
 
 export function triggerPrint(): void {
   process.stdout.write("\u001B[?1049h");
@@ -40,37 +35,23 @@ export function getCurrentScript(): null {
   return null;
 }
 
-export function getElementById(id: string): null {
-  void id;
-  return null;
-}
+export const getElementById: (id: string) => null = (): null => null;
 
-export function querySelector<T extends Element = Element>(
+export const querySelector: <T extends Element = Element>(
   selector: string,
-): T | null {
-  void selector;
-  return null;
-}
+  guard?: (el: Element) => el is T,
+) => T | null = (): null => null;
 
-export function addDocumentListener<K extends keyof DocumentEventMap>(
+export const addDocumentListener: <K extends keyof DocumentEventMap>(
   event: K,
   handler: (e: DocumentEventMap[K]) => void,
-): () => void {
-  void event;
-  void handler;
-  return (): void => undefined;
-}
+) => () => void = (): (() => void) => (): void => undefined;
 
-export function addWindowListener<K extends keyof WindowEventMap>(
+export const addWindowListener: <K extends keyof WindowEventMap>(
   event: K,
   handler: (e: WindowEventMap[K]) => void,
   options?: boolean | AddEventListenerOptions,
-): () => void {
-  void event;
-  void handler;
-  void options;
-  return (): void => undefined;
-}
+) => () => void = (): (() => void) => (): void => undefined;
 
 export function getVisibilityState(): DocumentVisibilityState {
   return "visible";
@@ -84,22 +65,13 @@ export function onDOMReady(fn: () => void): void {
   fn();
 }
 
-export function createElement<K extends keyof HTMLElementTagNameMap>(
+export const createElement: <K extends keyof HTMLElementTagNameMap>(
   tag: K,
-): HTMLElementTagNameMap[K] {
-  void tag;
-  return {} as HTMLElementTagNameMap[K];
-}
+) => HTMLElementTagNameMap[K] | null = (): null => null;
 
-export function appendToBody(el: HTMLElement): void {
-  void el;
-}
+export const appendToBody: (el: HTMLElement) => void = (): void => undefined;
 
-export function observeRootMutations(
+export const observeRootMutations: (
   callback: MutationCallback,
   options: MutationObserverInit,
-): () => void {
-  void callback;
-  void options;
-  return (): void => undefined;
-}
+) => () => void = (): (() => void) => (): void => undefined;

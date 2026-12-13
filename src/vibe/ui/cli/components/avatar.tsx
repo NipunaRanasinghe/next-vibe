@@ -30,10 +30,9 @@ Avatar.displayName = "Avatar";
 
 // AvatarImage is a no-op in CLI - terminal cannot display images. It still accepts
 // the full prop surface so callers type-check unchanged.
-export function AvatarImage(_props: AvatarImageProps): null {
-  void _props;
-  return null;
-}
+export const AvatarImage: ((props: AvatarImageProps) => null) & {
+  displayName?: string;
+} = (): null => null;
 AvatarImage.displayName = "AvatarImage";
 
 // AvatarFallback renders its text as initials in brackets

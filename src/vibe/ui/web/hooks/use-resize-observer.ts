@@ -21,13 +21,13 @@ export function useResizeObserver(
   useEffect(() => {
     const target = ref.current;
     if (!target) {
-      return;
+      return undefined;
     }
 
     if (!(target instanceof Element)) {
       const rect = target.getBoundingClientRect();
       setSize({ width: rect.width, height: rect.height });
-      return;
+      return undefined;
     }
 
     // Apply the new size on the next frame, not inside the observer callback.

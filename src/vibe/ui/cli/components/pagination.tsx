@@ -109,10 +109,9 @@ export function PaginationNext({ href }: PaginationNextProps): JSX.Element {
 }
 PaginationNext.displayName = "PaginationNext";
 
-export function PaginationEllipsis({
-  className,
-}: PaginationEllipsisProps): JSX.Element {
-  void className;
-  return <Text dimColor>{"..."}</Text>;
-}
+export const PaginationEllipsis: ((
+  props: PaginationEllipsisProps,
+) => JSX.Element) & { displayName?: string } = (): JSX.Element => (
+  <Text dimColor>{"..."}</Text>
+);
 PaginationEllipsis.displayName = "PaginationEllipsis";

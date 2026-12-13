@@ -135,12 +135,13 @@ export class NextResponse extends Response {
   }
 
   static override json(body: WidgetData, init?: ResponseInit): NextResponse {
+    const headers = new Headers(init?.headers);
+    if (!headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
     return new NextResponse(JSON.stringify(body), {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(init?.headers ?? {}),
-      },
+      headers,
     });
   }
 

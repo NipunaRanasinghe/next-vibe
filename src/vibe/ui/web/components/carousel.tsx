@@ -13,7 +13,12 @@ import { ArrowLeftIcon } from "./icons/ArrowLeftIcon";
 import { ArrowRightIcon } from "./icons/ArrowRightIcon";
 
 // Cross-platform types for Embla Carousel
-export type CarouselApi = ReturnType<typeof useEmblaCarousel>[1];
+export interface CarouselApi {
+  scrollPrev: () => void;
+  scrollNext: () => void;
+  canScrollPrev: () => boolean;
+  canScrollNext: () => boolean;
+}
 export type CarouselOptions = Parameters<typeof useEmblaCarousel>[0];
 export type CarouselPlugin = Parameters<typeof useEmblaCarousel>[1];
 

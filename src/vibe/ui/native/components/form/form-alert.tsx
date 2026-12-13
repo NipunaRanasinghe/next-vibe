@@ -15,7 +15,6 @@ import type { JSX } from "react";
 import { cn } from "../../../../unified-ui/_shared/cn";
 // Import all public types from web version (web is source of truth)
 import type { FormAlertProps } from "../../../web/components/form/form-alert";
-import { convertCSSToViewStyle } from "../../utils/style-converter";
 import { Alert, AlertDescription, AlertTitle } from "../alert";
 
 /**
@@ -29,22 +28,13 @@ import { Alert, AlertDescription, AlertTitle } from "../alert";
 export function FormAlert({
   alert,
   className,
-  style,
 }: FormAlertProps): JSX.Element | null {
-  const nativeStyle = style ? convertCSSToViewStyle(style) : undefined;
-
-  // Use alert prop if provided, otherwise fall back to legacy props
-
   // Don't render if no alert data or content is provided
   if (!alert || (!alert.title && !alert.message)) {
     return null;
   }
 
-  const getIcon = ():
-    | typeof AlertCircle
-    | typeof CheckCircle
-    | typeof AlertTriangle
-    | typeof Info => {
+  const getIcon = (): typeof AlertCircle => {
     switch (alert.variant) {
       case "destructive":
         return AlertCircle;
@@ -59,9 +49,6 @@ export function FormAlert({
 
   const Icon = getIcon();
 
-  // Note: style prop is not passed to Alert due to StyleType discriminated union
-  // Alert uses className for styling via NativeWind (either style OR className, not both)
-  void nativeStyle; // Acknowledge nativeStyle is intentionally unused for Alert
   return (
     <Alert
       variant={alert.variant}

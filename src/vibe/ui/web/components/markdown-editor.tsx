@@ -37,21 +37,29 @@ import {
 import { cn } from "../../../unified-ui/_shared/cn";
 import type { StyleType } from "../utils/style-type";
 
+declare module "@tiptap/core" {
+  interface Storage {
+    markdown?: MarkdownStorage;
+  }
+}
+
+declare module "react" {
+  interface CSSProperties {
+    "--editor-min-h"?: string;
+  }
+}
+
 /**
  * Type-safe accessor for tiptap-markdown's storage.
  * tiptap-markdown v0.9 sets the real storage in onBeforeCreate() on
  * editor.storage.markdown – ext.storage from addStorage() is an empty
- * placeholder {}.  Tiptap types editor.storage as DOM Storage (a known
- * typing gap); the runtime value is Record<extensionName, storageObj>.
+ * placeholder {}.
  */
 function getMarkdownFromEditor(editor: Editor): string {
-  // editor.storage is typed as DOM Storage but is actually a plain object
-  // keyed by extension name – this cast is safe and matches the runtime shape.
-  const runtimeStorage = editor.storage as { markdown?: MarkdownStorage };
-  if (!runtimeStorage.markdown?.getMarkdown) {
+  if (!editor.storage.markdown?.getMarkdown) {
     return "";
   }
-  return runtimeStorage.markdown.getMarkdown();
+  return editor.storage.markdown.getMarkdown();
 }
 
 /**
@@ -322,7 +330,7 @@ export function MarkdownEditor({
           // links
           "[&_.tiptap_a]:text-primary [&_.tiptap_a]:underline [&_.tiptap_a]:underline-offset-2",
         )}
-        style={{ "--editor-min-h": minHeight } as React.CSSProperties}
+        style={{ "--editor-min-h": minHeight }}
       />
 
       {/* ── Character count ── */}

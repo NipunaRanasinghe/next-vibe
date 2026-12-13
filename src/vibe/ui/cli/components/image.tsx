@@ -4,7 +4,4 @@ import type { ImageProps } from "../../web/components/image";
 
 export type { ImageProps } from "../../web/components/image";
 
-export function Image(_props: ImageProps): null {
-  void _props;
-  return null;
-}
+export const Image: (props: ImageProps) => null = (): null => null;

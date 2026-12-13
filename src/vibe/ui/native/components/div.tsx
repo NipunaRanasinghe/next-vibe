@@ -128,13 +128,13 @@ function wrapTextChildren(children: React.ReactNode): React.ReactNode {
     ));
   }
 
-  if (React.isValidElement(children)) {
-    const props = children.props as { children?: React.ReactNode };
-    if (props?.children) {
-      return React.cloneElement(children, {
-        ...props,
-        children: wrapTextChildren(props.children),
-      } as React.Attributes);
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    if (children.props.children) {
+      return React.cloneElement(
+        children,
+        undefined,
+        wrapTextChildren(children.props.children),
+      );
     }
   }
 
@@ -196,34 +196,37 @@ export const Div = React.forwardRef<DivRefObject, Omit<DivProps, "ref">>(
       }
     }, [onMouseLeave]);
 
-    const accessibilityRole = role as
-      | "none"
-      | "button"
-      | "link"
-      | "search"
-      | "image"
-      | "text"
-      | "adjustable"
-      | "imagebutton"
-      | "header"
-      | "summary"
-      | "alert"
-      | "checkbox"
-      | "combobox"
-      | "menu"
-      | "menubar"
-      | "menuitem"
-      | "progressbar"
-      | "radio"
-      | "radiogroup"
-      | "scrollbar"
-      | "spinbutton"
-      | "switch"
-      | "tab"
-      | "tablist"
-      | "timer"
-      | "toolbar"
-      | undefined;
+    const validRoles = [
+      "none",
+      "button",
+      "link",
+      "search",
+      "image",
+      "text",
+      "adjustable",
+      "imagebutton",
+      "header",
+      "summary",
+      "alert",
+      "checkbox",
+      "combobox",
+      "menu",
+      "menubar",
+      "menuitem",
+      "progressbar",
+      "radio",
+      "radiogroup",
+      "scrollbar",
+      "spinbutton",
+      "switch",
+      "tab",
+      "tablist",
+      "timer",
+      "toolbar",
+    ] as const;
+    const accessibilityRole = role
+      ? validRoles.find((r) => r === role)
+      : undefined;
 
     // Use Pressable if any interaction handlers are present
     if (

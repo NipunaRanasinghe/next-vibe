@@ -74,12 +74,9 @@ export const DrawerTrigger = React.forwardRef<
     };
   }, [setOpen]);
 
-  if (asChild && React.isValidElement(children)) {
+  if (asChild && React.isValidElement<{ onPress?: () => void }>(children)) {
     // Clone element with properly typed onPress handler
-    const childElement = children as React.ReactElement<{
-      onPress?: () => void;
-    }>;
-    return React.cloneElement(childElement, {
+    return React.cloneElement(children, {
       onPress: () => {
         setOpen(true);
       },
@@ -121,12 +118,9 @@ export const DrawerClose = React.forwardRef<
     };
   }, [setOpen]);
 
-  if (asChild && React.isValidElement(children)) {
+  if (asChild && React.isValidElement<{ onPress?: () => void }>(children)) {
     // Clone element with properly typed onPress handler
-    const childElement = children as React.ReactElement<{
-      onPress?: () => void;
-    }>;
-    return React.cloneElement(childElement, {
+    return React.cloneElement(children, {
       onPress: () => {
         setOpen(false);
       },

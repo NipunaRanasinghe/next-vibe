@@ -174,7 +174,17 @@ export const Span = React.forwardRef<SpanRefObject, SpanProps>(
     return (
       // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Generic wrapper component passes all event handlers
       <span
-        ref={ref as React.Ref<HTMLSpanElement>}
+        ref={
+          ref
+            ? (el): void => {
+                if (typeof ref === "function") {
+                  ref(el);
+                } else {
+                  ref.current = el;
+                }
+              }
+            : undefined
+        }
         className={className}
         style={style}
         role={role ?? (onClick !== undefined ? "button" : undefined)}

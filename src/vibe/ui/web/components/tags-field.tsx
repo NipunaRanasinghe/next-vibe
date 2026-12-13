@@ -37,7 +37,7 @@ export interface TagsFieldProps<TKey extends string> {
   disabled?: boolean;
   name?: string;
   inputLabel?: string;
-  t: <K extends string>(key: K, params?: TParams) => TranslatedKeyType;
+  t: (key: string, params?: TParams) => TranslatedKeyType;
   className?: string;
 }
 

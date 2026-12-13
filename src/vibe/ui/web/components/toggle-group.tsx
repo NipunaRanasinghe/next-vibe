@@ -50,9 +50,11 @@ export function ToggleGroup({
     return (
       <ToggleGroupPrimitive.Root
         type="single"
-        value={value as string | undefined}
-        onValueChange={onValueChange as ((value: string) => void) | undefined}
-        defaultValue={defaultValue as string | undefined}
+        value={typeof value === "string" ? value : undefined}
+        onValueChange={onValueChange}
+        defaultValue={
+          typeof defaultValue === "string" ? defaultValue : undefined
+        }
         disabled={disabled}
         rovingFocus={rovingFocus}
         loop={loop}
@@ -74,9 +76,9 @@ export function ToggleGroup({
   return (
     <ToggleGroupPrimitive.Root
       type="multiple"
-      value={value as string[] | undefined}
-      onValueChange={onValueChange as ((value: string[]) => void) | undefined}
-      defaultValue={defaultValue as string[] | undefined}
+      value={Array.isArray(value) ? value : undefined}
+      onValueChange={onValueChange}
+      defaultValue={Array.isArray(defaultValue) ? defaultValue : undefined}
       disabled={disabled}
       rovingFocus={rovingFocus}
       loop={loop}

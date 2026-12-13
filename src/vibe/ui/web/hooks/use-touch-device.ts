@@ -17,8 +17,8 @@ const useTouchDeviceStore = create<TouchDeviceStore>((set, get) => {
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
       ("msMaxTouchPoints" in navigator &&
-        (navigator as Navigator & { msMaxTouchPoints: number })
-          .msMaxTouchPoints > 0);
+        typeof navigator.msMaxTouchPoints === "number" &&
+        navigator.msMaxTouchPoints > 0);
 
     set({ isTouch: hasTouch, isInitialized: true });
   };

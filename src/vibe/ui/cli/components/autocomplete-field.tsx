@@ -78,7 +78,8 @@ export function AutocompleteField({
   }, [options, search]);
 
   useInput(
-    (input, key) => {
+    (...args) => {
+      const [, key] = args;
       if (!open) {
         // Enter opens the picker
         if (key.return || key.downArrow || key.upArrow) {
@@ -132,7 +133,6 @@ export function AutocompleteField({
       }
 
       // Printable chars go to search — handled by TextInput below
-      void input;
     },
     { isActive: isRawModeSupported && !isMcp && (isFocused || open) },
   );

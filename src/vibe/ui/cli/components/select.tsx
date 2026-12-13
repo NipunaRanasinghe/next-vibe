@@ -43,9 +43,13 @@ export type {
   SelectValueProps,
 } from "../../web/components/select";
 
+type SelectValueChangeHandler = {
+  bivariance(value: string): void;
+}["bivariance"];
+
 interface SelectContextType {
   value: string | undefined;
-  onValueChange: ((v: string) => void) | undefined;
+  onValueChange: SelectValueChangeHandler | undefined;
   disabled: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -145,6 +149,8 @@ export function Select<TValue extends string>({
 
   const enabledItems = items.filter((i) => !i.disabled);
 
+  const handleValueChange: SelectValueChangeHandler | undefined = onValueChange;
+
   useInput(
     (input, key) => {
       if (disabled) {
@@ -193,7 +199,7 @@ export function Select<TValue extends string>({
       if (key.return || input === " ") {
         const item = enabledItems[cursor];
         if (item) {
-          onValueChange?.(item.value as TValue);
+          handleValueChange?.(item.value);
         }
         setOpen(false);
       }
@@ -204,7 +210,7 @@ export function Select<TValue extends string>({
   const ctx: SelectContextType = useMemo(
     () => ({
       value,
-      onValueChange: onValueChange as ((v: string) => void) | undefined,
+      onValueChange: handleValueChange,
       disabled,
       open,
       setOpen,
@@ -216,7 +222,7 @@ export function Select<TValue extends string>({
     }),
     [
       value,
-      onValueChange,
+      handleValueChange,
       disabled,
       open,
       setOpen,
@@ -278,20 +284,14 @@ export function SelectTrigger({ children }: SelectTriggerProps): JSX.Element {
 }
 SelectTrigger.displayName = "SelectTrigger";
 
-export function SelectScrollUpButton(
+export const SelectScrollUpButton: ((
   props: SelectLabelProps,
-): JSX.Element | null {
-  void props;
-  return null;
-}
+) => JSX.Element | null) & { displayName?: string } = (): null => null;
 SelectScrollUpButton.displayName = "SelectScrollUpButton";
 
-export function SelectScrollDownButton(
+export const SelectScrollDownButton: ((
   props: SelectLabelProps,
-): JSX.Element | null {
-  void props;
-  return null;
-}
+) => JSX.Element | null) & { displayName?: string } = (): null => null;
 SelectScrollDownButton.displayName = "SelectScrollDownButton";
 
 export function SelectContent({ children }: SelectContentProps): JSX.Element {
@@ -372,14 +372,15 @@ export function SelectItem({
 }
 SelectItem.displayName = "SelectItem";
 
-export function SelectSeparator(
+export const SelectSeparator: ((
   props: SelectSeparatorProps,
-): JSX.Element | null {
-  void props;
+) => JSX.Element | null) & {
+  displayName?: string;
+} = (): JSX.Element | null => {
   const { open } = useSelectContext();
   if (!open) {
     return null;
   }
   return <Text dimColor>{SEPARATOR_LINE}</Text>;
-}
+};
 SelectSeparator.displayName = "SelectSeparator";

@@ -10,5 +10,5 @@ export interface RootStackProps {
  * Web doesn't use Stack - just pass through children
  */
 export function RootStack({ children }: RootStackProps): ReactElement | null {
-  return children as ReactElement | null;
+  return children ?? null;
 }

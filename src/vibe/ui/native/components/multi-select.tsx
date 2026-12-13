@@ -11,7 +11,6 @@ import type {
   MultiSelectOption,
   MultiSelectProps,
 } from "../../web/components/multi-select";
-import { convertCSSToViewStyle } from "../utils/style-converter";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import {
@@ -27,18 +26,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export function MultiSelect({
   options,
-  value = [],
+  value,
   onChange,
   placeholder,
   emptyMessage,
   disabled = false,
   className,
-  style,
   maxSelections,
   searchable = true,
 }: MultiSelectProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
-  const nativeStyle = style ? convertCSSToViewStyle(style) : undefined;
 
   const handleSelect = (selectedValue: string): void => {
     if (value.includes(selectedValue)) {
@@ -59,9 +56,6 @@ export function MultiSelect({
     value.includes(option.value),
   );
 
-  // Note: style prop is not passed to Button due to StyleType discriminated union
-  // Button uses className for styling via NativeWind (either style OR className, not both)
-  void nativeStyle; // Acknowledge nativeStyle is intentionally unused for Button
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>

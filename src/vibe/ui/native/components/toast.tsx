@@ -104,8 +104,9 @@ export function Toast({
         setIsOpen(false);
         onOpenChange?.(false);
       }, duration);
-      return () => clearTimeout(timer);
+      return (): void => clearTimeout(timer);
     }
+    return undefined;
   }, [duration, isOpen, onOpenChange]);
 
   if (!isOpen) {

@@ -42,7 +42,7 @@ export function isUnoptimizedImageSource(src: string): boolean {
     !src ||
     src.startsWith("data:") ||
     src.startsWith("blob:") ||
-    src.split("?", 1)[0]?.endsWith(".svg") === true
+    src.split("?", 1)[0]?.endsWith(".svg")
   );
 }
 

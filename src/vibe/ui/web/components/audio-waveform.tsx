@@ -31,8 +31,8 @@ export function AudioWaveform({
   barCount = 200,
   maxBarHeight = 32,
 }: AudioWaveformProps): JSX.Element {
-  const [audioLevels, setAudioLevels] = React.useState<number[]>(
-    Array(barCount).fill(0),
+  const [audioLevels, setAudioLevels] = React.useState<number[]>(() =>
+    Array.from({ length: barCount }, () => 0),
   );
   const [maxAmplitude, setMaxAmplitude] = React.useState<number>(0);
   const animationFrameRef = React.useRef<number | undefined>(undefined);
@@ -49,7 +49,7 @@ export function AudioWaveform({
   if (prevDeps.stream !== stream || prevDeps.barCount !== barCount) {
     setPrevDeps({ stream, barCount });
     if (!stream) {
-      setAudioLevels(Array(barCount).fill(0));
+      setAudioLevels(Array.from({ length: barCount }, () => 0));
       setMaxAmplitude(0);
     }
   }
@@ -64,7 +64,7 @@ export function AudioWaveform({
       // Reset when not streaming (displayed state is reset during render above)
       maxAmplitudeRef.current = 0;
       allSamplesRef.current = [];
-      return;
+      return undefined;
     }
 
     try {
@@ -90,12 +90,15 @@ export function AudioWaveform({
       // Compress entire sample history into barCount bars
       const compressToBarCount = (samples: number[]): number[] => {
         if (samples.length === 0) {
-          return Array(barCount).fill(0);
+          return Array.from({ length: barCount }, () => 0);
         }
 
         if (samples.length <= barCount) {
           // Pad on the left so bars grow from right
-          return [...Array(barCount - samples.length).fill(0), ...samples];
+          return [
+            ...Array.from({ length: barCount - samples.length }, () => 0),
+            ...samples,
+          ];
         }
 
         // Divide entire history into barCount equal chunks
@@ -199,7 +202,7 @@ export function AudioWaveform({
           if (samples.length <= barCount) {
             // Pad on the left so bars grow from right
             compressed = [
-              ...Array(barCount - samples.length).fill(0),
+              ...Array.from({ length: barCount - samples.length }, () => 0),
               ...samples,
             ];
           } else {

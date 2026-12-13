@@ -69,34 +69,16 @@ export function ChartLegendContent({
 
 // Charts have no terminal rendering. These accept the full web prop surface so
 // callers type-check unchanged, and discard it.
-export function Chart(_props: ChartProps): null {
-  void _props;
-  return null;
-}
+export const Chart: (props: ChartProps) => null = (): null => null;
 
-export function Line(_props: LineProps): null {
-  void _props;
-  return null;
-}
+export const Line: (props: LineProps) => null = (): null => null;
 
-export function Bar(_props: BarProps): null {
-  void _props;
-  return null;
-}
+export const Bar: (props: BarProps) => null = (): null => null;
 
-export function Area(_props: AreaProps): null {
-  void _props;
-  return null;
-}
+export const Area: (props: AreaProps) => null = (): null => null;
 
-export function Pie(_props: PieProps): null {
-  void _props;
-  return null;
-}
+export const Pie: (props: PieProps) => null = (): null => null;
 
-export function Axis(_props: AxisProps): null {
-  void _props;
-  return null;
-}
+export const Axis: (props: AxisProps) => null = (): null => null;
 
-export const Theme = {} as Record<string, Record<string, string | number>>;
+export const Theme: Record<string, Record<string, string | number>> = {};

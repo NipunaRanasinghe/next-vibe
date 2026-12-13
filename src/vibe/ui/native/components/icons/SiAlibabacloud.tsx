@@ -14,8 +14,6 @@ export function SiAlibabacloud({
   color?: string;
   className?: string;
 }): JSX.Element {
-  // className is accepted for compatibility but not used in React Native
-  void className;
   return (
     <Svg
       width={width}

@@ -467,7 +467,7 @@ export function FormControl({ ...props }: FormControlProps): React.JSX.Element {
     <Slot
       id={formItemId}
       aria-describedby={
-        error ? `${formDescriptionId} ${formMessageId}` : `${formDescriptionId}`
+        error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId
       }
       aria-invalid={!!error}
       {...props}
@@ -500,7 +500,7 @@ FormDescription.displayName = "FormDescription";
  */
 function fieldErrorMessage(error: FieldError): string | undefined {
   if (error.message) {
-    return String(error.message);
+    return error.message;
   }
   for (const item of Object.values(error)) {
     if (
@@ -516,16 +516,22 @@ function fieldErrorMessage(error: FieldError): string | undefined {
   return undefined;
 }
 
-export function FormMessage({
-  children,
-  t,
-}: FormMessageProps): React.JSX.Element | null {
+export function FormMessage(props: FormMessageProps): React.JSX.Element | null {
   const { error, formMessageId } = useFormField();
-  const body = error ? fieldErrorMessage(error) : children;
+  const body = error ? fieldErrorMessage(error) : props.children;
 
   if (!body || body === "undefined") {
     return null;
   }
+
+  const content =
+    typeof body === "string"
+      ? props.t(body)
+      : typeof body === "number" ||
+          typeof body === "boolean" ||
+          typeof body === "bigint"
+        ? props.t(String(body))
+        : body;
 
   return (
     <p
@@ -533,7 +539,7 @@ export function FormMessage({
       data-field-error=""
       className="text-xs font-medium text-destructive dark:text-destructive"
     >
-      {t(String(body))}
+      {content}
     </p>
   );
 }

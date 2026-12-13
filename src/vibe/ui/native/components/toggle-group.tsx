@@ -100,13 +100,9 @@ export function ToggleGroup({
           <StyledToggleGroupRoot
             {...({
               type: "multiple",
-              value: (Array.isArray(toggleValue)
-                ? toggleValue
-                : []) as string[],
+              value: Array.isArray(toggleValue) ? toggleValue : [],
               onValueChange: multipleHandler,
-              defaultValue: (Array.isArray(defaultValue)
-                ? defaultValue
-                : []) as string[],
+              defaultValue: Array.isArray(defaultValue) ? defaultValue : [],
               disabled,
               rovingFocus,
               loop,

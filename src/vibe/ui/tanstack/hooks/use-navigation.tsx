@@ -9,6 +9,7 @@ import {
   useRouter as useTanStackRouter,
 } from "@tanstack/react-router";
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { z } from "zod";
 
 import { HISTORY_NAV_STATE_KEY } from "../../web/lib/location";
 
@@ -72,10 +73,17 @@ export function useSearchParams(): URLSearchParams {
  * Used for encoding ephemeral UI state (e.g. nav stack) in the URL.
  */
 /** TanStack history keys we must keep on entries we write ourselves. */
-interface TanstackHistoryState {
-  __TSR_index?: number;
-  __TSR_key?: string;
-  key?: string;
+const tanstackHistoryStateSchema = z.object({
+  __TSR_index: z.number().optional(),
+  __TSR_key: z.string().optional(),
+  key: z.string().optional(),
+});
+
+function readTanstackHistoryState(): z.infer<
+  typeof tanstackHistoryStateSchema
+> | null {
+  const parsed = tanstackHistoryStateSchema.safeParse(window.history.state);
+  return parsed.success ? parsed.data : null;
 }
 
 export function useSilentHistory(): {
@@ -91,7 +99,7 @@ export function useSilentHistory(): {
   return useMemo(
     () => ({
       pushState: (url: string, navState?: string): void => {
-        const previous: TanstackHistoryState | null = window.history.state;
+        const previous = readTanstackHistoryState();
         const key = Math.random().toString(36).slice(2, 10);
         routerRef.current.history._ignoreSubscribers = true;
         window.history.pushState(
@@ -109,7 +117,7 @@ export function useSilentHistory(): {
         routerRef.current.history._ignoreSubscribers = false;
       },
       replaceState: (url: string, navState?: string): void => {
-        const previous: TanstackHistoryState | null = window.history.state;
+        const previous = readTanstackHistoryState();
         routerRef.current.history._ignoreSubscribers = true;
         window.history.replaceState(
           navState === undefined

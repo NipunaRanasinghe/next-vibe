@@ -15,22 +15,14 @@ export type {
   OTPContextValue,
 } from "../../web/components/input-otp";
 
-export function InputOTP(_props: InputOTPProps): null {
-  void _props;
-  return null;
-}
+export const InputOTP: (props: InputOTPProps) => null = (): null => null;
 
-export function InputOTPGroup(_props: InputOTPGroupProps): null {
-  void _props;
-  return null;
-}
+export const InputOTPGroup: (props: InputOTPGroupProps) => null = (): null =>
+  null;
 
-export function InputOTPSlot(_props: InputOTPSlotProps): null {
-  void _props;
-  return null;
-}
+export const InputOTPSlot: (props: InputOTPSlotProps) => null = (): null =>
+  null;
 
-export function InputOTPSeparator(_props: InputOTPSeparatorProps): null {
-  void _props;
-  return null;
-}
+export const InputOTPSeparator: (
+  props: InputOTPSeparatorProps,
+) => null = (): null => null;

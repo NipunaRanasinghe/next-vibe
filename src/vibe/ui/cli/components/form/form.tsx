@@ -5,6 +5,7 @@ import type { FieldPath, FieldValues } from "react-hook-form";
 import {
   Controller,
   FormProvider,
+  useForm,
   useFormContext,
   useFormState,
   useWatch,
@@ -107,6 +108,26 @@ export function Form<TRequest extends FieldValues>({
   );
 }
 
+function StubFormField<
+  TFieldValues extends FieldValues,
+  TName extends FieldPath<TFieldValues>,
+>({
+  render,
+  name,
+}: {
+  render: FormFieldProps<TFieldValues, TName>["render"];
+  name: TName;
+}): JSX.Element {
+  const stubForm = useForm<TFieldValues>();
+  return (
+    <FormFieldContext.Provider value={{ name }}>
+      <Box flexDirection="column">
+        <Controller control={stubForm.control} name={name} render={render} />
+      </Box>
+    </FormFieldContext.Provider>
+  );
+}
+
 function FormFieldInContext<
   TFieldValues extends FieldValues,
   TName extends FieldPath<TFieldValues>,
@@ -125,31 +146,8 @@ function FormFieldInContext<
       </FormFieldContext.Provider>
     );
   }
-  // No form context — display-only stub
-  return (
-    <FormFieldContext.Provider value={{ name }}>
-      <Box flexDirection="column">
-        {render({
-          field: {
-            name,
-            value: "" as TFieldValues[TName],
-            onChange: (): void => undefined,
-            onBlur: (): void => undefined,
-            ref: (): void => undefined,
-            disabled: false,
-          },
-          fieldState: {
-            invalid: false,
-            isDirty: false,
-            isTouched: false,
-            isValidating: false,
-            error: undefined,
-          },
-          formState: {} as Parameters<typeof render>[0]["formState"],
-        })}
-      </Box>
-    </FormFieldContext.Provider>
-  );
+  // No form context — display-only stub backed by an isolated form instance
+  return <StubFormField render={render} name={name} />;
 }
 
 export function FormField<
@@ -208,18 +206,24 @@ export function FormDescription({
 }
 FormDescription.displayName = "FormDescription";
 
-export function FormMessage({
-  children,
-  t,
-}: FormMessageProps): JSX.Element | null {
+export function FormMessage(props: FormMessageProps): JSX.Element | null {
   const { error } = useFormField();
-  const body = error ? String(error.message) : children;
+  const body = error ? String(error.message) : props.children;
 
   if (!body || body === "undefined") {
     return null;
   }
 
-  return <Text color="red">{t(String(body))}</Text>;
+  const content =
+    typeof body === "string"
+      ? props.t(body)
+      : typeof body === "number" ||
+          typeof body === "boolean" ||
+          typeof body === "bigint"
+        ? props.t(String(body))
+        : body;
+
+  return <Text color="red">{content}</Text>;
 }
 FormMessage.displayName = "FormMessage";
 

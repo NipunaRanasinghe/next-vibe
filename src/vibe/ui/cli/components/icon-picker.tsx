@@ -4,8 +4,7 @@ import type { IconPickerProps } from "../../web/components/icon-picker";
 
 export type { IconPickerProps } from "../../web/components/icon-picker";
 
-export function IconPicker(_props: IconPickerProps): null {
-  void _props;
-  return null;
-}
+export const IconPicker: ((props: IconPickerProps) => null) & {
+  displayName?: string;
+} = (): null => null;
 IconPicker.displayName = "IconPicker";

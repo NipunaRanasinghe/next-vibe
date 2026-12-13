@@ -32,7 +32,7 @@ export function Link<RouteType extends string>({
 }: LinkProps<RouteType>): React.JSX.Element {
   const surface = useCliPlatform();
   const label = renderChildren(children);
-  const url = href as string;
+  const url: string = href;
 
   if (surface === "mcp") {
     return (

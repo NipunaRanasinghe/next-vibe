@@ -348,8 +348,8 @@ export function PopoverContent({
 
   // Esc from anywhere inside content closes popover
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (key.escape) {
         setOpen(false);
       }
@@ -394,8 +394,8 @@ export function PopoverClose({
   const { isRawModeSupported } = useStdin();
 
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (key.escape || key.return) {
         setOpen(false);
       }

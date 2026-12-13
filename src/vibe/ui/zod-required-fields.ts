@@ -32,13 +32,17 @@ export function safeGetRequiredFields(schema: z.ZodTypeAny): string[] {
     if (
       "typeName" in schema._def &&
       schema._def.typeName === "ZodEffects" &&
-      "schema" in schema._def
+      "schema" in schema._def &&
+      schema._def.schema instanceof z.ZodType
     ) {
-      return safeGetRequiredFields(schema._def.schema as z.ZodTypeAny);
+      return safeGetRequiredFields(schema._def.schema);
     }
 
-    if (schema instanceof z.ZodDefault) {
-      return safeGetRequiredFields(schema._def.innerType as z.ZodTypeAny);
+    if (
+      schema instanceof z.ZodDefault &&
+      schema._def.innerType instanceof z.ZodType
+    ) {
+      return safeGetRequiredFields(schema._def.innerType);
     }
 
     if (schema instanceof z.ZodOptional) {
@@ -84,16 +88,17 @@ function isFieldRequired(fieldSchema: z.ZodTypeAny): boolean {
     if (
       "typeName" in fieldSchema._def &&
       fieldSchema._def.typeName === "ZodEffects" &&
-      "schema" in fieldSchema._def
+      "schema" in fieldSchema._def &&
+      fieldSchema._def.schema instanceof z.ZodType
     ) {
-      return isFieldRequired(fieldSchema._def.schema as z.ZodTypeAny);
+      return isFieldRequired(fieldSchema._def.schema);
     }
 
     // For union types, check if undefined/null is allowed
     if (fieldSchema instanceof z.ZodUnion) {
-      const options = fieldSchema._def.options as z.ZodTypeAny[];
+      const options = fieldSchema._def.options;
       const hasUndefined = options.some(
-        (option: z.ZodTypeAny) =>
+        (option) =>
           option instanceof z.ZodUndefined || option instanceof z.ZodNull,
       );
       return !hasUndefined;
@@ -101,9 +106,10 @@ function isFieldRequired(fieldSchema: z.ZodTypeAny): boolean {
 
     // For intersection types, all parts must be satisfied
     if (fieldSchema instanceof z.ZodIntersection) {
+      const { left, right } = fieldSchema._def;
       return (
-        isFieldRequired(fieldSchema._def.left as z.ZodTypeAny) &&
-        isFieldRequired(fieldSchema._def.right as z.ZodTypeAny)
+        (left instanceof z.ZodType ? isFieldRequired(left) : true) &&
+        (right instanceof z.ZodType ? isFieldRequired(right) : true)
       );
     }
 

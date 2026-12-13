@@ -39,7 +39,7 @@ export type MultiSelectProps = {
 export function MultiSelect(props: MultiSelectProps): React.JSX.Element {
   const {
     options,
-    value = [],
+    value,
     onChange,
     placeholder,
     emptyMessage,

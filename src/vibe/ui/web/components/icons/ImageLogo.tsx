@@ -35,7 +35,7 @@ export function ImageLogo({
 
   useEffect(() => {
     if (hiddenRetryPendingSrc !== src) {
-      return;
+      return undefined;
     }
     const retryIfVisible = (): void => {
       if (getVisibilityState() !== "visible") {
@@ -48,7 +48,7 @@ export function ImageLogo({
     };
     if (getVisibilityState() === "visible") {
       retryIfVisible();
-      return;
+      return undefined;
     }
     return addDocumentListener("visibilitychange", retryIfVisible);
   }, [hiddenRetryPendingSrc, src]);

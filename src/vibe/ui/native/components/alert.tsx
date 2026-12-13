@@ -62,9 +62,7 @@ function Alert({
   const { colors } = useTheme();
 
   const iconColorForNative: string =
-    variant === "destructive"
-      ? String(colors.notification)
-      : String(colors.text);
+    variant === "destructive" ? colors.notification : colors.text;
 
   return (
     <AlertVariantContext.Provider value={variant}>

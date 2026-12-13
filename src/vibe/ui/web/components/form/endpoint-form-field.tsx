@@ -35,7 +35,6 @@ import {
 } from "../../../../unified-ui/hooks/i18n";
 import { getTheme } from "../../../../unified-ui/widgets/form-fields/_shared/constants";
 import { Icon } from "../../../../unified-ui/widgets/form-fields/icon-field/icon-component";
-import { type IconKey } from "../../../../unified-ui/widgets/form-fields/icon-field/icons";
 import { safeGetRequiredFields } from "../../../zod-required-fields";
 import { AutocompleteField } from "../autocomplete-field";
 import { Badge } from "../badge";
@@ -89,18 +88,11 @@ export interface FormFieldError {
 /**
  * Get field validation state
  */
-function getFieldValidationState<T>(
-  fieldValue: T,
+function getFieldValidationState(
+  hasValue: boolean,
   error: FormFieldError | undefined,
   isRequired: boolean,
 ): FieldValidationState {
-  const hasValue = Boolean(
-    fieldValue !== undefined &&
-    fieldValue !== null &&
-    fieldValue !== "" &&
-    (Array.isArray(fieldValue) ? fieldValue.length > 0 : true),
-  );
-
   return {
     hasError: Boolean(error),
     hasValue,
@@ -117,7 +109,7 @@ function getFieldStyleClassName(
   theme: RequiredFieldTheme,
 ): FieldStyleClassName {
   const { hasError, hasValue, isRequired } = validationState;
-  const { style, requiredColor = "blue", completedColor = "green" } = theme;
+  const { style, requiredColor, completedColor } = theme;
 
   // Base classes with consistent blueish focus and improved styling
   const baseInputClassName = cn(
@@ -277,7 +269,7 @@ function renderPrefillDisplay<TKey extends string>(
   value: string,
   label: TKey | undefined,
   prefillDisplay: PrefillDisplayConfig<TKey>,
-  t: <K extends string>(key: K, params?: TParams) => TranslatedKeyType,
+  t: (key: string, params?: TParams) => TranslatedKeyType,
 ): JSX.Element {
   const displayLabel = prefillDisplay.labelKey
     ? t(prefillDisplay.labelKey)
@@ -329,7 +321,7 @@ function renderFieldInput<
   config: FieldConfig<TKey>,
   field: ControllerRenderProps<TFieldValues, TName>,
   inputClassName: string,
-  t: <K extends string>(key: K, params?: TParams) => TranslatedKeyType, // Adapted translation for definition keys (uses scopedT when available)
+  t: (key: string, params?: TParams) => TranslatedKeyType, // Adapted translation for definition keys (uses scopedT when available)
   widgetT: ReactHooksT, // Scoped translation for hardcoded framework keys
   disabled?: boolean,
 ): JSX.Element {
@@ -414,7 +406,7 @@ function renderFieldInput<
               .map((option, index) => (
                 <SelectItem
                   key={option.value ?? `${OPTION_KEY_PREFIX}${index}`}
-                  value={option.value!}
+                  value={option.value}
                   disabled={option.disabled}
                 >
                   {t(option.label, option.labelParams)}
@@ -453,7 +445,7 @@ function renderFieldInput<
         <RadioGroup
           name={field.name}
           onValueChange={(value) => field.onChange(value)}
-          value={String(field.value || "")}
+          value={field.value || ""}
           disabled={disabled || config.disabled}
           className={cn(
             "flex py-2",
@@ -558,7 +550,7 @@ function renderFieldInput<
     case "autocomplete":
       return (
         <AutocompleteField
-          value={String(field.value || "")}
+          value={field.value || ""}
           onChange={(value) => field.onChange(value)}
           onBlur={field.onBlur}
           options={(config.options || []).map((opt) => ({
@@ -608,7 +600,7 @@ function renderFieldInput<
           : widgetT("widgets.formFields.common.enterPhoneNumber");
       return (
         <PhoneField
-          value={String(field.value ?? "")}
+          value={field.value ?? ""}
           onChange={(value) => field.onChange(value)}
           onBlur={field.onBlur}
           placeholder={phonePlaceholder}
@@ -647,7 +639,7 @@ function renderFieldInput<
     case "icon": {
       return (
         <IconPicker
-          value={field.value as IconKey | undefined}
+          value={field.value}
           onChange={(iconKey) => field.onChange(iconKey)}
           className={inputClassName}
           size="default"
@@ -664,7 +656,7 @@ function renderFieldInput<
 
             return (
               <Button
-                key={`${option.value}`}
+                key={option.value}
                 type="button"
                 variant={isSelected ? "default" : "outline"}
                 onClick={() => {
@@ -747,7 +739,7 @@ function renderFieldInput<
       return (
         <Input
           name={field.name}
-          value={String(field.value || "")}
+          value={field.value || ""}
           onChange={(e) => field.onChange(e.target.value)}
           onBlur={field.onBlur}
           disabled={disabled || false}
@@ -809,12 +801,12 @@ export function EndpointFormField<
     scopedTranslation,
     requestSchema: schema,
   } = endpoint;
-  const { scopedT } = scopedTranslation;
-
   const theme = getTheme(_theme);
 
   // Use scoped translation from endpoint.scopedTranslation.scopedT
-  const { t } = scopedT(locale);
+  const scopedTranslator = scopedTranslation.scopedT(locale);
+  const t = (key: string, params?: TParams): TranslatedKeyType =>
+    scopedTranslator.t(key, params);
   const { t: widgetT } = unifiedInterfaceScopedTranslation.scopedT(locale);
 
   // Auto-infer config from endpoint fields if not provided
@@ -842,8 +834,13 @@ export function EndpointFormField<
       control={control}
       name={name}
       render={({ field, fieldState }) => {
+        const hasValue =
+          field.value !== undefined &&
+          field.value !== null &&
+          field.value !== "" &&
+          (!Array.isArray(field.value) || field.value.length > 0);
         const validationState = getFieldValidationState(
-          field.value,
+          hasValue,
           fieldState.error,
           isRequired,
         );

@@ -45,8 +45,13 @@ export function getElementById(id: string): HTMLElement | null {
 
 export function querySelector<T extends Element = Element>(
   selector: string,
+  guard?: (el: Element) => el is T,
 ): T | null {
-  return document.querySelector<T>(selector);
+  const el = document.querySelector<T>(selector);
+  if (!el) {
+    return null;
+  }
+  return guard ? (guard(el) ? el : null) : el;
 }
 
 export function addDocumentListener<K extends keyof DocumentEventMap>(

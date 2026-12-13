@@ -29,6 +29,7 @@ const StyledTableCell = styledNative(TablePrimitive.Cell);
 
 // Wrapper view for table container (mimics web's div wrapper)
 const StyledView = styledNative(RNView);
+const NOOP = (): void => undefined;
 
 // Helper to wrap text strings in Text component for React Native
 function renderTableCellChildren(content: React.ReactNode): React.ReactNode {
@@ -165,21 +166,38 @@ function TableRow({
         ),
       })}
       onPress={onClick}
-      accessibilityRole={role as "button" | "link" | "none" | undefined}
+      accessibilityRole={role}
       accessible={tabIndex === undefined ? undefined : tabIndex >= 0}
       onAccessibilityAction={
         onKeyDown
           ? (event): void => {
               if (event.nativeEvent.actionName === "activate") {
+                const target = {
+                  addEventListener: NOOP,
+                  removeEventListener: NOOP,
+                  dispatchEvent: (): boolean => false,
+                };
                 onKeyDown({
+                  currentTarget: target,
+                  target,
                   key: "Enter",
-                  preventDefault: (): void => {
-                    return undefined;
-                  },
-                  stopPropagation: (): void => {
-                    return undefined;
-                  },
-                } as Parameters<typeof onKeyDown>[0]);
+                  code: "Enter",
+                  preventDefault: NOOP,
+                  stopPropagation: NOOP,
+                  shiftKey: false,
+                  ctrlKey: false,
+                  altKey: false,
+                  metaKey: false,
+                  repeat: false,
+                  location: 0,
+                  bubbles: false,
+                  cancelable: true,
+                  defaultPrevented: false,
+                  eventPhase: 0,
+                  isTrusted: true,
+                  timeStamp: Date.now(),
+                  type: "keydown",
+                });
               }
             }
           : undefined
@@ -221,7 +239,7 @@ function TableHead({
         className,
       )}
       style={computedStyle}
-      accessibilityRole={role as "header" | "none" | undefined}
+      accessibilityRole={role}
       accessible={tabIndex === undefined ? undefined : tabIndex >= 0}
       accessibilityValue={ariaSort ? { text: ariaSort } : undefined}
       {...props}
@@ -235,7 +253,7 @@ function TableHead({
       <TextClassContext.Provider value="text-muted-foreground">
         <Pressable
           onPress={onClick}
-          accessibilityRole={role as "button" | "link" | "none" | undefined}
+          accessibilityRole={role}
           accessible={tabIndex === undefined ? undefined : tabIndex >= 0}
           accessibilityValue={ariaSort ? { text: ariaSort } : undefined}
           onAccessibilityAction={
@@ -250,7 +268,7 @@ function TableHead({
                       stopPropagation: (): void => {
                         return undefined;
                       },
-                    } as Parameters<typeof onKeyDown>[0]);
+                    });
                   }
                 }
               : undefined

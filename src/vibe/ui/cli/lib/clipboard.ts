@@ -29,14 +29,10 @@ export async function copyToClipboard(
   }
 }
 
-export async function copyImageToClipboard(
+export const copyImageToClipboard: (
   url: string,
   logger: EndpointLogger,
-): Promise<boolean> {
-  void url;
-  void logger;
-  return false;
-}
+) => Promise<boolean> = (): Promise<boolean> => Promise.resolve(false);
 
 export function hasClipboardAccess(): boolean {
   return (

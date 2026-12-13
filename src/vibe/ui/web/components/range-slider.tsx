@@ -252,6 +252,7 @@ export function RangeSlider({
         document.removeEventListener("touchcancel", handleEnd);
       };
     }
+    return undefined;
   }, [
     dragging,
     minIndex,

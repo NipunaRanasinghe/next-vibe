@@ -28,6 +28,10 @@ import { Input } from "./input";
 import { Span } from "./span";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 
+function isCategoryKey(val: string): val is CategoryKey {
+  return val in ICON_CATEGORIES;
+}
+
 /**
  * Icon Picker props interface
  */
@@ -136,7 +140,11 @@ export function IconPicker({
           {/* Category tabs */}
           <Tabs
             value={activeCategory}
-            onValueChange={(val): void => setActiveCategory(val as CategoryKey)}
+            onValueChange={(val): void => {
+              if (isCategoryKey(val)) {
+                setActiveCategory(val);
+              }
+            }}
             className="flex flex-col flex-1 min-h-0"
           >
             <TabsList className="w-full h-auto flex-wrap justify-start gap-1 p-2 border-b rounded-none bg-muted/30 shrink-0">

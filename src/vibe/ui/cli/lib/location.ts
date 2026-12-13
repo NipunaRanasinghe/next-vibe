@@ -49,10 +49,11 @@ export function openUrl(url: string): void {
   openSystemUrl(url);
 }
 
-export function openInNewTab(url: string, logger: EndpointLogger): void {
-  void logger;
+export const openInNewTab: (url: string, logger: EndpointLogger) => void = (
+  url: string,
+): void => {
   openSystemUrl(url);
-}
+};
 
 export function assignUrl(url: string): void {
   openSystemUrl(url);
@@ -62,13 +63,9 @@ export function reloadPage(): void {
   // no-op in terminal
 }
 
-export function silentPushState(url: string): void {
-  void url;
-}
+export const silentPushState: (url: string) => void = (): void => undefined;
 
-export function silentReplaceState(url: string): void {
-  void url;
-}
+export const silentReplaceState: (url: string) => void = (): void => undefined;
 
 /** history.state key holding the widget navigation stack (JSON string). */
 export const HISTORY_NAV_STATE_KEY = "__vibeNav";
@@ -77,9 +74,7 @@ export function getHistoryNavState(): string | null {
   return null;
 }
 
-export function historyGo(delta: number): void {
-  void delta;
-}
+export const historyGo: (delta: number) => void = (): void => undefined;
 
 export function historyBack(): void {
   // no-op in terminal
@@ -89,12 +84,10 @@ export function replaceUrl(url: string): void {
   openSystemUrl(url);
 }
 
-export function openWithTarget(
+export const openWithTarget: (
   url: string,
   target: string,
   logger: EndpointLogger,
-): void {
-  void target;
-  void logger;
+) => void = (url: string): void => {
   openSystemUrl(url);
-}
+};

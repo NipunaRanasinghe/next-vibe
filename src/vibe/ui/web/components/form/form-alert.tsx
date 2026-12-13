@@ -37,11 +37,7 @@ export function FormAlert(props: FormAlertProps): JSX.Element | null {
     return null;
   }
 
-  const getIcon = ():
-    | typeof AlertCircle
-    | typeof CheckCircle
-    | typeof AlertTriangle
-    | typeof Info => {
+  const getIcon = (): typeof AlertCircle => {
     switch (alert.variant) {
       case "destructive":
         return AlertCircle;

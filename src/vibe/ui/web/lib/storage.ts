@@ -122,7 +122,11 @@ export function classifyWebStorageEnvironment(
   }
   const isIos = /iPhone|iPad|iPod/.test(userAgent);
   // WKWebView has no "Safari/" token; real Safari and iOS Chrome/Firefox do
-  if (isIos && /AppleWebKit/.test(userAgent) && !/Safari\//.test(userAgent)) {
+  if (
+    isIos &&
+    userAgent.includes("AppleWebKit") &&
+    !userAgent.includes("Safari/")
+  ) {
     return "ios-webview";
   }
   if (/Firefox\/|FxiOS\//.test(userAgent)) {
@@ -131,7 +135,7 @@ export function classifyWebStorageEnvironment(
   if (/Chrome\/|Chromium\/|CriOS\/|Edg\//.test(userAgent)) {
     return "chromium";
   }
-  if (/Safari\//.test(userAgent) && /Version\//.test(userAgent)) {
+  if (userAgent.includes("Safari/") && userAgent.includes("Version/")) {
     return "safari";
   }
   return "other";

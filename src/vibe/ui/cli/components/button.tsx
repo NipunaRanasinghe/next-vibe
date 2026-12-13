@@ -35,8 +35,19 @@ function isLabelText(s: string): boolean {
     return false;
   }
   // A single grapheme cluster (emoji or 1-char symbol) is not a label.
-  // Use spread to count codepoints, not UTF-16 code units.
-  return [...trimmed].length > 2;
+  // Count Unicode codepoints (surrogate pairs count as 1), not UTF-16 units.
+  let codepoints = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.codePointAt(i);
+    if (code !== undefined && code > 0xffff) {
+      i += 1;
+    }
+    codepoints += 1;
+    if (codepoints > 2) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -49,12 +60,11 @@ function hasText(node: ReactNode): boolean {
   if (typeof node === "number") {
     return true;
   }
-  if (!isValidElement(node)) {
+  if (!isValidElement<{ children?: ReactNode }>(node)) {
     return false;
   }
-  const props = node.props as Record<string, ReactNode>;
-  if (props.children) {
-    return childrenHaveText(props.children);
+  if (node.props.children) {
+    return childrenHaveText(node.props.children);
   }
   return false;
 }
@@ -185,7 +195,7 @@ export function Button({
           popoverTrigger.toggle();
         }
         if (onClick) {
-          onClick({ stopPropagation: () => undefined });
+          void onClick({ stopPropagation: () => undefined });
         }
       }
     },

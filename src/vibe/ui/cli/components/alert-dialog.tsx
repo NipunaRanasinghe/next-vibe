@@ -47,8 +47,8 @@ export function AlertDialog({
   const { isRawModeSupported } = useStdin();
 
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (key.escape && onOpenChange) {
         onOpenChange(false);
       }

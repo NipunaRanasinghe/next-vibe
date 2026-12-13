@@ -67,8 +67,8 @@ export function TagsField<TKey extends string>({
   };
 
   useInput(
-    (input, key) => {
-      void input;
+    (...args) => {
+      const [, key] = args;
       if (isOverlayOpen()) {
         return;
       }

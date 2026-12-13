@@ -8,15 +8,12 @@ export function GabAILogo({
   width = 48,
   height = 48,
   color = "currentColor",
-  className,
 }: {
   width?: number;
   height?: number;
   color?: string;
   className?: string;
 }): JSX.Element {
-  // className is accepted for compatibility but not used in React Native
-  void className;
   return (
     <Svg width={width} height={height} viewBox="0 0 1024 1024">
       <Path

@@ -163,7 +163,13 @@ export function DefaultErrorFallback({
                     <Span className="font-semibold">
                       {t("ui.errorBoundary.cause")}
                     </Span>{" "}
-                    {String(error.cause)}
+                    {error.cause instanceof Error
+                      ? error.cause.message
+                      : typeof error.cause === "string" ||
+                          typeof error.cause === "number" ||
+                          typeof error.cause === "boolean"
+                        ? String(error.cause)
+                        : JSON.stringify(error.cause)}
                   </Div>
                 )}
               </Div>

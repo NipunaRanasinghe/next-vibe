@@ -52,7 +52,7 @@ export function areArrowsCaptured(): boolean {
 export function useCaptureArrows(active: boolean): void {
   React.useEffect(() => {
     if (!active) {
-      return;
+      return undefined;
     }
     arrowCaptureCount += 1;
     return (): void => {

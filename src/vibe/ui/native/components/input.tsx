@@ -18,22 +18,34 @@ import { convertCSSToTextStyle, styledNative } from "../utils/style-converter";
 
 const StyledTextInput = styledNative(TextInput);
 
-export type InputProps<
-  T extends
-    | "text"
-    | "email"
-    | "tel"
-    | "url"
-    | "password"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "color"
-    | "time"
-    | "file"
-    | "hidden"
-    | undefined = undefined,
-> = InputBaseProps<T> & StyleType;
+type NativeInputType =
+  | "text"
+  | "email"
+  | "tel"
+  | "url"
+  | "password"
+  | "number"
+  | "date"
+  | "datetime-local"
+  | "color"
+  | "time"
+  | "file"
+  | "hidden"
+  | undefined;
+
+export type InputProps<T extends NativeInputType = undefined> =
+  InputBaseProps<T> & StyleType;
+
+function parseNativeInputValue<T extends NativeInputType>(
+  type: T | undefined,
+  text: string,
+): InferValueType<T>;
+function parseNativeInputValue(
+  type: NativeInputType,
+  text: string,
+): number | string {
+  return type === "number" && text !== "" ? Number(text) : text;
+}
 
 // Create compatibility layer functions
 function createInputRefObject(
@@ -59,7 +71,7 @@ function createInputRefObject(
 }
 
 function createInputGenericTarget<T = undefined>(
-  value: InferValueType<T>,
+  value?: InferValueType<T>,
 ): InputGenericTarget<T> {
   return {
     addEventListener: (): void => {
@@ -92,65 +104,30 @@ function createInputGenericTarget<T = undefined>(
   };
 }
 
-function InputInner<
-  T extends
-    | "text"
-    | "email"
-    | "tel"
-    | "url"
-    | "password"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "color"
-    | "time"
-    | "file"
-    | "hidden"
-    | undefined = undefined,
->(
-  {
-    className,
-    style,
-    type,
-    onChange,
-    onChangeText,
-    onBlur,
-    onFocus,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    onKeyPress, // Intentionally extracted - not used in React Native
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    onKeyDown, // Intentionally extracted - not used in React Native
-    disabled,
-    editable,
-    value,
-    defaultValue,
-    placeholder,
-    readOnly,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    required, // Intentionally extracted - not used in React Native
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    autoComplete, // Intentionally extracted - not used in React Native
-    autoCorrect,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    spellCheck, // Intentionally extracted - not used in React Native
-    autoCapitalize,
-    secureTextEntry,
-    keyboardType,
-    name,
-    id,
-    "aria-label": ariaLabel,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    min, // Intentionally extracted - not used in React Native
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    max, // Intentionally extracted - not used in React Native
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    step, // Intentionally extracted - not used in React Native
-    maxLength,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Web-only props extracted for React Native compatibility
-    accept, // Intentionally extracted - not used in React Native
-  }: Omit<InputProps<T>, "ref">,
-  ref: React.ForwardedRef<InputRefObject>,
-): JSX.Element {
+export function Input<T extends NativeInputType = undefined>({
+  className,
+  style,
+  type,
+  onChange,
+  onChangeText,
+  onBlur,
+  onFocus,
+  disabled,
+  editable,
+  value,
+  defaultValue,
+  placeholder,
+  readOnly,
+  autoCorrect,
+  autoCapitalize,
+  secureTextEntry,
+  keyboardType,
+  name,
+  id,
+  "aria-label": ariaLabel,
+  maxLength,
+  ref,
+}: InputProps<T> & { ref?: React.ForwardedRef<InputRefObject> }): JSX.Element {
   const stringValue: string | undefined =
     value !== undefined ? String(value) : undefined;
   const stringDefaultValue: string | undefined =
@@ -194,9 +171,7 @@ function InputInner<
       onChangeText?.(text);
 
       if (onChange) {
-        const typedValue: InferValueType<T> = (
-          type === "number" && text !== "" ? Number(text) : text
-        ) as InferValueType<T>;
+        const typedValue = parseNativeInputValue<T>(type, text);
 
         const changeEvent: InputChangeEvent<T> = {
           target: {
@@ -231,8 +206,8 @@ function InputInner<
     }
 
     const focusEvent: InputFocusEvent<T> = {
-      target: createInputGenericTarget<T>(value as InferValueType<T>),
-      currentTarget: createInputGenericTarget<T>(value as InferValueType<T>),
+      target: createInputGenericTarget<T>(value),
+      currentTarget: createInputGenericTarget<T>(value),
       preventDefault: (): void => {
         // No-op for React Native
       },
@@ -256,8 +231,8 @@ function InputInner<
     }
 
     const focusEvent: InputFocusEvent<T> = {
-      target: createInputGenericTarget<T>(value as InferValueType<T>),
-      currentTarget: createInputGenericTarget<T>(value as InferValueType<T>),
+      target: createInputGenericTarget<T>(value),
+      currentTarget: createInputGenericTarget<T>(value),
       preventDefault: (): void => {
         // No-op for React Native
       },
@@ -310,23 +285,4 @@ function InputInner<
   );
 }
 
-const InputComponent = React.forwardRef(InputInner) as <
-  T extends
-    | "text"
-    | "email"
-    | "tel"
-    | "url"
-    | "password"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "color"
-    | "time"
-    | "file"
-    | "hidden"
-    | undefined = undefined,
->(
-  props: InputProps<T> & { ref?: React.ForwardedRef<InputRefObject> },
-) => JSX.Element;
-
-export const Input = Object.assign(InputComponent, { displayName: "Input" });
+Input.displayName = "Input";

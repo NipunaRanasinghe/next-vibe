@@ -10,15 +10,11 @@ import { coreClientEnv as envClient } from "../../../../core/env-client";
 export function UncensoredAILogo({
   width = 48,
   height = 48,
-  className,
 }: {
   width?: number;
   height?: number;
   className?: string;
 }): JSX.Element {
-  // className is accepted for compatibility but not used in React Native
-  void className;
-
   return (
     <Image
       source={{

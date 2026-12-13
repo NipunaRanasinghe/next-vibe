@@ -29,7 +29,17 @@ export const FormElement = forwardRef(function FormElement(
 ) {
   return (
     <form
-      ref={ref as React.Ref<HTMLFormElement>}
+      ref={
+        ref
+          ? (el): void => {
+              if (typeof ref === "function") {
+                ref(el);
+              } else {
+                ref.current = el;
+              }
+            }
+          : undefined
+      }
       action={action}
       method={method}
       className={className}
@@ -39,7 +49,7 @@ export const FormElement = forwardRef(function FormElement(
           ? undefined
           : (e): void => {
               e.preventDefault();
-              onSubmit?.();
+              void onSubmit?.();
             }
       }
     >

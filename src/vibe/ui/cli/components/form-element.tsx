@@ -1,6 +1,5 @@
 import { Box } from "ink";
-import type { JSX } from "react";
-import { forwardRef } from "react";
+import type { JSX, RefAttributes } from "react";
 
 import type {
   FormElementProps,
@@ -12,11 +11,8 @@ export type {
   FormElementRefObject,
 } from "../../web/components/form-element";
 
-export const FormElement = forwardRef(function FormElement(
-  { children, onSubmit }: FormElementProps,
-  ref: React.ForwardedRef<FormElementRefObject>,
-): JSX.Element {
-  void ref;
-  void onSubmit;
+export function FormElement({
+  children,
+}: FormElementProps & RefAttributes<FormElementRefObject>): JSX.Element {
   return <Box flexDirection="column">{children}</Box>;
-});
+}

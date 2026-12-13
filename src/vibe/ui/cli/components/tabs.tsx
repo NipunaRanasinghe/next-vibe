@@ -44,7 +44,7 @@ export function TabsTrigger({
   const isMcp = useIsMcp();
 
   if (isMcp) {
-    return <Text dimColor>{String(value)}</Text>;
+    return <Text dimColor>{value}</Text>;
   }
 
   if (disabled) {
@@ -73,7 +73,7 @@ export function TabsContent({
   return (
     <Box flexDirection="column" marginTop={1}>
       <Text bold dimColor>
-        {String(value)}
+        {value}
       </Text>
       <Box paddingLeft={1}>{children}</Box>
     </Box>

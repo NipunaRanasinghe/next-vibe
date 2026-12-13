@@ -171,7 +171,7 @@ function FormControl({ ...props }: FormControlProps): React.JSX.Element {
     <Slot
       id={formItemId}
       aria-describedby={
-        error ? `${formDescriptionId} ${formMessageId}` : `${formDescriptionId}`
+        error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId
       }
       aria-invalid={!!error}
       {...props}
@@ -215,23 +215,29 @@ FormDescription.displayName = "FormDescription";
  * TYPE COMPATIBILITY: FormMessageProps is HTMLAttributes<HTMLParagraphElement> on web.
  * We accept all props and filter to native-compatible ones internally.
  */
-function FormMessage({
-  children,
-  t,
-}: FormMessageProps): React.JSX.Element | null {
+function FormMessage(props: FormMessageProps): React.JSX.Element | null {
   const { error, formMessageId } = useFormField();
-  const body = error ? String(error.message) : children;
+  const body = error ? String(error.message) : props.children;
 
   if (!body || body === "undefined") {
     return null;
   }
+
+  const content =
+    typeof body === "string"
+      ? props.t(body)
+      : typeof body === "number" ||
+          typeof body === "boolean" ||
+          typeof body === "bigint"
+        ? props.t(String(body))
+        : body;
 
   return (
     <P
       id={formMessageId}
       className="text-[0.8rem] font-medium text-destructive"
     >
-      {t(String(body))}
+      {content}
     </P>
   );
 }
