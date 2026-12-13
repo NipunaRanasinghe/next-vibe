@@ -86,7 +86,6 @@ import { openCancellableStreamReader } from "../../providers/shared/cancellable-
 import { TOOL_ARGUMENT_REPETITION } from "../../providers/shared/file-tool-repetition";
 import { withSdkImageFileParts } from "../../providers/shared/sdk-image-parts";
 import { readNanoGptStreamReceiptId } from "../../providers/shared/upstream-cost";
-import { hasActiveFixtureReplay } from "../../testing/fetch-cache";
 import { liveExecuteToolOutput } from "../context/tool-output";
 import {
   boundToolResultForModel,
@@ -99,7 +98,6 @@ import {
 } from "../core/constants";
 import { settleInterruptedToolMessages } from "../core/db-writer/tools";
 import type { InlineThinkEvent } from "../core/inline-think-splitter";
-import { checkNativeQuota } from "../core/native-quota";
 import { takeNativeWireCharge } from "../core/native-run-meter";
 import { computeOutputCap, type OutputCap } from "../core/output-cost-cap";
 import { stepOutputTokenLimit } from "../core/output-token-limit";
@@ -143,6 +141,7 @@ import {
   isThreadRenameCall,
 } from "./helpers";
 import { extractMediaPrompt, onFilePart } from "./media-parts";
+import { checkNativeTurnAdmission } from "./native-admission";
 import {
   isContextOverflowText,
   summarizePromptImages,
@@ -748,7 +747,7 @@ export class StreamLoop implements StreamLoopState {
       | undefined;
     const { nativeMeter } = this.p;
     if (nativeMeter) {
-      const quotaRefusal = await this.checkNativeQuota();
+      const quotaRefusal = await checkNativeTurnAdmission(this.p);
       if (quotaRefusal) {
         return quotaRefusal;
       }
@@ -957,50 +956,6 @@ export class StreamLoop implements StreamLoopState {
       setPhase,
     );
     return undefined;
-  }
-
-  /**
-   * A native turn spends the admin's CLI subscription: a used-up window that
-   * has not reset fails the turn before any hold or CLI launch.
-   */
-  private async checkNativeQuota(): Promise<ErrorResponseType | null> {
-    const { modelConfig, ctx, threadId, user, locale, t, logger } = this.p;
-    // Replay launches no CLI: the host's own quota must not fail a fixture test.
-    if (await hasActiveFixtureReplay(this.p.toolExecutionContext)) {
-      return null;
-    }
-    const exhausted = await checkNativeQuota(modelConfig.providerModel);
-    if (!exhausted) {
-      return null;
-    }
-    logger.info("[AI Stream] Native agent subscription quota used up", {
-      model: modelConfig.id,
-      threadId,
-      quotaProvider: exhausted.provider,
-      window: exhausted.window,
-      resetsAt: exhausted.resetsAt,
-    });
-    const message = t("route.errors.nativeAgentQuotaExhausted", {
-      model: modelConfig.name,
-      resetsAt: new Date(exhausted.resetsAt).toLocaleString(locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }),
-    });
-    const error = fail({
-      message,
-      errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
-    });
-    await ctx.dbWriter.emitErrorMessage({
-      threadId,
-      user,
-      content: message,
-      error,
-      errorType: StreamErrorType.STREAM_ERROR,
-      parentId: ctx.lastParentId,
-      sequenceId: ctx.lastSequenceId,
-    });
-    return error;
   }
 
   /**
@@ -2734,6 +2689,7 @@ export class StreamLoop implements StreamLoopState {
     requestedEndLoop: boolean;
     endLoopOnlyRename: boolean;
   }): void {
+    this.p.onModelStepUsage?.(stepResult, this.p.ctx.stepPricingStartedAt);
     return onStepFinish(this, stepResult);
   }
 

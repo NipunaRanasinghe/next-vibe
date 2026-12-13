@@ -29,7 +29,13 @@ import type { ToolExecutionContextImpl } from "../core/stream";
 import type { StreamingTTSHandler } from "../core/streaming-tts";
 import type { TurnTiming } from "../core/turn-timing";
 import type { FallbackToolOutputs } from "./fallback-tool-outputs";
+import type { onStepFinish } from "./steps";
 import type { TruncatedToolCalls } from "./truncated-tool-calls";
+
+export type ModelStepUsage = Pick<
+  Parameters<typeof onStepFinish>[1],
+  "usage" | "providerMetadata" | "files"
+>;
 
 /** Everything a StreamLoop needs, assembled by setup + the orchestrator. */
 export interface StreamLoopParams {
@@ -77,6 +83,10 @@ export interface StreamLoopParams {
    * charge and sizes the turn-wide credit grant. Absent for other models.
    */
   nativeMeter?: NativeRunMeter | null;
+  /** Receives the SDK's final step usage, including steps with no visible output. */
+  onModelStepUsage?:
+    | ((step: ModelStepUsage, requestStartedAt: number | undefined) => void)
+    | undefined;
   /** Saved chat limit on tool-call rounds. */
   turnStepLimit?: number;
   /** Saved chat limit on credits one turn may spend (undefined or 0 = no limit). */
