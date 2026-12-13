@@ -6,19 +6,21 @@ import type Stripe from "stripe";
 import { z } from "zod";
 
 import { paymentWebhooks } from "../db";
-import {
-  cardholderComparisonKey,
-  whopCardIdentity,
-} from "../providers/whop/attempt-evidence";
+import { cardholderComparisonKey } from "../providers/whop/attempt-evidence";
 import { billingNameIssueSchema, classifyBillingName } from "./billing-name";
+import { cardholderTokenKeys } from "./card-identity/name-tokens";
+import {
+  whopCardFingerprint,
+  whopFingerprintCardSchema,
+} from "./card-identity/whop";
 import { stripeChargeIntent, webhookPayload } from "./provider-payload";
 
 export const WHOP_PAYMENT_PREFIX = "whop_payment_";
 export const whopPaymentData = sql`${webhookPayload(paymentWebhooks.data)}->'data'`;
-const whopCard = sql`(${whopPaymentData}->'payment_instrument'->'card')`;
-const whopIin = sql`(${whopCard}->>'issuer_identification_number')`;
-const whopLastFour = sql`(${whopCard}->>'last4')`;
-const whopBillingAddress = sql`(${whopPaymentData}->'billing_address')`;
+export const whopCard = sql`(${whopPaymentData}->'payment_instrument'->'card')`;
+export const whopIin = sql`(${whopCard}->>'issuer_identification_number')`;
+export const whopLastFour = sql`(${whopCard}->>'last4')`;
+export const whopBillingAddress = sql`(${whopPaymentData}->'billing_address')`;
 const whopChecks = sql`(${whopPaymentData}->'verification_checks')`;
 const stripeChargeData = sql`${webhookPayload(paymentWebhooks.data)}->'data'->'object'`;
 const stripeChargeEvent = sql`${paymentWebhooks.eventType} in ('charge.succeeded', 'charge.updated')`;
@@ -40,6 +42,8 @@ const cardEvidenceSchema = z.object({
   paidAt: textField,
   method: textField,
   cardIdentity: textField,
+  cardholderTokens: z.array(z.string()).optional(),
+  whopCard: whopFingerprintCardSchema.nullish().catch(null),
   cardholderKey: textField,
   providerAccount: textField,
   riskLevel: riskLevelSchema,
@@ -81,8 +85,7 @@ export async function loadWhopEvidence(
       paidAt: sql`${whopPaymentData}->>'paid_at'`,
       method: sql`${whopPaymentData}->>'payment_method_type'`,
       // Only used to count distinct instruments and profiles for this account.
-      iin: sql<string | null>`${whopIin}`,
-      last4: sql<string | null>`${whopLastFour}`,
+      whopCard: sql`${whopCard}`,
       providerAccount: sql`${whopPaymentData}->'user'->>'id'`,
       cardholderName: sql`${whopBillingAddress}->'name'`,
       checkoutIp: sql`${whopPaymentData}->'ip_address'`,
@@ -108,9 +111,11 @@ export async function loadWhopEvidence(
     if (parsed.success) {
       const { cardholderName, avsAddressCheck, avsZipCheck, ...cardEvidence } =
         parsed.data;
+      const fingerprint = whopCardFingerprint(cardEvidence.whopCard);
       evidence.set(row.id.slice(WHOP_PAYMENT_PREFIX.length), {
         ...cardEvidence,
-        cardIdentity: whopCardIdentity(row.iin, row.last4),
+        cardIdentity: fingerprint,
+        cardholderTokens: cardholderTokenKeys(cardholderName),
         cardholderKey: cardholderComparisonKey(cardholderName),
         avsAddressFailed: whopAvsFailed(avsAddressCheck),
         avsZipFailed: whopAvsFailed(avsZipCheck),

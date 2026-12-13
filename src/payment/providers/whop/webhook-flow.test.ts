@@ -36,7 +36,9 @@ import {
   RefundStatus,
 } from "../../enum";
 import { PaymentRepository } from "../../repository";
-import { cardholderComparisonKey, whopCardIdentity } from "./attempt-evidence";
+import { cardholderTokenKeys } from "../../risk/card-identity/name-tokens";
+import { whopCardFingerprint } from "../../risk/card-identity/whop";
+import { cardholderComparisonKey } from "./attempt-evidence";
 import { getWhopCredentials } from "./config";
 import { encodeWhopSignatureHeaders, signWhopPayload } from "./signature";
 
@@ -277,7 +279,13 @@ it.skipIf(!secret)(
           line1: "A private fixture address",
         },
         payment_instrument: {
-          card: { issuer_identification_number: "42424299", last4: "3456" },
+          card: {
+            brand: "visa",
+            issuer_identification_number: "42424299",
+            last4: "3456",
+            exp_month: 8,
+            exp_year: 2030,
+          },
         },
       };
       for (const result of await Promise.all([
@@ -324,7 +332,14 @@ it.skipIf(!secret)(
       const whopAttempt = {
         providerAccount: "user_retry_fixture",
         attemptedAt,
-        cardIdentity: whopCardIdentity("424242", "3456"),
+        cardFingerprint: whopCardFingerprint({
+          brand: "visa",
+          issuer_identification_number: "42424299",
+          last4: "3456",
+          exp_month: 8,
+          exp_year: 2030,
+        }),
+        cardholderTokens: cardholderTokenKeys("ada test"),
         cardholderKey: cardholderComparisonKey("ada test"),
       };
       expect(blockedRow).toMatchObject({

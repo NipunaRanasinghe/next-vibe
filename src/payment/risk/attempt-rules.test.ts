@@ -4,6 +4,7 @@ import {
   type PaymentAttemptObservation,
   summarizePaymentAttempts,
 } from "./attempt-rules";
+import { cardholderTokenKeys } from "./card-identity/name-tokens";
 
 const now = new Date("2026-01-03T12:15:00Z");
 
@@ -75,4 +76,44 @@ describe("processor attempts", () => {
       differentCardholderNames: true,
     });
   });
+});
+
+it("separates other paying Whop profiles only when the names differ", () => {
+  const observedAt = new Date("2026-12-10T10:00:00Z");
+  const base = {
+    attemptedAt: observedAt,
+    failed: false,
+    cardIdentity: "card",
+    cardholderKey: null,
+    failureCode: null,
+  };
+  const first = {
+    ...base,
+    providerAccount: "fixture-one",
+    cardholderTokens: cardholderTokenKeys("Áda"),
+  };
+  const abbreviated = {
+    ...base,
+    providerAccount: "fixture-two",
+    cardholderTokens: cardholderTokenKeys("Ada Fixture"),
+  };
+  const different = {
+    ...base,
+    providerAccount: "fixture-two",
+    cardholderTokens: cardholderTokenKeys("Different Name"),
+  };
+  expect(
+    summarizePaymentAttempts([first, abbreviated], observedAt)
+      .differentWhopAccountNames,
+  ).toBeUndefined();
+  expect(
+    summarizePaymentAttempts(
+      [first, { ...different, failed: true }],
+      observedAt,
+    ).differentWhopAccountNames,
+  ).toBeUndefined();
+  expect(
+    summarizePaymentAttempts([first, different], observedAt)
+      .differentWhopAccountNames,
+  ).toBe(true);
 });

@@ -53,6 +53,8 @@ export const translations: typeof enTranslations = {
     fastPayment: "Platba krátko po registrácii",
     repeatedPayments: "Viac platieb za krátky čas",
     paymentIdentities: "Viac kariet alebo účtov u spracovateľa",
+    cardNameChurn: "Rovnaká karta použitá pod rôznymi menami",
+    whopProfileNames: "Rôzne mená na účtoch Whop kupujúceho",
     processorBlocks: "Platby zablokované spracovateľom",
     relatedAccounts: "Prepojené účty",
     priorRefunds: "Predchádzajúce vrátené platby",

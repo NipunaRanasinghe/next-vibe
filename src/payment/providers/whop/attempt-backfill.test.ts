@@ -8,8 +8,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { subscriptionRenewalSessionKey } from "../../../subscription/renewal-key";
 import { paymentTransactions, paymentWebhooks } from "../../db";
 import { CheckoutMode, PaymentProvider, PaymentStatus } from "../../enum";
+import { cardholderTokenKeys } from "../../risk/card-identity/name-tokens";
+import { whopCardFingerprint } from "../../risk/card-identity/whop";
 import { backfillWhopAttempts } from "./attempt-backfill";
-import { cardholderComparisonKey, whopCardIdentity } from "./attempt-evidence";
+import { cardholderComparisonKey } from "./attempt-evidence";
 import {
   recordWhopFailure,
   settleWhopRenewalAttempt,
@@ -108,7 +110,13 @@ it("keeps a verified earlier decline on a settled payment and ignores failures a
         decline_code: "bank_declined",
         last_payment_attempt_at: attemptDate,
         payment_instrument: {
-          card: { issuer_identification_number: "424242", last4 },
+          card: {
+            brand: "visa",
+            issuer_identification_number: "42424200",
+            last4,
+            exp_month: 8,
+            exp_year: 2030,
+          },
         },
       },
     });
@@ -152,7 +160,14 @@ it("keeps a verified earlier decline on a settled payment and ignores failures a
         type: "credit_pack",
         whopAttempt: {
           attemptedAt: beforePay,
-          cardIdentity: whopCardIdentity("424242", "4444"),
+          cardFingerprint: whopCardFingerprint({
+            brand: "visa",
+            issuer_identification_number: "42424200",
+            last4: "4444",
+            exp_month: 8,
+            exp_year: 2030,
+          }),
+          cardholderTokens: [],
         },
       },
     }),
@@ -381,7 +396,13 @@ it("scopes Whop backfill by account, follows cursors, and defaults to dry-run", 
     },
     user: { id: "user_fixture_whop" },
     payment_instrument: {
-      card: { issuer_identification_number: "42424299", last4: "3456" },
+      card: {
+        brand: "visa",
+        issuer_identification_number: "42424299",
+        last4: "3456",
+        exp_month: 8,
+        exp_year: 2030,
+      },
     },
     // Unknown/deleted application owner: must never be treated as an FK.
     metadata: { userId: crypto.randomUUID(), type: "credit_pack" },
@@ -459,7 +480,14 @@ it("scopes Whop backfill by account, follows cursors, and defaults to dry-run", 
           checkoutSessionId: blocked.checkout_configuration_id,
           whopAttempt: {
             attemptedAt,
-            cardIdentity: whopCardIdentity("424242", "3456"),
+            cardFingerprint: whopCardFingerprint({
+              brand: "visa",
+              issuer_identification_number: "42424299",
+              last4: "3456",
+              exp_month: 8,
+              exp_year: 2030,
+            }),
+            cardholderTokens: cardholderTokenKeys("ada test"),
             cardholderKey: cardholderComparisonKey("ada test"),
             providerAccount: "user_fixture_whop",
           },

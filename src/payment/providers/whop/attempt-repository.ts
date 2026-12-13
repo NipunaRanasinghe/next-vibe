@@ -214,8 +214,11 @@ export async function recordWhopFailure(
       !priorAttempt || data.whopAttempt.attemptedAt > priorAttempt.attemptedAt;
     const whopAttempt = sameAttempt
       ? {
-          cardIdentity:
-            data.whopAttempt.cardIdentity ?? priorAttempt?.cardIdentity,
+          cardFingerprint:
+            data.whopAttempt.cardFingerprint ?? priorAttempt?.cardFingerprint,
+          cardholderTokens: data.whopAttempt.cardholderTokens?.length
+            ? data.whopAttempt.cardholderTokens
+            : priorAttempt?.cardholderTokens,
           providerAccount:
             data.whopAttempt.providerAccount ?? priorAttempt?.providerAccount,
           cardholderKey:
@@ -269,7 +272,9 @@ export async function recordWhopFailure(
           (stored?.checkoutSessionId === checkoutSessionId &&
             stored?.subscriptionId === subscriptionId)) &&
         priorAttempt?.attemptedAt === whopAttempt.attemptedAt &&
-        priorAttempt?.cardIdentity === whopAttempt.cardIdentity &&
+        priorAttempt?.cardFingerprint === whopAttempt.cardFingerprint &&
+        JSON.stringify(priorAttempt?.cardholderTokens) ===
+          JSON.stringify(whopAttempt.cardholderTokens) &&
         priorAttempt?.providerAccount === whopAttempt.providerAccount &&
         priorAttempt?.cardholderKey === whopAttempt.cardholderKey
       ) {

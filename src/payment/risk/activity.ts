@@ -14,6 +14,7 @@ import {
   type PaymentAttemptObservation,
   summarizePaymentAttempts,
 } from "./attempt-rules";
+import { loadWhopCardholderNameCount } from "./card-identity/global-names";
 import {
   type CardPaymentEvidence,
   isCardPaymentMethod,
@@ -140,7 +141,8 @@ export async function loadPaymentAttemptActivity({
     const key = row.intent ?? row.id;
     if (whop) {
       failures.set(key, {
-        cardIdentity: whop.cardIdentity,
+        cardIdentity: whop.cardFingerprint,
+        cardholderTokens: whop.cardholderTokens,
         providerAccount: whop.providerAccount,
         cardholderKey: whop.cardholderKey,
         attemptedAt: paymentEvidenceDate(whop.attemptedAt) ?? row.createdAt,
@@ -183,6 +185,7 @@ export async function loadPaymentAttemptActivity({
           cardIdentity: source.cardIdentity,
           providerAccount: source.providerAccount,
           cardholderKey: source.cardholderKey,
+          cardholderTokens: source.cardholderTokens,
           attemptedAt,
           failureCode: null,
           failed: false,
@@ -195,12 +198,19 @@ export async function loadPaymentAttemptActivity({
       cardIdentity: currentEvidence.cardIdentity,
       providerAccount: currentEvidence.providerAccount,
       cardholderKey: currentEvidence.cardholderKey,
+      cardholderTokens: currentEvidence.cardholderTokens,
       attemptedAt: paymentEvidenceDate(currentEvidence.paidAt) ?? observedAt,
       failureCode: null,
       failed: false,
     });
   }
   return {
+    ...(provider === PaymentProvider.WHOP && {
+      globalCardholderNames: await loadWhopCardholderNameCount(
+        currentEvidence,
+        observedAt,
+      ),
+    }),
     ...summarizePaymentAttempts(
       [...failures.values(), ...paid.values()],
       observedAt,

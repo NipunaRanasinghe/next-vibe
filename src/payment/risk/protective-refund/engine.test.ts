@@ -28,6 +28,9 @@ import {
 const pg = new PGlite();
 const testDb = drizzle(pg);
 void mock.module("next-vibe/database", () => ({ db: testDb }));
+void mock.module("../card-identity/network", () => ({
+  loadPaymentNetworkAnchors: async (): Promise<string[]> => [],
+}));
 
 let engine: typeof Engine;
 const logger = createEndpointLogger(false, defaultLocale);
@@ -38,7 +41,7 @@ beforeAll(async () => {
   engine = await import("./engine");
   await pg.exec(`
     CREATE TABLE users (id uuid PRIMARY KEY, email text, locale text);
-    CREATE TABLE free_pool_claims (kind text, pool_key text, period text, subnet text);
+    CREATE TABLE free_pool_claims (kind text, pool_key text, period text, subnet text, created_at timestamptz DEFAULT now());
     CREATE TABLE payment_webhooks (provider_event_id text PRIMARY KEY, event_type text, data jsonb);
     CREATE TABLE payment_transactions (
       id uuid PRIMARY KEY, user_id uuid REFERENCES users(id) ON DELETE SET NULL, deleted_user_ref text,
@@ -204,7 +207,15 @@ test("claims before dispatch and reverses only the original payment's remaining 
       {
         data: {
           payment_method_type: "card",
-          payment_method_id: "payt_historic_test",
+          payment_instrument: {
+            card: {
+              brand: "mastercard",
+              issuer_identification_number: "55555500",
+              last4: "2187",
+              exp_month: 8,
+              exp_year: 2030,
+            },
+          },
         },
       },
     ],
@@ -286,7 +297,9 @@ test("claims before dispatch and reverses only the original payment's remaining 
         [paymentId],
       );
       expect(historicalKeys.rows).toHaveLength(1);
-      expect(historicalKeys.rows[0]?.identity_key).toMatch(/^[a-f0-9]{64}$/u);
+      expect(historicalKeys.rows[0]?.identity_key).toMatch(
+        /^v2:[a-f0-9]{64}$/u,
+      );
       const { recordProviderRefund } = await import("../../refund/record");
       const { PaymentClawbackRepository } =
         await import("../../refund/clawback");
@@ -539,7 +552,13 @@ test("a newly presented card links to a blocked account and is refunded before f
           data: {
             payment_method_type: "card",
             payment_instrument: {
-              card: { issuer_identification_number: "42424200", last4: "8123" },
+              card: {
+                brand: "visa",
+                issuer_identification_number: "42424200",
+                last4: "8123",
+                exp_month: 8,
+                exp_year: 2030,
+              },
             },
             billing_address: { name: "Fixture Shopper" },
             user: { id: profile },

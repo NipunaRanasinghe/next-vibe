@@ -45,6 +45,8 @@ export const paymentRiskFactsSchema = z.object({
   paymentDelayMinutes: z.number().nonnegative().optional(),
   recentCardCount: z.number().nonnegative().optional(),
   differentCardholderNames: z.boolean().optional(),
+  differentWhopAccountNames: z.boolean().optional(),
+  globalCardholderNames: z.number().int().nonnegative().optional(),
   recentWhopAccountCount: z.number().nonnegative().optional(),
   recentPaidCount: z.number().nonnegative().optional(),
   processorBlockedAttempts: z.number().nonnegative().optional(),
@@ -74,7 +76,7 @@ export interface PaymentRiskAssessment {
 }
 
 export const LOW_USAGE_CREDITS = 25;
-export const PAYMENT_RISK_RULES_VERSION = 5;
+export const PAYMENT_RISK_RULES_VERSION = 6;
 
 /** Provider-agnostic scoring. Missing evidence cannot fire a signal. */
 export function scorePaymentRisk(
@@ -263,6 +265,22 @@ export function scorePaymentRisk(
       },
     });
   }
+  const globalCardholderNames = facts.globalCardholderNames ?? 0;
+  const cardNameChurn = globalCardholderNames >= 2;
+  if (cardNameChurn) {
+    signals.push({
+      code: PaymentRiskSignalCode.CARD_NAME_CHURN,
+      points: globalCardholderNames >= 3 ? 35 : 25,
+      evidence: { count: globalCardholderNames },
+    });
+  }
+  if (facts.differentWhopAccountNames) {
+    signals.push({
+      code: PaymentRiskSignalCode.WHOP_PROFILE_NAMES,
+      points: 25,
+      evidence: { providerAccountCount: recentWhopAccountCount },
+    });
+  }
   if (recentPaidCount >= 3 && !rapidPaidPurchases) {
     signals.push({
       code: PaymentRiskSignalCode.REPEATED_PAYMENTS,
@@ -342,6 +360,8 @@ export function scorePaymentRisk(
           earlyRisingAttempts >= 3)));
   const needsIdentityReview =
     score >= 50 ||
+    cardNameChurn ||
+    facts.differentWhopAccountNames === true ||
     fastRiskyPayment ||
     (elevatedProcessorRisk &&
       (recentWhopAccountCount >= 2 ||

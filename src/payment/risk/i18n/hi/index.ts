@@ -51,6 +51,8 @@ export const translations: typeof enTranslations = {
     fastPayment: "साइनअप के तुरंत बाद भुगतान",
     repeatedPayments: "कम समय में कई भुगतान",
     paymentIdentities: "एक से ज़्यादा कार्ड या भुगतान खाते",
+    cardNameChurn: "एक ही कार्ड अलग-अलग नामों से इस्तेमाल हुआ",
+    whopProfileNames: "खरीदार के Whop खातों पर अलग-अलग नाम",
     processorBlocks: "भुगतान सेवा ने लेनदेन रोके",
     relatedAccounts: "जुड़े खाते",
     priorRefunds: "पहले के रिफ़ंड",

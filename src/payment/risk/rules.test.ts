@@ -65,6 +65,32 @@ describe("Card payment risk", () => {
     ).toBe(PaymentRiskLevel.LOW);
   });
 
+  it("requires an ID check for cardholder name churn with independent weights", () => {
+    for (const [count, points] of [
+      [2, 25],
+      [3, 35],
+    ]) {
+      const assessment = scorePaymentRisk({
+        ...missingEvidence,
+        globalCardholderNames: count,
+      });
+      expect(assessment.level).toBe(PaymentRiskLevel.HIGH_UNCLEAR);
+      expect(assessment.action).toBe(PaymentRiskAction.IDENTITY_REVIEW);
+      expect(assessment.signals).toContainEqual({
+        code: PaymentRiskSignalCode.CARD_NAME_CHURN,
+        points,
+        evidence: { count },
+      });
+    }
+    expect(
+      scorePaymentRisk({
+        ...missingEvidence,
+        recentWhopAccountCount: 2,
+        differentWhopAccountNames: true,
+      }).level,
+    ).toBe(PaymentRiskLevel.HIGH_UNCLEAR);
+  });
+
   it("assigns zero points to a single blocked attempt", () => {
     expect(
       scorePaymentRisk({ ...missingEvidence, processorBlockedAttempts: 1 }),

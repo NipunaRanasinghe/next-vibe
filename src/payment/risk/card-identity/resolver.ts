@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, like, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "next-vibe/database";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -22,6 +22,7 @@ import {
   stripeCardLinkKeys,
   whopCardLinkKeys,
 } from "./keys";
+import { loadPaymentNetworkAnchors } from "./network";
 
 const uuid = z.uuid();
 const paidStatuses = [PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED];
@@ -30,6 +31,7 @@ export async function resolveRelatedCardPaymentAnchors(
   userId: string,
   logger: EndpointLogger,
   presentedKeys: readonly string[] = [],
+  observedAt = new Date(),
 ): Promise<{ userIds: string[]; deletedUserRefs: string[] }> {
   const member = `user:${userId}`;
   const peer = alias(freePoolClaims, "related_peer");
@@ -41,8 +43,14 @@ export async function resolveRelatedCardPaymentAnchors(
       paymentTransactions,
       eq(paymentTransactions.id, paymentCardIdentities.paymentId),
     )
-    .where(eq(paymentTransactions.userId, userId));
-  const [persisted, identityMatches] = await Promise.all([
+    .where(
+      and(
+        eq(paymentTransactions.userId, userId),
+        like(paymentCardIdentities.identityKey, "v2:%"),
+        lte(paymentTransactions.createdAt, observedAt),
+      ),
+    );
+  const [persisted, identityMatches, networkMatches] = await Promise.all([
     db
       .selectDistinct({ anchor: freePoolClaims.subnet, member: peer.poolKey })
       .from(freePoolClaims)
@@ -52,6 +60,7 @@ export async function resolveRelatedCardPaymentAnchors(
           eq(peer.kind, "related"),
           eq(peer.period, freePoolClaims.period),
           eq(peer.subnet, freePoolClaims.subnet),
+          lte(peer.createdAt, observedAt),
         ),
       )
       .where(
@@ -60,6 +69,7 @@ export async function resolveRelatedCardPaymentAnchors(
           eq(freePoolClaims.poolKey, member),
           sql`${freePoolClaims.subnet} not like 'asn:%'`,
           ne(peer.poolKey, member),
+          lte(freePoolClaims.createdAt, observedAt),
         ),
       ),
     db
@@ -75,6 +85,8 @@ export async function resolveRelatedCardPaymentAnchors(
       .where(
         and(
           sql`${paymentTransactions.userId} is distinct from ${userId}::uuid`,
+          like(matchingIdentities.identityKey, "v2:%"),
+          lte(paymentTransactions.createdAt, observedAt),
           or(
             presentedKeys.length > 0
               ? inArray(matchingIdentities.identityKey, presentedKeys)
@@ -83,8 +95,9 @@ export async function resolveRelatedCardPaymentAnchors(
           ),
         ),
       ),
+    loadPaymentNetworkAnchors(userId, logger, observedAt),
   ]);
-  const userIds = new Set<string>();
+  const userIds = new Set(networkMatches);
   const deletedUserRefs = new Set<string>();
   const keys = persisted.flatMap((row) => [row.anchor, row.member]);
   for (const key of keys) {

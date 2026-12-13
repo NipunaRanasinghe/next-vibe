@@ -14,6 +14,7 @@ import { parseError } from "next-vibe/core/utils/parse-error";
 import { z } from "zod";
 
 import { decimalToMinor } from "../../money";
+import { whopFingerprintCardSchema } from "../../risk/card-identity/whop";
 import { getWhopCredentials } from "./config";
 
 export const WHOP_API_VERSION_DATE = "2026-11-25";
@@ -90,13 +91,8 @@ export const whopPaymentSchema = z.object({
     .optional(),
   payment_instrument: z
     .object({
-      card: z
-        .object({
-          brand: z.string().nullable().optional(),
-          issuer_identification_number: z.string().nullish(),
-          last4: z.string().nullable().optional(),
-          issuing_country: z.string().nullable().optional(),
-        })
+      card: whopFingerprintCardSchema
+        .extend({ issuing_country: z.string().nullish() })
         .nullable()
         .optional(),
     })

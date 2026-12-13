@@ -53,6 +53,8 @@ export const translations: typeof enTranslations = {
     fastPayment: "Szybka płatność po rejestracji",
     repeatedPayments: "Kilka płatności w krótkim czasie",
     paymentIdentities: "Kilka kart lub kont u operatora",
+    cardNameChurn: "Ta sama karta użyta na różne nazwiska",
+    whopProfileNames: "Różne dane posiadacza karty na kontach Whop kupującego",
     processorBlocks: "Blokady operatora płatności",
     relatedAccounts: "Powiązane konta",
     priorRefunds: "Wcześniejsze zwroty",

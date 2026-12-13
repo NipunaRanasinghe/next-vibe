@@ -50,6 +50,8 @@ export const translations = {
     fastPayment: "Fast payment after signup",
     repeatedPayments: "Several closely spaced payments",
     paymentIdentities: "Multiple cards or provider accounts",
+    cardNameChurn: "Same card used under different names",
+    whopProfileNames: "Different names on the buyer’s Whop accounts",
     processorBlocks: "Processor fraud blocks",
     relatedAccounts: "Linked accounts",
     priorRefunds: "Earlier refunds",

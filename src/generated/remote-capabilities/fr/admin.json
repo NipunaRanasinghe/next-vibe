@@ -508779,6 +508779,8 @@
                                     "FAST_PAYMENT": "signal.fastPayment",
                                     "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                     "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                    "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                    "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                     "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                     "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                     "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -508801,6 +508803,8 @@
                                   "FAST_PAYMENT": "signal.fastPayment",
                                   "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                   "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                  "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                  "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                   "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                   "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                   "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -508821,6 +508825,8 @@
                                   "signal.fastPayment",
                                   "signal.repeatedPayments",
                                   "signal.paymentIdentities",
+                                  "signal.cardNameChurn",
+                                  "signal.whopProfileNames",
                                   "signal.processorBlocks",
                                   "signal.relatedAccounts",
                                   "signal.priorRefunds",
@@ -509028,6 +509034,8 @@
                                   "FAST_PAYMENT": "signal.fastPayment",
                                   "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                   "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                  "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                  "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                   "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                   "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                   "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -509050,6 +509058,8 @@
                                 "FAST_PAYMENT": "signal.fastPayment",
                                 "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                 "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                 "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                 "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                 "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -509070,6 +509080,8 @@
                                 "signal.fastPayment",
                                 "signal.repeatedPayments",
                                 "signal.paymentIdentities",
+                                "signal.cardNameChurn",
+                                "signal.whopProfileNames",
                                 "signal.processorBlocks",
                                 "signal.relatedAccounts",
                                 "signal.priorRefunds",
@@ -509433,6 +509445,44 @@
                                   "type": "boolean"
                                 },
                                 "type": "boolean"
+                              },
+                              "differentWhopAccountNames": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "boolean"
+                                    },
+                                    "type": "boolean"
+                                  }
+                                },
+                                "type": "optional"
+                              },
+                              "globalCardholderNames": {
+                                "def": {
+                                  "type": "optional",
+                                  "innerType": {
+                                    "def": {
+                                      "type": "number",
+                                      "checks": [
+                                        {
+                                          "def": {
+                                            "type": "number",
+                                            "check": "number_format",
+                                            "abort": false,
+                                            "format": "safeint"
+                                          },
+                                          "type": "number",
+                                          "isFinite": true
+                                        },
+                                        {}
+                                      ]
+                                    },
+                                    "type": "number",
+                                    "isFinite": true
+                                  }
+                                },
+                                "type": "optional"
                               }
                             }
                           },
@@ -509718,6 +509768,8 @@
                                   "FAST_PAYMENT": "signal.fastPayment",
                                   "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                   "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                  "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                  "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                   "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                   "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                   "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -509740,6 +509792,8 @@
                                 "FAST_PAYMENT": "signal.fastPayment",
                                 "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                 "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                 "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                 "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                 "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -509760,6 +509814,8 @@
                                 "signal.fastPayment",
                                 "signal.repeatedPayments",
                                 "signal.paymentIdentities",
+                                "signal.cardNameChurn",
+                                "signal.whopProfileNames",
                                 "signal.processorBlocks",
                                 "signal.relatedAccounts",
                                 "signal.priorRefunds",
@@ -509967,6 +510023,8 @@
                                 "FAST_PAYMENT": "signal.fastPayment",
                                 "REPEATED_PAYMENTS": "signal.repeatedPayments",
                                 "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                                "CARD_NAME_CHURN": "signal.cardNameChurn",
+                                "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                                 "PROCESSOR_BLOCKS": "signal.processorBlocks",
                                 "RELATED_ACCOUNTS": "signal.relatedAccounts",
                                 "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -509989,6 +510047,8 @@
                               "FAST_PAYMENT": "signal.fastPayment",
                               "REPEATED_PAYMENTS": "signal.repeatedPayments",
                               "PAYMENT_IDENTITIES": "signal.paymentIdentities",
+                              "CARD_NAME_CHURN": "signal.cardNameChurn",
+                              "WHOP_PROFILE_NAMES": "signal.whopProfileNames",
                               "PROCESSOR_BLOCKS": "signal.processorBlocks",
                               "RELATED_ACCOUNTS": "signal.relatedAccounts",
                               "PRIOR_REFUNDS": "signal.priorRefunds",
@@ -510009,6 +510069,8 @@
                               "signal.fastPayment",
                               "signal.repeatedPayments",
                               "signal.paymentIdentities",
+                              "signal.cardNameChurn",
+                              "signal.whopProfileNames",
                               "signal.processorBlocks",
                               "signal.relatedAccounts",
                               "signal.priorRefunds",
@@ -510372,6 +510434,44 @@
                                 "type": "boolean"
                               },
                               "type": "boolean"
+                            },
+                            "differentWhopAccountNames": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "boolean"
+                                  },
+                                  "type": "boolean"
+                                }
+                              },
+                              "type": "optional"
+                            },
+                            "globalCardholderNames": {
+                              "def": {
+                                "type": "optional",
+                                "innerType": {
+                                  "def": {
+                                    "type": "number",
+                                    "checks": [
+                                      {
+                                        "def": {
+                                          "type": "number",
+                                          "check": "number_format",
+                                          "abort": false,
+                                          "format": "safeint"
+                                        },
+                                        "type": "number",
+                                        "isFinite": true
+                                      },
+                                      {}
+                                    ]
+                                  },
+                                  "type": "number",
+                                  "isFinite": true
+                                }
+                              },
+                              "type": "optional"
                             }
                           }
                         },

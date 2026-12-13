@@ -41,6 +41,8 @@ import { decimalToMinor } from "../money";
 import type { WebhookEvent } from "../providers/types";
 import { attemptActivityDate, loadPaymentAttemptActivity } from "./activity";
 import { ATTEMPT_REVIEW_WINDOW_MINUTES } from "./attempt-rules";
+import { resolveRelatedCardPaymentAnchors } from "./card-identity/resolver";
+import { cardIdentityKey } from "./card-identity/whop";
 import { paymentRiskAssessments } from "./db";
 import { PaymentRiskAction, PaymentRiskLevel } from "./enum";
 import {
@@ -130,11 +132,28 @@ async function hasExistingCreditsPurchase(
 
 async function loadRelatedAccounts(
   userId: string,
-  paidAt: Date,
+  observedAt: Date,
+  provider: (typeof paymentTransactions.$inferSelect)["provider"],
+  evidence: CardPaymentEvidence,
+  logger: EndpointLogger,
 ): Promise<number> {
-  const at = paidAt.toISOString();
-  const { rows } = await db.execute<QueryResultRow & { accounts: number }>(sql`
-    select count(*)::int as accounts
+  const at = observedAt.toISOString();
+  const cardKeys =
+    provider === PaymentProvider.WHOP
+      ? [
+          evidence.cardIdentity,
+          evidence.providerAccount
+            ? cardIdentityKey("whop-profile", evidence.providerAccount)
+            : undefined,
+        ]
+      : [
+          evidence.cardIdentity
+            ? cardIdentityKey("stripe-card", evidence.cardIdentity)
+            : undefined,
+        ];
+  const [existing, related] = await Promise.all([
+    db.execute<QueryResultRow & { account_id: string }>(sql`
+    select substring(account_key from 6) as account_id
     from (
       select peer.pool_key as account_key
       from free_pool_claims own
@@ -153,8 +172,20 @@ async function loadRelatedAccounts(
       where own.user_id = ${userId}::uuid and own.linked_at <= ${at}::timestamptz
         and own.user_id <> other.user_id
     ) peers
-  `);
-  return rows[0]?.accounts ?? 0;
+    `),
+    resolveRelatedCardPaymentAnchors(
+      userId,
+      logger,
+      cardKeys.filter((key) => typeof key === "string"),
+      observedAt,
+    ),
+  ]);
+  return (
+    new Set([
+      ...existing.rows.map(({ account_id }) => account_id),
+      ...related.userIds,
+    ]).size + related.deletedUserRefs.length
+  );
 }
 
 async function loadHistory(
@@ -289,7 +320,7 @@ async function assessPayment(
     firstSeenEmailDomainDays(domain, paidAt),
     hasExistingCreditsPurchase(payment, userId, paidAt),
     loadCreditUsageBefore(userId, paidAt),
-    loadRelatedAccounts(userId, paidAt),
+    loadRelatedAccounts(userId, observedAt, payment.provider, evidence, logger),
     loadHistory(userId, paidAt),
     loadPaymentAttemptActivity({
       userId,

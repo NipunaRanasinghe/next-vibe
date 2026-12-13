@@ -49,6 +49,8 @@ export const {
   FAST_PAYMENT: "signal.fastPayment",
   REPEATED_PAYMENTS: "signal.repeatedPayments",
   PAYMENT_IDENTITIES: "signal.paymentIdentities",
+  CARD_NAME_CHURN: "signal.cardNameChurn",
+  WHOP_PROFILE_NAMES: "signal.whopProfileNames",
   PROCESSOR_BLOCKS: "signal.processorBlocks",
   RELATED_ACCOUNTS: "signal.relatedAccounts",
   PRIOR_REFUNDS: "signal.priorRefunds",

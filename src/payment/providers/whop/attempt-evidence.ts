@@ -3,10 +3,13 @@ import { createHmac } from "node:crypto";
 import { identityEnv } from "next-vibe/identity/env";
 import { z } from "zod";
 
+import { cardholderTokenKeys } from "../../risk/card-identity/name-tokens";
+import { whopCardFingerprint } from "../../risk/card-identity/whop";
 import type { WhopPayment } from "./api";
 
 export const whopAttemptEvidenceSchema = z.object({
-  cardIdentity: z.string().optional(),
+  cardFingerprint: z.string().optional(),
+  cardholderTokens: z.array(z.string()).optional(),
   providerAccount: z.string().optional(),
   cardholderKey: z.string().optional(),
   attemptedAt: z.iso.datetime(),
@@ -32,17 +35,6 @@ export function cardholderComparisonKey(
     .digest("hex");
 }
 
-export function whopCardIdentity(
-  iin: string | null | undefined,
-  last4: string | null | undefined,
-): string | undefined {
-  return iin && /^[0-9]{6,8}$/u.test(iin) && last4 && /^[0-9]{4}$/u.test(last4)
-    ? createHmac("sha256", identityEnv.JWT_SECRET_KEY)
-        .update(`whop-card:v1:${iin.slice(0, 6)}:${last4}`)
-        .digest("hex")
-    : undefined;
-}
-
 export function whopAttemptEvidence(
   payment: WhopPayment,
   occurredAt: string | undefined,
@@ -55,10 +47,8 @@ export function whopAttemptEvidence(
     payment.created_at,
   ].find((value) => value && Number.isFinite(Date.parse(value)));
   return {
-    cardIdentity: whopCardIdentity(
-      card?.issuer_identification_number,
-      card?.last4,
-    ),
+    cardFingerprint: whopCardFingerprint(card),
+    cardholderTokens: cardholderTokenKeys(payment.billing_address?.name),
     providerAccount: payment.user?.id || undefined,
     cardholderKey: cardholderComparisonKey(payment.billing_address?.name),
     attemptedAt: attemptDate
