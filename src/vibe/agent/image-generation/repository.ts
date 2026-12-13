@@ -534,6 +534,9 @@ export class ImageGenerationRepository {
     let holdSettled = false;
     let referenceMs = 0;
     let deliveryMs = 0;
+    let downloadMs: number | undefined;
+    let imageProcessingMs: number | undefined;
+    let storageMs: number | undefined;
     let providerAttempt: MediaProviderAttempt | undefined;
 
     try {
@@ -888,6 +891,8 @@ export class ImageGenerationRepository {
       const deliveryStartedAt = performance.now();
       try {
         const download = await readDeliveredMedia(await fetchImpl(imageUrl));
+        const downloadedAt = performance.now();
+        downloadMs = Math.round(downloadedAt - deliveryStartedAt);
         if (!download.delivered) {
           // A 4xx/5xx or zero-byte image is no image: never bill for it. A
           // remote instance's own file URL is not readable from here (its
@@ -919,6 +924,8 @@ export class ImageGenerationRepository {
                 : magic[0] === 0x52 && magic[1] === 0x49
                   ? "webp"
                   : "png";
+          const storageStartedAt = performance.now();
+          imageProcessingMs = Math.round(storageStartedAt - downloadedAt);
           const storage = getStorageAdapter();
           const uploadResult = await storage.uploadFile(imageBuffer, {
             filename: `generated-image-${Date.now()}.${ext}`,
@@ -927,6 +934,7 @@ export class ImageGenerationRepository {
             userId: isLeadOwned ? undefined : user.id,
             leadId: isLeadOwned ? user.leadId : undefined,
           });
+          storageMs = Math.round(performance.now() - storageStartedAt);
           imageUrl = uploadResult.url;
         }
       } catch (uploadErr) {
@@ -1119,6 +1127,9 @@ export class ImageGenerationRepository {
           tool: "generate_image",
           referenceMs,
           deliveryMs,
+          downloadMs,
+          imageProcessingMs,
+          storageMs,
           attempts: [providerAttempt],
         });
       }

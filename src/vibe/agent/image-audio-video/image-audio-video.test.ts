@@ -24,7 +24,7 @@ import { getStorageAdapter } from "../chat/storage/index";
 import { parseStorageFileRef } from "../chat/storage/storage-url";
 import { ChatFileRepository } from "../chat/threads/files/[threadId]/[filename]/repository";
 import { probeMedia } from "../shared/ffmpeg";
-import { buildImageAudioArgs, stillFrameSize } from "./args";
+import { buildImageAudioArgs, buildStillVideoArgs, stillFrameSize } from "./args";
 import definition from "./definition";
 import { scopedTranslation } from "./i18n";
 import { ImageAudioVideoRepository } from "./repository";
@@ -53,15 +53,21 @@ describe("stillFrameSize", () => {
 
   it("ends the video with the audio", () => {
     const args = buildImageAudioArgs({
-      image: "i.png",
+      video: "still.mp4",
       audio: "a.mp3",
       output: "o.mp4",
-      width: 2,
-      height: 2,
       durationSeconds: 3.25,
     });
     expect(args).toContain("-shortest");
     expect(args[args.indexOf("-t") + 1]).toBe("3.250");
+    expect(args[args.indexOf("-c:v") + 1]).toBe("copy");
+    expect(args[args.indexOf("-stream_loop") + 1]).toBe("-1");
+  });
+
+  it("encodes one independently seekable still segment", () => {
+    const args = buildStillVideoArgs({ image: "i.png", output: "still.mp4", width: 2, height: 2 });
+    expect(args[args.indexOf("-frames:v") + 1]).toBe("10");
+    expect(args[args.indexOf("-g") + 1]).toBe("10");
   });
 });
 

@@ -1,9 +1,9 @@
 /**
  * ffmpeg arguments for a still image + audio MP4. Pure: runs nothing.
  *
- * Scale and convert the still image once, then loop the resulting frame at
- * 1 fps. A keyframe every 10 s lets players seek. The audio is re-encoded to
- * AAC and the video ends with the audio.
+ * Encode ten seconds of the still image at 1 fps. Stream-copy that segment
+ * over the audio so picture encoding is independent of audio duration. Each
+ * segment starts at a keyframe to support seeking.
  */
 
 import { IMAGE_AUDIO_VIDEO_MAX_DIMENSION } from "./constants";
@@ -25,26 +25,20 @@ export function stillFrameSize(
   return { width: even(width), height: even(height) };
 }
 
-export function buildImageAudioArgs(params: {
+export function buildStillVideoArgs(params: {
   image: string;
-  audio: string;
   output: string;
   width: number;
   height: number;
-  durationSeconds: number;
 }): string[] {
-  const { image, audio, output, width, height, durationSeconds } = params;
+  const { image, output, width, height } = params;
+  const keyframeFrames = String(STILL_FPS * KEYFRAME_SECONDS);
   return [
     "-framerate",
     String(STILL_FPS),
     "-i",
     image,
-    "-i",
-    audio,
-    "-map",
-    "0:v:0",
-    "-map",
-    "1:a:0",
+    "-an",
     "-vf",
     `scale=${String(width)}:${String(height)},setsar=1,format=yuv420p,loop=loop=-1:size=1`,
     "-c:v",
@@ -54,15 +48,46 @@ export function buildImageAudioArgs(params: {
     "-tune",
     "stillimage",
     "-g",
-    String(STILL_FPS * KEYFRAME_SECONDS),
+    keyframeFrames,
+    "-bf",
+    "0",
+    "-frames:v",
+    keyframeFrames,
     "-pix_fmt",
     "yuv420p",
+    output,
+  ];
+}
+
+export function buildImageAudioArgs(params: {
+  video: string;
+  audio: string;
+  output: string;
+  durationSeconds: number;
+}): string[] {
+  const { video, audio, output, durationSeconds } = params;
+  const duration = durationSeconds.toFixed(3);
+  return [
+    "-stream_loop",
+    "-1",
+    "-i",
+    video,
+    "-i",
+    audio,
+    "-map",
+    "0:v:0",
+    "-map",
+    "1:a:0",
+    "-c:v",
+    "copy",
+    "-bsf:v",
+    `setts=duration='min(DURATION,max(1,round(${duration}/TB)-PTS))'`,
     "-c:a",
     "aac",
     "-b:a",
     "192k",
     "-t",
-    durationSeconds.toFixed(3),
+    duration,
     "-shortest",
     "-movflags",
     "+faststart",

@@ -49,6 +49,9 @@ export type MediaToolTiming =
       tool: "generate_image";
       referenceMs: number;
       deliveryMs: number;
+      downloadMs?: number;
+      imageProcessingMs?: number;
+      storageMs?: number;
       attempts: MediaProviderAttempt[];
     };
 

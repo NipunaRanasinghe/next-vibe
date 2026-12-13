@@ -27,7 +27,7 @@ import {
 } from "../shared/ffmpeg";
 import { recordMediaToolTiming } from "../shared/media-tool-timing";
 import { loadOwnMediaFile, storeOwnToolMedia } from "../shared/own-media-file";
-import { buildImageAudioArgs, stillFrameSize } from "./args";
+import { buildImageAudioArgs, buildStillVideoArgs, stillFrameSize } from "./args";
 import {
   IMAGE_AUDIO_VIDEO_MAX_AUDIO_BYTES,
   IMAGE_AUDIO_VIDEO_MAX_IMAGE_BYTES,
@@ -207,13 +207,21 @@ export class ImageAudioVideoRepository {
         const frame = stillFrameSize(picture.width, picture.height);
         const encodeStartedAt = performance.now();
         probeMs = Math.round(encodeStartedAt - probeStartedAt);
+        const stillFile = workspace.file("still.mp4");
+        const still = await workspace.ffmpeg(buildStillVideoArgs({
+          image: imageFile,
+          output: stillFile,
+          width: frame.width,
+          height: frame.height,
+        }));
+        if (!still.ok) {
+          return encodeFailure(still, t, logger, "mux");
+        }
         const run = await workspace.ffmpeg(
           buildImageAudioArgs({
-            image: imageFile,
+            video: stillFile,
             audio: audioFile,
             output: workspace.file("video.mp4"),
-            width: frame.width,
-            height: frame.height,
             durationSeconds,
           }),
         );
