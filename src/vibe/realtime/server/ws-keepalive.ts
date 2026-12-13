@@ -106,6 +106,9 @@ export function shouldCloseIdleWs(
 /** Reason Bun passes to `close()` when it closes a socket for inactivity. */
 const BUN_IDLE_CLOSE_REASON = "WebSocket timed out from inactivity";
 
+/** Browser-controlled close for an expired heartbeat or resume probe. */
+const BROWSER_HEARTBEAT_CLOSE_CODE = 4004;
+
 /** Normal or self-initiated close codes that need no diagnostics. */
 const QUIET_CLOSE_CODES: ReadonlySet<number> = new Set([
   1000, // normal
@@ -154,6 +157,7 @@ export interface WsCloseDiagnosis {
       status: WsConnectionData["lastBrowserHeartbeatWrite"] | null;
       ageMs: number | null;
     };
+    browserCloseReason?: "browser-heartbeat-silent" | "resume-probe-silent";
     lastInboundFrame: NonNullable<WsConnectionData["lastInboundFrame"]> | null;
     inboundActivity: "answered-ping" | "application-traffic" | "silent";
     channelCount: number;
@@ -164,13 +168,19 @@ export interface WsCloseDiagnosis {
 
 /** Classify a /ws close so the server log names the cause next time. */
 export function diagnoseWsClose(
-  data: WsConnectionData,
+  data: WsConnectionData & { browserHandshake?: boolean },
   code: number,
   reason: string,
   now: number,
   heartbeatLagMs?: number,
 ): WsCloseDiagnosis {
   const sinceLastInboundMs = now - data.lastInboundAt;
+  const browserCloseReason =
+    data.browserHandshake &&
+    code === BROWSER_HEARTBEAT_CLOSE_CODE &&
+    (reason === "browser-heartbeat-silent" || reason === "resume-probe-silent")
+      ? reason
+      : undefined;
   const idleEvidence =
     code === WS_HEARTBEAT_TIMEOUT_CODE && reason === WS_HEARTBEAT_TIMEOUT_REASON
       ? "heartbeat-timeout"
@@ -226,6 +236,7 @@ export function diagnoseWsClose(
         data.heartbeatCloseRequestedAt === undefined
           ? null
           : now - data.heartbeatCloseRequestedAt,
+      ...(browserCloseReason ? { browserCloseReason } : {}),
       ...(data.browserHeartbeat
         ? {
             browserHeartbeatWrite: {

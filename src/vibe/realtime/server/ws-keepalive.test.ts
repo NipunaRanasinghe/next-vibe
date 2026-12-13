@@ -156,6 +156,33 @@ describe("WS keepalive", () => {
     });
   });
 
+  it("correlates a browser heartbeat close without retaining arbitrary reasons", () => {
+    const data = {
+      ...socketData(90_000, 1_000, 3),
+      browserHandshake: true,
+      browserHeartbeat: true,
+    };
+    const heartbeat = diagnoseWsClose(data, 4004, "browser-heartbeat-silent", NOW);
+    expect(heartbeat.kind).toBe("status-code");
+    expect(heartbeat.meta.browserCloseReason).toBe("browser-heartbeat-silent");
+    expect(
+      diagnoseWsClose(data, 4004, "resume-probe-silent", NOW).meta
+        .browserCloseReason,
+    ).toBe("resume-probe-silent");
+    expect(
+      diagnoseWsClose(data, 4004, "unrecognized peer text", NOW).meta
+        .browserCloseReason,
+    ).toBeUndefined();
+    expect(
+      diagnoseWsClose(
+        { ...data, browserHandshake: false },
+        4004,
+        "browser-heartbeat-silent",
+        NOW,
+      ).meta.browserCloseReason,
+    ).toBeUndefined();
+  });
+
   it("identifies an explicit heartbeat close", () => {
     const d = diagnoseWsClose(
       socketData(90_000, 80_000, 2),
