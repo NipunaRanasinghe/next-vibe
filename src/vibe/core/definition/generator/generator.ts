@@ -43,6 +43,9 @@ export const generator: GeneratorDefinition = {
       `${VIBE_DIR}/core/definition/resource-view-resolver.ts`,
       `${VIBE_DIR}/core/definition/ui-metadata.ts`,
       `${VIBE_DIR}/core/definition/generator/generator-endpoints-meta.ts`,
+      `${VIBE_DIR}/core/permissions/registry.ts`,
+      `${VIBE_DIR}/identity/roles/enum.ts`,
+      `${VIBE_DIR}/platforms/platforms.ts`,
     ];
     if (live) {
       return [
@@ -72,6 +75,7 @@ export const generator: GeneratorDefinition = {
     `${GENERATED_DIR}/endpoints/endpoint.ts`,
     `${GENERATED_DIR}/endpoints/endpoint-dev.ts`,
     `${GENERATED_DIR}/endpoints/meta/ai-tool-policy.ts`,
+    `${GENERATED_DIR}/endpoints/meta/admin-tool-count.ts`,
     `${GENERATED_DIR}/endpoints/alias-map.ts`,
     `${GENERATED_DIR}/endpoints/alias-map-dev.ts`,
     `${GENERATED_DIR}/endpoints/hot-paths.ts`,

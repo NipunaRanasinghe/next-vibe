@@ -20,9 +20,14 @@ import { z } from "zod";
 
 import { GENERATED_DIR, VIBE_DIR } from "@/env/paths";
 
-import { filterUserPermissionRoles } from "../../../identity/roles/enum";
+import {
+  filterUserPermissionRoles,
+  PlatformMarker,
+  UserRole,
+} from "../../../identity/roles/enum";
 import { formatCount, formatWarning } from "../../../logger/formatters";
 import type { EndpointLogger } from "../../../logger/types";
+import { Platform } from "../../../platforms/platforms";
 import {
   getPreferredToolName,
   pathSegmentsToToolName,
@@ -40,6 +45,7 @@ import {
   writeGeneratedFile,
 } from "../../generators/shared/utils";
 import type { CountryLanguage } from "../../i18n/core/config";
+import { permissionsRegistry } from "../../permissions/registry";
 import type { WidgetData } from "../../utils/json";
 import { parseError } from "../../utils/parse-error";
 import type { ApiSection, CreateApiEndpointAny } from "../endpoint-base";
@@ -204,6 +210,12 @@ class EndpointsMetaGenerator {
           loadedEndpoints,
           aiToolPolicyFile,
         ),
+      );
+      filesWritten++;
+
+      await writeGeneratedFile(
+        join(outputDir, "admin-tool-count.ts"),
+        EndpointsMetaGenerator.renderAdminToolCount(loadedEndpoints),
       );
       filesWritten++;
 
@@ -577,6 +589,42 @@ class EndpointsMetaGenerator {
     // Strip internal-only canonicalName before returning
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     return entries.map(({ canonicalName: _canonicalName, ...rest }) => rest);
+  }
+
+  private static renderAdminToolCount(loaded: LoadedEndpoint[]): string {
+    const allPlatforms = Object.values(Platform);
+    const adminTools = new Set<string>();
+    const cloudAdminTools = new Set<string>();
+    for (const { definition } of loaded) {
+      const { allowedRoles } = definition;
+      if (!allowedRoles?.includes(UserRole.ADMIN)) {
+        continue;
+      }
+      // Generation can run in cloud production. Evaluate platform access
+      // independently of that environment, then count its extra exclusion.
+      const platformRoles = allowedRoles.filter(
+        (role) => role !== PlatformMarker.PRODUCTION_OFF,
+      );
+      if (
+        !allPlatforms.some(
+          (platform) =>
+            permissionsRegistry.checkPlatformAccess(platformRoles, platform)
+              .allowed,
+        )
+      ) {
+        continue;
+      }
+      const key = `${definition.path.join("/")}|${definition.method}`;
+      adminTools.add(key);
+      if (!allowedRoles.includes(PlatformMarker.PRODUCTION_OFF)) {
+        cloudAdminTools.add(key);
+      }
+    }
+    const header = generateFileHeader(
+      "AUTO-GENERATED FILE - DO NOT EDIT",
+      "generators/endpoints-meta",
+    );
+    return `${header}\n\nexport const ADMIN_TOOL_COUNT = ${adminTools.size};\nexport const CLOUD_ADMIN_TOOL_COUNT = ${cloudAdminTools.size};\n`;
   }
 
   /**
