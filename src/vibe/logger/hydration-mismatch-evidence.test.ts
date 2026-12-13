@@ -51,15 +51,18 @@ describe("compareHydratedText", () => {
 
   it("reports script changes in short labels without including either text", () => {
     const result = compareHydratedText(
-      page("<main><a>Terms</a><a>Privacy</a></main>"),
-      page("<main><a>条款</a><a>Privacy 条款</a></main>"),
+      page("<main><a>Terms</a><a>Privacy</a><a>Back to chat</a><a>Legal</a></main>"),
+      page("<main><a>条款</a><a>Privacy 条款</a><a>チャットに戻る</a><a>Условия</a></main>"),
     );
     expect(result.differences.map((difference) => difference.scriptChange)).toEqual([
       "latin-to-han",
       undefined,
+      "latin-to-kana",
+      "latin-to-cyrillic",
     ]);
     expect(JSON.stringify(result)).not.toContain("Terms");
     expect(JSON.stringify(result)).not.toContain("条款");
+    expect(JSON.stringify(result)).not.toContain("Условия");
   });
 
   it("reports changed text before layout nodes the recovery render dropped", () => {

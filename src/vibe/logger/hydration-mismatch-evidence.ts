@@ -41,7 +41,7 @@ export interface HydrationTextDifference {
   clientLength: number | null;
   serverShape: TextShape | null;
   clientShape: TextShape | null;
-  scriptChange?: "latin-to-han";
+  scriptChange?: "latin-to-han" | "latin-to-kana" | "latin-to-cyrillic";
 }
 
 export interface HydrationMismatchEvidence {
@@ -85,16 +85,36 @@ export function textShape(text: string): TextShape {
 const LATIN_LABEL =
   /^[\p{Script=Latin}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
 const HAN_LABEL = /^[\p{Script=Han}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
+const KANA_LABEL =
+  /^[\p{Script=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
+const CYRILLIC_LABEL =
+  /^[\p{Script=Cyrillic}\p{Mark}\p{Punctuation}\p{Separator}]+$/u;
 
-function isLatinToHanLabel(server: string, client: string): boolean {
-  return (
-    server.length <= 48 &&
-    client.length <= 48 &&
-    /\p{Script=Latin}/u.test(server) &&
-    /\p{Script=Han}/u.test(client) &&
-    LATIN_LABEL.test(server) &&
-    HAN_LABEL.test(client)
-  );
+function labelScriptChange(
+  server: string,
+  client: string,
+): HydrationTextDifference["scriptChange"] {
+  if (
+    server.length > 48 ||
+    client.length > 48 ||
+    !/\p{Script=Latin}/u.test(server) ||
+    !LATIN_LABEL.test(server)
+  ) {
+    return undefined;
+  }
+  if (HAN_LABEL.test(client) && /\p{Script=Han}/u.test(client)) {
+    return "latin-to-han";
+  }
+  if (
+    KANA_LABEL.test(client) &&
+    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(client)
+  ) {
+    return "latin-to-kana";
+  }
+  if (CYRILLIC_LABEL.test(client) && /\p{Script=Cyrillic}/u.test(client)) {
+    return "latin-to-cyrillic";
+  }
+  return undefined;
 }
 
 function elementPath(node: Node, root: Element): string {
@@ -155,6 +175,8 @@ function compareTextSnapshots(
     if (live === text) {
       continue;
     }
+    const scriptChange =
+      live === undefined ? undefined : labelScriptChange(text, live);
     differences.push({
       path,
       kind: live === undefined ? "server-only" : "changed",
@@ -162,9 +184,7 @@ function compareTextSnapshots(
       clientLength: live === undefined ? null : live.length,
       serverShape: textShape(text),
       clientShape: live === undefined ? null : textShape(live),
-      ...(live !== undefined && isLatinToHanLabel(text, live)
-        ? { scriptChange: "latin-to-han" }
-        : {}),
+      ...(scriptChange ? { scriptChange } : {}),
     });
   }
   for (const [path, text] of clientText) {
