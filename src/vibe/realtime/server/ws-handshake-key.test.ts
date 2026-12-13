@@ -9,6 +9,9 @@ import { createEndpointLogger } from "../../logger/server";
 import type { EndpointLogger } from "../../logger/types";
 import { startWebSocketServer } from "./server";
 
+const edgeRequestId = "28c75502-d8b5-48ed-82c7-41e02e55f6d5";
+const legacyRequestId = "c1c902f7-7210-4623-b7cd-398c51297ceb";
+
 /** First response line of a raw HTTP/1.1 upgrade request. */
 function sendUpgrade(port: number, key: string): Promise<string> {
   const { promise, resolve } = Promise.withResolvers<string>();
@@ -22,6 +25,8 @@ function sendUpgrade(port: number, key: string): Promise<string> {
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
         "Upgrade: websocket",
         "Connection: Upgrade",
+        `X-Vibe-Edge-Request-Id: ${edgeRequestId}`,
+        `X-Request-Id: ${legacyRequestId}`,
         `Sec-WebSocket-Key: ${key}`,
         "Sec-WebSocket-Version: 13",
         "",
@@ -72,6 +77,7 @@ it("answers a handshake with a wrong-length key before auth and counts it", asyn
       expect.objectContaining({
         browserHandshake: true,
         userAgentFamily: "firefox",
+        ingressRequestId: edgeRequestId,
         upgradeEvidence: expect.objectContaining({ webSocketKeyLength: 12 }),
       }),
     );
@@ -99,6 +105,7 @@ function sendPlainGet(port: number, path: string): Promise<string> {
         `Host: 127.0.0.1:${String(port)}`,
         `Origin: http://127.0.0.1:${String(port)}`,
         "X-Forwarded-Proto: https",
+        `X-Request-Id: ${legacyRequestId}`,
         "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
         "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
         "Sec-WebSocket-Version: 13",
@@ -159,6 +166,7 @@ it("answers /ws without Upgrade headers with 426, counts it and names the handsh
         clientRetry: true,
         browserHandshake: true,
         userAgentFamily: "chrome",
+        ingressRequestId: legacyRequestId,
         upgradeEvidence: expect.objectContaining({
           upgradeHeader: null,
           connectionHasUpgrade: false,

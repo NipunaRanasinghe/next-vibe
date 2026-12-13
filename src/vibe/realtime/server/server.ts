@@ -260,6 +260,13 @@ function readWebSocketKeyLength(headers: Headers): number | null {
   return key === null ? null : key.trim().length;
 }
 
+function readWsIngressRequestId(headers: Headers): string | null {
+  return (
+    readEdgeRequestId(headers.get("x-vibe-edge-request-id") ?? undefined) ??
+    readEdgeRequestId(headers.get(REQUEST_ID_HEADER_NAME) ?? undefined)
+  );
+}
+
 /** The browser reached us over TLS (directly or through the edge). */
 function isHttpsRequest(req: Request, url: URL): boolean {
   return (
@@ -824,9 +831,7 @@ export function startWebSocketServer(
         const documentBuildId = browserHandshake
           ? readPageBuildId(url.searchParams.get(WS_DOCUMENT_BUILD_PARAM))
           : null;
-        const ingressRequestId = readEdgeRequestId(
-          req.headers.get(REQUEST_ID_HEADER_NAME) ?? undefined,
-        );
+        const ingressRequestId = readWsIngressRequestId(req.headers);
         const transportPeer = bunServer.requestIP(req);
         const securityIp = securityClientIp(
           req.headers,
@@ -1205,9 +1210,7 @@ export function startWebSocketServer(
           documentBuildId: readPageBuildId(
             url.searchParams.get(WS_DOCUMENT_BUILD_PARAM),
           ),
-          ingressRequestId: readEdgeRequestId(
-            req.headers.get(REQUEST_ID_HEADER_NAME) ?? undefined,
-          ),
+          ingressRequestId: readWsIngressRequestId(req.headers),
           browserHandshake: req.headers.has("origin"),
           userAgentFamily: userAgentFamily(req.headers.get("user-agent")),
           upgradeEvidence: describeUpgradeHeaders(req.headers),
