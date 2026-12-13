@@ -17,6 +17,7 @@ import {
   providerErrorTranslationKey,
 } from "../repository/errors/provider-error-key";
 import { isJsonRecord, parseJsonValue } from "./openrouter/routing";
+import { forwardWireObserver } from "./shared/stream-transport";
 import { readOpenUncensoredReceipt } from "./shared/upstream-cost";
 
 function identifier(value: string | null | undefined): string | null {
@@ -529,52 +530,56 @@ export class OpenUncensoredAttempts {
               }
               buffer = text.slice(start);
             };
-            const body = new ReadableStream<Uint8Array>({
-              async pull(controller): Promise<void> {
-                try {
-                  const { done, value } = await reader.read();
-                  if (cancelled) {
-                    return;
-                  }
-                  if (done) {
-                    readLines(`${decoder.decode()}\n\n`);
-                    if (attempt.endedBy === "settlement") {
-                      finishAttempt(
-                        attempt,
-                        attempt.signal?.aborted ? "cancelled" : "body",
-                      );
+            const body = new ReadableStream<Uint8Array>(
+              {
+                async pull(controller): Promise<void> {
+                  try {
+                    const { done, value } = await reader.read();
+                    if (cancelled) {
+                      return;
                     }
-                    controller.close();
-                    return;
-                  }
-                  attempt.wireBodyBytes += value.byteLength;
-                  readLines(decoder.decode(value, { stream: true }));
-                  controller.enqueue(value);
-                } catch (error) {
-                  if (!cancelled) {
-                    if (attempt.endedBy !== "body") {
-                      finishAttempt(
-                        attempt,
-                        "body-error",
-                        error instanceof Error ? error : undefined,
-                      );
+                    if (done) {
+                      readLines(`${decoder.decode()}\n\n`);
+                      if (attempt.endedBy === "settlement") {
+                        finishAttempt(
+                          attempt,
+                          attempt.signal?.aborted ? "cancelled" : "body",
+                        );
+                      }
+                      controller.close();
+                      return;
                     }
-                    // A reset can arrive between a complete usage payload and
-                    // its blank SSE separator. Keep the receipt if it parses
-                    // without changing the transport failure seen by callers.
-                    readLines(`${decoder.decode()}\n\n`);
-                    controller.error(error);
+                    attempt.wireBodyBytes += value.byteLength;
+                    readLines(decoder.decode(value, { stream: true }));
+                    controller.enqueue(value);
+                  } catch (error) {
+                    if (!cancelled) {
+                      if (attempt.endedBy !== "body") {
+                        finishAttempt(
+                          attempt,
+                          "body-error",
+                          error instanceof Error ? error : undefined,
+                        );
+                      }
+                      // A reset can arrive between a complete usage payload and
+                      // its blank SSE separator. Keep the receipt if it parses
+                      // without changing the transport failure seen by callers.
+                      readLines(`${decoder.decode()}\n\n`);
+                      controller.error(error);
+                    }
                   }
-                }
+                },
+                async cancel(reason): Promise<void> {
+                  cancelled = true;
+                  if (attempt.endedBy === "settlement") {
+                    finishAttempt(attempt, "cancelled");
+                  }
+                  await reader.cancel(reason);
+                },
               },
-              async cancel(reason): Promise<void> {
-                cancelled = true;
-                if (attempt.endedBy === "settlement") {
-                  finishAttempt(attempt, "cancelled");
-                }
-                await reader.cancel(reason);
-              },
-            });
+              { highWaterMark: 0 },
+            );
+            forwardWireObserver(response.body, body);
             return new Response(body, {
               status: response.status,
               statusText: response.statusText,

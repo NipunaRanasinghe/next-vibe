@@ -182,6 +182,7 @@ export class DescribeImageRepository {
           evidence.disposition === "policy-refusal" &&
           evidence.policyReason === "URL host does not resolve";
         const placeholderHost =
+          remoteUrl !== null &&
           remoteUrl !== undefined &&
           /(?:^|\.)example\.(?:com|org|net)$|(?:\.example|\.invalid)$/i.test(
             remoteUrl.hostname,

@@ -318,7 +318,7 @@ export function getMicrophoneErrorMessage(
     promptDismissed?: boolean;
     devicePlatform?: MicrophoneDevicePlatform;
     androidWebView?: boolean;
-    labelledAudioInputCount?: number;
+    labelledAudioInputCount?: number | null;
   },
 ): string {
   switch (name) {

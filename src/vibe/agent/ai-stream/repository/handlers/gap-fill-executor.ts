@@ -143,14 +143,15 @@ export class GapFillExecutor {
                   user,
                   availability,
                 );
+        const bridgeModelId: string | null = bridgeModel?.id ?? null;
         const servingReceipt = meter.providerReceipts.findLast(
           (receipt) => receipt.stage === "ok",
         );
         recordBridgeCall({
           source,
           modality,
-          bridgeModel: bridgeModel?.id ?? null,
-          ...(servingReceipt && servingReceipt.model !== bridgeModel?.id
+          bridgeModel: bridgeModelId,
+          ...(servingReceipt && servingReceipt.model !== bridgeModelId
             ? { servingModel: servingReceipt.model }
             : {}),
           elapsedMs: Math.round(performance.now() - startedAt),
