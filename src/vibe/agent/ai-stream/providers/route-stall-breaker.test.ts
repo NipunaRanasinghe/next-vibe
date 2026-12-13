@@ -1,7 +1,6 @@
 /**
- * Route stall failover (Max 2026-12-06): GLM 5.3 Uncensored keeps
- * OpenUncensored as its first route, and fails over to NanoGPT, then the
- * next configured route, when the route's upstream stalls. The trigger is the
+ * GLM 5.3 Uncensored moves among its configured routes when the route's
+ * upstream stalls. The trigger is the
  * evidenced stall the tool-call buffer sees on the wire (prod 2026-12-03..05:
  * OpenUncensored "terminated" bodies after 90-151 s of silence and
  * "stream stalled" error parts), never a timer of ours. Busy answers and our
@@ -111,6 +110,10 @@ const partial = data({
 const stalled = data({ error: { message: "stream stalled (ReadTimeout)" } });
 const busy = data({ error: { message: "Provider overloaded, please retry" } });
 const timedOut = data({ error: { message: "Request timed out" } });
+const openUncensoredGlm = {
+  apiProvider: ApiProvider.OPENUNCENSORED,
+  providerModel: "glm-5.3-uncensored",
+};
 
 function glmRoute(): { apiProvider: ApiProvider; providerModel: string } {
   const route = getChatModelForUser(
@@ -150,11 +153,15 @@ afterEach(() => {
 });
 
 describe("GLM 5.3 Uncensored route failover on an evidenced stall", () => {
-  it("serves OpenUncensored first while no stall is recorded", () => {
+  it("skips NanoGPT GLM after its tool assembly fails before output", () => {
     expect(glmRoute()).toEqual({
-      apiProvider: ApiProvider.OPENUNCENSORED,
-      providerModel: "glm-5.3-uncensored",
+      apiProvider: ApiProvider.NANO_GPT,
+      providerModel: "z-ai/glm-5.3-uncensored",
     });
+    recordRouteStall(ApiProvider.NANO_GPT, "z-ai/glm-5.3-uncensored", {
+      kind: "malformed-before-output",
+    });
+    expect(glmRoute()).toEqual(openUncensoredGlm);
   });
 
   it("fails over to NanoGPT after OpenUncensored reports a stalled stream", async () => {
@@ -209,18 +216,18 @@ describe("GLM 5.3 Uncensored route failover on an evidenced stall", () => {
     for (const [apiProvider, providerModel] of routes) {
       recordRouteStall(apiProvider, providerModel, { kind: "interrupted" });
     }
-    expect(glmRoute().apiProvider).toBe(ApiProvider.OPENUNCENSORED);
+    expect(glmRoute().apiProvider).toBe(ApiProvider.NANO_GPT);
   });
 
-  it("re-admits OpenUncensored once the hold after its last stall passed", () => {
+  it("re-admits NanoGPT once the hold after its last stall passed", () => {
     const now = Date.now();
     recordRouteStall(
-      ApiProvider.OPENUNCENSORED,
-      "glm-5.3-uncensored",
+      ApiProvider.NANO_GPT,
+      "z-ai/glm-5.3-uncensored",
       { kind: "interrupted" },
       now - ROUTE_STALL_HOLD_MS - 1,
     );
-    expect(glmRoute().apiProvider).toBe(ApiProvider.OPENUNCENSORED);
+    expect(glmRoute().apiProvider).toBe(ApiProvider.NANO_GPT);
   });
 
   it("fails over once the busy retry answered busy as well", async () => {
@@ -316,7 +323,7 @@ describe("GLM 5.3 Uncensored route failover on an evidenced stall", () => {
       .catch(() => "");
     expect(resend).toHaveBeenCalledTimes(1);
     expect(seen).toEqual([]);
-    expect(glmRoute().apiProvider).toBe(ApiProvider.OPENUNCENSORED);
+    expect(isRouteStalled(openUncensoredGlm)).toBe(false);
   });
 
   it("never opens a hold for a busy answer or a user stop", async () => {
@@ -338,7 +345,7 @@ describe("GLM 5.3 Uncensored route failover on an evidenced stall", () => {
       .text()
       .catch(() => "");
     expect(seen).toEqual([]);
-    expect(glmRoute().apiProvider).toBe(ApiProvider.OPENUNCENSORED);
+    expect(isRouteStalled(openUncensoredGlm)).toBe(false);
   });
   it("holds every route of a provider whose account refuses, one episode", () => {
     clearRouteStalls();

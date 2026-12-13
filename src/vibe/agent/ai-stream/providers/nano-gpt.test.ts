@@ -70,6 +70,8 @@ it("keeps an exhausted NanoGPT source chain visible and holds only the affected 
 it("uses the request header for JSON and the replacement receipt for a streamed retry", async () => {
   const reporter = createEndpointLogger(false, "en-US");
   const error = spyOn(reporter, "error").mockImplementation(() => undefined);
+  const providerModel = "receipt-fixture";
+  const route = { apiProvider: ApiProvider.NANO_GPT, providerModel };
   const json = Response.json({
     id: "chatcmpl-json",
     choices: [{ message: { content: "JSON" }, finish_reason: "stop" }],
@@ -80,6 +82,7 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
     });
   const original = stream("nano-original-receipt", [
     'data: {"id":"chatcmpl-first","choices":[]}',
+    'data: {"choices":[{"index":0,"delta":{"reasoning_content":"Preparing a tool call"}}]}',
     'data: {"error":{"message":"Malformed tool call","code":"malformed_tool_call"}}',
     "data: [DONE]",
   ]);
@@ -94,12 +97,18 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
   const model = createNanoGPT(
     reporter,
     Object.assign(request, { preconnect: fetch.preconnect }),
-  ).chat("receipt-fixture");
+  ).chat(providerModel);
 
   const generated = await generateText({ model, prompt: "JSON fixture" });
   expect(extractLanguageModelRequestId(generated.response)).toBe("nano-json-receipt");
-  const result = streamText({ model, prompt: "Stream fixture" });
+  expect(isRouteStalled(route)).toBe(false);
+  const result = streamText({
+    model,
+    prompt: "Stream fixture",
+    headers: { [GARBLED_REPLACE_HEADER]: "1" },
+  });
   expect(await result.text).toBe("streamed");
+  expect(isRouteStalled(route)).toBe(true);
   expect(extractLanguageModelRequestId(await result.response, await result.providerMetadata))
     .toBe("nano-replacement-receipt");
   expect((await result.providerMetadata)?.["nano-gpt"]).toMatchObject({ usage: { cost: 0.001 } });
@@ -109,7 +118,11 @@ it("uses the request header for JSON and the replacement receipt for a streamed 
     expect.objectContaining({
       providerRequestId: "nano-original-receipt",
       recovered: true,
-      streamFailureEvidence: expect.objectContaining({ toolInputEvents: 0 }),
+      streamFailureEvidence: expect.objectContaining({
+        answerChars: 0,
+        reasoningChars: "Preparing a tool call".length,
+        toolInputEvents: 0,
+      }),
       replacementReceipt: expect.objectContaining({
         providerRequestId: "nano-replacement-receipt",
         finishBoundary: "stop",

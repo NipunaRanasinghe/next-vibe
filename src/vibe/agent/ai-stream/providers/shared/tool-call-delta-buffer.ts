@@ -1396,9 +1396,22 @@ async function* transformEvents(
         // answer): the host could not produce a usable call for this turn.
         const malformedOnRetry =
           malformed && retried && firstFailure?.kind === "malformed-tool-call";
+        const malformedBeforeOutput =
+          opts.provider === "NanoGPT" &&
+          codedMalformedToolCall &&
+          !retried &&
+          !reportedError &&
+          !toolCallsForwarded &&
+          readProgress.finishBoundary === null &&
+          readProgress.answerChars === 0 &&
+          readProgress.toolInputEvents === 0;
         if (
           !failedOver &&
-          (interrupted || upstreamTimedOut || busyOnRetry || malformedOnRetry)
+          (interrupted ||
+            upstreamTimedOut ||
+            busyOnRetry ||
+            malformedOnRetry ||
+            malformedBeforeOutput)
         ) {
           opts.onUpstreamStall?.({
             kind: interrupted
@@ -1407,7 +1420,9 @@ async function* transformEvents(
                 ? "upstream-timeout"
                 : malformedOnRetry
                   ? "malformed-on-retry"
-                  : "busy-on-retry",
+                  : malformedBeforeOutput
+                    ? "malformed-before-output"
+                    : "busy-on-retry",
             providerRequestId: providerRequestId ?? null,
             attemptElapsedMs: Math.round(performance.now() - openedAt),
           });

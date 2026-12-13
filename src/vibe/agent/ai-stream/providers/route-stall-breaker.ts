@@ -12,7 +12,9 @@
  * throttle or empty-body front-proxy 503 on every SDK retry of a request, and
  * a busy answer on the busy retry, because that route served nothing for the
  * whole turn, an in-band upstream timeout part after the stream opened, and a
- * router's Terms of Service refusal before any output (see `kind`).
+ * router's Terms of Service refusal before any output (see `kind`). NanoGPT
+ * can also explicitly report that its tool-call assembly failed before any
+ * answer or tool input. The current turn can recover on its existing retry.
  *
  * Effect: turn setup (model-credit-phase) skips the stalled route while the
  * model has another configured route, so the next turn runs on the next
@@ -52,6 +54,9 @@ export interface RouteStallEvidence {
     // The re-send of a malformed-tool-call attempt was malformed as well
     // (prod 2026-12-09 14:12): the host could not serve a usable call.
     | "malformed-on-retry"
+    // NanoGPT explicitly failed its tool-call assembly before any answer or
+    // tool input. Reasoning may already have reached the client.
+    | "malformed-before-output"
     // The upstream explicitly exhausted its own source retries before output.
     | "upstream-empty-after-retries"
     // The router refused the request under its upstream's Terms of Service
