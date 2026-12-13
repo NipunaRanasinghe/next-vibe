@@ -2033,7 +2033,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
       const route = getCurrentPathname();
       const browserLanguage = getLanguage();
       const browserEnvironment = readHydrationClientEnvironment();
-      void locateHydrationMismatch(getCurrentUrl(), (evidence, htmlLang) => {
+      void locateHydrationMismatch(getCurrentUrl(), (evidence, htmlLang, receipt) => {
         logger.warn("[client] Hydration mismatch located", {
           route,
           errorMessage: error.message.slice(0, 40),
@@ -2044,7 +2044,11 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
           differences: JSON.stringify(evidence.differences),
           ...browserEnvironment,
           browserLanguage,
-          browserTransportDetail: { hydrationHtmlLang: htmlLang },
+          browserTransportDetail: {
+            ...navigation,
+            hydrationHtmlLang: htmlLang,
+            hydrationComparison: receipt,
+          },
         });
       });
     }

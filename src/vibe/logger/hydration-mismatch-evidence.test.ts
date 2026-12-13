@@ -104,6 +104,10 @@ describe("locateHydrationMismatch", () => {
       DOMParser: { configurable: true, value: live.DOMParser },
       fetch: { configurable: true, value: () => response.promise },
     });
+    Object.defineProperties(live.document, {
+      readyState: { configurable: true, value: "loading" },
+      visibilityState: { configurable: true, value: "hidden" },
+    });
     try {
       const observed: Parameters<
         Parameters<typeof locateHydrationMismatch>[1]
@@ -114,9 +118,20 @@ describe("locateHydrationMismatch", () => {
       );
       live.document.documentElement.lang = "de";
       live.document.body.innerHTML = "<main><h1>Another page</h1></main>";
+      Object.defineProperties(live.document, {
+        readyState: { configurable: true, value: "complete" },
+        visibilityState: { configurable: true, value: "visible" },
+      });
+      const requestId = "00000000-0000-4000-8000-000000000001";
       response.resolve(
         new Response(
           '<!doctype html><html lang="en"><body><main><a>Back to chat</a></main></body></html>',
+          {
+            headers: {
+              "server-timing":
+                `vibe-edge;desc="s2", vibe-edge-request;desc="${requestId}"`,
+            },
+          },
         ),
       );
       await locate;
@@ -139,6 +154,12 @@ describe("locateHydrationMismatch", () => {
             ],
           },
           { server: "en", client: "fr" },
+          {
+            clientReadyState: "loading",
+            clientVisibility: "hidden",
+            comparisonEdgeNode: "s2",
+            comparisonEdgeRequestId: requestId,
+          },
         ],
       ]);
     } finally {

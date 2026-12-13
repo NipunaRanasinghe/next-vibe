@@ -20,7 +20,16 @@
  * cause of a mismatch that only one visitor hits.
  */
 
-import { getDocumentBody, querySelector } from "next-vibe/ui/lib/dom";
+import {
+  readEdgeRequestTimingHeader,
+  readEdgeTimingHeader,
+} from "next-vibe/realtime/core/proxy-timing";
+import {
+  getDocumentBody,
+  getReadyState,
+  getVisibilityState,
+  querySelector,
+} from "next-vibe/ui/lib/dom";
 
 const SKIPPED_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
 const MAX_PATH_DEPTH = 10;
@@ -249,6 +258,12 @@ export async function locateHydrationMismatch(
   report: (
     evidence: HydrationMismatchEvidence,
     language: { server: string | null; client: string | null },
+    receipt: {
+      clientReadyState: DocumentReadyState;
+      clientVisibility: DocumentVisibilityState;
+      comparisonEdgeNode: ReturnType<typeof readEdgeTimingHeader>;
+      comparisonEdgeRequestId: ReturnType<typeof readEdgeRequestTimingHeader>;
+    },
   ) => void,
 ): Promise<void> {
   if (located || typeof document === "undefined") {
@@ -263,6 +278,8 @@ export async function locateHydrationMismatch(
     const clientText = collectText(body, document);
     const clientLang =
       querySelector("html")?.getAttribute("lang")?.slice(0, 35) || null;
+    const clientReadyState = getReadyState();
+    const clientVisibility = getVisibilityState();
     // oxlint-disable-next-line restricted/no-raw-fetch -- own HTML document, not an endpoint
     const response = await fetch(url, {
       credentials: "same-origin",
@@ -276,10 +293,20 @@ export async function locateHydrationMismatch(
       await response.text(),
       "text/html",
     );
-    report(compareTextSnapshots(collectText(server.body, server), clientText), {
-      server: server.documentElement.lang.slice(0, 35) || null,
-      client: clientLang,
-    });
+    const timing = response.headers.get("server-timing");
+    report(
+      compareTextSnapshots(collectText(server.body, server), clientText),
+      {
+        server: server.documentElement.lang.slice(0, 35) || null,
+        client: clientLang,
+      },
+      {
+        clientReadyState,
+        clientVisibility,
+        comparisonEdgeNode: readEdgeTimingHeader(timing),
+        comparisonEdgeRequestId: readEdgeRequestTimingHeader(timing),
+      },
+    );
   } catch {
     // No evidence is better than a second error on the error path.
   }
