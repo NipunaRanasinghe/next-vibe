@@ -6,7 +6,7 @@
  * test mail sink; mailbox deletion is stubbed.
  */
 
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { eq, inArray } from "drizzle-orm";
@@ -19,6 +19,7 @@ import { getEnvAvailability } from "next-vibe/agent/env-availability";
 import { isUncensoredContent } from "next-vibe/agent/models/uncensored-consent/constants";
 import { rootlessToolExecutionContext } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
 import type { JwtPrivatePayloadType } from "next-vibe/identity/auth/types";
 import { createEndpointLogger } from "next-vibe/logger/server";
@@ -35,15 +36,21 @@ import {
   PaymentStatus,
   RefundStatus,
 } from "@/payment/enum";
+import { paymentRiskAssessments } from "@/payment/risk/db";
+import { PaymentRiskAction, PaymentRiskLevel } from "@/payment/risk/enum";
+import { subscriptions } from "@/subscription/db";
+import { SubscriptionPlan, SubscriptionStatus } from "@/subscription/enum";
 
 import { V1ChatCompletionsRepository } from "../../v1/chat/completions/repository";
 import { scopedTranslation as v1ScopedTranslation } from "../../v1/i18n";
+import { gateApiKeyRequest } from "../../v1/shared/gate";
 import type { InferenceRunner } from "../../v1/shared/inference";
 import { listUserChatModels } from "../../v1/shared/models";
 import { mockV1Providers } from "../../v1/test-providers";
 import { ApiKeyAuth } from "../auth";
 import apiKeysEndpoints from "../definition";
 import { resetRateLimit } from "../keys";
+import keyReviewEndpoints from "../review/definition";
 import { recordKeySpend } from "../spend";
 import appealEndpoints from "./appeal/definition";
 import { apiUnlockCodes, apiUnlockVerifications } from "./db";
@@ -87,6 +94,7 @@ const CONFIG = {
 function facts(overrides: Partial<ApiUnlockFacts>): ApiUnlockFacts {
   return {
     isAdmin: false,
+    hasElevatedPaymentRisk: false,
     firstCardPaymentAt: null,
     lastRefundOrDisputeAt: null,
     firstCardPaymentAfterRefundAt: null,
@@ -100,6 +108,39 @@ function facts(overrides: Partial<ApiUnlockFacts>): ApiUnlockFacts {
 }
 
 describe("unlock rules", () => {
+  it("elevated payment risk has no automatic unlock, daily or trusted allowance", () => {
+    const oldPayment = new Date(NOW.getTime() - 30 * DAY);
+    const risk = facts({
+      hasElevatedPaymentRisk: true,
+      firstCardPaymentAt: oldPayment,
+      trustedCredits: 1_000,
+    });
+    const hold = {
+      unlocked: false,
+      source: ApiUnlockSource.LOCKED,
+      hold: ApiUnlockHold.PAYMENT_RISK,
+      unlocksAt: null,
+      remainingToday: 0,
+      dailyCapLeft: 0,
+      trustedCreditsLeft: 0,
+    };
+    expect(decideApiUnlock(risk, CONFIG, NOW)).toEqual(hold);
+    expect(
+      decideApiUnlock(
+        { ...risk, firstCardPaymentAt: null, isAdmin: true },
+        CONFIG,
+        NOW,
+      ),
+    ).toEqual(hold);
+    expect(
+      decideApiUnlock(
+        { ...risk, latestVerification: ApiVerificationStatus.APPROVED },
+        CONFIG,
+        NOW,
+      ),
+    ).toEqual({ unlocked: true, source: ApiUnlockSource.VERIFIED });
+  });
+
   it("card, new account: locked until the waiting period ends, daily cap left", () => {
     const first = new Date(NOW.getTime() - 2 * DAY);
     const decision = decideApiUnlock(
@@ -287,7 +328,11 @@ describe("unlock rules", () => {
 
   it("admins are never limited", () => {
     expect(
-      decideApiUnlock(facts({ isAdmin: true, firstCardPaymentAt: NOW }), CONFIG, NOW),
+      decideApiUnlock(
+        facts({ isAdmin: true, firstCardPaymentAt: NOW }),
+        CONFIG,
+        NOW,
+      ),
     ).toEqual({ unlocked: true, source: ApiUnlockSource.ADMIN });
   });
 });
@@ -371,7 +416,11 @@ describe("selfie code", () => {
       accountName: "Buyer",
       accountCreatedAt: NOW,
       documentType: IdDocumentType.PASSPORT,
-      document: { bytes: Buffer.from("x"), mime: "image/png", extension: "png" },
+      document: {
+        bytes: Buffer.from("x"),
+        mime: "image/png",
+        extension: "png",
+      },
       selfie: { bytes: Buffer.from("y"), mime: "image/png", extension: "png" },
       sameDocumentAccounts: 0,
       payments: [],
@@ -464,7 +513,8 @@ async function complete(bearer: string, model: string): Promise<Response> {
     logger,
   );
   if (!auth?.success || auth.data.isPublic) {
-    throw new Error("key did not authenticate");
+    expect(auth?.success && !auth.data.isPublic).toBe(true);
+    return new Response(null, { status: 401 });
   }
   const out = await V1ChatCompletionsRepository.complete({
     data: body,
@@ -477,6 +527,60 @@ async function complete(bearer: string, model: string): Promise<Response> {
     runner: fakeRunner,
   });
   return out.response;
+}
+
+async function createKey(user: JwtPrivatePayloadType): Promise<{
+  id: string;
+  key: string;
+}> {
+  const res = await sendTestRequest({
+    endpoint: apiKeysEndpoints.POST,
+    data: { name: "unlock test", acceptProviderPolicies: true },
+    user,
+    toolExecutionContext: undefined,
+  });
+  expect(res.success, JSON.stringify(res)).toBe(true);
+  return res.success
+    ? { id: res.data.id, key: res.data.key }
+    : { id: "", key: "" };
+}
+
+async function keyGate(
+  key: string,
+  user: JwtPrivatePayloadType,
+  options: Parameters<typeof gateApiKeyRequest>[5],
+): ReturnType<typeof gateApiKeyRequest> {
+  const request = new Request("http://localhost/api/en-US/v1/models", {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  return gateApiKeyRequest(user, request, defaultLocale, v1T, logger, options);
+}
+
+/** ID checks are switched off by default; these tests switch them on. */
+const idCheckOn = (): ReturnType<typeof apiUnlockConfig> => ({
+  ...apiUnlockConfig(),
+  idCheckEnabled: true,
+});
+
+async function submitIdCheck(
+  user: JwtPrivatePayloadType,
+  documentType: (typeof IdDocumentType)[keyof typeof IdDocumentType],
+): ReturnType<typeof ApiUnlockRepository.submit> {
+  // The page shows the code before the upload; tests issue it directly.
+  await issueSelfieCode(user.id);
+  return ApiUnlockRepository.submit(
+    user,
+    {
+      documentType,
+      document: PNG_BASE64,
+      selfie: PNG_BASE64,
+      consent: true,
+      biometricConsent: true,
+    },
+    logger,
+    t,
+    idCheckOn(),
+  );
 }
 
 describe("unlock chain on the real DB", () => {
@@ -513,43 +617,6 @@ describe("unlock chain on the real DB", () => {
     }
     resetApiUnlockCache(user.id);
     return row?.id ?? "";
-  }
-
-  async function createKey(user: JwtPrivatePayloadType): Promise<{
-    id: string;
-    key: string;
-  }> {
-    const res = await sendTestRequest({
-      endpoint: apiKeysEndpoints.POST,
-      data: { name: "unlock test", acceptProviderPolicies: true },
-      user,
-      toolExecutionContext: undefined,
-    });
-    expect(res.success, JSON.stringify(res)).toBe(true);
-    return res.success
-      ? { id: res.data.id, key: res.data.key }
-      : { id: "", key: "" };
-  }
-
-  /** ID checks are switched off by default; these tests switch them on. */
-  const idCheckOn = (): ReturnType<typeof apiUnlockConfig> => ({
-    ...apiUnlockConfig(),
-    idCheckEnabled: true,
-  });
-
-  async function submitIdCheck(
-    user: JwtPrivatePayloadType,
-    documentType: (typeof IdDocumentType)[keyof typeof IdDocumentType],
-  ): ReturnType<typeof ApiUnlockRepository.submit> {
-    // The page shows the code before the upload; tests issue it directly.
-    await issueSelfieCode(user.id);
-    return ApiUnlockRepository.submit(
-      user,
-      { documentType, document: PNG_BASE64, selfie: PNG_BASE64, consent: true, biometricConsent: true },
-      logger,
-      t,
-      idCheckOn(),
-    );
   }
 
   beforeAll(async () => {
@@ -615,6 +682,239 @@ describe("unlock chain on the real DB", () => {
       expect(list.data.apiUnlock.unlocked).toBe(false);
     }
   });
+
+  it("persisted high and clear risk hold old keys and stale creation quotes until a review is approved", async () => {
+    const buyer = await createE2ECreditUser("api-unlock-risk", 500);
+    try {
+      const historical = new Date(Date.now() - 30 * DAY);
+      const paymentId = await addPayment(
+        buyer.user,
+        PaymentProvider.WHOP,
+        historical,
+      );
+      const { key } = await createKey(buyer.user);
+      expect((await keyGate(key, buyer.user, { chargeable: false })).ok).toBe(
+        true,
+      );
+      const draft = {
+        kind: "create",
+        name: "reviewed fixture",
+        requestRevision: globalThis.crypto.randomUUID(),
+      } satisfies (typeof keyReviewEndpoints.GET.types.RequestOutput)["review"];
+      const evaluate = (): ReturnType<
+        typeof sendTestRequest<typeof keyReviewEndpoints.GET>
+      > =>
+        sendTestRequest({
+          endpoint: keyReviewEndpoints.GET,
+          data: { review: draft },
+          user: buyer.user,
+          toolExecutionContext: undefined,
+        });
+      const quote = await evaluate();
+      expect(quote.success && quote.data.evaluation.outcome.status).toBe(
+        "eligible",
+      );
+      if (
+        !quote.success ||
+        quote.data.evaluation.outcome.status !== "eligible"
+      ) {
+        return;
+      }
+      const create = (review?: {
+        requestRevision: string;
+        quoteId: string;
+      }): ReturnType<typeof sendTestRequest<typeof apiKeysEndpoints.POST>> =>
+        sendTestRequest({
+          endpoint: apiKeysEndpoints.POST,
+          data: { name: draft.name, acceptProviderPolicies: true, review },
+          user: buyer.user,
+          toolExecutionContext: undefined,
+        });
+      await db.insert(paymentRiskAssessments).values({
+        paymentTransactionId: paymentId,
+        level: PaymentRiskLevel.HIGH_UNCLEAR,
+        action: PaymentRiskAction.IDENTITY_REVIEW,
+        rulesVersion: 1,
+        score: 75,
+        signals: [],
+      });
+      expect(await getApiUnlockStatus(buyer.user)).toMatchObject({
+        unlocked: false,
+        hold: ApiUnlockHold.PAYMENT_RISK,
+        unlocksAt: null,
+        dailyCap: 0,
+        trustedCreditsLeft: 0,
+      });
+      const ineligible = await evaluate();
+      expect(ineligible.success && ineligible.data.evaluation.outcome).toEqual({
+        status: "ineligible",
+        reason: "paymentRiskVerification",
+      });
+      const direct = await create();
+      expect(direct).toMatchObject({
+        success: false,
+        errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+      });
+      const stale = await create({
+        requestRevision: draft.requestRevision,
+        quoteId: quote.data.evaluation.outcome.quoteId,
+      });
+      expect(stale).toMatchObject({
+        success: false,
+        errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+      });
+
+      const blocked = await keyGate(key, buyer.user, { chargeable: false });
+      expect(blocked).toMatchObject({
+        ok: false,
+        error: { status: 402, code: "api_unlock_required" },
+      });
+      if (!blocked.ok) {
+        expect(blocked.error.message).toBe(
+          t("status.widget.paymentRiskError", {
+            url: `http://localhost/${defaultLocale}/user/api-keys`,
+          }),
+        );
+      }
+      const completion = await complete(key, modelId);
+      expect(completion.status).toBe(402);
+      expect(errorBody.parse(await completion.json()).error.code).toBe(
+        "api_unlock_required",
+      );
+
+      await db
+        .update(paymentRiskAssessments)
+        .set({
+          level: PaymentRiskLevel.CLEAR,
+          action: PaymentRiskAction.REFUNDED,
+        })
+        .where(eq(paymentRiskAssessments.paymentTransactionId, paymentId));
+      await db
+        .update(paymentTransactions)
+        .set({ status: PaymentStatus.REFUNDED })
+        .where(eq(paymentTransactions.id, paymentId));
+      const [check] = await db
+        .insert(apiUnlockVerifications)
+        .values({
+          userId: buyer.user.id,
+          status: ApiVerificationStatus.PENDING,
+        })
+        .returning({ id: apiUnlockVerifications.id });
+      expect(await getApiUnlockStatus(buyer.user)).toMatchObject({
+        hold: ApiUnlockHold.PAYMENT_RISK,
+        verification: { status: ApiVerificationStatus.PENDING },
+        appealAllowed: false,
+      });
+      expect(
+        await keyGate(key, buyer.user, { consumeRateLimit: false }),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "api_unlock_required" },
+      });
+      if (!check) {
+        return;
+      }
+      await db
+        .update(apiUnlockVerifications)
+        .set({
+          status: ApiVerificationStatus.REJECTED,
+          decidedAt: new Date(),
+        })
+        .where(eq(apiUnlockVerifications.id, check.id));
+      expect(await getApiUnlockStatus(buyer.user)).toMatchObject({
+        hold: ApiUnlockHold.PAYMENT_RISK,
+        appealAllowed: true,
+      });
+      await db.insert(apiUnlockVerifications).values({
+        userId: buyer.user.id,
+        kind: ApiVerificationKind.APPEAL,
+        status: ApiVerificationStatus.APPROVED,
+        decidedAt: new Date(Date.now() + 1),
+      });
+      expect(await getApiUnlockStatus(buyer.user)).toMatchObject({
+        unlocked: true,
+        source: ApiUnlockSource.VERIFIED,
+      });
+      expect(
+        (await keyGate(key, buyer.user, { consumeRateLimit: false })).ok,
+      ).toBe(true);
+      expect((await create()).success).toBe(true);
+    } finally {
+      await buyer.remove();
+    }
+  }, 60_000);
+
+  it("historical ID approval survives new risk but cannot replace an expired paid entitlement", async () => {
+    const buyer = await createE2ECreditUser("api-unlock-expired-plan", 0);
+    try {
+      const historical = new Date(Date.now() - 30 * DAY);
+      const paymentId = await addPayment(
+        buyer.user,
+        PaymentProvider.STRIPE,
+        historical,
+      );
+      await db
+        .update(paymentTransactions)
+        .set({ status: PaymentStatus.REFUNDED })
+        .where(eq(paymentTransactions.id, paymentId));
+      await db.insert(subscriptions).values({
+        userId: buyer.user.id,
+        planId: SubscriptionPlan.SUBSCRIPTION,
+        status: SubscriptionStatus.PAST_DUE,
+        gracePeriodEndsAt: new Date(Date.now() + DAY),
+      });
+      await db.insert(apiUnlockVerifications).values({
+        userId: buyer.user.id,
+        status: ApiVerificationStatus.APPROVED,
+        createdAt: historical,
+        decidedAt: historical,
+      });
+      await db.insert(apiUnlockVerifications).values({
+        userId: buyer.user.id,
+        kind: ApiVerificationKind.APPEAL,
+        status: ApiVerificationStatus.PENDING,
+      });
+      await db.insert(paymentRiskAssessments).values({
+        paymentTransactionId: paymentId,
+        level: PaymentRiskLevel.HIGH_UNCLEAR,
+        action: PaymentRiskAction.IDENTITY_REVIEW,
+        rulesVersion: 1,
+        score: 75,
+        signals: [],
+      });
+      const { key } = await createKey(buyer.user);
+      expect((await keyGate(key, buyer.user, { chargeable: false })).ok).toBe(
+        true,
+      );
+      await db
+        .update(subscriptions)
+        .set({ gracePeriodEndsAt: historical })
+        .where(eq(subscriptions.userId, buyer.user.id));
+      expect(await getApiUnlockStatus(buyer.user)).toMatchObject({
+        unlocked: true,
+        source: ApiUnlockSource.VERIFIED,
+        verification: {
+          kind: ApiVerificationKind.ID_CHECK,
+          status: ApiVerificationStatus.APPROVED,
+        },
+      });
+      expect(
+        await keyGate(key, buyer.user, { chargeable: false }),
+      ).toMatchObject({
+        ok: false,
+        error: { code: "paid_plan_required" },
+      });
+      const creation = await sendTestRequest({
+        endpoint: apiKeysEndpoints.POST,
+        data: { name: "expired plan", acceptProviderPolicies: true },
+        user: buyer.user,
+        toolExecutionContext: undefined,
+      });
+      expect(creation.success).toBe(false);
+    } finally {
+      await buyer.remove();
+    }
+  }, 60_000);
 
   it("a locked account answers 402 api_unlock_required at the daily cap, works below it", async () => {
     expect(modelId).not.toBe("");
@@ -698,7 +998,10 @@ describe("unlock chain on the real DB", () => {
   });
 
   it("a rejection keeps the account limited, without automatic unlock", async () => {
-    const sent = await submitIdCheck(rejected.user, IdDocumentType.DRIVING_LICENCE);
+    const sent = await submitIdCheck(
+      rejected.user,
+      IdDocumentType.DRIVING_LICENCE,
+    );
     expect(sent.success, JSON.stringify(sent)).toBe(true);
     if (!sent.success) {
       return;
@@ -969,10 +1272,11 @@ describe("unlock chain on the real DB", () => {
     expect(fresh.unlocked).toBe(false);
     expect(fresh.hold).toBeNull();
     expect(fresh.unlocksAt).not.toBeNull();
-    const expected =
-      Date.now() - DAY + apiUnlockConfig().cardWaitDays * DAY;
+    const expected = Date.now() - DAY + apiUnlockConfig().cardWaitDays * DAY;
     expect(
-      Math.abs((fresh.unlocksAt ? new Date(fresh.unlocksAt).getTime() : 0) - expected),
+      Math.abs(
+        (fresh.unlocksAt ? new Date(fresh.unlocksAt).getTime() : 0) - expected,
+      ),
     ).toBeLessThan(60_000);
 
     await db

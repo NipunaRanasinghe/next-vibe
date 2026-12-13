@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Solicitud de revisión",
     },
     unlockHold: {
+      paymentRisk: "Pago con tarjeta pendiente de verificación de identidad",
       rejectedCheck: "Verificación rechazada",
       awaitingCardPayment:
         "Tras un reembolso: a la espera de un nuevo pago con tarjeta",
@@ -94,6 +95,13 @@ export const translations: typeof enTranslations = {
       description: "Tu estado de desbloqueo de la API está al día.",
     },
     widget: {
+      paymentRiskTitle: "Verifica tu identidad para usar la API",
+      paymentRiskWhy:
+        "Un pago con tarjeta requiere que comprobemos tu identidad. Podrás usar la API cuando aprobemos la verificación o aceptemos tu solicitud de revisión. Puedes seguir usando el chat como siempre.",
+      paymentRiskError:
+        "Debemos comprobar tu identidad por un pago con tarjeta. Consulta los pasos en «Claves de API», en {{url}}.",
+      paymentRiskVerify: "Iniciar la verificación de identidad",
+      paymentRiskSupport: "Pedir ayuda con la verificación",
       lockedTitle: "Por ahora tu uso de la API está limitado",
       why: "Con tarjetas robadas se vacían créditos de IA a través de la API, y cada contracargo nos cuesta además una comisión. Por eso los créditos pagados con tarjeta desbloquean la API completa {{days}} días después de tu primer pago con tarjeta, o al instante en cuanto verifiquemos tu identidad.",
       meanwhile:
@@ -237,7 +245,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "No pudimos pasar tu verificación a revisión. No se guardó nada. Inténtalo de nuevo en unos minutos.",
       disabled:
-        "La verificación de identidad llegará pronto. Hasta entonces, la API se desbloquea al terminar el periodo de espera.",
+        "Ahora mismo no puedes subir un documento de identidad. Consulta qué hacer en «Claves de API».",
       useAppeal:
         "Tu verificación fue rechazada. En lugar de enviar otra, pide una revisión.",
       selfieRequired:

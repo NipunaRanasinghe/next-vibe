@@ -79,6 +79,7 @@ import {
   RefundStatus,
   RefundStatusDB,
 } from "./enum";
+import { stripeChargeIntent } from "./risk/provider-payload";
 
 // Create currency enum from i18n config
 const CurrencyDB = CurrenciesArr;
@@ -123,7 +124,13 @@ export const paymentTransactions = pgTable("payment_transactions", {
   failureMessage: text("failure_message"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("payment_transactions_user_provider_idx").on(table.userId, table.provider),
+  index("payment_transactions_provider_intent_idx").on(
+    table.provider,
+    table.providerPaymentIntentId,
+  ),
+]);
 
 /**
  * Payment methods table
@@ -157,7 +164,11 @@ export const paymentWebhooks = pgTable("payment_webhooks", {
   data: jsonb("data").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   processedAt: timestamp("processed_at"),
-});
+}, (table) => [
+  index("payment_webhooks_stripe_charge_intent_idx")
+    .on(stripeChargeIntent(table.data))
+    .where(sql`${table.eventType} in ('charge.succeeded', 'charge.updated')`),
+]);
 
 /**
  * Refund status enum

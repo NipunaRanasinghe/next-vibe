@@ -13,6 +13,7 @@ import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import type { PlatformSummaryInput } from "@/analytics/business/summary/definition";
 import { REVENUE_REPORT_ALIAS } from "@/payment/analytics/revenue/constants";
 import type invoiceList from "@/payment/invoice/list/definition";
+import { PAYMENT_RISK_OVERSIGHT_ALIAS } from "@/payment/risk/oversight/constants";
 import { WHOP_CATALOG_SYNC_ALIAS } from "@/payment/whop-catalog/constants";
 import { USER_ME_ALIAS } from "@/user/private/me/constants";
 
@@ -419,6 +420,21 @@ export const category: CategoryDefinition = {
           }),
         },
         "processor-accounting",
+        {
+          alias: PAYMENT_RISK_OVERSIGHT_ALIAS,
+          label: menuLabel({
+            en: "Payment risk",
+            de: "Zahlungsrisiko",
+            pl: "Ryzyko płatności",
+            fr: "Risque de paiement",
+            it: "Rischio dei pagamenti",
+            es: "Riesgo de pagos",
+            sk: "Riziko platieb",
+            hi: "भुगतान का जोखिम",
+            pt: "Risco de pagamentos",
+            id: "Risiko pembayaran",
+          }),
+        },
       ],
     },
     appMenuEvidence: {

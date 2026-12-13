@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Žiadosť o preskúmanie",
     },
     unlockHold: {
+      paymentRisk: "Platba kartou vyžaduje overenie totožnosti",
       rejectedCheck: "Overenie zamietnuté",
       awaitingCardPayment: "Po vrátení peňazí: čaká sa na novú platbu kartou",
     },
@@ -92,6 +93,13 @@ export const translations: typeof enTranslations = {
       description: "Stav odomknutia API je aktuálny.",
     },
     widget: {
+      paymentRiskTitle: "Overte si totožnosť a získajte prístup k API",
+      paymentRiskWhy:
+        "Po platbe kartou potrebujeme overiť vašu totožnosť. API môžete používať, keď schválime overenie alebo vyhovieme žiadosti o prehodnotenie. Chat môžete ďalej používať ako doteraz.",
+      paymentRiskError:
+        "Pri platbe kartou je potrebné overiť vašu totožnosť. Ďalší postup nájdete na stránke Kľúče API na adrese {{url}}.",
+      paymentRiskVerify: "Spustiť overenie totožnosti",
+      paymentRiskSupport: "Požiadať podporu o pomoc s overením",
       lockedTitle: "Používanie API máš zatiaľ obmedzené",
       why: "Kradnuté karty sa zneužívajú na míňanie kreditov cez API a každá spätná platba nás navyše stojí poplatok. Preto sa kredity zaplatené kartou odomknú pre celé API {{days}} dní po tvojej prvej platbe kartou, alebo hneď, ako overíme tvoj doklad.",
       meanwhile:
@@ -233,7 +241,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Doklad sa nepodarilo odovzdať na kontrolu. Nič sme neuložili. Skús to znova o pár minút.",
       disabled:
-        "Overenie dokladu bude čoskoro. Dovtedy sa API odomkne po čakacej lehote.",
+        "Doklad totožnosti teraz nemôžete nahrať. Ďalší postup nájdete na stránke Kľúče API.",
       useAppeal:
         "Tvoje overenie bolo zamietnuté. Namiesto nového overenia požiadaj o preskúmanie.",
       selfieRequired:

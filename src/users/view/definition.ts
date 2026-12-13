@@ -21,6 +21,11 @@ import {
 } from "next-vibe/unified-ui/_shared/utils-i18n";
 import { z } from "zod";
 
+import {
+  cardRiskSchema,
+  paymentRiskSummarySchema,
+  purchaseRiskSchema,
+} from "@/payment/risk/signals";
 import { CancellationReason } from "@/subscription/enum";
 
 import { USERS_VIEW_ALIAS } from "./constants";
@@ -169,6 +174,11 @@ export const { GET } = createEndpoint({
         }),
       }),
 
+      purchaseRisk: responseField(scopedTranslation, {
+        type: WidgetType.TEXT,
+        schema: purchaseRiskSchema.optional(),
+      }),
+
       // Recent payment attempts (any status)
       payments: responseField(scopedTranslation, {
         type: WidgetType.TEXT,
@@ -185,6 +195,8 @@ export const { GET } = createEndpoint({
             refundEligible: z.boolean().optional(),
             cancelCryptoEligible: z.boolean().optional(),
             cryptoRefundReview: z.boolean().optional(),
+            cardRisk: cardRiskSchema.optional(),
+            riskAssessment: paymentRiskSummarySchema.optional(),
           }),
         ),
       }),

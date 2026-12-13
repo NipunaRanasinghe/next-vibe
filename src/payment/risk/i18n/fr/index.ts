@@ -1,0 +1,43 @@
+import type { translations as enTranslations } from "../en";
+
+export const translations: typeof enTranslations = {
+  title: "Risque de paiement",
+  whopScore: "Score de risque Whop : {{score}}",
+  threeDsUnverified: "3D Secure non confirmé",
+  countryMismatch: "Pays de facturation différent",
+  addressMismatch: "Adresse de facturation américaine incohérente",
+  rapidLadder: "Montants croissants peu après l’inscription",
+  lowUsage: "Peu de crédits utilisés avant le changement d’offre ({{credits}})",
+  assessmentScore: "Risque de paiement {{score}}/100",
+  level: {
+    low: "Risque faible",
+    highUnclear: "Risque élevé, cas incertain",
+    clear: "Risque manifeste",
+  },
+  action: {
+    none: "Aucune action",
+    identityReview: "Vérification d’identité requise",
+    refundReview: "Remboursement à examiner",
+    refunded: "Remboursement préventif effectué",
+    refundFailed: "Échec du remboursement préventif",
+  },
+  signal: {
+    processor: "Risque selon le prestataire",
+    threeDs: "3D Secure non confirmé",
+    paymentCountry: "Pays du paiement différent",
+    disposableEmail: "Adresse e-mail jetable",
+    newEmailDomain: "Domaine e-mail récemment vu sur le service",
+    emailCountry: "Pays du domaine et de la carte différents",
+    address: "Adresse de facturation américaine incohérente",
+    ladder: "Montants croissants peu après l’inscription",
+    lowUsage: "Peu de crédits utilisés avant l’achat",
+    fastPayment: "Paiement peu après l’inscription",
+    repeatedPayments: "Plusieurs paiements rapprochés",
+    paymentIdentities: "Plusieurs cartes ou comptes prestataire",
+    processorBlocks: "Paiements bloqués par le prestataire",
+    relatedAccounts: "Comptes liés",
+    priorRefunds: "Remboursements antérieurs",
+    priorDisputes: "Litiges antérieurs",
+    confirmedFraud: "Rétrofacturations antérieures pour fraude",
+  },
+};

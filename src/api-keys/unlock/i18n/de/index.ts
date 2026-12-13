@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Überprüfungsantrag",
     },
     unlockHold: {
+      paymentRisk: "Identitätsprüfung nach Kartenzahlung erforderlich",
       rejectedCheck: "Ausweisprüfung abgelehnt",
       awaitingCardPayment:
         "Nach einer Erstattung: wartet auf eine neue Kartenzahlung",
@@ -97,6 +98,13 @@ export const translations: typeof enTranslations = {
       description: "Dein API-Freischaltungsstatus ist aktuell.",
     },
     widget: {
+      paymentRiskTitle: "API-Zugang per Ausweis freischalten",
+      paymentRiskWhy:
+        "Nach einer Kartenzahlung müssen wir deine Identität prüfen. Der API-Zugang wird freigeschaltet, sobald wir deinen Ausweis geprüft oder deinem Einspruch stattgegeben haben. Den Chat kannst du wie gewohnt nutzen.",
+      paymentRiskError:
+        "Nach einer Kartenzahlung müssen wir deine Identität prüfen. Wie es weitergeht, steht unter „API-Schlüssel“ auf {{url}}.",
+      paymentRiskVerify: "Identitätsprüfung starten",
+      paymentRiskSupport: "Hilfe bei der Identitätsprüfung anfragen",
       lockedTitle: "Deine API-Nutzung ist vorerst begrenzt",
       why: "Mit gestohlenen Karten werden über die API KI-Credits leergeräumt, und jede Rückbuchung kostet uns obendrein eine Gebühr. Deshalb schalten per Karte bezahlte Credits die volle API erst {{days}} Tage nach deiner ersten Kartenzahlung frei, oder sofort, sobald wir deinen Ausweis geprüft haben.",
       meanwhile:
@@ -241,7 +249,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Wir konnten deine Ausweisprüfung nicht zur Prüfung weiterleiten. Nichts wurde gespeichert. Versuch es in ein paar Minuten noch mal.",
       disabled:
-        "Die Ausweisprüfung kommt bald. Bis dahin schaltet sich die API nach der Wartezeit frei.",
+        "Du kannst derzeit keinen Ausweis hochladen. Unter „API-Schlüssel“ erfährst du, wie es weitergeht.",
       useAppeal:
         "Deine Ausweisprüfung wurde abgelehnt. Beantrage eine Überprüfung, statt eine neue Ausweisprüfung zu senden.",
       selfieRequired:

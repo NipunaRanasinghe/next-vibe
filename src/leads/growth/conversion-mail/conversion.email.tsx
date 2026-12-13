@@ -79,11 +79,13 @@ export const conversionMailPropsSchema = z.object({
   purchases: z.string(),
   revenue: z.string(),
   balance: z.string(),
+  balanceAfterPurchase: z.boolean().optional(),
   /** Model of the first chat message ("" = not recorded) */
   firstModel: z.string(),
   topModel: z.string(),
   /** Abuse signals joined with "; " ("" = none) */
   abuse: z.string(),
+  highPaymentRisk: z.boolean().optional(),
   adminUserUrl: z.string(),
   adminBillingUrl: z.string(),
 });
@@ -125,7 +127,7 @@ export function composeConversionSubject(
   t: ConversionMailT,
 ): string {
   const unknown = t("value.unknown");
-  return t(SUBJECT_KEYS[props.kind], {
+  const subject = t(SUBJECT_KEYS[props.kind], {
     flow: props.signupFlow || unknown,
     offer: props.offer || unknown,
     amount: props.amount,
@@ -139,6 +141,7 @@ export function composeConversionSubject(
   })
     .replaceAll(/\s{2,}/g, " ")
     .trim();
+  return props.highPaymentRisk ? `[risk] ${subject}` : subject;
 }
 
 export function ConversionAdminMail({
@@ -268,7 +271,15 @@ export function ConversionAdminMail({
               <Row label={t("row.purchases")}>{text(props.purchases)}</Row>
             )}
             {paid && <Row label={t("row.revenue")}>{text(props.revenue)}</Row>}
-            <Row label={t("row.balance")}>{text(props.balance)}</Row>
+            <Row
+              label={t(
+                props.balanceAfterPurchase
+                  ? "row.balanceAfterPurchase"
+                  : "row.balance",
+              )}
+            >
+              {text(props.balance)}
+            </Row>
             <Row label={t("row.firstModel")}>
               {text(props.firstModel, none)}
             </Row>

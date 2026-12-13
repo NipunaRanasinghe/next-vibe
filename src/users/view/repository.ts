@@ -40,6 +40,14 @@ import { paymentRefunds, paymentTransactions } from "@/payment/db";
 import { PaymentProvider, PaymentStatus, RefundStatus } from "@/payment/enum";
 import { NOWPAYMENTS_REFUND_REVIEW_CODE } from "@/payment/providers/nowpayments/checkout-policy";
 import { canStartStripeRefund } from "@/payment/refund/eligibility";
+import { paymentRiskAssessments } from "@/payment/risk/db";
+import { loadWhopEvidence } from "@/payment/risk/provider-evidence";
+import {
+  cardRisk,
+  loadBillingCountries,
+  loadLatestUpgradeAt,
+  loadPurchaseRisk,
+} from "@/payment/risk/repository";
 import { referralCodes, referralEarnings, userReferrals } from "@/referral/db";
 import { ReferralEarningStatus } from "@/referral/enum";
 import { subscriptions } from "@/subscription/db";
@@ -91,6 +99,7 @@ export class UserViewRepository {
         creditInfo,
         paymentStats,
         payments,
+        purchaseRisk,
         subscriptionRows,
         newsletterInfo,
         referralStats,
@@ -107,7 +116,8 @@ export class UserViewRepository {
         UserViewRepository.getChatStats(userId),
         UserViewRepository.getCreditInfo(userId, walletIds),
         UserViewRepository.getPaymentStats(userId, user.stripeCustomerId),
-        UserViewRepository.getPayments(userId),
+        UserViewRepository.getPayments(userId, logger),
+        UserViewRepository.getPurchaseRisk(userId, user.createdAt),
         UserViewRepository.getSubscriptions(userId),
         UserViewRepository.getNewsletterInfo(user.email),
         UserViewRepository.getReferralStats(userId),
@@ -145,6 +155,7 @@ export class UserViewRepository {
         creditInfo,
         paymentStats,
         payments,
+        purchaseRisk,
         subscriptions: subscriptionRows,
         newsletterInfo,
         referralStats,
@@ -430,6 +441,7 @@ export class UserViewRepository {
   /** Most recent payment attempts, any status. */
   private static async getPayments(
     userId: string,
+    logger: EndpointLogger,
   ): Promise<UserViewResponseOutput["payments"]> {
     const rows = await db
       .select({
@@ -444,11 +456,26 @@ export class UserViewRepository {
         providerSessionId: paymentTransactions.providerSessionId,
         failureCode: paymentTransactions.failureCode,
         mode: paymentTransactions.mode,
+        riskScore: paymentRiskAssessments.score,
+        riskLevel: paymentRiskAssessments.level,
       })
       .from(paymentTransactions)
+      .leftJoin(
+        paymentRiskAssessments,
+        eq(paymentRiskAssessments.paymentTransactionId, paymentTransactions.id),
+      )
       .where(eq(paymentTransactions.userId, userId))
       .orderBy(desc(paymentTransactions.createdAt))
       .limit(25);
+    const whopIds = rows.flatMap((row) =>
+      row.provider === PaymentProvider.WHOP && row.providerPaymentIntentId
+        ? [row.providerPaymentIntentId]
+        : [],
+    );
+    const [evidence, countries] = await Promise.all([
+      loadWhopEvidence(whopIds),
+      whopIds.length > 0 ? loadBillingCountries(userId, logger) : [],
+    ]);
     return rows.map((r) => ({
       id: r.id,
       createdAt: r.createdAt,
@@ -464,7 +491,27 @@ export class UserViewRepository {
         r.status === PaymentStatus.PENDING &&
         Boolean(r.providerSessionId),
       cryptoRefundReview: r.failureCode === NOWPAYMENTS_REFUND_REVIEW_CODE,
+      cardRisk:
+        r.provider === PaymentProvider.WHOP && r.providerPaymentIntentId
+          ? cardRisk(evidence.get(r.providerPaymentIntentId), countries)
+          : undefined,
+      riskAssessment:
+        r.riskScore !== null && r.riskLevel !== null
+          ? { score: r.riskScore, level: r.riskLevel }
+          : undefined,
     }));
+  }
+
+  private static async getPurchaseRisk(
+    userId: string,
+    signedUpAt: Date,
+  ): Promise<UserViewResponseOutput["purchaseRisk"]> {
+    return loadPurchaseRisk({
+      userId,
+      signedUpAt,
+      asOf: new Date(),
+      upgradeAt: await loadLatestUpgradeAt(userId),
+    });
   }
 
   private static async getSubscriptions(

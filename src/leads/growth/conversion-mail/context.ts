@@ -29,6 +29,18 @@ import type { QueryResultRow } from "pg";
 import { paymentTransactions } from "@/payment/db";
 import { PaymentStatus } from "@/payment/enum";
 import { decimalToMinor } from "@/payment/money";
+import { paymentEvidenceDate } from "@/payment/risk/provider-evidence";
+import {
+  cardRisk,
+  loadConversionWhopEvidence,
+  loadPurchaseRisk,
+} from "@/payment/risk/repository";
+import { knownCountry } from "@/payment/risk/rules";
+import {
+  cardRiskLabels,
+  purchaseRiskLabels,
+  strongSignalCount,
+} from "@/payment/risk/signals";
 import { referralCodes, userReferrals } from "@/referral/db";
 import { isDisposableEmail } from "@/user/public/signup/email-identity";
 import { USERS_VIEW_ALIAS } from "@/users/view/constants";
@@ -61,6 +73,10 @@ export interface ConversionMailInput {
   previous?: string;
   /** Provider session of this payment (kept out of "prior purchases") */
   providerSessionId?: string | null;
+  /** Exact Whop payment when supplied by checkout fulfillment. */
+  whopPaymentId?: string;
+  isUpgrade?: boolean;
+  creditsDeferred?: boolean;
 }
 
 // Search engines (same set as the acquisition report) and AI assistants.
@@ -542,7 +558,7 @@ export async function loadConversionContext(
   // Neither the visit nor the lead recorded a country (geo cache cold at the
   // time): resolve it from the lead's IP now. The IP itself never leaves here.
   const ipCountry =
-    journey?.firstGeoCountry || lead?.geoCountry
+    knownCountry(journey?.firstGeoCountry) || knownCountry(lead?.geoCountry)
       ? null
       : await safe(
           "country",
@@ -554,8 +570,55 @@ export async function loadConversionContext(
           logger,
         );
 
+  const signedUpAt = journey?.signedUpAt ?? user.createdAt;
+  const providerSessionId = input.providerSessionId;
+  const now = new Date();
+  const evidence = providerSessionId
+    ? await safe(
+        "Whop payment risk",
+        () =>
+          loadConversionWhopEvidence({
+            userId: input.userId,
+            providerSessionId,
+            whopPaymentId: input.whopPaymentId,
+          }),
+        undefined,
+        logger,
+      )
+    : undefined;
+  const paidAt = paid ? (paymentEvidenceDate(evidence?.paidAt) ?? now) : null;
+  const purchasesRisk = paidAt
+    ? await safe(
+        "purchase risk",
+        () =>
+          loadPurchaseRisk({
+            userId: input.userId,
+            signedUpAt,
+            asOf: paidAt,
+            upgradeAt: input.isUpgrade ? paidAt : null,
+            conversion:
+              providerSessionId && input.amountMinor && input.currency
+                ? {
+                    sessionId: providerSessionId,
+                    amountMinor: input.amountMinor,
+                    currency: input.currency.toUpperCase(),
+                  }
+                : undefined,
+          }),
+        undefined,
+        logger,
+      )
+    : undefined;
+  const paymentRisk = cardRisk(evidence, [
+    journey?.firstGeoCountry ?? null,
+    lead?.geoCountry ?? null,
+    ipCountry,
+  ]);
   const source = describeSource(journey, t, user.referralCode);
-  const abuse: string[] = [];
+  const abuse = [
+    ...cardRiskLabels(paymentRisk, locale),
+    ...purchaseRiskLabels(purchasesRisk, locale),
+  ];
   if (isDisposableEmail(user.email)) {
     abuse.push(t("abuse.disposable"));
   }
@@ -579,9 +642,6 @@ export async function loadConversionContext(
       ? `${journey.lastChannel}${journey.lastLandingPath ? ` -> ${journey.lastLandingPath}` : ""} (${formatUtc(journey.lastTouchAt)})`
       : "";
 
-  const now = new Date();
-  const paidAt = paid ? now : null;
-  const signedUpAt = journey?.signedUpAt ?? user.createdAt;
   const revenue = payments
     ? [...payments.revenue.entries()]
         .map(([currency, amountMinor]) =>
@@ -614,7 +674,11 @@ export async function loadConversionContext(
     signupFlow: journey?.signupFlow ? growthT(journey.signupFlow) : "",
     signupUrl: journey?.signupPath ? `${appUrl}${journey.signupPath}` : "",
     locale: journey?.firstLocale ?? user.locale,
-    country: journey?.firstGeoCountry ?? lead?.geoCountry ?? ipCountry ?? "",
+    country:
+      knownCountry(journey?.firstGeoCountry) ??
+      knownCountry(lead?.geoCountry) ??
+      ipCountry ??
+      "",
     device,
     timeline: formatTimeline(
       {
@@ -629,6 +693,7 @@ export async function loadConversionContext(
       : "",
     revenue,
     balance: balance === null ? "" : Math.round(balance).toLocaleString("en"),
+    balanceAfterPurchase: Boolean(providerSessionId) && !input.creditsDeferred,
     // Chatted before first models were recorded: unknown, not "none".
     firstModel:
       journey?.firstModel ?? (journey?.firstChatAt ? t("value.unknown") : ""),
@@ -639,6 +704,7 @@ export async function loadConversionContext(
         })
       : "",
     abuse: abuse.join("; "),
+    highPaymentRisk: strongSignalCount(paymentRisk, purchasesRisk) >= 2,
     adminUserUrl: adminUserUrl(input.userId, appUrl),
     adminBillingUrl: paid ? adminUserUrl(input.userId, appUrl, "billing") : "",
   };

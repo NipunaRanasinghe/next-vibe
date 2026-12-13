@@ -19,9 +19,9 @@ export const {
   WAITING_PERIOD: "enums.unlockSource.waitingPeriod",
   /** An ID check was approved. */
   VERIFIED: "enums.unlockSource.verified",
-  /** Admin accounts are never limited. */
+  /** Admin accounts without elevated risk skip the waiting period. */
   ADMIN: "enums.unlockSource.admin",
-  /** Not unlocked yet: /v1 runs under the daily cap. */
+  /** /v1 is restricted by a payment risk hold or a daily cap. */
   LOCKED: "enums.unlockSource.locked",
 });
 
@@ -67,20 +67,21 @@ export const ApiVerificationKindDB = [
 
 /**
  * Why a locked account does not unlock on its own (no waiting period runs):
- * a rejected ID check (only an approved appeal unlocks it), or a refund or
- * dispute with no card payment since (the next card payment starts a fresh
- * waiting period).
+ * elevated payment risk, a rejected ID check, or a refund or dispute with
+ * no card payment since.
  */
 export const {
   enum: ApiUnlockHold,
   options: ApiUnlockHoldOptions,
   Value: ApiUnlockHoldValue,
 } = createEnumOptions(scopedTranslation, {
+  PAYMENT_RISK: "enums.unlockHold.paymentRisk",
   REJECTED_CHECK: "enums.unlockHold.rejectedCheck",
   AWAITING_CARD_PAYMENT: "enums.unlockHold.awaitingCardPayment",
 });
 
 export const ApiUnlockHoldDB = [
+  ApiUnlockHold.PAYMENT_RISK,
   ApiUnlockHold.REJECTED_CHECK,
   ApiUnlockHold.AWAITING_CARD_PAYMENT,
 ] as const;

@@ -20,6 +20,8 @@ export const translations: typeof enTranslations = {
       appeal: "Demande de réexamen",
     },
     unlockHold: {
+      paymentRisk:
+        "Vérification d’identité requise après un paiement par carte",
       rejectedCheck: "Vérification refusée",
       awaitingCardPayment:
         "Après un remboursement : en attente d’un nouveau paiement par carte",
@@ -94,6 +96,13 @@ export const translations: typeof enTranslations = {
       description: "Votre statut de déblocage API est à jour.",
     },
     widget: {
+      paymentRiskTitle: "Vérifiez votre identité pour accéder à l’API",
+      paymentRiskWhy:
+        "À la suite d’un paiement par carte, nous devons vérifier votre identité. Vous pourrez utiliser l’API une fois votre justificatif validé ou votre recours accepté. Le chat reste disponible comme d’habitude.",
+      paymentRiskError:
+        "Un paiement par carte nécessite une vérification d’identité. Consultez la marche à suivre dans « Clés API » sur {{url}}.",
+      paymentRiskVerify: "Lancer la vérification d’identité",
+      paymentRiskSupport: "Contacter l’assistance au sujet de la vérification",
       lockedTitle: "Votre usage de l’API est limité pour l’instant",
       why: "Des cartes volées servent à vider des crédits d’IA via l’API, et chaque rétrofacturation nous coûte des frais en plus. C’est pourquoi les crédits payés par carte débloquent l’API complète {{days}} jours après votre premier paiement par carte, ou immédiatement une fois votre identité vérifiée.",
       meanwhile:
@@ -239,7 +248,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Impossible de transmettre votre vérification pour examen. Rien n’a été conservé. Réessayez dans quelques minutes.",
       disabled:
-        "La vérification d’identité arrive bientôt. D’ici là, l’API se débloque à la fin du délai d’attente.",
+        "L’envoi de justificatifs d’identité est temporairement indisponible. Consultez la marche à suivre dans « Clés API ».",
       useAppeal:
         "Votre vérification a été refusée. Demandez un réexamen au lieu d’envoyer une nouvelle vérification.",
       selfieRequired:

@@ -42,6 +42,7 @@ import {
 import {
   API_KEY_MAX_ACTIVE,
   API_KEY_PROVIDER_POLICIES_VERSION,
+  API_KEYS_PAGE_PATH,
 } from "./constants";
 import { userApiKeys } from "./db";
 import type {
@@ -59,7 +60,13 @@ import {
   keyActionReceipt,
 } from "./review/quote";
 import { spendPeriodResetsAt, spentThisPeriod } from "./spend";
-import { getApiUnlockStatus } from "./unlock/status";
+import { ApiUnlockHold } from "./unlock/enum";
+import { scopedTranslation as unlockTranslation } from "./unlock/i18n";
+import {
+  getApiUnlockDecision,
+  getApiUnlockStatus,
+  isAdminUser,
+} from "./unlock/status";
 
 /** Public base URL of the OpenAI-compatible API, derived from the request. */
 export function buildApiBaseUrl(
@@ -80,6 +87,13 @@ export function buildPublicOrigin(request: Request | undefined): string {
       : // CLI / MCP / in-process calls have no request: use the public app URL
         // so printed snippets stay copy-pasteable.
         coreClientEnv.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+}
+
+async function requiresPaymentRiskVerification(
+  user: JwtPrivatePayloadType,
+): Promise<boolean> {
+  const { decision } = await getApiUnlockDecision(user.id, isAdminUser(user));
+  return !decision.unlocked && decision.hold === ApiUnlockHold.PAYMENT_RISK;
 }
 
 export class ApiKeysRepository {
@@ -204,6 +218,8 @@ export class ApiKeysRepository {
         });
       }
       const paid = await isPaidUser(user.id);
+      const needsVerification =
+        paid && (await requiresPaymentRiskVerification(user));
       const outcome = await db.transaction(
         async (tx): Promise<UiActionEvaluation["outcome"]> => {
           await tx.execute(
@@ -232,6 +248,9 @@ export class ApiKeysRepository {
           }
           if (!paid) {
             return { status: "ineligible", reason: "keyIneligible" };
+          }
+          if (needsVerification) {
+            return { status: "ineligible", reason: "paymentRiskVerification" };
           }
           const [active] = await tx
             .select({ n: count() })
@@ -303,6 +322,8 @@ export class ApiKeysRepository {
       }
 
       const paid = await isPaidUser(user.id);
+      const needsVerification =
+        paid && (await requiresPaymentRiskVerification(user));
       return await db.transaction(
         async (tx): Promise<ResponseType<ApiKeysPostResponseOutput>> => {
           await tx.execute(
@@ -339,6 +360,16 @@ export class ApiKeysRepository {
                 subPrice: getApiAccessPrices(locale).subPrice,
                 url: buildApiUnlockUrl(buildPublicOrigin(request), locale),
               }),
+              errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+            });
+          }
+          if (needsVerification) {
+            return fail({
+              message: unlockTranslation
+                .scopedT(locale)
+                .t("status.widget.paymentRiskError", {
+                  url: `${buildPublicOrigin(request)}/${locale}/${API_KEYS_PAGE_PATH}`,
+                }),
               errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
             });
           }

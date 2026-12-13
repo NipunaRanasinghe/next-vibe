@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Pedido de revisão",
     },
     unlockHold: {
+      paymentRisk: "Pagamento com cartão exige verificação de identidade",
       rejectedCheck: "Verificação recusada",
       awaitingCardPayment:
         "Após um reembolso: aguardando um novo pagamento com cartão",
@@ -94,6 +95,13 @@ export const translations: typeof enTranslations = {
       description: "O status de liberação da sua API está atualizado.",
     },
     widget: {
+      paymentRiskTitle: "Verifique sua identidade para usar a API",
+      paymentRiskWhy:
+        "Precisamos confirmar sua identidade por causa de um pagamento com cartão. O acesso à API será liberado quando aprovarmos a verificação ou aceitarmos seu pedido de revisão. Você pode continuar usando o chat normalmente.",
+      paymentRiskError:
+        "Um pagamento com cartão exige verificação de identidade. Veja o próximo passo na página «Chaves de API», em {{url}}.",
+      paymentRiskVerify: "Iniciar verificação de identidade",
+      paymentRiskSupport: "Pedir ajuda com a verificação",
       lockedTitle: "Seu uso da API está limitado por enquanto",
       why: "Cartões roubados são usados para torrar créditos de IA pela API, e cada chargeback ainda nos custa uma taxa. Por isso, créditos pagos com cartão liberam a API completa {{days}} dias depois do seu primeiro pagamento com cartão, ou na hora, assim que verificarmos seu documento.",
       meanwhile:
@@ -236,7 +244,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Não conseguimos encaminhar seu documento para análise. Nada foi guardado. Tente de novo em alguns minutos.",
       disabled:
-        "A verificação de documento chega em breve. Até lá, a API é liberada ao fim do período de espera.",
+        "O envio do documento de identidade está indisponível no momento. Veja como prosseguir na página «Chaves de API».",
       useAppeal:
         "Sua verificação foi recusada. Em vez de enviar outra, peça uma revisão.",
       selfieRequired:

@@ -4091,6 +4091,22 @@ export const CATEGORY_REGISTRY: CategoryDefinitionSerialized[] = [
             },
           },
           "processor-accounting",
+          {
+            alias: "payment-risk-oversight",
+            labels: {
+              "en-US": "Payment risk",
+              "en-GLOBAL": "Payment risk",
+              "de-DE": "Zahlungsrisiko",
+              "pl-PL": "Ryzyko płatności",
+              "fr-FR": "Risque de paiement",
+              "it-IT": "Rischio dei pagamenti",
+              "es-ES": "Riesgo de pagos",
+              "sk-SK": "Riziko platieb",
+              "hi-IN": "भुगतान का जोखिम",
+              "pt-BR": "Risco de pagamentos",
+              "id-ID": "Risiko pembayaran",
+            },
+          },
         ],
       },
       Providers: {

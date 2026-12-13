@@ -1,5 +1,5 @@
 /**
- * API unlock rules (Max, 2026-12-04, after card fraud through /v1).
+ * API unlock rules for card-funded accounts.
  *
  * The rule that the API needs a purchase or an admin grant (../paid.ts) is
  * unchanged. On top of it, credits bought by CARD on a new account do not
@@ -12,11 +12,12 @@
  *    card payment (like a new buyer); until that payment the account stays
  *    locked;
  *  - an approved ID check or appeal: unlocked at any time;
+ *  - elevated card payment risk: /v1 requires approval before any use;
  *  - otherwise LOCKED: the chat app keeps working, /v1 runs under a daily
  *    credit cap plus whatever crypto-paid or granted credits the account
  *    holds ("trusted" credits are usable on the API in full).
- * A rejected ID check is the only permanent block: the waiting period never
- * unlocks that account. The user may appeal (one open appeal at a time, a
+ * The waiting period cannot override elevated risk or a rejected ID check.
+ * A user with a rejection may appeal (one open appeal at a time, a
  * further one only API_UNLOCK_APPEAL_COOLDOWN_DAYS after the last decided
  * appeal); an approved appeal unlocks the account.
  *
@@ -37,15 +38,16 @@ const HOUR_MS = 3_600_000;
 
 export interface ApiUnlockFacts {
   isAdmin: boolean;
+  hasElevatedPaymentRisk: boolean;
   /** Earliest succeeded (or later refunded) card payment; null = none. */
   firstCardPaymentAt: Date | null;
   /** Newest refund or dispute on the account's card payments; null = none. */
   lastRefundOrDisputeAt: Date | null;
   /** First succeeded card payment after lastRefundOrDisputeAt; null = none. */
   firstCardPaymentAfterRefundAt: Date | null;
-  /** Status of the newest ID check or appeal; null = never submitted. */
+  /** Status of the newest decided ID check or appeal; null = no decision. */
   latestVerification: typeof ApiVerificationStatusValue | null;
-  /** Any ID check or appeal of the account was ever rejected. */
+  /** The effective ID check or appeal decision is a rejection. */
   hasRejectedVerification: boolean;
   /** Credits from crypto payments and admin grants (lifetime). */
   trustedCredits: number;
@@ -103,11 +105,22 @@ export function decideApiUnlock(
   config: ApiUnlockConfig,
   now: Date,
 ): ApiUnlockDecision {
-  if (facts.isAdmin) {
+  if (facts.isAdmin && !facts.hasElevatedPaymentRisk) {
     return { unlocked: true, source: ApiUnlockSource.ADMIN };
   }
   if (facts.latestVerification === ApiVerificationStatus.APPROVED) {
     return { unlocked: true, source: ApiUnlockSource.VERIFIED };
+  }
+  if (facts.hasElevatedPaymentRisk) {
+    return {
+      unlocked: false,
+      source: ApiUnlockSource.LOCKED,
+      hold: ApiUnlockHold.PAYMENT_RISK,
+      unlocksAt: null,
+      remainingToday: 0,
+      dailyCapLeft: 0,
+      trustedCreditsLeft: 0,
+    };
   }
   if (facts.firstCardPaymentAt === null) {
     return { unlocked: true, source: ApiUnlockSource.NO_CARD_PAYMENT };

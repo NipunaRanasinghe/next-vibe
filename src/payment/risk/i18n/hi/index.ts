@@ -1,0 +1,43 @@
+import type { translations as enTranslations } from "../en";
+
+export const translations: typeof enTranslations = {
+  title: "भुगतान का जोखिम",
+  whopScore: "Whop जोखिम स्कोर {{score}}",
+  threeDsUnverified: "3D Secure की पुष्टि नहीं हुई",
+  countryMismatch: "बिलिंग देश अलग है",
+  addressMismatch: "अमेरिकी बिलिंग पते में बेमेल जानकारी",
+  rapidLadder: "साइनअप के तुरंत बाद बढ़ती खरीद राशियाँ",
+  lowUsage: "प्लान बढ़ाने से पहले कम इस्तेमाल ({{credits}} क्रेडिट)",
+  assessmentScore: "भुगतान का जोखिम {{score}}/100",
+  level: {
+    low: "कम जोखिम",
+    highUnclear: "ज़्यादा जोखिम, स्थिति अस्पष्ट",
+    clear: "स्पष्ट जोखिम",
+  },
+  action: {
+    none: "कोई कार्रवाई नहीं",
+    identityReview: "पहचान की पुष्टि ज़रूरी",
+    refundReview: "रिफ़ंड की समीक्षा",
+    refunded: "सावधानी के तौर पर रिफ़ंड हुआ",
+    refundFailed: "सावधानी वाला रिफ़ंड विफल",
+  },
+  signal: {
+    processor: "भुगतान सेवा का जोखिम आकलन",
+    threeDs: "3D Secure की पुष्टि नहीं हुई",
+    paymentCountry: "भुगतान का देश अलग है",
+    disposableEmail: "अस्थायी ईमेल",
+    newEmailDomain: "इस सेवा पर नया ईमेल डोमेन",
+    emailCountry: "ईमेल और कार्ड के देश अलग हैं",
+    address: "अमेरिकी बिलिंग पते में बेमेल जानकारी",
+    ladder: "साइनअप के बाद बढ़ती खरीद राशियाँ",
+    lowUsage: "खरीद से पहले कम क्रेडिट इस्तेमाल हुए",
+    fastPayment: "साइनअप के तुरंत बाद भुगतान",
+    repeatedPayments: "कम समय में कई भुगतान",
+    paymentIdentities: "एक से ज़्यादा कार्ड या भुगतान खाते",
+    processorBlocks: "भुगतान सेवा ने लेनदेन रोके",
+    relatedAccounts: "जुड़े खाते",
+    priorRefunds: "पहले के रिफ़ंड",
+    priorDisputes: "पहले के विवाद",
+    confirmedFraud: "धोखाधड़ी के कारण पहले के चार्जबैक",
+  },
+};

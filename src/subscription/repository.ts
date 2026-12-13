@@ -1716,7 +1716,10 @@ export class SubscriptionRepository {
             : priorActive
               ? ConversionKind.SUBSCRIPTION_RENEWAL
               : ConversionKind.SUBSCRIPTION_RETURNING;
-      const sendOpsMail = async (): Promise<void> => {
+      const priorTier = priorSubscription
+        ? getTierProductForPlan(priorSubscription.planId)
+        : null;
+      const sendOpsMail = async (creditsDeferred = false): Promise<void> => {
         const { scopedTranslation: paymentScopedTranslation } =
           await import("../payment/i18n");
         const { t: opsT } = scopedTranslation.scopedT(defaultLocale);
@@ -1743,6 +1746,14 @@ export class SubscriptionRepository {
                   ? opsT(priorSubscription.planId)
                   : undefined,
             providerSessionId: session.id,
+            whopPaymentId:
+              providerEnum === PaymentProvider.WHOP
+                ? session.payment_intent
+                : undefined,
+            isUpgrade:
+              priorTier !== null &&
+              getTierCredits(tierProductId) > getTierCredits(priorTier),
+            creditsDeferred,
           },
           logger,
         );
@@ -1847,14 +1858,14 @@ export class SubscriptionRepository {
         if (switched.cancelOld) {
           await switchRepository.stopOldPlan(switchId, logger);
         }
-        if (switched.firstApply) {
-          await sendOpsMail();
-        }
         // Paid time carried over: the old plan's credits cover it. The new
         // period's credits come when it starts (EXTEND_FIRST_PERIOD: the
         // switch period-start task; DEFERRED_START: the first paid renewal),
         // never at checkout. Same plan continuing: no welcome mail.
         if (!switched.grantCreditsNow) {
+          if (switched.firstApply) {
+            await sendOpsMail(true);
+          }
           return undefined;
         }
       }
@@ -1963,6 +1974,9 @@ export class SubscriptionRepository {
       // A provider switch continues the same plan: no referral signup
       // bonus, no "subscription active" welcome mail.
       if (switched) {
+        if (grant.success) {
+          await sendOpsMail();
+        }
         return grantPeriod;
       }
 
@@ -2046,7 +2060,9 @@ export class SubscriptionRepository {
               userLocale,
             );
 
-            await sendOpsMail();
+            if (grant.success) {
+              await sendOpsMail();
+            }
 
             logger.info("Sent subscription confirmation emails", { userId });
           }

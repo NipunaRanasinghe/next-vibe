@@ -3,7 +3,7 @@
  * Defines the structure of user-related tables
  */
 
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -24,72 +24,81 @@ import { UserNoteTypeDB } from "./enum";
  * Users table schema
  * NOTE: Users do NOT have a direct leadId - they can have multiple leads via user_leads table
  */
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
-  password: text("password").notNull(),
-  privateName: text("private_name").notNull(),
-  publicName: text("public_name").notNull(),
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull().unique(),
+    password: text("password").notNull(),
+    privateName: text("private_name").notNull(),
+    publicName: text("public_name").notNull(),
 
-  locale: text("locale").$type<CountryLanguage>().notNull(),
+    locale: text("locale").$type<CountryLanguage>().notNull(),
 
-  emailVerified: boolean("email_verified").default(false).notNull(),
-  /**
-   * Requested new address, not active yet. The change completes only when
-   * the link mailed to this address is clicked (then it replaces `email`).
-   * null = no change pending.
-   */
-  pendingEmail: text("pending_email"),
-  isActive: boolean("is_active").default(true).notNull(),
-  marketingConsent: boolean("marketing_consent").default(false).notNull(),
-  isBanned: boolean("is_banned").default(false).notNull(),
-  bannedReason: text("banned_reason"),
+    emailVerified: boolean("email_verified").default(false).notNull(),
+    /**
+     * Requested new address, not active yet. The change completes only when
+     * the link mailed to this address is clicked (then it replaces `email`).
+     * null = no change pending.
+     */
+    pendingEmail: text("pending_email"),
+    isActive: boolean("is_active").default(true).notNull(),
+    marketingConsent: boolean("marketing_consent").default(false).notNull(),
+    isBanned: boolean("is_banned").default(false).notNull(),
+    bannedReason: text("banned_reason"),
 
-  // Stripe integration
-  stripeCustomerId: text("stripe_customer_id").unique(),
+    // Stripe integration
+    stripeCustomerId: text("stripe_customer_id").unique(),
 
-  // Avatar
-  avatarUrl: text("avatar_url"),
+    // Avatar
+    avatarUrl: text("avatar_url"),
 
-  // Creator profile fields
-  creatorSlug: text("creator_slug").unique(),
-  bio: text("bio"),
-  websiteUrl: text("website_url"),
-  twitterUrl: text("twitter_url"),
-  youtubeUrl: text("youtube_url"),
-  instagramUrl: text("instagram_url"),
-  tiktokUrl: text("tiktok_url"),
-  githubUrl: text("github_url"),
-  discordUrl: text("discord_url"),
-  facebookUrl: text("facebook_url"),
-  rumbleUrl: text("rumble_url"),
-  odyseeUrl: text("odysee_url"),
-  nostrUrl: text("nostr_url"),
-  gabUrl: text("gab_url"),
-  tribeUrl: text("tribe_url"),
-  creatorAccentColor: text("creator_accent_color"),
-  creatorHeaderImageUrl: text("creator_header_image_url"),
+    // Creator profile fields
+    creatorSlug: text("creator_slug").unique(),
+    bio: text("bio"),
+    websiteUrl: text("website_url"),
+    twitterUrl: text("twitter_url"),
+    youtubeUrl: text("youtube_url"),
+    instagramUrl: text("instagram_url"),
+    tiktokUrl: text("tiktok_url"),
+    githubUrl: text("github_url"),
+    discordUrl: text("discord_url"),
+    facebookUrl: text("facebook_url"),
+    rumbleUrl: text("rumble_url"),
+    odyseeUrl: text("odysee_url"),
+    nostrUrl: text("nostr_url"),
+    gabUrl: text("gab_url"),
+    tribeUrl: text("tribe_url"),
+    creatorAccentColor: text("creator_accent_color"),
+    creatorHeaderImageUrl: text("creator_header_image_url"),
 
-  // Uncensored-model consent: 18+ and accepts unfiltered output.
-  // null = never agreed (or withdrawn). Version = consent text version agreed to.
-  uncensoredConsentAt: timestamp("uncensored_consent_at"),
-  uncensoredConsentVersion: integer("uncensored_consent_version"),
-  uncensoredUnderageAt: timestamp("uncensored_underage_at"),
+    // Uncensored-model consent: 18+ and accepts unfiltered output.
+    // null = never agreed (or withdrawn). Version = consent text version agreed to.
+    uncensoredConsentAt: timestamp("uncensored_consent_at"),
+    uncensoredConsentVersion: integer("uncensored_consent_version"),
+    uncensoredUnderageAt: timestamp("uncensored_underage_at"),
 
-  // Two-Factor Authentication
-  twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
-  /** AES-256-GCM encrypted TOTP secret (iv:tag:ciphertext). Pending until twoFactorEnabled. */
-  twoFactorSecret: text("two_factor_secret"),
-  /** JSON array of SHA-256 hashes of unused recovery codes. */
-  twoFactorRecoveryCodes: text("two_factor_recovery_codes"),
+    // Two-Factor Authentication
+    twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
+    /** AES-256-GCM encrypted TOTP secret (iv:tag:ciphertext). Pending until twoFactorEnabled. */
+    twoFactorSecret: text("two_factor_secret"),
+    /** JSON array of SHA-256 hashes of unused recovery codes. */
+    twoFactorRecoveryCodes: text("two_factor_recovery_codes"),
 
-  // Audit fields
-  createdBy: uuid("created_by"),
-  updatedBy: uuid("updated_by"),
+    // Audit fields
+    createdBy: uuid("created_by"),
+    updatedBy: uuid("updated_by"),
 
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("users_email_domain_created_idx").on(
+      sql`lower(split_part(${table.email}, '@', 2))`,
+      table.createdAt,
+    ),
+  ],
+);
 
 /**
  * Schema for selecting users

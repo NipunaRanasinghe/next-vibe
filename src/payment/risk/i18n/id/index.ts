@@ -1,0 +1,43 @@
+import type { translations as enTranslations } from "../en";
+
+export const translations: typeof enTranslations = {
+  title: "Risiko pembayaran",
+  whopScore: "Skor risiko Whop {{score}}",
+  threeDsUnverified: "3D Secure belum terverifikasi",
+  countryMismatch: "Negara penagihan berbeda",
+  addressMismatch: "Alamat penagihan AS tidak konsisten",
+  rapidLadder: "Nominal checkout naik tak lama setelah mendaftar",
+  lowUsage: "Sedikit kredit terpakai sebelum naik paket ({{credits}} kredit)",
+  assessmentScore: "Risiko pembayaran {{score}}/100",
+  level: {
+    low: "Risiko rendah",
+    highUnclear: "Risiko tinggi, belum jelas",
+    clear: "Risiko jelas",
+  },
+  action: {
+    none: "Tanpa tindakan",
+    identityReview: "Verifikasi identitas diperlukan",
+    refundReview: "Pengembalian dana perlu ditinjau",
+    refunded: "Pengembalian dana pencegahan berhasil",
+    refundFailed: "Pengembalian dana pencegahan gagal",
+  },
+  signal: {
+    processor: "Risiko menurut penyedia pembayaran",
+    threeDs: "3D Secure belum terverifikasi",
+    paymentCountry: "Negara pembayaran berbeda",
+    disposableEmail: "Email sekali pakai",
+    newEmailDomain: "Domain email baru terdeteksi di layanan ini",
+    emailCountry: "Negara email dan kartu berbeda",
+    address: "Alamat penagihan AS tidak konsisten",
+    ladder: "Nominal checkout naik tak lama setelah mendaftar",
+    lowUsage: "Sedikit kredit terpakai sebelum pembelian",
+    fastPayment: "Pembayaran segera setelah mendaftar",
+    repeatedPayments: "Beberapa pembayaran dalam waktu singkat",
+    paymentIdentities: "Beberapa kartu atau akun penyedia",
+    processorBlocks: "Pembayaran diblokir penyedia",
+    relatedAccounts: "Akun terkait",
+    priorRefunds: "Pengembalian dana sebelumnya",
+    priorDisputes: "Sengketa pembayaran sebelumnya",
+    confirmedFraud: "Tolak bayar akibat penipuan sebelumnya",
+  },
+};

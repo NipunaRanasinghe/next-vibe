@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Permintaan peninjauan",
     },
     unlockHold: {
+      paymentRisk: "Pembayaran kartu memerlukan verifikasi identitas",
       rejectedCheck: "Verifikasi ditolak",
       awaitingCardPayment: "Setelah refund: menunggu pembayaran kartu baru",
     },
@@ -92,6 +93,13 @@ export const translations: typeof enTranslations = {
       description: "Status akses API Anda sudah terbaru.",
     },
     widget: {
+      paymentRiskTitle: "Verifikasi identitas untuk memakai API",
+      paymentRiskWhy:
+        "Kami perlu memeriksa identitas Anda setelah pembayaran dengan kartu. API bisa dipakai setelah verifikasi atau permintaan peninjauan disetujui. Anda tetap bisa memakai chat seperti biasa.",
+      paymentRiskError:
+        "Pembayaran dengan kartu ini memerlukan verifikasi identitas. Lihat langkah selanjutnya di halaman Kunci API di {{url}}.",
+      paymentRiskVerify: "Mulai verifikasi identitas",
+      paymentRiskSupport: "Hubungi tim dukungan soal verifikasi",
       lockedTitle: "Pemakaian API Anda dibatasi untuk sementara",
       why: "Kartu curian dipakai untuk menguras kredit AI lewat API, dan setiap chargeback masih menambah biaya bagi kami. Karena itu, kredit yang dibayar dengan kartu baru bisa dipakai penuh di API {{days}} hari setelah pembayaran kartu pertama Anda, atau langsung setelah identitas Anda kami verifikasi.",
       meanwhile:
@@ -235,7 +243,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Verifikasi Anda gagal diteruskan untuk diperiksa. Tidak ada yang disimpan. Coba lagi beberapa menit lagi.",
       disabled:
-        "Verifikasi identitas segera hadir. Sampai saat itu, API terbuka setelah masa tunggu selesai.",
+        "Unggah dokumen identitas belum tersedia. Buka halaman Kunci API untuk melihat langkah selanjutnya.",
       useAppeal:
         "Verifikasimu ditolak. Minta peninjauan, jangan kirim verifikasi baru.",
       selfieRequired:

@@ -46,6 +46,7 @@ import { API_KEY_PROVIDER_POLICIES_PATH } from "./constants";
 import definitions from "./definition";
 import { scopedTranslation } from "./i18n";
 import reviewDefinitions from "./review/definition";
+import { scopedTranslation as unlockTranslation } from "./unlock/i18n";
 
 type KeyTarget = z.infer<typeof revokeKeyInputSchema>;
 const keySelection = z.strictObject({ id: z.uuid() });
@@ -199,17 +200,21 @@ function BoundKeyCreation({
       editValid={parsed.success && canReview && !disabled}
       onReview={check}
       onConfirm={action.confirm}
-      confirmDisabled={disabled}
+      confirmDisabled={disabled || !canReview}
       onRecover={action.recover}
       onEdit={action.edit}
       errorLabel={(reason) =>
-        actionT(
-          reason === "keyIneligible" ||
-            reason === "keyActiveLimit" ||
-            reason === "invalidSelection"
-            ? reason
-            : "unavailable",
-        )
+        reason === "paymentRiskVerification"
+          ? unlockTranslation
+              .scopedT(locale)
+              .t("status.widget.paymentRiskTitle")
+          : actionT(
+              reason === "keyIneligible" ||
+                reason === "keyActiveLimit" ||
+                reason === "invalidSelection"
+                ? reason
+                : "unavailable",
+            )
       }
       confirmLabel={confirmLabel}
       reviewDetails={

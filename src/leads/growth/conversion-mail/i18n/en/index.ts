@@ -64,6 +64,7 @@ export const translations = {
     purchases: "Prior purchases",
     revenue: "Lifetime revenue",
     balance: "Credit balance",
+    balanceAfterPurchase: "Credit balance after purchase",
     firstModel: "First model",
     topModel: "Most used model",
     abuse: "Signals",

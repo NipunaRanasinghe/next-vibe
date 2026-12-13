@@ -18,6 +18,7 @@ export const translations = {
       appeal: "Review request",
     },
     unlockHold: {
+      paymentRisk: "ID check required for card payment",
       rejectedCheck: "ID check rejected",
       awaitingCardPayment: "Waiting for a new card payment after a refund",
     },
@@ -90,6 +91,13 @@ export const translations = {
       description: "Your API unlock status is up to date.",
     },
     widget: {
+      paymentRiskTitle: "Verify your identity to use the API",
+      paymentRiskWhy:
+        "We need to verify your identity after a card payment. API access requires an approved ID check or appeal. You can still use chat as usual.",
+      paymentRiskError:
+        "A card payment requires an identity check. See what to do next in API Keys at {{url}}.",
+      paymentRiskVerify: "Start an ID check",
+      paymentRiskSupport: "Contact support about verification",
       lockedTitle: "Your API use is limited for now",
       why: "Stolen cards get used to drain AI credits through the API, and every chargeback costs us a fee on top. So credits paid by card unlock the full API {{days}} days after your first card payment, or right away once we have checked your ID.",
       meanwhile:
@@ -231,7 +239,7 @@ export const translations = {
       mailFailed:
         "We could not pass your ID check on for review. Nothing was kept. Try again in a few minutes.",
       disabled:
-        "ID verification is coming soon. Until then the API unlocks after the waiting period.",
+        "ID uploads are currently unavailable. Open API Keys to see what you can do next.",
       useAppeal:
         "Your ID check was rejected. Request a review instead of sending a new ID check.",
       selfieRequired:

@@ -1,0 +1,43 @@
+import type { translations as enTranslations } from "../en";
+
+export const translations: typeof enTranslations = {
+  title: "Riesgo del pago",
+  whopScore: "Puntuación de riesgo de Whop: {{score}}",
+  threeDsUnverified: "3D Secure sin verificar",
+  countryMismatch: "País de facturación distinto",
+  addressMismatch: "Dirección de facturación de EE. UU. incoherente",
+  rapidLadder: "Importes crecientes tras el registro",
+  lowUsage: "Poco uso antes de subir de plan ({{credits}} créditos)",
+  assessmentScore: "Riesgo del pago {{score}}/100",
+  level: {
+    low: "Riesgo bajo",
+    highUnclear: "Riesgo alto, caso dudoso",
+    clear: "Riesgo claro",
+  },
+  action: {
+    none: "Sin medidas",
+    identityReview: "Verificación de identidad requerida",
+    refundReview: "Reembolso en revisión",
+    refunded: "Reembolso preventivo efectuado",
+    refundFailed: "Falló el reembolso preventivo",
+  },
+  signal: {
+    processor: "Riesgo según el procesador",
+    threeDs: "3D Secure sin verificar",
+    paymentCountry: "País del pago distinto",
+    disposableEmail: "Correo desechable",
+    newEmailDomain: "Dominio de correo nuevo en el servicio",
+    emailCountry: "El correo y la tarjeta indican países distintos",
+    address: "Dirección de facturación de EE. UU. incoherente",
+    ladder: "Importes crecientes tras el registro",
+    lowUsage: "Pocos créditos usados antes de la compra",
+    fastPayment: "Pago poco después del registro",
+    repeatedPayments: "Varios pagos en poco tiempo",
+    paymentIdentities: "Varias tarjetas o cuentas del proveedor",
+    processorBlocks: "Pagos bloqueados por el procesador",
+    relatedAccounts: "Cuentas vinculadas",
+    priorRefunds: "Reembolsos anteriores",
+    priorDisputes: "Disputas anteriores",
+    confirmedFraud: "Contracargos anteriores por fraude",
+  },
+};

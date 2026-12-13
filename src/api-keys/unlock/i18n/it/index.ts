@@ -20,6 +20,8 @@ export const translations: typeof enTranslations = {
       appeal: "Richiesta di revisione",
     },
     unlockHold: {
+      paymentRisk:
+        "Verifica dell’identità richiesta dopo un pagamento con carta",
       rejectedCheck: "Verifica respinta",
       awaitingCardPayment:
         "Dopo un rimborso: in attesa di un nuovo pagamento con carta",
@@ -94,6 +96,13 @@ export const translations: typeof enTranslations = {
       description: "Lo stato di sblocco della tua API è aggiornato.",
     },
     widget: {
+      paymentRiskTitle: "Verifica la tua identità per usare l’API",
+      paymentRiskWhy:
+        "Dopo un pagamento con carta dobbiamo verificare la tua identità. Potrai usare l’API quando avremo convalidato il documento o accettato la richiesta di riesame. Puoi continuare a usare la chat come sempre.",
+      paymentRiskError:
+        "Un pagamento con carta richiede la verifica dell’identità. Trovi le istruzioni nella pagina «Chiavi API» all’indirizzo {{url}}.",
+      paymentRiskVerify: "Avvia la verifica dell’identità",
+      paymentRiskSupport: "Contatta l’assistenza per la verifica",
       lockedTitle: "Per ora il tuo uso dell’API è limitato",
       why: "Con le carte rubate si prosciugano crediti AI tramite l’API, e ogni storno ci costa pure una commissione. Per questo i crediti pagati con carta sbloccano l’API completa {{days}} giorni dopo il tuo primo pagamento con carta, oppure subito, appena abbiamo verificato la tua identità.",
       meanwhile:
@@ -237,7 +246,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Non siamo riusciti a inoltrare la tua verifica. Non è stato conservato nulla. Riprova tra qualche minuto.",
       disabled:
-        "La verifica dell’identità arriva presto. Fino ad allora l’API si sblocca alla fine del periodo di attesa.",
+        "Al momento non puoi caricare un documento d’identità. Trovi le istruzioni nella pagina «Chiavi API».",
       useAppeal:
         "La tua verifica è stata respinta. Invece di inviarne una nuova, chiedi una revisione.",
       selfieRequired:

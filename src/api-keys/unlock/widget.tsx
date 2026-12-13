@@ -134,7 +134,12 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
   const appeal = verification?.kind === ApiVerificationKind.APPEAL;
   const pending = verification?.status === ApiVerificationStatus.PENDING;
   const rejected = verification?.status === ApiVerificationStatus.REJECTED;
-  const rejectedHold = status.hold === ApiUnlockHold.REJECTED_CHECK;
+  const paymentRiskHold = status.hold === ApiUnlockHold.PAYMENT_RISK;
+  const rejectedHold =
+    status.hold === ApiUnlockHold.REJECTED_CHECK ||
+    rejected ||
+    status.appealAllowed ||
+    status.appealAvailableAt !== null;
   const cap = formatCreditAmount(status.dailyCap, locale);
   const spent = Math.min(status.spentToday, status.dailyCap);
 
@@ -177,42 +182,54 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
       <Div className="flex items-center gap-2">
         <Shield className="h-5 w-5 shrink-0 text-warning" />
         <Span className="text-sm font-semibold">
-          {t("status.widget.lockedTitle")}
+          {paymentRiskHold
+            ? t("status.widget.paymentRiskTitle")
+            : t("status.widget.lockedTitle")}
         </Span>
       </Div>
-      <P className="m-0 text-sm text-muted-foreground">
-        {status.idCheckEnabled
-          ? t("status.widget.why", { days: status.waitDays })
-          : t("status.widget.whyNoId", { days: status.waitDays })}
-      </P>
-      <P className="m-0 text-sm">{t("status.widget.meanwhile", { cap })}</P>
-      <Div className="flex flex-col gap-1">
-        <Span className="text-xs text-muted-foreground">
-          {t("status.widget.usedToday", {
-            spent: formatCreditAmount(spent, locale),
-            cap,
-          })}
-        </Span>
-        <Progress
-          value={status.dailyCap > 0 ? (spent / status.dailyCap) * 100 : 100}
-          className="h-1.5 max-w-xs"
-          aria-label={t("status.widget.usedToday", {
-            spent: formatCreditAmount(spent, locale),
-            cap,
-          })}
-        />
-        <Span className="text-xs text-muted-foreground">
-          {t("status.widget.resets")}
-        </Span>
-      </Div>
-      {status.trustedCreditsLeft > 0 && (
+      {paymentRiskHold ? (
         <P className="m-0 text-sm text-muted-foreground">
-          {t("status.widget.trusted", {
-            credits: formatCreditAmount(status.trustedCreditsLeft, locale),
-          })}
+          {t("status.widget.paymentRiskWhy")}
         </P>
+      ) : (
+        <>
+          <P className="m-0 text-sm text-muted-foreground">
+            {status.idCheckEnabled
+              ? t("status.widget.why", { days: status.waitDays })
+              : t("status.widget.whyNoId", { days: status.waitDays })}
+          </P>
+          <P className="m-0 text-sm">{t("status.widget.meanwhile", { cap })}</P>
+          <Div className="flex flex-col gap-1">
+            <Span className="text-xs text-muted-foreground">
+              {t("status.widget.usedToday", {
+                spent: formatCreditAmount(spent, locale),
+                cap,
+              })}
+            </Span>
+            <Progress
+              value={
+                status.dailyCap > 0 ? (spent / status.dailyCap) * 100 : 100
+              }
+              className="h-1.5 max-w-xs"
+              aria-label={t("status.widget.usedToday", {
+                spent: formatCreditAmount(spent, locale),
+                cap,
+              })}
+            />
+            <Span className="text-xs text-muted-foreground">
+              {t("status.widget.resets")}
+            </Span>
+          </Div>
+          {status.trustedCreditsLeft > 0 && (
+            <P className="m-0 text-sm text-muted-foreground">
+              {t("status.widget.trusted", {
+                credits: formatCreditAmount(status.trustedCreditsLeft, locale),
+              })}
+            </P>
+          )}
+          <P className="m-0 text-sm font-medium">{unlockLine}</P>
+        </>
       )}
-      <P className="m-0 text-sm font-medium">{unlockLine}</P>
       {pending && verification && (
         <P
           data-testid="api-unlock-pending"
@@ -283,8 +300,17 @@ function LockedStatus({ status }: { status: ApiUnlockStatus }): JSX.Element {
             data-testid="api-unlock-verify"
             onClick={openSubmit}
           >
-            {t("status.widget.verifyCta")}
+            {paymentRiskHold
+              ? t("status.widget.paymentRiskVerify")
+              : t("status.widget.verifyCta")}
           </Button>
+        ) : paymentRiskHold ? (
+          <Link
+            href={`/${locale}/user/support`}
+            className="self-start text-sm font-medium text-primary underline"
+          >
+            {t("status.widget.paymentRiskSupport")}
+          </Link>
         ) : (
           <P
             data-testid="api-unlock-id-soon"

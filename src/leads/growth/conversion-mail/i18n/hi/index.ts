@@ -65,6 +65,7 @@ export const translations: typeof enTranslations = {
     purchases: "पिछली खरीदें",
     revenue: "कुल राजस्व",
     balance: "क्रेडिट बैलेंस",
+    balanceAfterPurchase: "खरीद के बाद बचे क्रेडिट",
     firstModel: "पहला मॉडल",
     topModel: "सबसे ज़्यादा इस्तेमाल मॉडल",
     abuse: "संकेत",

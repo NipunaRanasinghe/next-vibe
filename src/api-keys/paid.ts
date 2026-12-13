@@ -21,10 +21,9 @@ import { creditTransactions, creditWallets } from "@/credits/db";
 import { CreditTransactionType } from "@/credits/enum";
 import { paymentTransactions } from "@/payment/db";
 import { PaymentStatus } from "@/payment/enum";
-import { subscriptions } from "@/subscription/db";
-import { SubscriptionStatus } from "@/subscription/enum";
+import { hasLivePlan } from "@/subscription/active-plan";
 
-/** Paid status only ever turns true, so positives are cached per process. */
+/** A qualifying purchase or grant in the ledger is durable. */
 const PAID_CACHE_TTL_MS = 5 * 60 * 1000;
 const paidCache = new Map<string, number>();
 
@@ -39,31 +38,6 @@ export function resetPaidCache(userId?: string): void {
 export async function isPaidUser(userId: string): Promise<boolean> {
   const cachedAt = paidCache.get(userId);
   if (cachedAt !== undefined && Date.now() - cachedAt < PAID_CACHE_TTL_MS) {
-    return true;
-  }
-  const paid = await queryIsPaid(userId);
-  if (paid) {
-    paidCache.set(userId, Date.now());
-  }
-  return paid;
-}
-
-async function queryIsPaid(userId: string): Promise<boolean> {
-  const [sub] = await db
-    .select({ id: subscriptions.id })
-    .from(subscriptions)
-    .where(
-      and(
-        eq(subscriptions.userId, userId),
-        inArray(subscriptions.status, [
-          SubscriptionStatus.ACTIVE,
-          SubscriptionStatus.TRIALING,
-          SubscriptionStatus.PAST_DUE,
-        ]),
-      ),
-    )
-    .limit(1);
-  if (sub) {
     return true;
   }
   const [tx] = await db
@@ -83,6 +57,12 @@ async function queryIsPaid(userId: string): Promise<boolean> {
     )
     .limit(1);
   if (tx) {
+    paidCache.set(userId, Date.now());
+    return true;
+  }
+  // Subscription-only entitlement can expire and payment-only entitlement can
+  // be refunded. Read them live instead of caching true.
+  if (await hasLivePlan(userId)) {
     return true;
   }
   const [payment] = await db

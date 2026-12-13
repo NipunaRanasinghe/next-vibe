@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import creditsHistoryDefinition from "@/credits/history/definition";
 import { LowCreditPackNudgeContext } from "@/credits/low-credit-pack-nudge-context";
 import type { LowCreditPackNudgeData } from "@/credits/low-credit-pack-nudge-threshold";
+import { RefundAppeals } from "@/payment/risk/appeal/customer";
 
 interface Props {
   locale: CountryLanguage;
@@ -87,6 +88,7 @@ export function HistoryPageClient({
           navigationOverride={navigationOverride}
         />
       </LowCreditPackNudgeContext.Provider>
+      <RefundAppeals user={user} locale={locale} platform={platform} />
     </Container>
   );
 }

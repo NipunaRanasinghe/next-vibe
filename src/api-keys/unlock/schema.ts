@@ -38,7 +38,7 @@ export const apiUnlockStatusSchema = z.object({
   hold: z.enum(ApiUnlockHoldDB).nullable(),
   /** Days a first card purchase waits before the API unlocks. */
   waitDays: z.number(),
-  /** Credits a locked account may bill through /v1 per UTC day. */
+  /** Credits a locked account may bill through /v1 per UTC day. Zero on a payment risk hold. */
   dailyCap: z.number(),
   /** Credits billed through /v1 today (UTC). */
   spentToday: z.number(),
@@ -56,7 +56,7 @@ export const apiUnlockStatusSchema = z.object({
    */
   selfieCode: z.string().nullable(),
   selfieCodeExpiresAt: dateSchema.nullable(),
-  /** Newest ID check or appeal; null = none submitted. */
+  /** The effective approval when verified, otherwise the newest submission. */
   verification: apiUnlockVerificationSchema.nullable(),
 });
 

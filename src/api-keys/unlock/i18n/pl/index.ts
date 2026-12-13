@@ -20,6 +20,7 @@ export const translations: typeof enTranslations = {
       appeal: "Prośba o ponowne sprawdzenie",
     },
     unlockHold: {
+      paymentRisk: "Płatność kartą wymaga potwierdzenia tożsamości",
       rejectedCheck: "Weryfikacja odrzucona",
       awaitingCardPayment: "Po zwrocie: czeka na nową płatność kartą",
     },
@@ -95,6 +96,13 @@ export const translations: typeof enTranslations = {
       description: "Twój status odblokowania API jest aktualny.",
     },
     widget: {
+      paymentRiskTitle: "Potwierdź tożsamość, by korzystać z API",
+      paymentRiskWhy:
+        "Po płatności kartą musimy sprawdzić Twoją tożsamość. Odblokujemy API, gdy potwierdzimy Twój dokument lub uwzględnimy odwołanie. Z czatu możesz nadal korzystać jak zwykle.",
+      paymentRiskError:
+        "Płatność kartą wymaga potwierdzenia tożsamości. Dalsze kroki znajdziesz na stronie „Klucze API” pod adresem {{url}}.",
+      paymentRiskVerify: "Rozpocznij weryfikację tożsamości",
+      paymentRiskSupport: "Skontaktuj się z nami w sprawie weryfikacji",
       lockedTitle: "Na razie z API korzystasz w ograniczonym zakresie",
       why: "Kradzionymi kartami opróżnia się kredyty AI przez API, a każde obciążenie zwrotne kosztuje nas dodatkowo opłatę. Dlatego kredyty opłacone kartą odblokowują pełne API {{days}} dni po twojej pierwszej płatności kartą albo od razu, gdy sprawdzimy twój dokument tożsamości.",
       meanwhile:
@@ -236,7 +244,7 @@ export const translations: typeof enTranslations = {
       mailFailed:
         "Nie udało się przekazać twojej weryfikacji do sprawdzenia. Nic nie zostało zapisane. Spróbuj za kilka minut.",
       disabled:
-        "Weryfikacja dokumentu będzie dostępna wkrótce. Do tego czasu API odblokuje się po okresie oczekiwania.",
+        "Przesłanie dokumentu tożsamości jest teraz niedostępne. Dalsze kroki znajdziesz na stronie „Klucze API”.",
       useAppeal:
         "Twoja weryfikacja została odrzucona. Zamiast wysyłać nową, poproś o ponowne sprawdzenie.",
       selfieRequired:

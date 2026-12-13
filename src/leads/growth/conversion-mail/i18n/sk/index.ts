@@ -67,6 +67,7 @@ export const translations: typeof enTranslations = {
     purchases: "Predchádzajúce nákupy",
     revenue: "Celkové tržby",
     balance: "Zostatok kreditov",
+    balanceAfterPurchase: "Zostatok kreditov po nákupe",
     firstModel: "Prvý model",
     topModel: "Najpoužívanejší model",
     abuse: "Signály",

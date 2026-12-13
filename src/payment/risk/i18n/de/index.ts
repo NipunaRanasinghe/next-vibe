@@ -1,0 +1,43 @@
+import type { translations as enTranslations } from "../en";
+
+export const translations: typeof enTranslations = {
+  title: "Zahlungsrisiko",
+  whopScore: "Whop-Risikowert {{score}}",
+  threeDsUnverified: "3-D Secure nicht bestätigt",
+  countryMismatch: "Abweichendes Rechnungsland",
+  addressMismatch: "Widersprüchliche US-Rechnungsadresse",
+  rapidLadder: "Steigende Zahlungsbeträge kurz nach Anmeldung",
+  lowUsage: "Kaum Nutzung vor Tarifwechsel ({{credits}} Credits)",
+  assessmentScore: "Zahlungsrisiko {{score}}/100",
+  level: {
+    low: "Geringes Risiko",
+    highUnclear: "Hohes Risiko, unklar",
+    clear: "Klares Risiko",
+  },
+  action: {
+    none: "Keine Maßnahme",
+    identityReview: "Identitätsprüfung erforderlich",
+    refundReview: "Rückerstattung zur Prüfung",
+    refunded: "Vorsorglich erstattet",
+    refundFailed: "Vorsorgliche Rückerstattung fehlgeschlagen",
+  },
+  signal: {
+    processor: "Risikobewertung des Zahlungsdienstes",
+    threeDs: "3-D Secure nicht bestätigt",
+    paymentCountry: "Abweichendes Zahlungsland",
+    disposableEmail: "Wegwerf-E-Mail",
+    newEmailDomain: "E-Mail-Domain hier erstmals kürzlich gesehen",
+    emailCountry: "E-Mail- und Kartenland weichen ab",
+    address: "Widersprüchliche US-Rechnungsadresse",
+    ladder: "Steigende Zahlungsbeträge kurz nach Anmeldung",
+    lowUsage: "Kaum Credits vor dem Kauf verbraucht",
+    fastPayment: "Zahlung direkt nach Registrierung",
+    repeatedPayments: "Mehrere Zahlungen kurz hintereinander",
+    paymentIdentities: "Mehrere Karten oder Anbieterkonten",
+    processorBlocks: "Sperren durch den Zahlungsdienst",
+    relatedAccounts: "Verknüpfte Konten",
+    priorRefunds: "Frühere Rückerstattungen",
+    priorDisputes: "Frühere Zahlungsanfechtungen",
+    confirmedFraud: "Frühere Rückbuchungen wegen Betrugs",
+  },
+};

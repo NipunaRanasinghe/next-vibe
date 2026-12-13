@@ -27,6 +27,7 @@ import {
   paymentTransactions,
 } from "@/payment/db";
 import { PaymentProvider, PaymentStatus, RefundStatus } from "@/payment/enum";
+import { hasElevatedPaymentRisk } from "@/payment/risk/status";
 
 import { userApiKeys } from "../db";
 import { apiKeysEnv } from "../env";
@@ -40,6 +41,7 @@ import {
 import { apiUnlockCodes, apiUnlockVerifications } from "./db";
 import {
   ApiUnlockHold,
+  ApiUnlockSource,
   ApiVerificationKind,
   ApiVerificationStatus,
 } from "./enum";
@@ -58,8 +60,9 @@ import type { ApiUnlockStatus } from "./schema";
 
 /** Card-capable providers: their payments can be charged back. */
 const CARD_PROVIDERS = [PaymentProvider.STRIPE, PaymentProvider.WHOP];
+const verificationDecidedAt = sql`coalesce(${apiUnlockVerifications.decidedAt}, ${apiUnlockVerifications.createdAt})`;
 
-/** Unlocked is near-final (only a first card purchase re-locks): short cache. */
+/** Ordinary unlocks can be cached briefly. Payment risk is checked first. */
 const UNLOCKED_CACHE_TTL_MS = 60 * 1000;
 const unlockedCache = new Map<
   string,
@@ -94,11 +97,50 @@ export function isAdminUser(user: JwtPrivatePayloadType): boolean {
 }
 
 /** Facts the rules need. Spend and trusted credits only when they matter. */
-export async function loadApiUnlockFacts(
+async function loadApiUnlockFacts(
   userId: string,
   isAdmin: boolean,
-  now: Date = new Date(),
+  elevated: boolean,
+  now: Date,
 ): Promise<ApiUnlockFacts> {
+  const [verification] = await db
+    .select({ status: apiUnlockVerifications.status })
+    .from(apiUnlockVerifications)
+    .where(
+      and(
+        eq(apiUnlockVerifications.userId, userId),
+        inArray(apiUnlockVerifications.status, [
+          ApiVerificationStatus.APPROVED,
+          ApiVerificationStatus.REJECTED,
+        ]),
+      ),
+    )
+    .orderBy(
+      desc(verificationDecidedAt),
+      desc(apiUnlockVerifications.createdAt),
+      desc(apiUnlockVerifications.id),
+    )
+    .limit(1);
+  const facts: ApiUnlockFacts = {
+    isAdmin,
+    hasElevatedPaymentRisk: elevated,
+    firstCardPaymentAt: null,
+    lastRefundOrDisputeAt: null,
+    firstCardPaymentAfterRefundAt: null,
+    latestVerification: verification?.status ?? null,
+    hasRejectedVerification:
+      verification?.status === ApiVerificationStatus.REJECTED,
+    trustedCredits: 0,
+    apiSpentTotal: 0,
+    apiSpentToday: 0,
+  };
+  if (
+    elevated ||
+    isAdmin ||
+    verification?.status === ApiVerificationStatus.APPROVED
+  ) {
+    return facts;
+  }
   const [cardRow] = await db
     .select({
       firstAt: sql<Date | null>`min(${paymentTransactions.createdAt})`,
@@ -133,22 +175,6 @@ export async function loadApiUnlockFacts(
     .select({ at: sql<Date | null>`max(${paymentDisputes.createdAt})` })
     .from(paymentDisputes)
     .where(eq(paymentDisputes.userId, userId));
-  const [verification] = await db
-    .select({ status: apiUnlockVerifications.status })
-    .from(apiUnlockVerifications)
-    .where(eq(apiUnlockVerifications.userId, userId))
-    .orderBy(desc(apiUnlockVerifications.createdAt))
-    .limit(1);
-  const [rejection] = await db
-    .select({ id: apiUnlockVerifications.id })
-    .from(apiUnlockVerifications)
-    .where(
-      and(
-        eq(apiUnlockVerifications.userId, userId),
-        eq(apiUnlockVerifications.status, ApiVerificationStatus.REJECTED),
-      ),
-    )
-    .limit(1);
   const firstAt = cardRow?.firstAt ? new Date(cardRow.firstAt) : null;
   const refundTimes = [cardRow?.refundedAt, refund?.at, dispute?.at]
     .filter((value): value is Date => Boolean(value))
@@ -174,17 +200,9 @@ export async function loadApiUnlockFacts(
     firstCardPaymentAfterRefundAt = after?.at ? new Date(after.at) : null;
   }
 
-  const facts: ApiUnlockFacts = {
-    isAdmin,
-    firstCardPaymentAt: firstAt,
-    lastRefundOrDisputeAt,
-    firstCardPaymentAfterRefundAt,
-    latestVerification: verification?.status ?? null,
-    hasRejectedVerification: rejection !== undefined,
-    trustedCredits: 0,
-    apiSpentTotal: 0,
-    apiSpentToday: 0,
-  };
+  facts.firstCardPaymentAt = firstAt;
+  facts.lastRefundOrDisputeAt = lastRefundOrDisputeAt;
+  facts.firstCardPaymentAfterRefundAt = firstCardPaymentAfterRefundAt;
   // Spend and trusted credits only change the outcome of a locked account.
   const preview = decideApiUnlock(facts, apiUnlockConfig(), now);
   if (preview.unlocked) {
@@ -219,6 +237,17 @@ export async function loadApiUnlockFacts(
         sql`(${creditTransactions.metadata} ? 'grantedBy' OR ${creditTransactions.metadata}->>'sessionId' IN (${cryptoSessions}))`,
       ),
     );
+  return {
+    ...facts,
+    trustedCredits: Number(trusted?.credits ?? 0),
+    ...(await loadApiSpend(userId, now)),
+  };
+}
+
+async function loadApiSpend(
+  userId: string,
+  now: Date,
+): Promise<Pick<ApiUnlockFacts, "apiSpentTotal" | "apiSpentToday">> {
   const today = spendDayOf(now);
   const [spend] = await db
     .select({
@@ -230,8 +259,6 @@ export async function loadApiUnlockFacts(
     .from(userApiKeys)
     .where(eq(userApiKeys.userId, userId));
   return {
-    ...facts,
-    trustedCredits: Number(trusted?.credits ?? 0),
     apiSpentTotal: Number(spend?.total ?? 0),
     apiSpentToday: Number(spend?.today ?? 0),
   };
@@ -242,13 +269,22 @@ export async function getApiUnlockDecision(
   isAdmin: boolean,
   now: Date = new Date(),
 ): Promise<{ decision: ApiUnlockDecision; facts: ApiUnlockFacts | null }> {
+  const elevated = await hasElevatedPaymentRisk(userId);
   const cached = unlockedCache.get(userId);
-  if (cached && now.getTime() - cached.at < UNLOCKED_CACHE_TTL_MS) {
+  if (
+    !elevated &&
+    cached &&
+    isAdmin === (cached.decision.source === ApiUnlockSource.ADMIN) &&
+    now.getTime() - cached.at < UNLOCKED_CACHE_TTL_MS
+  ) {
     return { decision: cached.decision, facts: null };
   }
-  const facts = await loadApiUnlockFacts(userId, isAdmin, now);
+  if (elevated) {
+    unlockedCache.delete(userId);
+  }
+  const facts = await loadApiUnlockFacts(userId, isAdmin, elevated, now);
   const decision = decideApiUnlock(facts, apiUnlockConfig(), now);
-  if (decision.unlocked) {
+  if (!elevated && decision.unlocked) {
     unlockedCache.set(userId, { at: now.getTime(), decision });
   }
   return { decision, facts };
@@ -362,9 +398,16 @@ export async function getApiUnlockStatus(
   user: JwtPrivatePayloadType,
   now: Date = new Date(),
 ): Promise<ApiUnlockStatus> {
-  const facts = await loadApiUnlockFacts(user.id, isAdminUser(user), now);
+  const facts = await loadApiUnlockFacts(
+    user.id,
+    isAdminUser(user),
+    await hasElevatedPaymentRisk(user.id),
+    now,
+  );
   const config = apiUnlockConfig();
   const decision = decideApiUnlock(facts, config, now);
+  const paymentRiskHold =
+    !decision.unlocked && decision.hold === ApiUnlockHold.PAYMENT_RISK;
   const appeal = await getAppealDecision(
     user.id,
     decision,
@@ -379,6 +422,7 @@ export async function getApiUnlockStatus(
       ? appeal.allowed
       : !(await hasPendingVerification(user.id)));
   const selfieCode = canUpload ? await issueSelfieCode(user.id, now) : null;
+  const verified = decision.source === ApiUnlockSource.VERIFIED;
   const [verification] = await db
     .select({
       id: apiUnlockVerifications.id,
@@ -390,8 +434,19 @@ export async function getApiUnlockStatus(
       rejectReason: apiUnlockVerifications.rejectReason,
     })
     .from(apiUnlockVerifications)
-    .where(eq(apiUnlockVerifications.userId, user.id))
-    .orderBy(desc(apiUnlockVerifications.createdAt))
+    .where(
+      and(
+        eq(apiUnlockVerifications.userId, user.id),
+        verified
+          ? eq(apiUnlockVerifications.status, ApiVerificationStatus.APPROVED)
+          : undefined,
+      ),
+    )
+    .orderBy(
+      desc(verified ? verificationDecidedAt : apiUnlockVerifications.createdAt),
+      desc(apiUnlockVerifications.createdAt),
+      desc(apiUnlockVerifications.id),
+    )
     .limit(1);
   return {
     unlocked: decision.unlocked,
@@ -408,8 +463,10 @@ export async function getApiUnlockStatus(
           ),
     hold: decision.unlocked ? null : decision.hold,
     waitDays: config.cardWaitDays,
-    dailyCap: config.lockedDailyCredits,
-    spentToday: facts.apiSpentToday,
+    dailyCap: paymentRiskHold ? 0 : config.lockedDailyCredits,
+    spentToday: paymentRiskHold
+      ? (await loadApiSpend(user.id, now)).apiSpentToday
+      : facts.apiSpentToday,
     trustedCreditsLeft: decision.unlocked ? 0 : decision.trustedCreditsLeft,
     idCheckEnabled: config.idCheckEnabled,
     appealAllowed: appeal.allowed,
@@ -450,6 +507,9 @@ export async function reportLockedCapReached(
   logger: EndpointLogger,
   now: Date = new Date(),
 ): Promise<void> {
+  if (decision.hold === ApiUnlockHold.PAYMENT_RISK) {
+    return;
+  }
   const marker = `${user.id}:${spendDayOf(now)}`;
   if (alertedToday.has(marker)) {
     return;

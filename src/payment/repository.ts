@@ -584,6 +584,7 @@ export class PaymentRepository {
           logger,
           locale,
         );
+        await this.assessCardRisk(provider, event, logger);
         return success({ received: true });
       }
 
@@ -734,6 +735,8 @@ export class PaymentRepository {
           });
       }
 
+      await this.assessCardRisk(provider, event, logger);
+
       // Mark webhook as processed
       await db
         .update(paymentWebhooks)
@@ -758,6 +761,40 @@ export class PaymentRepository {
       return fail({
         message: t("errors.server.detail", { error: parsedError.message }),
         errorType: ErrorResponseTypes.BAD_REQUEST,
+      });
+    }
+  }
+
+  private static async assessCardRisk(
+    provider: typeof PaymentProviderValue,
+    event: WebhookEvent,
+    logger: EndpointLogger,
+  ): Promise<void> {
+    if (
+      (provider !== PaymentProvider.WHOP &&
+        provider !== PaymentProvider.STRIPE) ||
+      ![
+        "checkout.session.completed",
+        "checkout.session.async_payment_succeeded",
+        "payment_intent.succeeded",
+        "payment_intent.payment_failed",
+        "charge.succeeded",
+        "charge.updated",
+        "invoice.payment_succeeded",
+        "invoice.paid",
+        "invoice_payment.paid",
+      ].includes(event.type)
+    ) {
+      return;
+    }
+    try {
+      const { assessCardPaymentEvent } = await import("./risk/facts");
+      await assessCardPaymentEvent(provider, event, logger);
+    } catch (error) {
+      logger.error("Card payment risk handler failed", {
+        eventId: event.id,
+        provider,
+        error: parseError(error),
       });
     }
   }

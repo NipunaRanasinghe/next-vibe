@@ -76,6 +76,8 @@ import {
 import apiKeysEndpoints from "./definition";
 import type reviewDefinitions from "./review/definition";
 import apiUnlockEndpoints from "./unlock/definition";
+import { ApiUnlockHold } from "./unlock/enum";
+import { scopedTranslation as unlockTranslation } from "./unlock/i18n";
 
 const COPIED_RESET_MS = 2000;
 
@@ -472,6 +474,7 @@ export function ApiKeysContainer(): JSX.Element {
   }
 
   const prices = getApiAccessPrices(locale);
+  const needsVerification = data.apiUnlock.hold === ApiUnlockHold.PAYMENT_RISK;
   const snippets = admin
     ? undefined
     : buildCodingToolSnippets({
@@ -515,7 +518,7 @@ export function ApiKeysContainer(): JSX.Element {
         </Alert>
       ) : undefined}
 
-      {data.isPaid ? undefined : (
+      {!data.isPaid && !needsVerification && (
         <Div
           data-testid="api-keys-paid-notice"
           className="flex flex-col gap-2 rounded-xl border border-primary/40 bg-primary/5 p-4"
@@ -535,9 +538,8 @@ export function ApiKeysContainer(): JSX.Element {
         </Div>
       )}
 
-      {data.isPaid && !data.apiUnlock.unlocked && !admin ? (
-        // Card-funded account inside the waiting period: the unlock
-        // endpoint owns the explanation, the daily allowance and the ID check.
+      {needsVerification ||
+      (data.isPaid && !data.apiUnlock.unlocked && !admin) ? (
         <EndpointsPage
           logger={logger}
           endpoint={apiUnlockEndpoints}
@@ -549,8 +551,11 @@ export function ApiKeysContainer(): JSX.Element {
       ) : undefined}
 
       <Div className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm">
-        <ApiKeyCreationAction canReview={data.isPaid} onChanged={refreshList} />
-        {!data.isPaid && (
+        <ApiKeyCreationAction
+          canReview={data.isPaid && !needsVerification}
+          onChanged={refreshList}
+        />
+        {!data.isPaid && !needsVerification && (
           <P className="m-0 text-xs text-muted-foreground">
             {t("widget.createInactiveHint")}
           </P>
@@ -821,7 +826,13 @@ export function ApiKeyReviewWidget(): JSX.Element | null {
         </Span>
       )}
       {outcome.status === "ineligible" && (
-        <Alert variant="destructive">{t("unavailable")}</Alert>
+        <Alert variant="destructive">
+          {outcome.reason === "paymentRiskVerification"
+            ? unlockTranslation
+                .scopedT(locale)
+                .t("status.widget.paymentRiskTitle")
+            : t("unavailable")}
+        </Alert>
       )}
       {outcome.status === "consumed" && (
         <Div className="flex flex-wrap gap-2">

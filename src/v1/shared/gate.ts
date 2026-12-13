@@ -37,6 +37,7 @@ import {
   spentThisPeriod,
 } from "@/api-keys/spend";
 import { ApiUnlockHold } from "@/api-keys/unlock/enum";
+import { scopedTranslation as unlockTranslation } from "@/api-keys/unlock/i18n";
 import type { ApiUnlockDecision } from "@/api-keys/unlock/rules";
 import {
   apiUnlockConfig,
@@ -135,21 +136,29 @@ export async function gateApiKeyRequest(
       ),
     };
   }
+  const unlock = await apiUnlockForRequest(request, user);
+  if (!unlock.unlocked && unlock.hold === ApiUnlockHold.PAYMENT_RISK) {
+    return {
+      ok: false,
+      error: apiUnlockRequiredError(unlock, request, locale, t),
+    };
+  }
   if (options.consumeRateLimit === false) {
     return { ok: true, user, key };
   }
   // Card-funded accounts unlock the full API after the waiting period or an
   // approved ID check (src/api-keys/unlock/rules.ts). Until then /v1 bills
   // at most the daily cap; the chat app is not affected.
-  if (options.chargeable !== false) {
-    const unlock = await apiUnlockForRequest(request, user);
-    if (!unlock.unlocked && unlock.remainingToday <= 0) {
-      void reportLockedCapReached(user, unlock, logger);
-      return {
-        ok: false,
-        error: apiUnlockRequiredError(unlock, request, locale, t),
-      };
-    }
+  if (
+    options.chargeable !== false &&
+    !unlock.unlocked &&
+    unlock.remainingToday <= 0
+  ) {
+    void reportLockedCapReached(user, unlock, logger);
+    return {
+      ok: false,
+      error: apiUnlockRequiredError(unlock, request, locale, t),
+    };
   }
   if (options.chargeable !== false && isKeyBudgetExhausted(key)) {
     logger.info("API key monthly spend cap reached", {
@@ -210,9 +219,8 @@ export function keySpendLimitError(
 }
 
 /**
- * 402 for a card-funded account that is not unlocked yet and used up today's
- * /v1 allowance: why, when it unlocks on its own, and where to verify or
- * appeal.
+ * 402 for a payment-risk hold or an exhausted allowance while waiting for API
+ * access. The message links to the API Keys page for the next step.
  */
 export function apiUnlockRequiredError(
   unlock: Extract<ApiUnlockDecision, { unlocked: false }>,
@@ -221,6 +229,17 @@ export function apiUnlockRequiredError(
   t: V1T,
   now: Date = new Date(),
 ): V1Error {
+  const url = `${buildPublicOrigin(request)}/${locale}/${API_KEYS_PAGE_PATH}`;
+  if (unlock.hold === ApiUnlockHold.PAYMENT_RISK) {
+    return v1Error(
+      402,
+      unlockTranslation
+        .scopedT(locale)
+        .t("status.widget.paymentRiskError", { url }),
+      "insufficient_quota",
+      "api_unlock_required",
+    );
+  }
   const config = apiUnlockConfig();
   const formatDate = (date: Date): string =>
     new Intl.DateTimeFormat(toIntlLocale(locale), {
@@ -231,7 +250,7 @@ export function apiUnlockRequiredError(
   const params = {
     cap: formatCreditAmount(config.lockedDailyCredits, locale),
     resetsAt: formatDate(spendDayResetsAt(now)),
-    url: `${buildPublicOrigin(request)}/${locale}/${API_KEYS_PAGE_PATH}`,
+    url,
   };
   const message = unlock.unlocksAt
     ? t(

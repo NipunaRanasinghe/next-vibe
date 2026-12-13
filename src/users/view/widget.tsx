@@ -116,6 +116,12 @@ import { CheckoutMode, PaymentProvider, PaymentStatus } from "@/payment/enum";
 import { scopedTranslation as paymentTranslation } from "@/payment/i18n";
 import cancelCryptoInvoice from "@/payment/providers/nowpayments/cancel-invoice/definition";
 import { scopedTranslation as cryptoCancelTranslation } from "@/payment/providers/nowpayments/cancel-invoice/i18n";
+import { scopedTranslation as riskTranslation } from "@/payment/risk/i18n";
+import {
+  cardRiskLabels,
+  purchaseRiskLabels,
+  riskAssessmentLabel,
+} from "@/payment/risk/signals";
 import { BillingInterval } from "@/subscription/enum";
 import { scopedTranslation as subscriptionTranslation } from "@/subscription/i18n";
 
@@ -303,6 +309,12 @@ function renderText(
   lines.push(
     `${t("referrals.signups")}: ${data.referralStats.totalReferrals} (${t("referrals.paying")}: ${data.referralStats.payingReferrals}) | ${t("chat.threads")}: ${data.chatStats.totalThreads} | ${t("engagement.favorites")}: ${data.engagement.favoritesCount} | ${t("engagement.skills")}: ${data.engagement.customSkillsCount}`,
   );
+  const purchaseSignals = purchaseRiskLabels(data.purchaseRisk, locale);
+  if (purchaseSignals.length > 0) {
+    lines.push(
+      `${riskTranslation.scopedT(locale).t("title")}: ${purchaseSignals.join(" · ")}`,
+    );
+  }
   if (data.payments.length > 0) {
     lines.push("");
     lines.push(t("billing.paymentsTitle"));
@@ -310,6 +322,13 @@ function renderText(
       lines.push(
         `  ${formatDay(p.createdAt, locale).padEnd(13)} ${formatMoney(p.amount, p.currency, locale).padEnd(11)} ${enumTail(p.status).padEnd(10)} ${enumTail(p.provider)}`,
       );
+      const cardSignals = [
+        riskAssessmentLabel(p.riskAssessment, locale),
+        ...cardRiskLabels(p.cardRisk, locale),
+      ].filter(Boolean);
+      if (cardSignals.length > 0) {
+        lines.push(`    ${cardSignals.join(" · ")}`);
+      }
     }
   }
   if (data.modelUsageStats.length > 0) {
@@ -1262,6 +1281,8 @@ function BillingTab({
   locale: CountryLanguage;
 }): React.JSX.Element {
   const { basicInfo, paymentStats, payments, subscriptions } = data;
+  const purchaseSignals = purchaseRiskLabels(data.purchaseRisk, locale);
+  const { t: tRisk } = riskTranslation.scopedT(locale);
   const openRelated = useRelatedEntityNavigation();
   const isInteractive = useWidgetIsInteractive();
   const { t: tPayment } = paymentTranslation.scopedT(locale);
@@ -1334,6 +1355,16 @@ function BillingTab({
         />
       </MetricGrid>
 
+      {purchaseSignals.length > 0 && (
+        <SectionGroup title={tRisk("title")}>
+          <Div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-warning">
+            {purchaseSignals.map((signal) => (
+              <Span key={signal}>{signal}</Span>
+            ))}
+          </Div>
+        </SectionGroup>
+      )}
+
       <SectionGroup
         title={t("billing.paymentsTitle")}
         subtitle={
@@ -1357,6 +1388,11 @@ function BillingTab({
                 locale,
               );
               const date = formatDateTime(payment.createdAt, locale);
+              const cardSignals = cardRiskLabels(payment.cardRisk, locale);
+              const assessment = riskAssessmentLabel(
+                payment.riskAssessment,
+                locale,
+              );
               return (
                 <ListItem
                   key={payment.id}
@@ -1392,6 +1428,14 @@ function BillingTab({
                         <Span className="text-warning">
                           {tCryptoCancel("refundReview")}
                         </Span>
+                      )}
+                      {assessment && <Span>{assessment}</Span>}
+                      {cardSignals.length > 0 && (
+                        <Div className="flex flex-wrap gap-x-4 gap-y-1 text-warning">
+                          {cardSignals.map((signal) => (
+                            <Span key={signal}>{signal}</Span>
+                          ))}
+                        </Div>
                       )}
                       {isInteractive && (
                         <Div className="flex flex-wrap gap-2">
