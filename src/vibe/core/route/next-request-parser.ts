@@ -189,6 +189,29 @@ const formDataLikeSchema = z.custom<FormDataLike>(
     typeof val.get === "function",
 );
 
+function restoreIndexedFilePartName(
+  key: string,
+  placeholders: MergedObject,
+): string {
+  const match = /^([A-Za-z][\w-]*)%5[Bb](0|[1-9]\d*)%5[Dd]$/u.exec(key);
+  const field = match?.[1];
+  const index = match?.[2];
+  if (
+    !field ||
+    index === undefined ||
+    hasUnsafeKeySegment(field) ||
+    !Object.hasOwn(placeholders, field)
+  ) {
+    return key;
+  }
+  const slots = placeholders[field];
+  return Array.isArray(slots) &&
+    Object.hasOwn(slots, index) &&
+    slots[Number(index)] === null
+    ? `${field}[${index}]`
+    : key;
+}
+
 /**
  * Parse FormData and convert dot notation to nested objects
  * Example: fileUpload.file => { fileUpload: { file: File } }
@@ -197,6 +220,7 @@ const formDataLikeSchema = z.custom<FormDataLike>(
 function parseFormData(
   formData: FormDataLike,
   onUnsafeKey?: (key: string) => void,
+  filePlaceholders?: MergedObject,
 ): MergedObject {
   const result: MergedObject = {};
 
@@ -206,12 +230,18 @@ function parseFormData(
   const keyValues: Map<string, Array<string | File>> = new Map();
   const bracketArrayKeys = new Set<string>();
   for (const [rawKey, value] of formData.entries()) {
-    const key = rawKey.endsWith("[]") ? rawKey.slice(0, -2) : rawKey;
+    // Some mobile multipart requests escape indexed file part names. Only
+    // restore an index when the mixed JSON contains its file placeholder.
+    const partName =
+      value instanceof File && filePlaceholders
+        ? restoreIndexedFilePartName(rawKey, filePlaceholders)
+        : rawKey;
+    const key = partName.endsWith("[]") ? partName.slice(0, -2) : partName;
     if (hasUnsafeKeySegment(key)) {
       onUnsafeKey?.(rawKey);
       continue;
     }
-    if (key !== rawKey) {
+    if (key !== partName) {
       bracketArrayKeys.add(key);
     }
     if (!keyValues.has(key)) {
@@ -334,6 +364,18 @@ function deepMerge(target: MergedObject, source: MergedObject): MergedObject {
     if (isMergedObject(sourceValue) && isMergedObject(targetValue)) {
       // Recursively merge nested objects
       result[key] = deepMerge(targetValue, sourceValue);
+    } else if (
+      Array.isArray(sourceValue) &&
+      Array.isArray(targetValue) &&
+      sourceValue.some((value) => value instanceof File) &&
+      sourceValue.every(
+        (value, index) => value instanceof File && targetValue[index] === null,
+      )
+    ) {
+      // Fill indexed file placeholders while preserving JSON siblings.
+      result[key] = targetValue.map((value, index) =>
+        Object.hasOwn(sourceValue, index) ? sourceValue[index] : value,
+      );
     } else {
       // Overwrite with source value
       result[key] = sourceValue;
@@ -428,7 +470,7 @@ export async function parseRequestBody(
         const jsonData = isMergedObject(parsedJson) ? parsedJson : {};
 
         bodyStage = "merge-multipart";
-        const fileFields = parseFormData(formData, onUnsafeKey);
+        const fileFields = parseFormData(formData, onUnsafeKey, jsonData);
         delete fileFields["data"];
         const merged = deepMerge(jsonData, fileFields);
 

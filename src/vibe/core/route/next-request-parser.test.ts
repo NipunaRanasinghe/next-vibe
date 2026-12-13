@@ -329,6 +329,19 @@ describe("parseRequestBody diagnostic privacy", () => {
     expect(JSON.stringify(logs)).not.toContain("private-draft-name");
     expect(JSON.stringify(logs)).not.toContain("sensitive-statement.csv");
   });
+
+  it("restores escaped file indexes only at mixed JSON placeholders", async () => {
+    const multipart = new FormData();
+    multipart.set("data", JSON.stringify({ attachments: [null, "existing"] }));
+    multipart.set("attachments%5B0%5D", new File(["photo"], "a.png"));
+    multipart.set("attachments%5B1%5D", new File(["other"], "b.png"));
+    const request = new NextRequest(url, { method: "POST", body: multipart });
+    const { logger } = captureDiagnostics();
+    expect(await parseRequestBody(request, logger)).toMatchObject({
+      attachments: [expect.objectContaining({ name: "a.png", size: 5 }), "existing"],
+      "attachments%5B1%5D": expect.objectContaining({ name: "b.png" }),
+    });
+  });
 });
 
 /**
