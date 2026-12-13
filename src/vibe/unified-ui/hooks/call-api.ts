@@ -454,6 +454,8 @@ interface CallDiagnostics {
     hasMessage: boolean;
     hasAppCors: boolean;
     hasHaUpstream: boolean;
+    responseHeaderCount: number;
+    declaredLengthBytes: number | null;
     responseType: Response["type"];
     responseUrl: ResponseUrlKind;
     timingPhase: ReturnType<typeof resourceTiming>["resourceTimingPhase"];
@@ -2596,6 +2598,7 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
     // Keep bounded contract and transport evidence without the body or URLs.
     const body = isJsonObject(json) ? json : null;
     const timing = resourceTiming(diag.fetchUrl, diag.fetchStartedAtMonotonic);
+    const declaredLength = response.headers.get("content-length");
     diag.malformedResponseShape = {
       bodyKind:
         json === null ? "null" : Array.isArray(json) ? "array" : typeof json,
@@ -2614,6 +2617,11 @@ async function callApiInner<TEndpoint extends CreateApiEndpointAny>(
       hasMessage: body ? Object.hasOwn(body, "message") : false,
       hasAppCors: response.headers.has("access-control-allow-credentials"),
       hasHaUpstream: response.headers.has("x-ha-upstream"),
+      responseHeaderCount: [...response.headers.keys()].length,
+      declaredLengthBytes:
+        declaredLength && /^\d{1,15}$/.test(declaredLength)
+          ? Number(declaredLength)
+          : null,
       responseType: response.type,
       responseUrl: describeResponseUrl(url, response.url),
       timingPhase: timing.resourceTimingPhase,

@@ -520,7 +520,9 @@ describe("request id propagation", () => {
     );
     const rows: LogRow[] = [];
     const before = sentHeaders.length;
-    queuedResponses.push(Response.json({}));
+    queuedResponses.push(
+      Response.json({}, { headers: { "content-length": "2" } }),
+    );
 
     try {
       const result = await callApi<CreateApiEndpointAny>(
@@ -546,6 +548,10 @@ describe("request id propagation", () => {
             expect.objectContaining({
               trackingReceipt: "unattributed-empty-json",
               trackingBrowser: "HiBrowser",
+              malformedResponseShape: expect.objectContaining({
+                responseHeaderCount: 2,
+                declaredLengthBytes: 2,
+              }),
             }),
           ]),
         }),
@@ -1329,6 +1335,8 @@ describe("request id propagation", () => {
               hasMessage: true,
               hasAppCors: false,
               hasHaUpstream: false,
+              responseHeaderCount: 1,
+              declaredLengthBytes: null,
               responseType: "default",
               responseUrl: "missing",
               timingPhase: "unavailable",
