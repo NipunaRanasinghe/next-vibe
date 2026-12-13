@@ -97,6 +97,75 @@ class Evidence(unittest.TestCase):
                 self.assertEqual(edge.drain(db, cfg), (3, 0))
             self.assertEqual(sent, list(range(203)))
 
+    def test_postgres_receipts_distinguish_operator_queries_from_backend_timeouts(self):
+        domain = "example.test"
+        manual = (
+            "2026-12-13 13:06:07.000 UTC [415] account@db/[local] app=psql "
+            "ERROR: could not identify an ordering operator for type json"
+        )
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("postgres", manual, domain),
+            (
+                "error",
+                "PostgreSQL ERROR: other diagnostic",
+                {
+                    "postgresApplication": "psql",
+                    "postgresDiagnostic": "ordering-operator-missing",
+                },
+                None,
+            ),
+        )
+        backed = (
+            "2026-12-13 13:06:07.000 UTC [416] account@db/[local] app=vibe-app-guest "
+            "ERROR: 57014: canceling statement due to statement timeout"
+        )
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("postgres", backed, domain),
+            (
+                "error",
+                "PostgreSQL ERROR: statement canceled",
+                {
+                    "postgresApplication": "vibe-app-guest",
+                    "postgresSqlstate": "57014",
+                    "postgresDiagnostic": "statement-timeout",
+                },
+                None,
+            ),
+        )
+        private_app = backed.replace("vibe-app-guest", "visitor private name")
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("postgres", private_app, domain)[2][
+                "postgresApplication"
+            ],
+            "other",
+        )
+
+    def test_generic_node_warning_receipts_keep_a_bounded_runtime_code(self):
+        domain = "example.test"
+        sdk = "[05:04:58.912] (node:12) [AISDK_UNSUPPORTED_OPTIONS] Warning: private"
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("app", sdk, domain),
+            (
+                "warn",
+                "Node runtime warning",
+                {
+                    "nodeWarningCode": "AISDK_UNSUPPORTED_OPTIONS",
+                    "nodeWarningKind": "Warning",
+                },
+                None,
+            ),
+        )
+        unrecognized = "(node:12) [PRIVATE] UnrecognizedWarning: sensitive"
+        self.assertEqual(
+            host.runtime_diagnostic_receipt("app", unrecognized, domain),
+            (
+                "warn",
+                "Node runtime warning",
+                {"nodeWarningKind": "other"},
+                None,
+            ),
+        )
+
     def test_container_diagnostics_keep_severity_and_only_send_bounded_labels(self):
         domain = "example.test"
         pg = "2026-12-11 13:58:46.001 UTC [415] account@db/[local] app=psql ERROR:  column private_field does not exist"

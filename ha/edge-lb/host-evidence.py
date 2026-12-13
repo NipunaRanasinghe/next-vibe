@@ -158,8 +158,44 @@ def drift(env, cfg):
 
 PG_LEVEL = re.compile(
     r"^(?:(?:\d{4}-\d\d-\d\d [^\[]+)?\[\d+\]\s+"
-    r"(?:\S+@\S+ app=[^\r\n]*? )?)?"
+    r"(?:\S+@\S+ app=(?P<app>[^\r\n]*?) )?)?"
     r"(ERROR|WARNING|FATAL|PANIC|LOG|DETAIL|HINT|STATEMENT|CONTEXT|NOTICE|INFO|DEBUG[1-5]?):\s*(.*)"
+)
+PG_SQLSTATE = re.compile(r"^([0-9A-Z]{5}):\s+")
+PG_APPLICATIONS = frozenset(
+    {
+        "psql",
+        "pg_dump",
+        "pg_restore",
+        "vibe-app",
+        "vibe-app-long",
+        "vibe-app-guest",
+        "vibe-tasks",
+        "ha-app-readiness",
+    }
+)
+PG_DIAGNOSTIC_DETAILS = (
+    ("canceling statement due to statement timeout", "statement-timeout"),
+    ("canceling statement due to lock timeout", "lock-timeout"),
+    ("canceling statement due to user request", "user-request"),
+    (
+        "could not identify an ordering operator for type ",
+        "ordering-operator-missing",
+    ),
+)
+NODE_WARNING = re.compile(r"^\(node:\d+\) (?:\[([A-Z0-9_]+)\] )?(\w*Warning):")
+NODE_WARNING_CODE = re.compile(
+    r"DEP\d{4}|AISDK_[A-Z0-9_]{1,48}|MODULE_TYPELESS_PACKAGE_JSON"
+)
+NODE_WARNING_KINDS = frozenset(
+    {
+        "Warning",
+        "DeprecationWarning",
+        "ExperimentalWarning",
+        "SecurityWarning",
+        "TimeoutOverflowWarning",
+        "MaxListenersExceededWarning",
+    }
 )
 PG_CAUSES = (
     (r"^column .* does not exist", "undefined column"),
@@ -309,9 +345,12 @@ def runtime_diagnostic_receipt(role, line, domain):
     if role == "postgres":
         match = PG_LEVEL.match(line)
         if match:
-            source, message = match.groups()
+            app, source, message = match.groups()
             if source not in ("ERROR", "WARNING", "FATAL", "PANIC"):
                 return None
+            sqlstate = PG_SQLSTATE.match(message)
+            if sqlstate:
+                message = message[sqlstate.end():]
             cause = next(
                 (
                     name
@@ -320,10 +359,18 @@ def runtime_diagnostic_receipt(role, line, domain):
                 ),
                 "other diagnostic",
             )
+            app_class = app if app in PG_APPLICATIONS else ("other" if app else "unspecified")
+            details = {"postgresApplication": app_class}
+            if sqlstate:
+                details["postgresSqlstate"] = sqlstate[1]
+            for prefix, diagnostic in PG_DIAGNOSTIC_DETAILS:
+                if message.casefold().startswith(prefix):
+                    details["postgresDiagnostic"] = diagnostic
+                    break
             return (
                 "warn" if source == "WARNING" else "error",
                 f"PostgreSQL {source}: {cause}",
-                {},
+                details,
                 None,
             )
     elif role == "app":
@@ -332,8 +379,15 @@ def runtime_diagnostic_receipt(role, line, domain):
             r"\(node:\d+\) \[AISDK_DEP_IMAGE_CONTENT_PART\] DeprecationWarning:", line
         ):
             return "warn", "AI SDK deprecated image content part", {}, None
-        if re.match(r"\(node:\d+\) (?:\[[A-Z0-9_]+\] )?\w*Warning:", line):
-            return "warn", "Node runtime warning", {}, None
+        warning = NODE_WARNING.match(line)
+        if warning:
+            code, kind = warning.groups()
+            details = {
+                "nodeWarningKind": kind if kind in NODE_WARNING_KINDS else "other"
+            }
+            if code and NODE_WARNING_CODE.fullmatch(code):
+                details["nodeWarningCode"] = code
+            return "warn", "Node runtime warning", details, None
         if line.startswith(
             "Error: The Server Reference ID did not match the expected format."
         ):
