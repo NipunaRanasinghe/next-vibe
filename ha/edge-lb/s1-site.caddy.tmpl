@@ -125,21 +125,3 @@ www.@@HA_DOMAIN@@ {
 	@all path /*
 	redir @all https://@@HA_DOMAIN@@{uri} 308
 }
-
-www.bucksflux.com {
-	@all path /*
-	redir @all https://bucksflux.com{uri} 308
-}
-
-bucksflux.com {
-	handle_errors 502 503 504 {
-		import /data/ha-routing/fresh-admission.caddy
-	}
-	@keep path_regexp ^(/[^/]+/track|/[^/]+/story/newsletter/unsubscribe|/api/|/_next/)
-	handle @keep {
-		import /data/ha-routing/ingress.caddy next-vibe-app:3000 @@HA_S2_PUBLIC@@ s1
-	}
-	handle {
-		redir https://@@HA_DOMAIN@@{uri} 302
-	}
-}
