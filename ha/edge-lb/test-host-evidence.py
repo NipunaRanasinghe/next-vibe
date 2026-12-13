@@ -398,11 +398,13 @@ class Evidence(unittest.TestCase):
             "edge_phase": "readiness",
             "edge_path": "/_ha/ready",
             "upstream_readiness": "v1-renderer-cpu-steal",
+            "upstream_readiness_detail": "renderer-deadline-cpu-steal-63pct-850ms",
             "edge_request_id": "22222222-2222-4222-8222-222222222222",
         }
         readiness_stall = {
             **readiness_steal,
             "upstream_readiness": "v1-renderer-unavailable",
+            "upstream_readiness_detail": "renderer-deadline-cpu-steal-163pct-850ms",
             "edge_request_id": "33333333-3333-4333-8333-333333333333",
         }
         app_500 = {
@@ -447,12 +449,14 @@ class Evidence(unittest.TestCase):
         ]["metadata"][0]
         self.assertEqual(steal_meta["hostRuntimeReceipt"]["edgePhase"], "readiness")
         self.assertEqual(steal_meta["hostRuntimeReceipt"]["edgePath"], "/_ha/ready")
+        self.assertEqual(steal_meta["hostRuntimeReceipt"]["upstreamReadinessDetail"], "renderer-deadline-cpu-steal-63pct-850ms")
         self.assertEqual(
             steal_meta["edgeRequestIds"], "22222222-2222-4222-8222-222222222222"
         )
         stall_meta = by_path_readiness[
             ("Caddy health or drain check returned HTTP 503", "v1-renderer-unavailable")
         ]["metadata"][0]
+        self.assertNotIn("upstreamReadinessDetail", stall_meta["hostRuntimeReceipt"])
         self.assertEqual(
             stall_meta["edgeRequestIds"], "33333333-3333-4333-8333-333333333333"
         )

@@ -141,6 +141,9 @@ async function sample() {
           ? "v1-renderer-cpu-steal"
           : "v1-renderer-unavailable";
   failureDetail = !db ? `db-${dbProbe.reason}` : `renderer-${app.reason}`;
+  if (result === "v1-renderer-cpu-steal") {
+    failureDetail += `-cpu-steal-${cpuStealPct}pct-${probeMs}ms`;
+  }
   sampledAt = performance.now();
   const status = `db=${db} app=${app.state} readiness=${result} rendererProbe=${app.reason} dbPath=${dbPath} dbProbe=${dbProbe.reason}`;
   if (status !== lastStatus) {

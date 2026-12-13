@@ -45,6 +45,7 @@ handle /_ha/admit {
 		# without asking back, so two stalled hosts never loop.
 		handle_response @renderer_cpu_steal {
 			route {
+				vars origin_cpu_steal_detail {rp.header.X-Ha-Readiness-Detail}
 				# A user request the peer edge already relayed here: admit it
 				# instead of sending it back (prod 2026-12-08 06:20 and 11:33,
 				# 230 relayed requests answered 503 under CPU steal).
@@ -71,6 +72,7 @@ handle /_ha/admit {
 						@peer_admits status 200
 						handle_response @peer_admits {
 							header X-HA-Readiness v1-renderer-cpu-steal
+							header X-HA-Readiness-Detail {http.vars.origin_cpu_steal_detail}
 							header Retry-After 1
 							header Cache-Control no-store
 							respond "unavailable" 503

@@ -112,7 +112,9 @@ async function run() {
       r.status === status &&
       r.headers.get("x-ha-readiness") === reason &&
       (detail === undefined ||
-        r.headers.get("x-ha-readiness-detail") === detail)
+        (detail instanceof RegExp
+          ? detail.test(r.headers.get("x-ha-readiness-detail") ?? "")
+          : r.headers.get("x-ha-readiness-detail") === detail))
     );
   };
   await until(() => state(503, "v1-renderer-not-listening"));
@@ -121,7 +123,13 @@ async function run() {
   });
   await until(() => state(503, "v1-renderer-unavailable"));
   cpuSteal = true;
-  await until(() => state(503, "v1-renderer-cpu-steal"));
+  await until(() =>
+    state(
+      503,
+      "v1-renderer-cpu-steal",
+      /^renderer-deadline-cpu-steal-63pct-[0-9]+ms$/,
+    ),
+  );
   assert.ok(
     diagnostics.some(
       (line) =>

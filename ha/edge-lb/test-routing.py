@@ -103,6 +103,8 @@ class App(BaseHTTPRequestHandler):
             self.send_header("X-HA-Readiness", "v1-ready" if ready else server.reason)
             if not ready and server.reason == "v1-db-unavailable":
                 self.send_header("X-HA-Readiness-Detail", "db-connect-ETIMEDOUT")
+            if not ready and server.reason == "v1-renderer-cpu-steal":
+                self.send_header("X-HA-Readiness-Detail", "renderer-deadline-cpu-steal-63pct-850ms")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":
@@ -383,6 +385,7 @@ https://:{h2_ingress} {{
             own.reason = "v1-renderer-cpu-steal"
             response, _ = request("/_ha/admit", port=origin)
             assert response.status == 503 and response.getheader("X-HA-Readiness") == "v1-renderer-cpu-steal"
+            assert response.getheader("X-HA-Readiness-Detail") == "renderer-deadline-cpu-steal-63pct-850ms"
             # A forged relay marker from the public side is stripped.
             response, body = request("/checkout?cpu-steal", "POST", "signed-once", headers={"X-HA-Relayed-Data": "1"})
             assert response.status == 200 and json.loads(body) == ["POST", "/checkout?cpu-steal", "signed-once", "fixture=1"]
@@ -573,6 +576,12 @@ https://:{h2_ingress} {{
             own.ready = False
             response, _ = request("/_ha/ready")
             assert response.status == 503 and response.getheader("X-HA-Upstream") == local_app
+            own.probe_delay = 1.25
+            response, _ = request("/_ha/ready")
+            assert response.status == 503, response.getheaders()
+            assert response.getheader("X-HA-Readiness") == "v1-readiness-companion-unreachable", response.getheaders()
+            assert response.getheader("X-HA-Error-Class") == "upstream-timeout", response.getheaders()
+            own.probe_delay = 0
             own.calls.clear()
             response, body = request("/api/en-US/stream", "POST", "never-dispatched", port=origin)
             assert response.status == 503 and response.getheader("X-HA-Request-Outcome") == "pre-dispatch"
@@ -911,6 +920,12 @@ https://:{h2_ingress} {{
                 event.get("status") == 503 and event.get("edge_phase") == "readiness"
                 and event.get("upstream_readiness") == "v1-db-unavailable"
                 and event.get("upstream_readiness_detail") == "db-connect-ETIMEDOUT"
+                for event in access
+            ), evidence
+            assert any(
+                event.get("status") == 503 and event.get("edge_phase") == "readiness"
+                and event.get("upstream_readiness") == "v1-readiness-companion-unreachable"
+                and event.get("upstream_error_class") == "upstream-timeout"
                 for event in access
             ), evidence
             assert any(

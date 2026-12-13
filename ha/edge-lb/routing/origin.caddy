@@ -23,6 +23,10 @@ route {
 }
 handle_errors {
 	header >X-HA-Upstream {args[0]}
+	# The origin received this probe, but its readiness companion did not
+	# answer. Keep that hop visible in the public edge's failure receipt.
+	@readiness_transport path /_ha/ready
+	header @readiness_transport X-HA-Readiness v1-readiness-companion-unreachable
 	handle /_ha/admit {
 		# Connection refused, timeout or missing readiness listener.
 		respond "admit" 200

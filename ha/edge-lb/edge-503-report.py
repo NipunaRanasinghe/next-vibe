@@ -68,7 +68,8 @@ ARCHIVE_DAYS = 30
 ARCHIVE_PREFIX = "edge-failures-"
 READINESS_DETAIL = re.compile(
     r"(?:db-(?:not-writable-primary|payload-mismatch|(?:connect|query)-(?:[A-Z0-9_]{2,32}|failed|timeout))"
-    r"|renderer-(?:http-[1-5]\d\d|deadline|closed-before-response|connection-refused|socket-error|capacity-(?:network|total))"
+    r"|renderer-(?:(?:http-[1-5][0-9]{2}|deadline|closed-before-response|connection-refused|socket-error)"
+    r"(?:-cpu-steal-(?:[3-9][0-9]|100)pct-[1-9][0-9]{0,8}ms)?|capacity-(?:network|total))"
     r"|sample-stale)"
 )
 
