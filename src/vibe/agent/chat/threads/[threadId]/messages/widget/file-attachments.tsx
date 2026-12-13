@@ -165,7 +165,7 @@ function FileAttachmentItem({
   useEffect(() => {
     const data = attachment.data;
     if (!data || safeUrl) {
-      return;
+      return undefined;
     }
     let cancelled = false;
     let blobUrl: string | null = null;
@@ -244,7 +244,7 @@ function ImageAttachment({
 
   useEffect(() => {
     if (!retryPending || !displayUrl) {
-      return;
+      return undefined;
     }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleRetryWhenReady = (): void => {

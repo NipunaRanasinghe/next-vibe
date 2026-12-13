@@ -25,6 +25,7 @@ import {
 import type {
   MessageDeleteResponseOutput,
   MessageGetResponseOutput,
+  MessagePatchRequestOutput,
   MessagePatchResponseOutput,
 } from "./definition";
 import { scopedTranslation } from "./i18n";
@@ -80,7 +81,7 @@ export class ChatMessageByIdRepositoryClient {
   static async updateMessage(
     threadId: string,
     messageId: string,
-    data: { content?: string; role?: string },
+    data: MessagePatchRequestOutput,
     logger: EndpointLogger,
     locale: CountryLanguage,
   ): Promise<ResponseType<MessagePatchResponseOutput>> {
@@ -101,9 +102,7 @@ export class ChatMessageByIdRepositoryClient {
         updates.content = data.content;
       }
       if (data.role !== undefined) {
-        updates.role = data.role as Parameters<
-          typeof updateIncognitoMessage
-        >[1]["role"];
+        updates.role = data.role;
       }
 
       await updateIncognitoMessage(messageId, updates, logger);
@@ -112,8 +111,7 @@ export class ChatMessageByIdRepositoryClient {
 
       return success({
         updatedContent: data.content ?? existing.content,
-        updatedRole: (data.role ??
-          existing.role) as MessagePatchResponseOutput["updatedRole"],
+        updatedRole: data.role ?? existing.role,
         updatedAt: new Date(),
       });
     } catch (error) {

@@ -83,7 +83,7 @@ function useToolTitle(
 
   useEffect(() => {
     if (!name) {
-      return;
+      return undefined;
     }
     const request = { cancelled: false };
     const identifier = (pathToAliasMap as Record<string, string>)[name] ?? name;
@@ -129,7 +129,7 @@ function useElapsed(startedAt: Date | null, active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) {
-      return;
+      return undefined;
     }
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return (): void => clearInterval(timer);

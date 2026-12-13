@@ -304,7 +304,8 @@ export async function hasRolePermission(
       locale,
     );
     if (userRoles.success && userRoles.data) {
-      return effectiveRoles.some((role) => userRoles.data!.includes(role));
+      const roleList = userRoles.data;
+      return effectiveRoles.some((role) => roleList.includes(role));
     }
   }
 
@@ -389,12 +390,12 @@ export async function canCreateFolder(
   }
 
   // Incognito folders cannot be created on server
-  if (rootFolderId === "incognito") {
+  if (rootFolderId === DefaultFolderId.INCOGNITO) {
     return false;
   }
 
   // PUBLIC root folder: Only ADMIN can create top-level folders (parentId is null)
-  if (rootFolderId === "public" && !parentId) {
+  if (rootFolderId === DefaultFolderId.PUBLIC && !parentId) {
     return await isAdmin(userId, logger, locale);
   }
 
@@ -606,7 +607,7 @@ export async function canManageFolderPermissions(
 ): Promise<boolean> {
   // Permission management is only available for PUBLIC root folder
   // Private, shared, and incognito folders are owner-only by design
-  if (folder.rootFolderId !== "public") {
+  if (folder.rootFolderId !== DefaultFolderId.PUBLIC) {
     return false;
   }
 
@@ -963,7 +964,7 @@ export async function canManageThreadPermissions(
 ): Promise<boolean> {
   // Permission management is only available for PUBLIC root folder
   // Private, shared, and incognito threads are owner-only by design
-  if (thread.rootFolderId !== "public") {
+  if (thread.rootFolderId !== DefaultFolderId.PUBLIC) {
     return false;
   }
 

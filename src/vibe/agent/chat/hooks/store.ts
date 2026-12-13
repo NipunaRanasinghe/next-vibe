@@ -3,6 +3,7 @@
  * Zustand store for managing all chat state
  */
 
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import { create } from "zustand";
 
 import type { EndpointLogger } from "../../../logger/types";
@@ -92,7 +93,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
 
     // Only save to localStorage for incognito threads
-    if (thread.rootFolderId === "incognito") {
+    if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
       void saveIncognitoThread(thread, logger);
     }
   },
@@ -115,7 +116,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
 
       // Only save to localStorage for incognito threads
-      if (updatedThread.rootFolderId === "incognito") {
+      if (updatedThread.rootFolderId === DefaultFolderId.INCOGNITO) {
         void saveIncognitoThread(updatedThread, logger);
       }
 
@@ -132,7 +133,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const thread = state.threads[threadId];
 
       // If incognito thread, also delete from localStorage
-      if (thread?.rootFolderId === "incognito") {
+      if (thread?.rootFolderId === DefaultFolderId.INCOGNITO) {
         void import("../incognito/storage")
           .then(({ deleteThread }) => {
             return deleteThread(threadId, logger);

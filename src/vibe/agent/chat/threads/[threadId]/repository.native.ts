@@ -125,5 +125,7 @@ export class ThreadByIdRepository {
 }
 
 // Compile-time type check
-const _typeCheck: ThreadByIdRepositoryType = ThreadByIdRepository;
-void _typeCheck;
+type AssertThreadByIdRepository<T extends ThreadByIdRepositoryType> = T;
+export type ThreadByIdRepositoryTypeCheck = AssertThreadByIdRepository<
+  typeof ThreadByIdRepository
+>;

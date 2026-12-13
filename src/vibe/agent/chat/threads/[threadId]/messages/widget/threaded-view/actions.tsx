@@ -27,6 +27,7 @@ import { DEFAULT_TTS_VOICE_ID } from "../../../../../../text-to-speech/constants
 import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import { useReadAloudEstimate } from "../../../../../../text-to-speech/voices/hooks";
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import {
   type ChatNavigationState,
   useChatNavigationStore,
@@ -43,7 +44,7 @@ interface ThreadedMessageActionsProps {
   // TTS props
   isTTSLoading: boolean;
   isPlaying: boolean;
-  playAudio: () => void;
+  playAudio: () => Promise<void>;
   stopAudio: () => void;
   cancelLoading: () => void;
   currentChunk: number;
@@ -215,7 +216,7 @@ export function ThreadedMessageActions({
       )}
 
       {/* TTS Play/Stop button - For assistant messages */}
-      {message.role === "assistant" && (
+      {message.role === ChatMessageRole.ASSISTANT && (
         <Button
           variant="ghost"
           size="unset"
@@ -282,7 +283,7 @@ export function ThreadedMessageActions({
       </Button>
 
       {/* Branch - For user messages: creates sibling with edited content */}
-      {message.role === "user" && (
+      {message.role === ChatMessageRole.USER && (
         <Button
           variant="ghost"
           size="unset"
@@ -296,7 +297,7 @@ export function ThreadedMessageActions({
       )}
 
       {/* Retry - For user messages: creates sibling with same content, different model */}
-      {message.role === "user" && (
+      {message.role === ChatMessageRole.USER && (
         <Button
           variant="ghost"
           size="unset"

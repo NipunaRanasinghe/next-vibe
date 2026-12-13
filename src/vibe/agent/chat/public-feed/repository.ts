@@ -49,11 +49,13 @@ import type { PublicFeedT } from "./i18n";
 /** Rising = created within this window with a non-negative score. */
 const RISING_HOURS = 24;
 
-const KNOWN_MODEL_IDS: readonly ChatModelId[] = Object.values(ChatModelId);
+const KNOWN_MODEL_ID_MAP: ReadonlyMap<string, ChatModelId> = new Map(
+  Object.values(ChatModelId).map((id) => [id, id]),
+);
 
 /** Display name for a stored model id; legacy ids we no longer define stay raw. */
 function modelDisplayName(id: string): string {
-  const known = KNOWN_MODEL_IDS.find((modelId) => modelId === id);
+  const known = KNOWN_MODEL_ID_MAP.get(id);
   return known ? getChatModelById(known).name : id;
 }
 

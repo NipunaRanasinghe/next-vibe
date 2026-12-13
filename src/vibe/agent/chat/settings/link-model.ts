@@ -25,6 +25,10 @@ import settingsDefinition, {
   type ChatSettingsGetResponseOutput,
 } from "./definition";
 
+const CHAT_MODEL_ID_MAP: ReadonlyMap<string, ChatModelId> = new Map(
+  Object.values(ChatModelId).map((id) => [id, id]),
+);
+
 /**
  * Resolve a raw link value to a model this user can actually use.
  * Legacy ids resolve to their successor. Unknown or unservable ids → null
@@ -35,7 +39,7 @@ export function resolveLinkedChatModel(
   user: JwtPayloadType,
   availability: AgentEnvAvailability,
 ): ChatModelId | null {
-  const requested = Object.values(ChatModelId).find((id) => id === raw);
+  const requested = CHAT_MODEL_ID_MAP.get(raw);
   if (requested === undefined) {
     return null;
   }

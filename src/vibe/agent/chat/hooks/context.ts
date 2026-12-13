@@ -115,7 +115,7 @@ export function useChatBootContext(): ChatBootValue {
  *
  * Effects never run on the server, so SSR renders always seed.
  */
-const seededBootPayloads = new WeakSet<WeakKey>();
+const seededBootPayloads = new WeakSet();
 
 /**
  * Returns `data` while it has never seeded a mounted consumer, undefined after.

@@ -226,7 +226,7 @@ export class S3StorageAdapter implements StorageAdapter {
         !isSinglePathSegment(threadId) ||
         !isSinglePathSegment(listed.file.filename))
     ) {
-      return Promise.reject(new Error("Invalid listed file metadata"));
+      await Promise.reject(new Error("Invalid listed file metadata"));
     }
     const metadata =
       listed?.file ??
@@ -254,7 +254,7 @@ export class S3StorageAdapter implements StorageAdapter {
       });
     } catch (error) {
       if (listed) {
-        return Promise.reject(error);
+        await Promise.reject(error);
       }
       // File already deleted or doesn't exist
     }
@@ -270,7 +270,7 @@ export class S3StorageAdapter implements StorageAdapter {
       });
     } catch (error) {
       if (listed) {
-        return Promise.reject(error);
+        await Promise.reject(error);
       }
       // Metadata already deleted or doesn't exist
     }

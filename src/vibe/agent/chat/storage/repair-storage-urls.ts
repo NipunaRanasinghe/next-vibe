@@ -28,6 +28,7 @@ import { eq, or, sql } from "drizzle-orm";
 import { db } from "next-vibe/database";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import type { EndpointLogger } from "next-vibe/logger/types";
+import { z } from "zod";
 
 import { chatMessages } from "../db";
 import { getStorageAdapter } from "./index";
@@ -46,6 +47,17 @@ type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue };
+
+const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValueSchema),
+    z.record(z.string(), jsonValueSchema),
+  ]),
+);
 
 export interface StorageUrlRepairReport {
   scannedRows: number;
@@ -171,8 +183,8 @@ export async function repairStorageUrls(
       row.content === null
         ? { text: null, count: 0 }
         : await rewriteText(row.content, canServe, missing);
-    const metadataJson: JsonValue = JSON.parse(
-      JSON.stringify(row.metadata ?? null),
+    const metadataJson: JsonValue = jsonValueSchema.parse(
+      JSON.parse(JSON.stringify(row.metadata ?? null)),
     );
     const metadata = await rewriteJson(metadataJson, canServe, missing);
 

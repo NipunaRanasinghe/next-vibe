@@ -124,7 +124,7 @@ export const FlatMessageView = React.memo(function FlatMessageView({
   );
 
   const handlePostClick = useCallback((postId: string): void => {
-    const element = getElementById(`${postId}`);
+    const element = getElementById(postId);
     element?.scrollIntoView({ behavior: "smooth", block: "center" });
     setHoveredUserId(null);
   }, []);

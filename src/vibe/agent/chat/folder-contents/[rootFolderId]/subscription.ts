@@ -25,6 +25,10 @@ export function folderIdToChannelKind(
     case DefaultFolderId.BACKGROUND:
     case DefaultFolderId.REMOTE:
       return !user.isPublic && !!user.id ? "user" : "deny";
+    default: {
+      const exhaustive: never = rootFolderId;
+      return exhaustive;
+    }
   }
 }
 

@@ -284,7 +284,7 @@ export function SendThreadToSupportDialog({
 
   useEffect(() => {
     if (!open) {
-      return;
+      return undefined;
     }
     let cancelled = false;
     void (async (): Promise<void> => {

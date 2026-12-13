@@ -43,6 +43,7 @@ import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-fiel
 import { z } from "zod";
 
 import type { ChatModelId } from "../../ai-stream/models";
+import { isDefaultFolderId } from "../config";
 import {
   CHAT_MESSAGE_COLUMNS,
   chatFolders,
@@ -51,7 +52,30 @@ import {
   chatThreads,
   type MessageMetadata,
 } from "../db";
-import { ChatMessageRoleDB, ThreadStatusDB } from "../enum";
+import { ChatMessageRole, ChatMessageRoleDB, ThreadStatusDB } from "../enum";
+
+declare global {
+  var __vibeThreadSyncEligibility:
+    | Map<string, { eligible: boolean; expires: number }>
+    | undefined;
+}
+
+const wireChatModelIdSchema = z
+  .custom<ChatModelId>((v) => typeof v === "string")
+  .nullable();
+
+const syncedMessageMetadataSchema = z
+  .custom<MessageMetadata>((v) => WidgetDataSchema.safeParse(v).success)
+  .nullable();
+
+const pgErrorSchema = z.object({
+  code: z.string().optional(),
+  detail: z.string().optional(),
+  constraint: z.string().optional(),
+  table: z.string().optional(),
+  column: z.string().optional(),
+  message: z.string().optional(),
+});
 
 // ─── Wire Schemas ─────────────────────────────────────────────────────────────
 
@@ -64,9 +88,9 @@ const syncedMessageSchema = z.object({
   authorId: z.string().nullable(),
   authorName: z.string().nullable(),
   isAI: z.boolean(),
-  model: z.string().nullable(),
+  model: wireChatModelIdSchema,
   skill: z.string().nullable(),
-  metadata: WidgetDataSchema.nullable() as z.ZodType<MessageMetadata | null>,
+  metadata: syncedMessageMetadataSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -96,7 +120,7 @@ const syncedThreadSchema = z.object({
   loopInstanceId: z.string().nullable().optional(),
   title: z.string(),
   status: z.enum(ThreadStatusDB),
-  defaultModel: z.string().nullable(),
+  defaultModel: wireChatModelIdSchema,
   defaultSkill: z.string().nullable(),
   systemPrompt: z.string().nullable(),
   description: z.string().nullable(),
@@ -187,7 +211,9 @@ export function describeThreadOrigin(
   },
   selfInstanceId: string,
 ): ThreadOrigin {
-  const isLegacyRemote = thread.rootFolderId === DefaultFolderId.REMOTE;
+  const isLegacyRemote =
+    isDefaultFolderId(thread.rootFolderId) &&
+    thread.rootFolderId === DefaultFolderId.REMOTE;
   return {
     originInstanceId: thread.originInstanceId ?? selfInstanceId,
     // SAME-ID placement: the folder id is identical on every instance —
@@ -211,14 +237,8 @@ function getSyncEligibilityCache(): Map<
   string,
   { eligible: boolean; expires: number }
 > {
-  const holder = globalThis as {
-    __vibeThreadSyncEligibility?: Map<
-      string,
-      { eligible: boolean; expires: number }
-    >;
-  };
-  holder.__vibeThreadSyncEligibility ??= new Map();
-  return holder.__vibeThreadSyncEligibility;
+  globalThis.__vibeThreadSyncEligibility ??= new Map();
+  return globalThis.__vibeThreadSyncEligibility;
 }
 
 /**
@@ -265,9 +285,20 @@ export async function isThreadSyncEligible(
  * "private".
  */
 export function originRootSegment(originRootFolderId: string): string {
-  return originRootFolderId === DefaultFolderId.BACKGROUND
+  return isDefaultFolderId(originRootFolderId) &&
+    originRootFolderId === DefaultFolderId.BACKGROUND
     ? "background"
     : "private";
+}
+
+function resolveRestoreRootFolderId(raw: string): DefaultFolderId {
+  if (!isDefaultFolderId(raw)) {
+    return DefaultFolderId.REMOTE;
+  }
+  if (raw === DefaultFolderId.PRIVATE || raw === DefaultFolderId.BACKGROUND) {
+    return raw;
+  }
+  return DefaultFolderId.REMOTE;
 }
 
 /**
@@ -330,7 +361,7 @@ export async function resolveScaffoldFolderId(
  */
 async function selectOrCreateFolderSegment(
   userId: string,
-  rootFolderId: string,
+  rootFolderId: DefaultFolderId,
   name: string,
   parentId: string | null,
   icon?: IconKey | null,
@@ -348,10 +379,7 @@ async function selectOrCreateFolderSegment(
       .where(
         and(
           eq(chatFolders.userId, userId),
-          eq(
-            chatFolders.rootFolderId,
-            rootFolderId as (typeof chatFolders.$inferSelect)["rootFolderId"],
-          ),
+          eq(chatFolders.rootFolderId, rootFolderId),
           eq(chatFolders.name, name),
           parentId === null
             ? isNull(chatFolders.parentId)
@@ -366,8 +394,7 @@ async function selectOrCreateFolderSegment(
       .insert(chatFolders)
       .values({
         userId,
-        rootFolderId:
-          rootFolderId as (typeof chatFolders.$inferInsert)["rootFolderId"],
+        rootFolderId,
         name,
         parentId,
         icon: icon ?? null,
@@ -387,7 +414,7 @@ async function selectOrCreateFolderSegment(
  */
 export async function ensureFolderChain(
   userId: string,
-  rootFolderId: string,
+  rootFolderId: DefaultFolderId,
   names: readonly string[],
   pinnedLeaf?: boolean,
 ): Promise<string | null> {
@@ -448,7 +475,7 @@ export async function ensureMirrorFolders(
     const [existingRow]: Array<{
       id: string;
       userId: string | null;
-      rootFolderId: string;
+      rootFolderId: DefaultFolderId;
       parentId: string | null;
     }> = await db
       .select({
@@ -631,13 +658,13 @@ export async function pushFolderChainToPeer(
 ): Promise<SyncedFolderRow[]> {
   const chain: SyncedFolderRow[] = [];
   let currentId: string | null = folderId;
-  let rootFolderId: string = DefaultFolderId.PRIVATE;
+  let rootFolderId: DefaultFolderId = DefaultFolderId.PRIVATE;
   for (let depth = 0; depth < 32 && currentId; depth++) {
     const [row]: Array<{
       id: string;
       name: string;
       parentId: string | null;
-      rootFolderId: string;
+      rootFolderId: DefaultFolderId;
       icon: IconKey | null;
       color: string | null;
     }> = await db
@@ -695,7 +722,7 @@ export async function pushFolderChainToPeer(
     color: row.color ?? null,
     parentId: row.parentId,
     sortOrder: 0,
-    rootFolderId: rootFolderId as DefaultFolderId,
+    rootFolderId,
     createdAt: new Date(),
     updatedAt: new Date(),
     expanded: false,
@@ -714,14 +741,9 @@ export async function pushFolderChainToPeer(
   // Fan-out path (no target): the emitter's own relay reaches every peer. It is
   // fire-and-forget, which is fine for the self-heal-on-every-turn use.
   if (!targetInstanceId) {
-    createFolderContentsEmitter(
-      logger,
-      emitUser,
-      rootFolderId as DefaultFolderId,
-      {
-        fanOut: true,
-      },
-    )("folder-created", { responseData: { items } });
+    createFolderContentsEmitter(logger, emitUser, rootFolderId, {
+      fanOut: true,
+    })("folder-created", { responseData: { items } });
     return chain;
   }
   // Point-to-point AWAITED path (relay pre-flight): push directly through the
@@ -1132,7 +1154,7 @@ export const threadsSyncProvider: SyncProvider = {
             isAI: m.isAI,
             model: m.model ?? null,
             skill: m.skill ?? null,
-            metadata: (m.metadata ?? null) as MessageMetadata | null,
+            metadata: m.metadata ?? null,
             createdAt: m.createdAt.toISOString(),
             updatedAt: m.updatedAt.toISOString(),
           })),
@@ -1435,7 +1457,7 @@ export const threadsSyncProvider: SyncProvider = {
               .set({
                 title: remoteThread.title,
                 status: remoteThread.status,
-                defaultModel: remoteThread.defaultModel as ChatModelId | null,
+                defaultModel: remoteThread.defaultModel,
                 defaultSkill: remoteThread.defaultSkill,
                 systemPrompt: remoteThread.systemPrompt,
                 description: remoteThread.description,
@@ -1472,11 +1494,7 @@ export const threadsSyncProvider: SyncProvider = {
             // back to REMOTE.
             rootFolderId: isForeignOrigin
               ? DefaultFolderId.REMOTE
-              : remoteThread.originRootFolderId === DefaultFolderId.PRIVATE
-                ? DefaultFolderId.PRIVATE
-                : remoteThread.originRootFolderId === DefaultFolderId.BACKGROUND
-                  ? DefaultFolderId.BACKGROUND
-                  : DefaultFolderId.REMOTE,
+              : resolveRestoreRootFolderId(remoteThread.originRootFolderId),
             folderId: folderId ?? undefined,
             // Ownership is a COLUMN — mirrors carry their origin label, own
             // restores stay NULL (ours). Never decoded from folders again.
@@ -1485,7 +1503,7 @@ export const threadsSyncProvider: SyncProvider = {
               : null,
             title: remoteThread.title,
             status: remoteThread.status,
-            defaultModel: remoteThread.defaultModel as ChatModelId | null,
+            defaultModel: remoteThread.defaultModel,
             defaultSkill: remoteThread.defaultSkill,
             systemPrompt: remoteThread.systemPrompt,
             description: remoteThread.description,
@@ -1579,9 +1597,9 @@ export const threadsSyncProvider: SyncProvider = {
                     authorId,
                     authorName: remoteMsg.authorName,
                     isAI: remoteMsg.isAI,
-                    model: remoteMsg.model as ChatModelId | null,
+                    model: remoteMsg.model,
                     skill: remoteMsg.skill,
-                    metadata: (remoteMsg.metadata ?? {}) as MessageMetadata,
+                    metadata: remoteMsg.metadata ?? {},
                     updatedAt: new Date(remoteMsg.updatedAt),
                   })
                   .where(
@@ -1599,7 +1617,7 @@ export const threadsSyncProvider: SyncProvider = {
               // relay-processor's chain), they become dead-end leaves.
               if (
                 ownerAuthoritative &&
-                remoteMsg.role === "assistant" &&
+                remoteMsg.role === ChatMessageRole.ASSISTANT &&
                 !remoteMsg.content
               ) {
                 continue;
@@ -1614,9 +1632,9 @@ export const threadsSyncProvider: SyncProvider = {
                 authorId,
                 authorName: remoteMsg.authorName,
                 isAI: remoteMsg.isAI,
-                model: remoteMsg.model as ChatModelId | null,
+                model: remoteMsg.model,
                 skill: remoteMsg.skill,
-                metadata: (remoteMsg.metadata ?? {}) as MessageMetadata,
+                metadata: remoteMsg.metadata ?? {},
                 createdAt: new Date(remoteMsg.createdAt),
                 updatedAt: new Date(remoteMsg.updatedAt),
               });
@@ -1633,7 +1651,7 @@ export const threadsSyncProvider: SyncProvider = {
                 msgError instanceof Error
                   ? msgError.stack?.split("\n").slice(0, 5).join(" | ")
                   : undefined,
-              ...parseError(msgError),
+              error: parseError(msgError).message,
             });
           }
         }
@@ -1642,7 +1660,7 @@ export const threadsSyncProvider: SyncProvider = {
       } catch (error) {
         logger.error("Failed to upsert synced thread", {
           id: remoteThread.id,
-          ...parseError(error),
+          error: parseError(error).message,
         });
       }
     }
@@ -1758,14 +1776,8 @@ export const threadsSyncProvider: SyncProvider = {
             // pg driver errors carry the real cause on non-enumerable fields
             // (code/detail/constraint/table/column) that JSON.stringify drops to
             // {}. Read them explicitly so the failing constraint is visible.
-            const pg = singleError as {
-              code?: string;
-              detail?: string;
-              constraint?: string;
-              table?: string;
-              column?: string;
-              message?: string;
-            };
+            const pgResult = pgErrorSchema.safeParse(singleError);
+            const pg = pgResult.success ? pgResult.data : {};
             logger.error(
               `Failed to insert synced message (single): ${pg.code ?? "?"} ${pg.constraint ?? ""} ${pg.detail ?? pg.message ?? String(singleError)} [id=${row.id} threadId=${row.threadId} role=${row.role} parentId=${String(row.parentId)}]`,
             );

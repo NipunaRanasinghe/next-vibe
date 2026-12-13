@@ -99,5 +99,7 @@ export class FolderRepository {
 }
 
 // Compile-time type check
-const _typeCheck: FolderRepositoryType = FolderRepository;
-void _typeCheck;
+type AssertFolderRepository<T extends FolderRepositoryType> = T;
+export type FolderRepositoryTypeCheck = AssertFolderRepository<
+  typeof FolderRepository
+>;

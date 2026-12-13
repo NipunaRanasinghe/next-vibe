@@ -1,6 +1,7 @@
 "use client";
 
 import { platform } from "next-vibe/core/env-client";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import { success } from "next-vibe/core/route/response.schema";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import { Button } from "next-vibe/ui/components/button";
@@ -55,7 +56,7 @@ import { ModelSelectionType } from "../../../../../skills/enum";
 import type { FavoriteConfig } from "../../../../../skills/favorites/db";
 import { ChatFavoritesRepositoryClient } from "../../../../../skills/favorites/repository-client";
 import type { TtsModelId } from "../../../../../text-to-speech/models";
-import type { ChatMessage, MessageMetadata } from "../../../../db";
+import type { ChatMessage } from "../../../../db";
 import { ChatMessageRole, NEW_MESSAGE_ID, ViewMode } from "../../../../enum";
 import { useChatBootContext } from "../../../../hooks/context";
 import {
@@ -344,7 +345,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
       activeThreadId === bootInitialThreadId ||
       messagesData !== undefined
     ) {
-      return;
+      return undefined;
     }
 
     // Also skip if path cache is already pre-seeded (new thread just created client-side).
@@ -352,7 +353,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
       urlPathParams: { threadId: activeThreadId },
     });
     if (cachedPath !== undefined) {
-      return;
+      return undefined;
     }
 
     branchLoadAbortRef.current?.abort();
@@ -527,7 +528,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                 oldestMessageId,
                 {
                   metadata: {
-                    ...(currentOldest.metadata as MessageMetadata | null),
+                    ...currentOldest.metadata,
                     hasOlderHistory: false,
                   },
                 },
@@ -560,7 +561,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
               );
               if (alreadyLoaded) {
                 for (const msg of msgs) {
-                  const meta = msg.metadata as MessageMetadata | null;
+                  const meta = msg.metadata;
                   if (meta?.newerAnchorId === data.newerChunkAnchorId) {
                     patchMessage(
                       threadId,
@@ -653,7 +654,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
             );
             const msgs = cachedData?.success ? cachedData.data.messages : [];
             for (const msg of msgs) {
-              const meta = msg.metadata as MessageMetadata | null;
+              const meta = msg.metadata;
               if (meta?.newerAnchorId === anchorId) {
                 patchMessage(threadId, currentRootFolderId, logger, msg.id, {
                   metadata: {
@@ -905,7 +906,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) {
-      return;
+      return undefined;
     }
 
     const BOTTOM_THRESHOLD = 80; // px - snap back to sticky when this close to bottom
@@ -987,7 +988,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) {
-      return;
+      return undefined;
     }
 
     const snapIfSticky = (): void => {
@@ -1077,7 +1078,7 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
       currentThreadId &&
       !initialScrollDoneRef.current.has(currentThreadId) &&
       hasAnyMessages &&
-      currentRootFolderId !== "public"
+      currentRootFolderId !== DefaultFolderId.PUBLIC
     ) {
       initialScrollDoneRef.current.add(currentThreadId);
       programmaticScrollRef.current = true;
@@ -1403,7 +1404,9 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                             }
                             selectedSkill={selectedSkill}
                             selectedModel={selectedModel ?? null}
-                            sendMessage={sendMessage}
+                            sendMessage={(params) => {
+                              void sendMessage(params);
+                            }}
                             onLoadNewerHistory={loadNewerHistory}
                             isLoadingNewerHistory={isLoadingNewerHistory}
                             onCancelQueued={cancelQueuedMessage}
@@ -1445,7 +1448,9 @@ export function ChatMessages({ showBranding }: ChatMessagesProps): JSX.Element {
                               }
                               selectedSkill={selectedSkill}
                               selectedModel={selectedModel ?? null}
-                              sendMessage={sendMessage}
+                              sendMessage={(params) => {
+                                void sendMessage(params);
+                              }}
                               onLoadNewerHistory={loadNewerHistory}
                               isLoadingNewerHistory={isLoadingNewerHistory}
                               onCancelQueued={cancelQueuedMessage}

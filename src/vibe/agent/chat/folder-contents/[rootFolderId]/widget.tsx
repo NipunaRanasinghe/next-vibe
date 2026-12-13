@@ -1328,8 +1328,7 @@ function FolderRow({
   };
 
   const handleFolderClick = (e: DivMouseEvent): void => {
-    const target = e.target;
-    if ("closest" in target && (target as Element).closest?.("button")) {
+    if (e.target.closest?.("button")) {
       return;
     }
     if (isExpanded) {

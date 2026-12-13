@@ -60,7 +60,7 @@ export class QueryChatThreadsActiveTotalRepository {
 
     const raw = rows.map((r): DataPoint => ({
       timestamp: new Date(r.bucket),
-      value: Number(r.cnt ?? 0),
+      value: r.cnt ?? 0,
     }));
 
     return success({

@@ -66,8 +66,9 @@ export async function fileToBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => {
-      const result = reader.result as string;
-      const base64 = result.split(",")[1] ?? "";
+      const result = reader.result;
+      const base64 =
+        typeof result === "string" ? (result.split(",")[1] ?? "") : "";
       resolve(base64);
     });
     reader.addEventListener("error", () => reject(reader.error));

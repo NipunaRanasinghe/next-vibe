@@ -218,7 +218,11 @@ export class ChatSettingsRepositoryClient {
     }
 
     try {
-      return JSON.parse(stored) as ChatSettingsGetResponseOutput;
+      const schema = z.custom<ChatSettingsGetResponseOutput>(
+        (v) => typeof v === "object" && v !== null,
+      );
+      const parsed = schema.safeParse(JSON.parse(stored));
+      return parsed.success ? parsed.data : null;
     } catch (error) {
       logger.warn("Failed to parse local chat settings - using defaults", {
         error: error instanceof Error ? error.message : String(error),

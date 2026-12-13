@@ -1,5 +1,5 @@
 "use client";
-import type { DefaultFolderId } from "next-vibe/core/execution-context";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -16,6 +16,7 @@ import { Logo } from "@/_pages/_components/logo";
 
 import { getChatModelById } from "../../../../../../ai-stream/models";
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
 import { scopedTranslation } from "../../i18n";
 import { AiBadge } from "../ai-badge";
@@ -106,18 +107,21 @@ export function ThreadedMessageContent({
               size="unset"
               className={cn(
                 "font-semibold hover:underline cursor-pointer flex items-center gap-1.5",
-                message.role === "user" ? "text-green-400" : "text-blue-400",
+                message.role === ChatMessageRole.USER
+                  ? "text-green-400"
+                  : "text-blue-400",
               )}
             >
               {/* Show model icon for AI messages */}
-              {message.role === "assistant" && message.model && (
+              {message.role === ChatMessageRole.ASSISTANT && message.model && (
                 <Icon
                   icon={getChatModelById(message.model).icon}
                   className="h-3 w-3"
                 />
               )}
-              {message.role === "user"
-                ? rootFolderId === "public" || rootFolderId === "shared"
+              {message.role === ChatMessageRole.USER
+                ? rootFolderId === DefaultFolderId.PUBLIC ||
+                  rootFolderId === DefaultFolderId.SHARED
                   ? (() => {
                       const name =
                         message.authorName ??
@@ -133,19 +137,20 @@ export function ThreadedMessageContent({
                         : name;
                     })()
                   : t("widget.threadedView.youLabel")
-                : message.role === "assistant" && message.model
+                : message.role === ChatMessageRole.ASSISTANT && message.model
                   ? getChatModelById(message.model).name
                   : t("widget.threadedView.assistantFallback")}
             </Button>
           </Span>
 
           {message.isAI &&
-            (rootFolderId === "public" || rootFolderId === "shared") && (
+            (rootFolderId === DefaultFolderId.PUBLIC ||
+              rootFolderId === DefaultFolderId.SHARED) && (
               <AiBadge locale={locale} />
             )}
 
           {/* Skill - only for AI messages */}
-          {message.role === "assistant" && characterName && (
+          {message.role === ChatMessageRole.ASSISTANT && characterName && (
             <>
               <Span>•</Span>
               <Span className="text-muted-foreground/80">{characterName}</Span>
@@ -163,7 +168,7 @@ export function ThreadedMessageContent({
               .slice(msgIndex + 1)
               .some((m) => (m.content ?? "").trim().length > 0);
 
-            if (msg.role === "tool" && msg.metadata?.toolCall) {
+            if (msg.role === ChatMessageRole.TOOL && msg.metadata?.toolCall) {
               return (
                 <ToolDisplay
                   key={msg.id}
@@ -184,7 +189,7 @@ export function ThreadedMessageContent({
 
             return (
               <React.Fragment key={msg.id}>
-                {msg.role === "assistant" ? (
+                {msg.role === ChatMessageRole.ASSISTANT ? (
                   <Div
                     className={cn(
                       "prose prose-sm dark:prose-invert max-w-none",
@@ -219,7 +224,7 @@ export function ThreadedMessageContent({
         </Div>
       </Div>
 
-      {message.role === "error" && (
+      {message.role === ChatMessageRole.ERROR && (
         <ErrorMessageBubble
           message={message}
           rootFolderId={rootFolderId}

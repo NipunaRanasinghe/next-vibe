@@ -9,15 +9,32 @@
 import type { DefaultFolderId } from "next-vibe/core/execution-context";
 import { largeStorage } from "next-vibe/ui/lib/storage";
 import type { IconKey } from "next-vibe/unified-ui/widgets/form-fields/icon-field/icons";
+import { z } from "zod";
 
 import { reportStorageFailure } from "../../../logger/storage-failure";
 import type { EndpointLogger } from "../../../logger/types";
 import type { ChatFolder, ChatMessage, ChatThread } from "../db";
 import {
+  ChatMessageRole,
   ThreadModerationStatus,
   ThreadStatus,
   ThreadStreamingState,
 } from "../enum";
+
+const threadsMapSchema = z.record(
+  z.string(),
+  z.custom<ChatThread>((v) => typeof v === "object" && v !== null),
+);
+const messagesMapSchema = z.record(
+  z.string(),
+  z.custom<ChatMessage>((v) => typeof v === "object" && v !== null),
+);
+const foldersMapSchema = z.record(
+  z.string(),
+  z.custom<ChatFolder>((v) => typeof v === "object" && v !== null),
+);
+const nullableStringSchema = z.string().nullable();
+const stringSchema = z.string();
 
 /**
  * Storage keys
@@ -48,6 +65,7 @@ export interface IncognitoState {
  */
 async function getItem<T>(
   key: string,
+  schema: z.ZodType<T>,
   defaultValue: T,
   logger: EndpointLogger,
 ): Promise<T> {
@@ -63,7 +81,11 @@ async function getItem<T>(
     return defaultValue;
   }
   try {
-    return JSON.parse(item) as T;
+    const parsed = schema.safeParse(JSON.parse(item));
+    if (!parsed.success) {
+      return defaultValue;
+    }
+    return parsed.data;
   } catch (error) {
     // Corrupt incognito blob: the user's local threads/messages look empty
     reportStorageFailure(logger, {
@@ -81,9 +103,12 @@ async function getItem<T>(
 /**
  * Set item in storage with error handling
  */
-async function setItem<T>(
+async function setItem(
   key: string,
-  value: T,
+  value:
+    | Record<string, ChatThread>
+    | Record<string, ChatMessage>
+    | Record<string, ChatFolder>,
   logger: EndpointLogger,
 ): Promise<void> {
   if (typeof window === "undefined") {
@@ -115,17 +140,29 @@ export async function loadIncognitoState(
   logger: EndpointLogger,
 ): Promise<IncognitoState> {
   return {
-    threads: await getItem(STORAGE_KEYS.THREADS, {}, logger),
-    messages: await getItem(STORAGE_KEYS.MESSAGES, {}, logger),
-    folders: await getItem(STORAGE_KEYS.FOLDERS, {}, logger),
-    activeThreadId: await getItem(STORAGE_KEYS.ACTIVE_THREAD, null, logger),
+    threads: await getItem(STORAGE_KEYS.THREADS, threadsMapSchema, {}, logger),
+    messages: await getItem(
+      STORAGE_KEYS.MESSAGES,
+      messagesMapSchema,
+      {},
+      logger,
+    ),
+    folders: await getItem(STORAGE_KEYS.FOLDERS, foldersMapSchema, {}, logger),
+    activeThreadId: await getItem(
+      STORAGE_KEYS.ACTIVE_THREAD,
+      nullableStringSchema,
+      null,
+      logger,
+    ),
     currentRootFolderId: await getItem(
       STORAGE_KEYS.CURRENT_ROOT_FOLDER,
+      stringSchema,
       "incognito",
       logger,
     ),
     currentSubFolderId: await getItem(
       STORAGE_KEYS.CURRENT_SUB_FOLDER,
+      nullableStringSchema,
       null,
       logger,
     ),
@@ -139,8 +176,9 @@ export async function saveThread(
   thread: ChatThread,
   logger: EndpointLogger,
 ): Promise<void> {
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );
@@ -161,8 +199,9 @@ function writeMessages<T>(
   },
 ): Promise<T> {
   const write = messageWriteQueue.then(async () => {
-    const messages = await getItem<Record<string, ChatMessage>>(
+    const messages = await getItem(
       STORAGE_KEYS.MESSAGES,
+      messagesMapSchema,
       {},
       logger,
     );
@@ -218,8 +257,9 @@ export async function createIncognitoFolder(
   },
   logger: EndpointLogger,
 ): Promise<ChatFolder> {
-  const folders = await getItem<Record<string, ChatFolder>>(
+  const folders = await getItem(
     STORAGE_KEYS.FOLDERS,
+    foldersMapSchema,
     {},
     logger,
   );
@@ -258,8 +298,9 @@ export async function getIncognitoFolder(
   folderId: string,
   logger: EndpointLogger,
 ): Promise<ChatFolder | null> {
-  const folders = await getItem<Record<string, ChatFolder>>(
+  const folders = await getItem(
     STORAGE_KEYS.FOLDERS,
+    foldersMapSchema,
     {},
     logger,
   );
@@ -275,8 +316,9 @@ export async function updateIncognitoFolder(
   updates: Partial<ChatFolder>,
   logger: EndpointLogger,
 ): Promise<ChatFolder | null> {
-  const folders = await getItem<Record<string, ChatFolder>>(
+  const folders = await getItem(
     STORAGE_KEYS.FOLDERS,
+    foldersMapSchema,
     {},
     logger,
   );
@@ -303,8 +345,9 @@ export async function deleteThread(
   threadId: string,
   logger: EndpointLogger,
 ): Promise<void> {
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );
@@ -394,8 +437,9 @@ export async function deleteFolder(
   folderId: string,
   logger: EndpointLogger,
 ): Promise<string[]> {
-  const folders = await getItem<Record<string, ChatFolder>>(
+  const folders = await getItem(
     STORAGE_KEYS.FOLDERS,
+    foldersMapSchema,
     {},
     logger,
   );
@@ -421,8 +465,9 @@ export async function deleteFolder(
   await setItem(STORAGE_KEYS.FOLDERS, folders, logger);
 
   // Delete all threads in these folders
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );
@@ -456,8 +501,9 @@ export async function getThreadsForRoot(
   rootFolderId: DefaultFolderId,
   logger: EndpointLogger,
 ): Promise<ChatThread[]> {
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );
@@ -473,8 +519,9 @@ export async function getFoldersForRoot(
   rootFolderId: DefaultFolderId,
   logger: EndpointLogger,
 ): Promise<ChatFolder[]> {
-  const folders = await getItem<Record<string, ChatFolder>>(
+  const folders = await getItem(
     STORAGE_KEYS.FOLDERS,
+    foldersMapSchema,
     {},
     logger,
   );
@@ -541,8 +588,9 @@ export async function getIncognitoThread(
   threadId: string,
   logger: EndpointLogger,
 ): Promise<ChatThread | null> {
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );
@@ -556,8 +604,9 @@ export async function getMessagesForThread(
   threadId: string,
   logger: EndpointLogger,
 ): Promise<ChatMessage[]> {
-  const messages = await getItem<Record<string, ChatMessage>>(
+  const messages = await getItem(
     STORAGE_KEYS.MESSAGES,
+    messagesMapSchema,
     {},
     logger,
   );
@@ -649,7 +698,7 @@ export async function createIncognitoMessage(
     sequenceId: null,
     authorId: "incognito",
     authorName: null,
-    isAI: role === "assistant",
+    isAI: role === ChatMessageRole.ASSISTANT,
     model,
     skill: character,
     errorType: null,
@@ -674,8 +723,9 @@ export async function updateIncognitoThread(
   updates: Partial<ChatThread>,
   logger: EndpointLogger,
 ): Promise<void> {
-  const threads = await getItem<Record<string, ChatThread>>(
+  const threads = await getItem(
     STORAGE_KEYS.THREADS,
+    threadsMapSchema,
     {},
     logger,
   );

@@ -7,6 +7,7 @@
 
 import { DefaultFolderId } from "next-vibe/core/execution-context";
 import { success } from "next-vibe/core/route/response.schema";
+import { filterUserPermissionRoles } from "next-vibe/identity/roles/enum";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,7 +72,7 @@ import React, {
 import { chatColors, chatTransitions } from "@/_pages/chat/lib/design-tokens";
 
 import type { ChatThread } from "../../db";
-import { ThreadStreamingState } from "../../enum";
+import { ThreadModerationStatus, ThreadStreamingState } from "../../enum";
 import type { FolderListResponseOutput } from "../../folders/[rootFolderId]/definition";
 import foldersDefinition from "../../folders/[rootFolderId]/definition";
 import { useChatStore } from "../../hooks/store";
@@ -801,14 +802,57 @@ export function ThreadsList({
   const addThread = useChatStore((s) => s.addThread);
   useEffect(() => {
     for (const thread of threads) {
-      addThread(
-        {
-          ...(thread as ChatThread),
-          createdAt: new Date(thread.createdAt),
-          updatedAt: new Date(thread.updatedAt),
-        },
-        logger,
-      );
+      const chatThread: ChatThread = {
+        id: thread.id,
+        userId: null,
+        leadId: null,
+        title: thread.title,
+        rootFolderId: thread.rootFolderId,
+        folderId: thread.folderId,
+        status: thread.status,
+        defaultModel: null,
+        defaultSkill: null,
+        systemPrompt: null,
+        sortOrder: 0,
+        pinned: thread.pinned,
+        archived: thread.archived,
+        tags: [],
+        description: thread.description,
+        rolesView: thread.rolesView
+          ? filterUserPermissionRoles(thread.rolesView)
+          : null,
+        rolesEdit: thread.rolesEdit
+          ? filterUserPermissionRoles(thread.rolesEdit)
+          : null,
+        rolesPost: thread.rolesPost
+          ? filterUserPermissionRoles(thread.rolesPost)
+          : null,
+        rolesModerate: thread.rolesModerate
+          ? filterUserPermissionRoles(thread.rolesModerate)
+          : null,
+        rolesAdmin: thread.rolesAdmin
+          ? filterUserPermissionRoles(thread.rolesAdmin)
+          : null,
+        published: false,
+        moderationStatus: ThreadModerationStatus.VISIBLE,
+        reportCount: 0,
+        streamingState: thread.streamingState,
+        streamingRunId: null,
+        streamingHeartbeatAt: null,
+        originInstanceId: null,
+        loopInstanceId: null,
+        syncEligible: true,
+        parentThreadId: null,
+        searchVector: null,
+        canEdit: thread.canEdit,
+        canPost: thread.canPost,
+        canModerate: thread.canModerate,
+        canDelete: thread.canDelete,
+        canManagePermissions: thread.canManagePermissions,
+        createdAt: new Date(thread.createdAt),
+        updatedAt: new Date(thread.updatedAt),
+      };
+      addThread(chatThread, logger);
     }
   }, [threads, addThread, logger]);
 

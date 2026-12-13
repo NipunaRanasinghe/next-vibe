@@ -77,10 +77,10 @@ export class ChatFoldersRepository {
       // For SHARED root folder: fetch user's own folders + folders where user is moderator
       // For other root folders: only fetch user's own folders
       let whereConditions;
-      if (rootFolderId === "public") {
+      if (rootFolderId === DefaultFolderId.PUBLIC) {
         // PUBLIC folder: fetch all folders in this root folder
         whereConditions = eq(chatFolders.rootFolderId, rootFolderId);
-      } else if (rootFolderId === "shared") {
+      } else if (rootFolderId === DefaultFolderId.SHARED) {
         // SHARED folder: fetch user's own folders
         // Permission filtering happens later via canReadFolder
         whereConditions = and(
@@ -253,14 +253,14 @@ export class ChatFoldersRepository {
           });
         }
 
-        if (rootFolderId === "incognito") {
+        if (rootFolderId === DefaultFolderId.INCOGNITO) {
           return fail({
             message: t("post.errors.forbidden.incognitoNotAllowed"),
             errorType: ErrorResponseTypes.FORBIDDEN,
           });
         }
 
-        if (rootFolderId === "public") {
+        if (rootFolderId === DefaultFolderId.PUBLIC) {
           return fail({
             message: t("post.errors.forbidden.title"),
             errorType: ErrorResponseTypes.FORBIDDEN,

@@ -6,6 +6,7 @@
 import "server-only";
 
 import { and, eq } from "drizzle-orm";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import {
@@ -76,7 +77,7 @@ export class MessageRepository {
       }
 
       // Reject incognito threads
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("get.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,
@@ -166,7 +167,7 @@ export class MessageRepository {
       }
 
       // Reject incognito threads
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("patch.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,
@@ -325,7 +326,7 @@ export class MessageRepository {
       }
 
       // Reject incognito threads
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("delete.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,

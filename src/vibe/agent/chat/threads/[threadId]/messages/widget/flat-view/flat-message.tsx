@@ -1,4 +1,5 @@
 "use client";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -25,6 +26,7 @@ import { formatPostNumber } from "@/_pages/chat/lib/utils/post-numbers";
 import { getChatModelById } from "../../../../../../ai-stream/models";
 import { useSkill } from "../../../../../../skills/[id]/hooks";
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import { useChatNavigationStore } from "../../../../../hooks/use-chat-navigation-store";
 import { getVoteStatus } from "../../[messageId]/vote/utils";
 import { loadMessageAttachments } from "../../hooks/load-message-attachments";
@@ -305,19 +307,19 @@ export const FlatMessage = memo(function FlatMessage({
 
   // User ID logic
   const userId =
-    message.role === "user"
+    message.role === ChatMessageRole.USER
       ? message.authorId || "local-user"
-      : message.role === "assistant" && message.model
+      : message.role === ChatMessageRole.ASSISTANT && message.model
         ? message.model
         : "assistant";
 
   const idColor = getIdColor(userId);
-  const isUser = message.role === "user";
-  const isAssistant = message.role === "assistant";
+  const isUser = message.role === ChatMessageRole.USER;
+  const isAssistant = message.role === ChatMessageRole.ASSISTANT;
 
   // Get display names
   const modelData =
-    message.role === "assistant" && message.model
+    message.role === ChatMessageRole.ASSISTANT && message.model
       ? getChatModelById(message.model)
       : null;
   const modelDisplayName =
@@ -325,7 +327,8 @@ export const FlatMessage = memo(function FlatMessage({
   // Get character name from characters map
   const characterName = character.read?.data?.name;
   const characterDisplayName =
-    (message.role === "user" || message.role === "assistant") &&
+    (message.role === ChatMessageRole.USER ||
+      message.role === ChatMessageRole.ASSISTANT) &&
     message.skill &&
     characterName
       ? characterName
@@ -334,7 +337,10 @@ export const FlatMessage = memo(function FlatMessage({
   // Determine display name for user messages
   let displayName: string;
   if (isUser) {
-    if (rootFolderId === "public" || rootFolderId === "shared") {
+    if (
+      rootFolderId === DefaultFolderId.PUBLIC ||
+      rootFolderId === DefaultFolderId.SHARED
+    ) {
       // Public/shared: show stored authorName or Anonymous - ID badge shown separately
       displayName = message.authorName ?? t("widget.flatView.anonymous");
     } else {
@@ -348,18 +354,20 @@ export const FlatMessage = memo(function FlatMessage({
 
   const references = extractReferences(message.content);
   const replyCount = countReplies(messages, message.id);
-  const isHighlighted = hoveredRef === postNum.toString();
+  const isHighlighted = hoveredRef === postNum;
   const directReplies = getDirectReplies(messages, message.id);
 
   // Vote state - only for non-incognito, signed-in users
   const canVote =
-    onVoteMessage && currentUserId && rootFolderId !== "incognito";
+    onVoteMessage &&
+    currentUserId &&
+    rootFolderId !== DefaultFolderId.INCOGNITO;
   const { userVote, voteScore } = getVoteStatus(message, currentUserId);
 
   return (
     <Div
       key={message.id}
-      id={`${postNum}`}
+      id={postNum}
       className={cn(
         "group/post relative",
         "p-3 mb-2 rounded",
@@ -391,7 +399,8 @@ export const FlatMessage = memo(function FlatMessage({
         </Span>
 
         {message.isAI &&
-          (rootFolderId === "public" || rootFolderId === "shared") && (
+          (rootFolderId === DefaultFolderId.PUBLIC ||
+            rootFolderId === DefaultFolderId.SHARED) && (
             <AiBadge locale={locale} />
           )}
 
@@ -543,7 +552,7 @@ export const FlatMessage = memo(function FlatMessage({
               <Div
                 onMouseEnter={(e: DivMouseEvent) => {
                   const rect = e.currentTarget.getBoundingClientRect!();
-                  onSetHoveredRef(parentPostNum.toString(), {
+                  onSetHoveredRef(parentPostNum, {
                     x: rect.left + rect.width / 2,
                     y: rect.top,
                   });
@@ -556,7 +565,7 @@ export const FlatMessage = memo(function FlatMessage({
                   variant="ghost"
                   size="unset"
                   onClick={() => {
-                    const element = getElementById(`${parentPostNum}`);
+                    const element = getElementById(parentPostNum);
                     element?.scrollIntoView({
                       behavior: "smooth",
                       block: "center",
@@ -610,7 +619,7 @@ export const FlatMessage = memo(function FlatMessage({
             user={user}
           />
         </Div>
-      ) : message.role === "error" ? (
+      ) : message.role === ChatMessageRole.ERROR ? (
         <Div
           className={cn(
             "text-sm leading-relaxed",
@@ -623,7 +632,7 @@ export const FlatMessage = memo(function FlatMessage({
             {message.content}
           </Div>
         </Div>
-      ) : message.role === "tool" ? (
+      ) : message.role === ChatMessageRole.TOOL ? (
         <Div
           className={cn(
             "text-sm leading-relaxed",
@@ -664,7 +673,7 @@ export const FlatMessage = memo(function FlatMessage({
               .slice(msgIndex + 1)
               .some((m) => (m.content ?? "").trim().length > 0);
 
-            if (msg.role === "tool" && msg.metadata?.toolCall) {
+            if (msg.role === ChatMessageRole.TOOL && msg.metadata?.toolCall) {
               return (
                 <ToolDisplay
                   key={msg.id}
@@ -774,7 +783,7 @@ export const FlatMessage = memo(function FlatMessage({
                 key={reply.id}
                 onMouseEnter={(e: SpanMouseEvent) => {
                   const rect = e.currentTarget.getBoundingClientRect!();
-                  onSetHoveredRef(replyPostNum.toString(), {
+                  onSetHoveredRef(replyPostNum, {
                     x: rect.left + rect.width / 2,
                     y: rect.top,
                   });
@@ -787,7 +796,7 @@ export const FlatMessage = memo(function FlatMessage({
                   variant="ghost"
                   size="unset"
                   onClick={() => {
-                    const element = getElementById(`${replyPostNum}`);
+                    const element = getElementById(replyPostNum);
                     element?.scrollIntoView({
                       behavior: "smooth",
                       block: "center",

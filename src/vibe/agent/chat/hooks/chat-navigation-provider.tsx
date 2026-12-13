@@ -1,6 +1,6 @@
 "use client";
 
-import { DefaultFolderId } from "next-vibe/core/execution-context";
+import type { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 
@@ -17,7 +17,7 @@ import {
 export function ChatNavigationProvider({
   children,
   activeThreadId,
-  currentRootFolderId = DefaultFolderId.PRIVATE,
+  currentRootFolderId,
   currentSubFolderId,
   leafMessageId,
   isEmbedded = false,

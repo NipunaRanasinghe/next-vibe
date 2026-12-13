@@ -1583,9 +1583,7 @@ export function ChatSettingsWidget({
               value={settings.searchProvider ?? SearchProvider.AUTO}
               onValueChange={(value) =>
                 void handleUpdate({
-                  searchProvider: value as NonNullable<
-                    ChatSettingsUpdateRequestOutput["searchProvider"]
-                  >,
+                  searchProvider: value,
                 })
               }
             >
@@ -1616,9 +1614,7 @@ export function ChatSettingsWidget({
               value={settings.codingAgent ?? "claude-code"}
               onValueChange={(value) =>
                 void handleUpdate({
-                  codingAgent: value as NonNullable<
-                    ChatSettingsUpdateRequestOutput["codingAgent"]
-                  >,
+                  codingAgent: value,
                 })
               }
             >

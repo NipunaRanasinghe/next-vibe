@@ -136,7 +136,7 @@ function useCliMessages(widgetMessages: ChatMessage[]): ChatMessage[] {
 
   useEffect(() => {
     if (!isCli || !activeThreadId) {
-      return;
+      return undefined;
     }
     const poll = async (): Promise<void> => {
       const { executeQuery } =
@@ -146,10 +146,10 @@ function useCliMessages(widgetMessages: ChatMessage[]): ChatMessage[] {
         logger,
         requestData: {
           rootFolderId,
-        } as (typeof messagesDefinition.GET)["types"]["RequestOutput"],
+        },
         pathParams: {
           threadId: activeThreadId,
-        } as (typeof messagesDefinition.GET)["types"]["UrlVariablesOutput"],
+        },
         locale,
         user,
       });

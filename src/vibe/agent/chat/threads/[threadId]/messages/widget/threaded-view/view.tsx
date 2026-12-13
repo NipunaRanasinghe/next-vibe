@@ -1,4 +1,5 @@
 "use client";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -22,6 +23,7 @@ import { processMessageGroupForTTS } from "../../../../../../text-to-speech/cont
 import { useTTSAudio } from "../../../../../../text-to-speech/hooks";
 import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import { useChatNavigationStore } from "../../../../../hooks/use-chat-navigation-store";
 import { getVoteStatus } from "../../[messageId]/vote/utils";
 import type messagesDefinition from "../../definition";
@@ -349,7 +351,7 @@ function ThreadedMessage({
   } = useTTSAudio({
     messageId: message.id,
     text: ttsText,
-    enabled: message.role === "assistant" && ttsAutoplay,
+    enabled: message.role === ChatMessageRole.ASSISTANT && ttsAutoplay,
     isStreaming: isMessageStreaming,
     locale,
     user,
@@ -464,7 +466,9 @@ function ThreadedMessage({
             {isEditing ? (
               <Div
                 className={cn(
-                  message.role === "user" ? "flex justify-end" : "",
+                  message.role === ChatMessageRole.USER
+                    ? "flex justify-end"
+                    : "",
                 )}
               >
                 <MessageEditor
@@ -643,7 +647,8 @@ function ThreadedMessage({
         <UserProfileCard
           userId={hoveredUserId}
           userName={
-            rootFolderId === "public" || rootFolderId === "shared"
+            rootFolderId === DefaultFolderId.PUBLIC ||
+            rootFolderId === DefaultFolderId.SHARED
               ? (message.authorName ??
                 (message.authorId
                   ? message.authorId.slice(0, 8)

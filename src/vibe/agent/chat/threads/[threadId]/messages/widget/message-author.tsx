@@ -1,5 +1,5 @@
 "use client";
-import type { DefaultFolderId } from "next-vibe/core/execution-context";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Div } from "next-vibe/ui/components/div";
 import { Span } from "next-vibe/ui/components/span";
@@ -86,7 +86,10 @@ export function MessageAuthorInfo({
   if (isAI) {
     // AI messages show model name or "Assistant"
     displayName = authorName ?? t("widget.messages.assistant");
-  } else if (rootFolderId === "public" || rootFolderId === "shared") {
+  } else if (
+    rootFolderId === DefaultFolderId.PUBLIC ||
+    rootFolderId === DefaultFolderId.SHARED
+  ) {
     // Public/shared: authorName is stored - show it with ID slice, or Anonymous
     const name = authorName ?? t("widget.messages.anonymous");
     const idSlice = authorId ? authorId.slice(0, 8) : null;
@@ -119,9 +122,11 @@ export function MessageAuthorInfo({
           {displayName}
         </Span>
 
-        {isAI && (rootFolderId === "public" || rootFolderId === "shared") && (
-          <AiBadge locale={locale} />
-        )}
+        {isAI &&
+          (rootFolderId === DefaultFolderId.PUBLIC ||
+            rootFolderId === DefaultFolderId.SHARED) && (
+            <AiBadge locale={locale} />
+          )}
 
         {/* Show character for both AI and user messages */}
         {characterName && (

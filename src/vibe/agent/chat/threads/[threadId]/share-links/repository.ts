@@ -143,7 +143,7 @@ export class ShareLinksRepository {
       }
 
       // Only allow sharing for SHARED folder threads
-      if (thread.rootFolderId !== "shared") {
+      if (thread.rootFolderId !== DefaultFolderId.SHARED) {
         return fail({
           message: t("post.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,
@@ -177,17 +177,17 @@ export class ShareLinksRepository {
         .returning();
 
       logger.info("Share link created", {
-        shareLinkId: shareLink!.id,
+        shareLinkId: shareLink.id,
         threadId: urlPathParams.threadId,
         userId: user.id,
       });
 
       return success({
-        id: shareLink!.id,
-        token: shareLink!.token,
-        label: shareLink!.label,
-        allowPosting: shareLink!.allowPosting,
-        requireAuth: shareLink!.requireAuth,
+        id: shareLink.id,
+        token: shareLink.token,
+        label: shareLink.label,
+        allowPosting: shareLink.allowPosting,
+        requireAuth: shareLink.requireAuth,
       });
     } catch (error) {
       logger.error("Failed to create share link", parseError(error));
@@ -263,10 +263,10 @@ export class ShareLinksRepository {
       });
 
       return success({
-        id: updatedLink!.id,
-        label: updatedLink!.label,
-        allowPosting: updatedLink!.allowPosting,
-        requireAuth: updatedLink!.requireAuth,
+        id: updatedLink.id,
+        label: updatedLink.label,
+        allowPosting: updatedLink.allowPosting,
+        requireAuth: updatedLink.requireAuth,
       });
     } catch (error) {
       logger.error("Failed to update share link", parseError(error));
@@ -334,12 +334,12 @@ export class ShareLinksRepository {
       });
 
       return success({
-        id: updatedLink!.id,
-        token: updatedLink!.token,
-        label: updatedLink!.label,
-        allowPosting: updatedLink!.allowPosting,
-        requireAuth: updatedLink!.requireAuth,
-        createdAt: updatedLink!.createdAt,
+        id: updatedLink.id,
+        token: updatedLink.token,
+        label: updatedLink.label,
+        allowPosting: updatedLink.allowPosting,
+        requireAuth: updatedLink.requireAuth,
+        createdAt: updatedLink.createdAt,
       });
     } catch (error) {
       logger.error("Failed to revoke share link", parseError(error));

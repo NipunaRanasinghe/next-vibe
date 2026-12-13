@@ -51,6 +51,8 @@ export class RootFolderPermissionsRepository {
 }
 
 // Compile-time type check: ensures native has same static methods as server
-const _typeCheck: RootFolderPermissionsRepositoryType =
-  RootFolderPermissionsRepository;
-void _typeCheck;
+type AssertRootFolderPermissionsRepository<
+  T extends RootFolderPermissionsRepositoryType,
+> = T;
+export type RootFolderPermissionsRepositoryTypeCheck =
+  AssertRootFolderPermissionsRepository<typeof RootFolderPermissionsRepository>;

@@ -60,7 +60,7 @@ export class ChatThreadByIdRepositoryClient {
         folderId: thread.folderId ?? null,
         status: thread.status ?? ThreadStatus.ACTIVE,
         defaultModel:
-          (thread.defaultModel as string | null | undefined) ?? null,
+          typeof thread.defaultModel === "string" ? thread.defaultModel : null,
         defaultSkill:
           (thread.defaultSkill as string | null | undefined) ?? null,
         systemPrompt:
@@ -80,7 +80,7 @@ export class ChatThreadByIdRepositoryClient {
         rolesPost: null,
         rolesModerate: null,
         rolesAdmin: null,
-        published: false as boolean,
+        published: false,
         streamingState: ThreadStreamingState.IDLE,
       });
     } catch (error) {

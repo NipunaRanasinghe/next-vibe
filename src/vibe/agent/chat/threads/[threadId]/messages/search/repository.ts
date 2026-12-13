@@ -6,6 +6,7 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import {
   ErrorResponseTypes,
   fail,
@@ -79,7 +80,7 @@ export class MessageSearchRepository {
       }
 
       // Reject incognito threads
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("search.get.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,

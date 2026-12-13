@@ -15,6 +15,7 @@
 import "server-only";
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import {
@@ -119,7 +120,7 @@ export class pathRepository {
     return result.rows.map((r) => ({
       id: r.id,
       parentId: r.parentId ?? null,
-      isCompacting: Boolean(r.isCompacting),
+      isCompacting: r.isCompacting,
     }));
   }
 
@@ -203,7 +204,7 @@ export class pathRepository {
       return { messages: [] };
     }
 
-    const oldestAncestor = ancestorChain[0]!;
+    const oldestAncestor = ancestorChain[0];
 
     // Find all siblings of the oldest ancestor (same parentId).
     // These are the roots of all branch paths in this chunk.
@@ -307,7 +308,7 @@ export class pathRepository {
         return failure;
       }
 
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("get.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,
@@ -424,7 +425,7 @@ export class pathRepository {
         urlPathParams.threadId,
       );
 
-      const oldestAncestor = ancestorChain[0]!;
+      const oldestAncestor = ancestorChain[0];
       // hasOlderHistory: true if the oldest ancestor has a parent (history exists above it).
       // This includes the case where the oldest is a compaction boundary - the compacted
       // messages are older history that can be loaded via "Show older messages".

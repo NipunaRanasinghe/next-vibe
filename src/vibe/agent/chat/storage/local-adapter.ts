@@ -142,7 +142,7 @@ export class LocalStorageAdapter implements StorageAdapter {
 
     if (listed) {
       if (listed.signal?.aborted) {
-        return Promise.reject(listed.signal.reason);
+        await Promise.reject(listed.signal.reason);
       }
       const { file } = listed;
       if (
@@ -150,7 +150,7 @@ export class LocalStorageAdapter implements StorageAdapter {
         file.threadId !== threadId ||
         !isSinglePathSegment(file.filename)
       ) {
-        return Promise.reject(new Error("Invalid listed file metadata"));
+        await Promise.reject(new Error("Invalid listed file metadata"));
       }
       await this.deleteFileContent(file);
       await this.deleteFileMetadata(file);

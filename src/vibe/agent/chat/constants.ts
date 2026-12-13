@@ -109,15 +109,17 @@ function defaultPinsForUser(
  * Incognito and public folders strip all cortex tools from the defaults
  * because cortex requires authenticated server-side storage.
  */
+const CORTEX_EXCLUDED_FOLDERS: ReadonlySet<string> = new Set([
+  DefaultFolderId.INCOGNITO,
+  DefaultFolderId.PUBLIC,
+]);
+
 export function getDefaultToolIdsForFolder(
   user: JwtPayloadType,
   rootFolderId: string,
 ): readonly string[] {
   const base = getDefaultToolIdsForUser(user);
-  if (
-    rootFolderId === DefaultFolderId.INCOGNITO ||
-    rootFolderId === DefaultFolderId.PUBLIC
-  ) {
+  if (CORTEX_EXCLUDED_FOLDERS.has(rootFolderId)) {
     const cortexAliases = new Set([
       CORTEX_LIST_ALIAS,
       CORTEX_READ_ALIAS,

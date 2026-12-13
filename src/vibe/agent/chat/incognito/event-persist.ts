@@ -16,8 +16,20 @@
 import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { isIncognitoFolder } from "../config";
 import type { ChatFolder, ChatThread } from "../db";
 import { ThreadStreamingState } from "../enum";
+
+function pickFields<T, TKey extends keyof T>(
+  source: Pick<T, TKey>,
+  keys: readonly TKey[],
+): Partial<T> {
+  const patch: Partial<T> = {};
+  for (const key of keys) {
+    patch[key] = source[key];
+  }
+  return patch;
+}
 
 // ─── Imperative helpers ───────────────────────────────────────────────────────
 
@@ -28,14 +40,14 @@ export async function persistMessageIfIncognito(
   logger: EndpointLogger,
   skipOptimistic = true,
 ): Promise<void> {
-  if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+  if (!isIncognitoFolder(rootFolderId)) {
     return;
   }
   const [{ getCachedMessages }, { saveMessage }] = await Promise.all([
     import("../threads/[threadId]/messages/hooks/update-messages"),
     import("./storage"),
   ]);
-  const msgs = getCachedMessages(threadId, rootFolderId, logger);
+  const msgs = getCachedMessages(threadId, DefaultFolderId.INCOGNITO, logger);
   const msg = msgs.find((m) => m.id === msgId);
   if (msg && !(skipOptimistic && msg.metadata?.isOptimistic)) {
     await saveMessage(msg, logger);
@@ -47,7 +59,7 @@ export async function finishIncognitoThreadIfIncognito(
   rootFolderId: string,
   logger: EndpointLogger,
 ): Promise<void> {
-  if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+  if (!isIncognitoFolder(rootFolderId)) {
     return;
   }
   const { updateIncognitoThread } = await import("./storage");
@@ -76,7 +88,7 @@ export function onEventPersistMessage(): (ctx: {
 }) => Promise<void> {
   return async (ctx) => {
     const rootFolderId = ctx.requestData.rootFolderId ?? "";
-    if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+    if (!isIncognitoFolder(rootFolderId)) {
       return;
     }
     const threadId = ctx.urlPathParams.threadId;
@@ -119,15 +131,13 @@ export function onEventUpdateIncognitoThread<
       opts.source === "urlPathParams"
         ? (ctx.urlPathParams.rootFolderId ?? "")
         : (ctx.requestData.rootFolderId ?? "");
-    if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+    if (!isIncognitoFolder(rootFolderId)) {
       return;
     }
     const items = ctx.responseData[opts.arrayField];
     const { updateIncognitoThread } = await import("./storage");
     for (const item of items) {
-      const patch: Pick<ChatThread, TKey> = Object.fromEntries(
-        opts.pick.map((key) => [key, item[key]]),
-      ) as Pick<ChatThread, TKey>;
+      const patch = pickFields<ChatThread, TKey>(item, opts.pick);
       await updateIncognitoThread(item.id, patch, ctx.logger);
     }
   };
@@ -147,7 +157,7 @@ export function onEventDeleteIncognitoThread<TArrayField extends string>(opts: {
       opts.source === "urlPathParams"
         ? (ctx.urlPathParams.rootFolderId ?? "")
         : (ctx.requestData.rootFolderId ?? "");
-    if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+    if (!isIncognitoFolder(rootFolderId)) {
       return;
     }
     const items = ctx.responseData[opts.arrayField];
@@ -176,15 +186,13 @@ export function onEventUpdateIncognitoFolder<
   return async (ctx) => {
     const rootFolderId =
       ctx.urlPathParams.rootFolderId ?? ctx.requestData.rootFolderId ?? "";
-    if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+    if (!isIncognitoFolder(rootFolderId)) {
       return;
     }
     const items = ctx.responseData[opts.arrayField];
     const { updateIncognitoFolder } = await import("./storage");
     for (const item of items) {
-      const patch: Pick<ChatFolder, TKey> = Object.fromEntries(
-        opts.pick.map((key) => [key, item[key]]),
-      ) as Pick<ChatFolder, TKey>;
+      const patch = pickFields<ChatFolder, TKey>(item, opts.pick);
       await updateIncognitoFolder(item.id, patch, ctx.logger);
     }
   };
@@ -201,7 +209,7 @@ export function onEventDeleteIncognitoFolder<TArrayField extends string>(opts: {
   return async (ctx) => {
     const rootFolderId =
       ctx.urlPathParams.rootFolderId ?? ctx.requestData.rootFolderId ?? "";
-    if (rootFolderId !== DefaultFolderId.INCOGNITO) {
+    if (!isIncognitoFolder(rootFolderId)) {
       return;
     }
     const items = ctx.responseData[opts.arrayField];

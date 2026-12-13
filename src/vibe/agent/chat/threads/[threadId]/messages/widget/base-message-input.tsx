@@ -42,7 +42,7 @@ import { useProviderAvailability } from "../../../../../env-availability-store";
 import { useChatBootContext } from "../../../../hooks/context";
 import { useChatSettings } from "../../../../settings/hooks";
 import { ChatSettingsRepositoryClient } from "../../../../settings/repository-client";
-import { scopedTranslation } from "../i18n";
+import { type MessagesTranslationKey, scopedTranslation } from "../i18n";
 
 export interface BaseMessageInputProps {
   // Content state
@@ -58,12 +58,12 @@ export interface BaseMessageInputProps {
   onSubmitAudio: (file: File) => Promise<void>;
   // Submit button
   submitIcon: React.ComponentType<{ className?: string }>;
-  submitTitleKey: string;
+  submitTitleKey: MessagesTranslationKey;
   submitDisabled?: boolean;
   // State
   isLoading: boolean;
   // Textarea
-  hintKey: string;
+  hintKey: MessagesTranslationKey;
   textareaRef: React.RefObject<TextareaRefObject | null>;
   editorRef: React.RefObject<DivRefObject | null>;
   onKeyDown: (e: TextareaKeyboardEvent) => void;
@@ -188,7 +188,7 @@ export function BaseMessageInput({
                 <Kbd className="px-1.5 py-0.5 rounded text-xs font-medium">
                   {t("widget.input.keyboardShortcuts.enter")}
                 </Kbd>{" "}
-                {t(hintKey as Parameters<typeof t>[0])},{" "}
+                {t(hintKey)},{" "}
                 <Kbd className="px-1.5 py-0.5 rounded text-xs font-medium">
                   {t("widget.input.keyboardShortcuts.shiftEnter")}
                 </Kbd>{" "}
@@ -287,7 +287,7 @@ export function BaseMessageInput({
               size="icon"
               variant="default"
               className="h-8 w-8 @sm:h-9 @sm:w-9 shrink-0"
-              title={t(submitTitleKey as Parameters<typeof t>[0])}
+              title={t(submitTitleKey)}
             >
               <SubmitIcon className="h-3.5 w-3.5 @sm:h-4 @sm:w-4" />
             </Button>

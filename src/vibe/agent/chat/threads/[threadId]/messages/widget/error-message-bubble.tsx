@@ -29,6 +29,7 @@ import {
 import { EndpointsPage } from "next-vibe/unified-ui/renderers/web/EndpointsPage";
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
+import { z } from "zod";
 
 import type { ContactRequest } from "@/contact/definition";
 import { creditPolicyReason } from "@/credits/anti-farming/reason";
@@ -44,6 +45,7 @@ import {
 import { OutOfCreditsCard } from "../../../../../ai-stream/stream/widget/out-of-credits-card";
 import { useProviderAvailability } from "../../../../../env-availability-store";
 import type { ChatMessage } from "../../../../db";
+import { ChatMessageRole } from "../../../../enum";
 import { useModelSelectorState } from "../../../../model-selector-state";
 import { useChatSettings } from "../../../../settings/hooks";
 import { scopedTranslation } from "../i18n";
@@ -203,8 +205,14 @@ export function ErrorMessageBubble({
     // What the user actually reads - without it the report is undiagnosable
     let errorText = message.content ?? "";
     try {
-      const parsed = JSON.parse(message.content || "{}") as ErrorResponseType;
-      if (parsed && typeof parsed === "object") {
+      const errorResponseSchema = z.custom<ErrorResponseType>(
+        (v) => typeof v === "object" && v !== null,
+      );
+      const result = errorResponseSchema.safeParse(
+        JSON.parse(message.content || "{}"),
+      );
+      if (result.success) {
+        const parsed = result.data;
         structuredErrorCode = parsed.errorType?.errorCode;
         structuredErrorKey = parsed.errorType?.errorKey;
         if (typeof parsed.message === "string") {
@@ -243,13 +251,7 @@ export function ErrorMessageBubble({
       isExpectedClientFailure: clientFailure?.expected === true,
       isReportedByTransport: clientFailure?.reportedByTransport === true,
     });
-    const logFn =
-      logClassification.level === "info"
-        ? logger.info
-        : logClassification.level === "warn"
-          ? logger.warn
-          : logger.error;
-    logFn.bind(logger)(logClassification.message, {
+    const logPayload = {
       component: "ErrorMessageBubble",
       errorType: message.errorType,
       errorCode: message.errorCode,
@@ -299,7 +301,14 @@ export function ErrorMessageBubble({
             },
           }
         : {}),
-    });
+    };
+    if (logClassification.level === "info") {
+      logger.info(logClassification.message, logPayload);
+    } else if (logClassification.level === "warn") {
+      logger.warn(logClassification.message, logPayload);
+    } else {
+      logger.error(logClassification.message, logPayload);
+    }
   }, [
     canContinue,
     canRetry,
@@ -447,8 +456,14 @@ export function ErrorMessageBubble({
 
   // Try to parse the message content as ErrorResponse JSON
   try {
-    const parsed = JSON.parse(message.content || "{}") as ErrorResponseType;
-    if (parsed && typeof parsed === "object" && "message" in parsed) {
+    const errorResponseSchema = z.custom<ErrorResponseType>(
+      (v) => typeof v === "object" && v !== null && "message" in v,
+    );
+    const result = errorResponseSchema.safeParse(
+      JSON.parse(message.content || "{}"),
+    );
+    if (result.success) {
+      const parsed = result.data;
       errorData = parsed;
       displayContent = parsed.message;
 
@@ -548,12 +563,17 @@ export function ErrorMessageBubble({
       let historyBlock = "";
       if (messages && messages.length > 0) {
         const relevant = messages
-          .filter((m) => m.role === "user" || m.role === "assistant")
+          .filter(
+            (m) =>
+              m.role === ChatMessageRole.USER ||
+              m.role === ChatMessageRole.ASSISTANT,
+          )
           .slice(-10);
         if (relevant.length > 0) {
           historyBlock = `\n\n--- Message History ---\n${relevant
             .map((m) => {
-              const role = m.role === "user" ? "User" : "Assistant";
+              const role =
+                m.role === ChatMessageRole.USER ? "User" : "Assistant";
               const content = (m.content ?? "").slice(0, 500);
               return `[${role}]: ${content}`;
             })
@@ -732,7 +752,7 @@ function findParentUserMessageId(
     if (!parent) {
       return null;
     }
-    if (parent.role === "user") {
+    if (parent.role === ChatMessageRole.USER) {
       return parent.id;
     }
     parentId = parent.parentId;
@@ -753,7 +773,10 @@ function followsPartialAnswer(
     return false;
   }
   const parent = messages.find((m) => m.id === message.parentId);
-  return parent?.role === "assistant" || parent?.role === "tool";
+  return (
+    parent?.role === ChatMessageRole.ASSISTANT ||
+    parent?.role === ChatMessageRole.TOOL
+  );
 }
 
 function translateErrorRecursive(

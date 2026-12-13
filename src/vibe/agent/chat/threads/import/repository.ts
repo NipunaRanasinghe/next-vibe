@@ -113,12 +113,15 @@ export class ChatImportRepository {
         // 28HYiUpA0uZ6: twice in 22 s from settings), counted. A file that
         // has them but did not parse means the export format moved on: that
         // is ours to fix and stays a warning with the key shape.
-        (parsed.shape.looksLikeExport ? logger.warn : logger.info).bind(logger)(
-          parsed.shape.looksLikeExport
-            ? "Chat import could not read a conversation export"
-            : OperationalOutcome.CHAT_IMPORT_NOTHING_FOUND,
-          { shape: parsed.shape },
-        );
+        if (parsed.shape.looksLikeExport) {
+          logger.warn("Chat import could not read a conversation export", {
+            shape: parsed.shape,
+          });
+        } else {
+          logger.info(OperationalOutcome.CHAT_IMPORT_NOTHING_FOUND, {
+            shape: parsed.shape,
+          });
+        }
         markHttpRefusalReported(refusal);
       }
       return refusal;
@@ -219,7 +222,7 @@ export class ChatImportRepository {
         untitled: t("post.untitled"),
       }).catch((error: Error) => {
         logger.error("Chat import: conversation insert failed", {
-          ...parseError(error),
+          error: parseError(error).message,
           threadId: id,
         });
         return null;

@@ -4,7 +4,7 @@
  */
 
 "use client";
-import type { DefaultFolderId } from "next-vibe/core/execution-context";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import type { EndpointLogger } from "next-vibe/logger/types";
@@ -20,6 +20,7 @@ import { chatAnimations } from "@/_pages/chat/lib/design-tokens";
 import type { SendMessageParams } from "../../../../../../ai-stream/stream/hooks/send-message";
 import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import { getVoteStatus } from "../../[messageId]/vote/utils";
 import { BRANCH_INDEX_KEY } from "../../hooks/use-branch-management";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
@@ -316,7 +317,7 @@ export const LinearMessageView = React.memo(function LinearMessageView({
                   </Div>
                 ) : (
                   <>
-                    {message.role === "user" && (
+                    {message.role === ChatMessageRole.USER && (
                       <Div className={index === 0 ? "md:ml-18" : undefined}>
                         <UserMessageBubble
                           messageId={message.id}
@@ -332,14 +333,14 @@ export const LinearMessageView = React.memo(function LinearMessageView({
                               : undefined
                           }
                           onCancelQueued={onCancelQueued ?? undefined}
-                          showAuthor={rootFolderId === "public"}
+                          showAuthor={rootFolderId === DefaultFolderId.PUBLIC}
                           rootFolderId={rootFolderId}
                           currentUserId={currentUserId ?? undefined}
                         />
                       </Div>
                     )}
-                    {(message.role === "assistant" ||
-                      message.role === "tool") &&
+                    {(message.role === ChatMessageRole.ASSISTANT ||
+                      message.role === ChatMessageRole.TOOL) &&
                       group && (
                         <GroupedAssistantMessage
                           group={group}
@@ -370,7 +371,7 @@ export const LinearMessageView = React.memo(function LinearMessageView({
                           }
                         />
                       )}
-                    {message.role === "error" && (
+                    {message.role === ChatMessageRole.ERROR && (
                       <ErrorMessageBubble
                         message={message}
                         rootFolderId={rootFolderId}

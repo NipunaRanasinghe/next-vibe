@@ -236,10 +236,11 @@ export function parseChatExport(
   if (Buffer.byteLength(rawText, "utf8") > CHAT_IMPORT_MAX_BYTES) {
     return { ok: false, reason: "tooLarge" };
   }
-  const json = parseJsonText(rawText);
-  if (json === "invalidJson") {
+  const jsonResult = parseJsonText(rawText);
+  if (!jsonResult.ok) {
     return { ok: false, reason: "invalidJson" };
   }
+  const json = jsonResult.value;
   const chatGptItems = (parseWith(json, chatGptFileSchema) ?? []).filter(
     (c): c is ChatGptConversation => c !== null,
   );
@@ -274,11 +275,17 @@ export function parseChatExport(
 const jsonValueSchema = z.json();
 type JsonValue = z.infer<typeof jsonValueSchema>;
 
-function parseJsonText(raw: string): JsonValue | "invalidJson" {
+function parseJsonText(
+  raw: string,
+): { ok: true; value: JsonValue } | { ok: false } {
   try {
-    return JSON.parse(raw);
+    const parsed = jsonValueSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      return { ok: false };
+    }
+    return { ok: true, value: parsed.data };
   } catch {
-    return "invalidJson";
+    return { ok: false };
   }
 }
 

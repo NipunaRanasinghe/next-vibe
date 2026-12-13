@@ -36,12 +36,7 @@ export class SearchThreadsRepository {
   ): Promise<ResponseType<ThreadSearchGetResponseOutput>> {
     let stage = "full-text-search";
     try {
-      const {
-        query,
-        pagination,
-        sortBy = "relevance",
-        includeArchived = false,
-      } = params;
+      const { query, pagination, sortBy, includeArchived } = params;
 
       const { page, limit } = pagination ?? { page: 1, limit: 20 };
       const offset = (page - 1) * limit;

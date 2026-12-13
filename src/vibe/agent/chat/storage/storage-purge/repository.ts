@@ -144,9 +144,10 @@ export class StoragePurgeRepository {
         });
       }
     } catch (error) {
+      const parsed = parseError(error);
       logger.error("[StoragePurge] Immediate purge failed", {
         jobIds: [...jobIds],
-        ...parseError(error),
+        error: parsed.message,
       });
     }
   }

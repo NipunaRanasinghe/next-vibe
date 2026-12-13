@@ -70,6 +70,10 @@ export class FolderContentsRepository {
       case DefaultFolderId.REMOTE:
       case DefaultFolderId.INCOGNITO:
         return { kind: "user" };
+      default: {
+        const exhaustive: never = rootFolderId;
+        return exhaustive;
+      }
     }
   }
 

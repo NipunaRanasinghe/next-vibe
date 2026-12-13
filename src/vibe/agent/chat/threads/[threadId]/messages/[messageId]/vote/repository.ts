@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq } from "drizzle-orm";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import {
   ErrorResponseTypes,
@@ -75,7 +76,7 @@ export class voteRepository {
       const { message, thread } = messageWithThread;
 
       // Reject incognito threads
-      if (thread.rootFolderId === "incognito") {
+      if (thread.rootFolderId === DefaultFolderId.INCOGNITO) {
         return fail({
           message: t("post.errors.forbidden.title"),
           errorType: ErrorResponseTypes.FORBIDDEN,

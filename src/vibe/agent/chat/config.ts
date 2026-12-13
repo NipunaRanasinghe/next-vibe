@@ -295,5 +295,5 @@ export function getDefaultFolderConfig(
  * @returns True if the folder is incognito
  */
 export function isIncognitoFolder(folderId: string): boolean {
-  return folderId === DefaultFolderId.INCOGNITO;
+  return isDefaultFolderId(folderId) && folderId === DefaultFolderId.INCOGNITO;
 }

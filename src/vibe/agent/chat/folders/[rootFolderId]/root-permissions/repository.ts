@@ -5,6 +5,7 @@
 
 import "server-only";
 
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { ResponseType } from "next-vibe/core/route/response.schema";
 import { success } from "next-vibe/core/route/response.schema";
@@ -85,7 +86,8 @@ export class RootFolderPermissionsRepository {
     // For PUBLIC root folder, use the explicit rolesCreateThread configuration
     let canCreateThreadInRoot: boolean;
     if (
-      (rootFolderId === "private" || rootFolderId === "shared") &&
+      (rootFolderId === DefaultFolderId.PRIVATE ||
+        rootFolderId === DefaultFolderId.SHARED) &&
       rootConfig.rolesCreateThread.length === 0
     ) {
       // Empty array for PRIVATE/SHARED means "authenticated users only"

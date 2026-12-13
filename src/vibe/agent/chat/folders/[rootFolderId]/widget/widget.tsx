@@ -146,7 +146,7 @@ function RootFolderBar({
     [],
   );
 
-  const isFolderAccessible = (folderId: string): boolean => {
+  const isFolderAccessible = (folderId: DefaultFolderId): boolean => {
     if (
       folderId === DefaultFolderId.PUBLIC ||
       folderId === DefaultFolderId.INCOGNITO
@@ -333,7 +333,7 @@ export function FoldersListContainer(): React.JSX.Element {
       clearTimeout(debounceTimerRef.current);
     }
     if (searchQuery.trim().length === 0) {
-      return;
+      return undefined;
     }
     debounceTimerRef.current = setTimeout(() => {
       setDebouncedQuery(searchQuery.trim());
@@ -371,7 +371,7 @@ export function FoldersListContainer(): React.JSX.Element {
     form.setValue("query", debouncedQuery);
     form.setValue("path", `/threads/${activeRootFolderId}`);
     form.setValue("maxResults", 20);
-    searchEndpoint.read.submitForm();
+    void searchEndpoint.read.submitForm();
   }, [debouncedQuery, activeRootFolderId, searchEndpoint, isAuthenticated]);
 
   // Extract thread IDs from cortex search results

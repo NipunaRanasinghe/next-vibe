@@ -1,6 +1,7 @@
 "use client";
 
 import { platform } from "next-vibe/core/env-client";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { Div } from "next-vibe/ui/components/div";
 import { H1, P } from "next-vibe/ui/components/typography";
@@ -39,7 +40,7 @@ export function ChatEmptyState({
     ? LAYOUT.MESSAGES_BOTTOM_PADDING
     : inputHeight + LAYOUT.MESSAGES_BOTTOM_PADDING;
 
-  if (rootFolderId === "cron") {
+  if (rootFolderId === DefaultFolderId.BACKGROUND) {
     return (
       <BackgroundEmptyState locale={locale} bottomPadding={bottomPadding} />
     );

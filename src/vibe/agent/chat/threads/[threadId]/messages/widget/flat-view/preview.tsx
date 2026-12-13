@@ -3,7 +3,7 @@
  */
 
 "use client";
-import type { DefaultFolderId } from "next-vibe/core/execution-context";
+import { DefaultFolderId } from "next-vibe/core/execution-context";
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import type { DivRefObject } from "next-vibe/ui/components/div";
 import { Div } from "next-vibe/ui/components/div";
@@ -16,6 +16,7 @@ import { useCallback, useState } from "react";
 import { getIdColor } from "@/_pages/chat/lib/utils/formatting";
 
 import type { ChatMessage } from "../../../../../db";
+import { ChatMessageRole } from "../../../../../enum";
 import { scopedTranslation } from "../../i18n";
 
 const MARGIN = 8; // px gap from viewport edges
@@ -42,7 +43,7 @@ export function MessagePreview({
 }: MessagePreviewProps): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
   const idColor = getIdColor(shortId);
-  const isUser = message.role === "user";
+  const isUser = message.role === ChatMessageRole.USER;
 
   // Measure the popup once it is attached; position is derived during render
   const [size, setSize] = useState<{ width: number; height: number } | null>(
@@ -103,7 +104,8 @@ export function MessagePreview({
             )}
           >
             {isUser
-              ? rootFolderId === "public" || rootFolderId === "shared"
+              ? rootFolderId === DefaultFolderId.PUBLIC ||
+                rootFolderId === DefaultFolderId.SHARED
                 ? (message.authorName ?? t("widget.flatView.anonymous"))
                 : t("widget.flatView.youLabel")
               : t("widget.flatView.assistantFallback")}
