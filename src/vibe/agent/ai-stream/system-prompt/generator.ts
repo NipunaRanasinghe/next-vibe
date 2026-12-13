@@ -231,7 +231,7 @@ export class PromptFragmentsGenerator {
 
     return `${header}
 
-import type { PromptFragmentModule } from "./types";
+import type { PromptFragmentModule } from "next-vibe/agent/ai-stream/system-prompt/types";
 
 /**
  * All registered prompt fragment IDs.
