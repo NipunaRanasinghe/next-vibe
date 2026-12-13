@@ -494,6 +494,37 @@ describe("largeStorage (IndexedDB with localStorage migration)", () => {
     });
   });
 
+  it.each([true, false])(
+    "retries an aborted IndexedDB read open once and retains its warning (%s)",
+    async (recovered) => {
+      installLocalStorage(new FakeLocalStorage());
+      const { backend } = createMemoryBackend();
+      let reads = 0;
+      backend.get = (): ReturnType<LargeStoreBackend["get"]> => {
+        reads++;
+        return Promise.resolve(
+          reads === 2 && recovered
+            ? { ok: true, value: "[saved attachment]" }
+            : {
+                ok: false,
+                error: new DOMException("The operation was aborted.", "AbortError"),
+                stage: "open-request",
+              },
+        );
+      };
+      const store = createLargeStorage(() => backend);
+      const result = await store.getItem("incognito_attachments", logger);
+      expect(result).toBe(recovered ? "[saved attachment]" : null);
+      expect(reads).toBe(2);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.context).toMatchObject({
+        errorName: "AbortError",
+        indexedDbStage: "open-request",
+        indexedDbReadRetryRecovered: recovered,
+      });
+    },
+  );
+
   it("counts an unopenable IndexedDB backing store and keeps values in localStorage", async () => {
     const local = new FakeLocalStorage();
     installLocalStorage(local);

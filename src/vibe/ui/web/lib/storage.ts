@@ -980,6 +980,7 @@ async function reportIdb(
   logger: EndpointLogger,
   valueLength?: number,
   fallbackValueFound?: boolean,
+  readRetryRecovered?: boolean,
 ): Promise<void> {
   reportStorageFailure(logger, {
     platform: "web",
@@ -997,6 +998,9 @@ async function reportIdb(
       ...(failure.openRetried && { indexedDbOpenRetried: true }),
       ...(failure.openRetryCount !== undefined && {
         indexedDbOpenRetryCount: failure.openRetryCount,
+      }),
+      ...(readRetryRecovered !== undefined && {
+        indexedDbReadRetryRecovered: readRetryRecovered,
       }),
       ...(failure.removeVerification && {
         indexedDbRemoveVerification: failure.removeVerification,
@@ -1160,13 +1164,33 @@ export function createLargeStorage(
         return getLocalItem(key, logger);
       }
       let stored = await backend.get(key);
-      if (
+      const abortedOpen =
         !stored.ok &&
-        stored.stage === "read-request" &&
-        isInactiveIndexedDbTransaction(stored.error)
+        stored.stage === "open-request" &&
+        typeof stored.error !== "string" &&
+        stored.error.name === "AbortError"
+          ? stored
+          : null;
+      if (
+        abortedOpen ||
+        (!stored.ok &&
+          stored.stage === "read-request" &&
+          isInactiveIndexedDbTransaction(stored.error))
       ) {
         // The first request never read the value. Read it in a new transaction.
         stored = await backend.get(key);
+      }
+      if (abortedOpen && stored.ok) {
+        await reportIdb(
+          backend,
+          "get",
+          key,
+          abortedOpen,
+          logger,
+          undefined,
+          undefined,
+          true,
+        );
       }
       if (!stored.ok) {
         const fallback = getLocalItem(key, logger);
@@ -1185,6 +1209,7 @@ export function createLargeStorage(
           logger,
           undefined,
           fallback !== null,
+          abortedOpen ? false : undefined,
         );
         return fallback;
       }
