@@ -8,6 +8,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { getLanguageAndCountryFromLocale } from "next-vibe/core/i18n/core/language-utils";
+import { success } from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import {
@@ -23,7 +24,7 @@ import {
   createTestUser as createUnverifiedTestUser,
   deleteTestUser,
 } from "next-vibe/tooling/testing/testing-suite/test-users";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { newsletterSubscriptions } from "@/newsletter/db";
 import {
@@ -44,7 +45,8 @@ import {
   computeLegacyFreeAllowance,
 } from "./free-allowance";
 import { scopedTranslation } from "./i18n";
-import { publicFreeTierDailyCap } from "./public-cap/db";
+import { scopedTranslation as publicCapTranslation } from "./public-cap/i18n";
+import { PublicCapRepository } from "./public-cap/repository";
 import { CreditRepository } from "./repository";
 
 const { guest, newsletterBonus } = FREE_CREDIT_ALLOWANCE;
@@ -126,15 +128,40 @@ async function freeBalance(user: JwtPayloadType): Promise<number> {
   return res.success ? res.data.free : -1;
 }
 
-async function spend(user: JwtPayloadType, amount: number): Promise<void> {
-  const res = await CreditRepository.deductCreditsForFeature(
-    user,
-    amount,
-    "free-allowance-test",
-    logger,
-    t,
-    defaultLocale,
+// Daily policy has its own tests. Keep these charges in the real wallet
+// settlement path without consulting or updating the shared daily cap.
+async function deductForAllowanceTest(
+  user: JwtPayloadType,
+  amount: number,
+  feature: string,
+): ReturnType<typeof CreditRepository.deductCreditsForFeature> {
+  const { t: capT } = publicCapTranslation.scopedT(defaultLocale);
+  const gate = vi.spyOn(PublicCapRepository, "gate").mockResolvedValue(
+    success({
+      remaining: amount,
+      limitMessage: capT("repository.leadCapExceeded"),
+    }),
   );
+  const incrementSpend = vi
+    .spyOn(PublicCapRepository, "incrementSpend")
+    .mockResolvedValue(undefined);
+  try {
+    return await CreditRepository.deductCreditsForFeature(
+      user,
+      amount,
+      feature,
+      logger,
+      t,
+      defaultLocale,
+    );
+  } finally {
+    incrementSpend.mockRestore();
+    gate.mockRestore();
+  }
+}
+
+async function spend(user: JwtPayloadType, amount: number): Promise<void> {
+  const res = await deductForAllowanceTest(user, amount, "free-allowance-test");
   expect(res.success, JSON.stringify(res)).toBe(true);
 }
 
@@ -154,35 +181,7 @@ async function addNewsletter(
   return email;
 }
 
-// Free-tier deductions also count against the global daily public cap. Park it
-// at 0 for the run and put the real figure back, so tests neither trip it nor
-// eat the dev instance's daily budget.
-let savedCapSpend: { id: string; spendToday: number } | undefined;
-
-beforeAll(async () => {
-  const [row] = await db
-    .select({
-      id: publicFreeTierDailyCap.id,
-      spendToday: publicFreeTierDailyCap.spendToday,
-    })
-    .from(publicFreeTierDailyCap)
-    .limit(1);
-  if (row) {
-    savedCapSpend = row;
-    await db
-      .update(publicFreeTierDailyCap)
-      .set({ spendToday: 0 })
-      .where(eq(publicFreeTierDailyCap.id, row.id));
-  }
-});
-
 afterAll(async () => {
-  if (savedCapSpend) {
-    await db
-      .update(publicFreeTierDailyCap)
-      .set({ spendToday: savedCapSpend.spendToday })
-      .where(eq(publicFreeTierDailyCap.id, savedCapSpend.id));
-  }
   if (createdEmails.length > 0) {
     await db
       .delete(newsletterSubscriptions)
@@ -312,16 +311,13 @@ describe("free allowance pools (DB)", () => {
     const initialBalance = await freeBalance(user);
     expect(initialBalance).toBeGreaterThan(0);
     const feature = `partial-feature-charge-${leadId}`;
-    const result = await CreditRepository.deductCreditsForFeature(
-      user,
-      initialBalance + 1,
-      feature,
-      logger,
-      t,
-      defaultLocale,
-    );
+    const cost = initialBalance + 1;
+    const result = await deductForAllowanceTest(user, cost, feature);
     expect(result.success).toBe(false);
     expect(!result.success && result.cause?.errorType.errorCode).toBe(400);
+    expect(!result.success && result.cause?.message).toBe(
+      t("errors.insufficientCredits", { cost }),
+    );
     expect(await freeBalance(user)).toBe(initialBalance);
     const usage = await db
       .select({ id: creditTransactions.id })
