@@ -92,6 +92,8 @@ class App(BaseHTTPRequestHandler):
                 return
         self.send_response(status)
         self.send_header("X-HA-Upstream", server.name)
+        if status == 503 and self.path == "/api/en-GLOBAL/analytics/web-vitals":
+            self.send_header("X-HA-Lead-Failure", "lookup:checkout")
         if not probe and status == 503 and server.pre_dispatch:
             self.send_header("X-HA-Request-Outcome", "pre-dispatch")
             self.send_header("Retry-After", "1")
@@ -573,6 +575,11 @@ https://:{h2_ingress} {{
             response, body = request("/checkout", "POST", "do-not-repeat")
             assert response.status == 503 and json.loads(body)[2] == "do-not-repeat"
             assert len(peer.calls) == 1
+            lead_failure_path = "/api/en-GLOBAL/analytics/web-vitals"
+            response, _ = request(lead_failure_path, "POST", "do-not-repeat")
+            assert response.status == 503
+            assert response.getheader("X-HA-Lead-Failure") == "lookup:checkout"
+            assert own.calls[-1] == ("POST", lead_failure_path) and len(peer.calls) == 1
             own.ready = False
             response, _ = request("/_ha/ready")
             assert response.status == 503 and response.getheader("X-HA-Upstream") == local_app
@@ -885,6 +892,12 @@ https://:{h2_ingress} {{
                 if "api_request_id" in event and event["logger"] == "http.log.access.unbottled_failures"
             ]
             assert api_access == [(api_request_id, 503, "error")], api_access
+            assert any(
+                event.get("status") == 503
+                and event.get("request", {}).get("uri") == lead_failure_path
+                and event.get("upstream_lead_failure") == "lookup:checkout"
+                for event in access
+            ), access
             # Every traced API write also lands in its own redacted log, so a
             # write that lost its response still leaves edge evidence.
             api_writes = [

@@ -123,21 +123,30 @@ local_probe() {
 
 # Warm a freshly started app before it takes traffic again: the first render
 # of a route after a start can take seconds (seen: 15 s for /en-US on a new
-# container). Best-effort, never fails the caller.
+# container). Help and incognito chat must answer before the handoff: these
+# cold documents returned 503 while the new node was serving alone.
 # The AI stream route is warmed with a GET (answered 405, no side effects):
 # Next loads its module graph to dispatch it. 2026-12-11 the first chat
 # message after a deploy froze the renderer for 14 s on S1 (uptime 238 s) and
 # 7.7 s on S2 (uptime 34 s) while each was taking user traffic.
 warm_up() {
-  local p cookie
+  local p cookie status
   cookie="$(head -1 "$WARM_COOKIE_FILE" 2>/dev/null || true)"
   if [ -z "$cookie" ]; then
     log "warm-up skipped (no probe cookie)"
     return 0
   fi
-  for p in ${HA_WARM_PATHS:-/robots.txt /en-US /en-US/threads/private/new /en-US/story /api/en-US/vibe/agent/models/uncensored-consent /api/en-US/vibe/agent/skills/favorites /api/en-US/leads/tracking /api/en-US/vibe/agent/ai-stream/stream}; do
-    curl -s -o /dev/null --max-time 60 -A unbottled-ha-warmup/1 \
-      -H "Cookie: $cookie" "${APP_URL}${p}" || true
+  for p in ${HA_WARM_PATHS:-/robots.txt /en-US /en-US/threads/private/new /en-US/story /en-GLOBAL/threads/incognito/new /en-GLOBAL/help /api/en-US/vibe/agent/models/uncensored-consent /api/en-US/vibe/agent/skills/favorites /api/en-US/leads/tracking /api/en-US/vibe/agent/ai-stream/stream}; do
+    status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -A unbottled-ha-warmup/1 \
+      -H "Cookie: $cookie" "${APP_URL}${p}")" || status=000
+    case "$p" in
+      /en-GLOBAL/threads/incognito/new|/en-GLOBAL/help)
+        if [ "$status" != "200" ]; then
+          log "warm-up failed at $p (HTTP $status)"
+          return 1
+        fi
+        ;;
+    esac
   done
   log "warm-up done ($APP_URL)"
 }
@@ -235,7 +244,7 @@ cmd_edge_off() {
   check_node "$target"
   if [ "$target" = "$NODE" ]; then
     if [ -f "$CADDY_DRAIN_DIR/$NODE" ]; then
-      warm_up
+      warm_up || die "required warm-up page failed; keeping $NODE drained"
       stage_running_assets || die "running release assets could not be staged; keeping $NODE drained"
       local_probe || die "this box's app fails the DB-backed probe after warm-up; keeping $NODE drained"
     fi
@@ -266,7 +275,7 @@ cmd_swap() {
   if [ "$NODE" = "$from" ]; then
     local_probe || die "this box's app fails the DB-backed probe: not taking traffic back"
     bash scripts/ha-edge-canary.sh || die "edge canary failed; refusing the swap"
-    warm_up
+    warm_up || die "required warm-up page failed; refusing the swap"
     stage_running_assets || die "running release assets could not be staged; refusing the swap"
     local_probe || die "this box's app fails the DB-backed probe after warm-up; refusing the swap"
     rm -f "$CADDY_DRAIN_DIR/$NODE"

@@ -26,6 +26,37 @@ host = load("host-evidence")
 
 
 class Evidence(unittest.TestCase):
+    def test_rollout_503_reports_capture_bounded_lead_failures_without_new_groups(self):
+        response = {
+            "logger": edge.FAILURE_LOGGER,
+            "ts": 1765639800,
+            "edge": "s1",
+            "edge_phase": "peer-relay",
+            "status": 503,
+        }
+        events = [
+            {**response, "edge_path": "/en-GLOBAL/help", "upstream_lead_failure": "lookup:checkout"},
+            {**response, "edge_path": "/en-GLOBAL/threads/incognito/new", "upstream_lead_failure": "geo:driver"},
+            {**response, "edge_path": "/en-GLOBAL/threads/private-instance-data", "upstream_lead_failure": "private-data"},
+        ]
+        proc = MagicMock(returncode=0, stdout="\n".join(map(json.dumps, events)), stderr="")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(edge.subprocess, "run", return_value=proc):
+            reports, _, _, _ = edge.collect(
+                {"node": "s1", "caddy": "fixture", "zone_dir": tmp, "drain_dir": tmp},
+                "2026-01-03T08:00:00Z",
+            )
+        self.assertEqual(len(reports), 1)
+        self.assertEqual(reports[0]["level"], "error")
+        metadata = reports[0]["metadata"][0]
+        self.assertEqual(metadata["occurrences"], 3)
+        self.assertEqual(
+            metadata["hostRuntimeReceipt"],
+            {
+                "leadFailurePhases": ["geo:driver", "lookup:checkout"],
+                "handoffRoutes": ["help", "incognito-chat"],
+            },
+        )
+
     def test_exports_failure_lines_across_deploys_without_repeating_live_evidence(self):
         day = "2026-01-03"
         line = f"{day}T08:00:00Z ERROR original"

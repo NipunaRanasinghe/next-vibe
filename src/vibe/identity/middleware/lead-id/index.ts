@@ -316,6 +316,7 @@ export function leadFailureResponse(
   }
   const longestStallMs = Math.max(0, ...overlappingStalls.map((stall) => stall.stallMs));
   const leadDatabasePhase = databaseDeadline?.phase ?? "driver";
+  const failurePhase = creationStage ?? operation;
   const responseInit = {
     status,
     headers: {
@@ -327,7 +328,12 @@ export function leadFailureResponse(
           : leadDatabasePhase,
       }),
       ...(requestId ? { [REQUEST_ID_HEADER_NAME]: requestId } : {}),
-      ...(status === 503 ? { "Retry-After": "5" } : {}),
+      ...(status === 503
+        ? {
+            "Retry-After": "5",
+            "X-HA-Lead-Failure": `${failurePhase}:${leadDatabasePhase}`,
+          }
+        : {}),
     },
   };
   if (request.nextUrl.pathname.startsWith("/api/")) {

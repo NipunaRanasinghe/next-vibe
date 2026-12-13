@@ -13,11 +13,16 @@ const API_MODULE_WARMUP_PATHS = [
   "/api/en-US/vibe/agent/models/uncensored-consent",
   "/api/en-US/vibe/agent/skills/favorites",
   "/api/en-US/leads/tracking",
+  "/api/en-GLOBAL/analytics/web-vitals",
 ] as const;
 /** Cold imports the proxy warms before admitting this renderer. */
 export const RENDERER_WARMUP_PATHS = [
   "/en-US/story",
   "/en-US/threads/private/new",
+  // The guest private URL redirects. Render the real chat and Help
+  // documents before they compete with identity lookups on the handoff.
+  "/en-GLOBAL/threads/incognito/new",
+  "/en-GLOBAL/help",
   "/en-US/tools",
   ...API_MODULE_WARMUP_PATHS,
   "/api/en-US/vibe/agent/ai-stream/stream",

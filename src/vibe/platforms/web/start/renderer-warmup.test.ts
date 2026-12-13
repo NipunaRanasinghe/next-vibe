@@ -65,6 +65,7 @@ it("warms the read API modules using an unimplemented method", async () => {
     "/api/en-US/vibe/agent/models/uncensored-consent",
     "/api/en-US/vibe/agent/skills/favorites",
     "/api/en-US/leads/tracking",
+    "/api/en-GLOBAL/analytics/web-vitals",
   ];
   const steps = await warmRenderer({
     baseUrl: "http://127.0.0.1:1",
@@ -79,5 +80,32 @@ it("warms the read API modules using an unimplemented method", async () => {
       return Promise.resolve(new Response(null, { status: 405 }));
     },
   });
-  expect(steps.map(({ status }) => status)).toEqual([405, 405, 405]);
+  expect(steps.map(({ status }) => status)).toEqual([405, 405, 405, 405]);
+});
+
+it("renders the signed-out chat and help pages before opening the proxy", async () => {
+  const steps = await warmRenderer({
+    baseUrl: "http://127.0.0.1:1",
+    token: "t".repeat(48),
+    fetchImpl: (url, init) => {
+      const { pathname } = new URL(url);
+      if (pathname === "/en-US/threads/private/new") {
+        expect(init.redirect).toBe("manual");
+        return Promise.resolve(new Response(null, { status: 307 }));
+      }
+      if (pathname.startsWith("/api/")) {
+        return Promise.resolve(new Response(null, { status: 405 }));
+      }
+      expect(init.method).toBe("GET");
+      return Promise.resolve(new Response(null, { status: 200 }));
+    },
+  });
+  expect(steps.map(({ path, status }) => [path, status])).toContainEqual([
+    "/en-GLOBAL/threads/incognito/new",
+    200,
+  ]);
+  expect(steps.map(({ path, status }) => [path, status])).toContainEqual([
+    "/en-GLOBAL/help",
+    200,
+  ]);
 });

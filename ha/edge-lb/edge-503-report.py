@@ -72,6 +72,17 @@ READINESS_DETAIL = re.compile(
     r"(?:-cpu-steal-(?:[3-9][0-9]|100)pct-[1-9][0-9]{0,8}ms)?|capacity-(?:network|total))"
     r"|sample-stale)"
 )
+LEAD_FAILURE = re.compile(
+    r"(?:lookup|create|crawler-policy|geo|provision):"
+    r"(?:pool-unavailable|before-checkout|checkout|lookup|begin|provision"
+    r"|find-reusable-guest|insert-guest|link-guest-pool|commit|driver)"
+)
+WARMUP_ROUTES = {
+    "/en-GLOBAL/threads/incognito/new": "incognito-chat",
+    "/en-GLOBAL/help": "help",
+    "/api/en-GLOBAL/vibe/agent/models/uncensored-consent": "uncensored-consent",
+    "/api/en-GLOBAL/analytics/web-vitals": "web-vitals",
+}
 
 
 def readiness_detail(event):
@@ -216,7 +227,9 @@ def collect(
     first: dict[tuple[str, ...], float] = {}
     last: dict[tuple[str, ...], float] = {}
     samples: dict[tuple[str, ...], list[str]] = {}
-    receipt_details: dict[tuple[str, ...], str] = {}
+    readiness_details: dict[tuple[str, ...], str] = {}
+    lead_failures: dict[tuple[str, ...], set[str]] = {}
+    handoff_routes: dict[tuple[str, ...], set[str]] = {}
     newest: float | None = None
     failure_lines: list[tuple[float, str]] = []
     app_counted = 0
@@ -242,13 +255,20 @@ def collect(
         key = group_key(event)
         counts[key] += 1
         first[key] = min(first.get(key, ts), ts)
+        phase = event.get("upstream_lead_failure")
+        route = event.get("edge_path")
+        route_kind = WARMUP_ROUTES.get(route) if isinstance(route, str) else None
+        if isinstance(phase, str) and LEAD_FAILURE.fullmatch(phase):
+            lead_failures.setdefault(key, set()).add(phase)
+        if route_kind:
+            handoff_routes.setdefault(key, set()).add(route_kind)
         if ts >= last.get(key, ts):
             last[key] = ts
             detail = readiness_detail(event)
             if detail:
-                receipt_details[key] = detail
+                readiness_details[key] = detail
             else:
-                receipt_details.pop(key, None)
+                readiness_details.pop(key, None)
         rid = event.get("edge_ingress_request_id") or event.get("edge_request_id")
         if isinstance(rid, str) and len(samples.setdefault(key, [])) < SAMPLE_IDS:
             samples[key].append(rid)
@@ -264,8 +284,15 @@ def collect(
             "edgeWindowEndedAt": iso(last[key]),
             "edgeRequestIds": ",".join(samples.get(key, [])),
         })
-        if key in receipt_details:
-            record["hostRuntimeReceipt"] = {"upstreamReadinessDetail": receipt_details[key]}
+        receipt: dict[str, str | list[str]] = {}
+        if key in readiness_details:
+            receipt["upstreamReadinessDetail"] = readiness_details[key]
+        if key in lead_failures:
+            receipt["leadFailurePhases"] = sorted(lead_failures[key])
+        if key in handoff_routes:
+            receipt["handoffRoutes"] = sorted(handoff_routes[key])
+        if receipt:
+            record["hostRuntimeReceipt"] = receipt
         message = ADMISSION_MESSAGE if record.get("surface") == "peer-admission" else MESSAGE
         reports.append({"level": "error", "message": message, "metadata": [record]})
     return reports, newest, failure_lines, app_counted
