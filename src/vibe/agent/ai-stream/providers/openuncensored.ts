@@ -1496,18 +1496,25 @@ function isSdkRetryableStatus(status: number): boolean {
  * route could not serve the turn at all: the key-check throttle above, and
  * (prod 2026-12-06 19:25, fcEQJtMenMDBTMTI) the OpenUncensored front proxy
  * answering HTTP 503 with an empty body and a `via` header in ~100 ms, i.e.
- * before any model host was reached. Orchestrator decision 2026-12-06: both
- * hold the route so the NEXT turn starts on the model's next route.
+ * before any model host was reached. The structured gateway errors introduced
+ * on 2026-12-13 carry the same availability signal. Exhausting attempts holds
+ * the route so the next turn starts on the model's next route.
  */
 function routeBlockingFailureKind(
   status: number,
   envelopeMessage: string | null | undefined,
+  envelopeCode: string | number | null | undefined,
   bodyLength: number,
 ): "keycheck-throttled" | "front-proxy-unavailable" | null {
   if (status === 429 && KEYCHECK_THROTTLE_MESSAGE.test(envelopeMessage ?? "")) {
     return "keycheck-throttled";
   }
-  if (status === 503 && bodyLength === 0) {
+  if (
+    (status === 503 &&
+      (bodyLength === 0 || envelopeCode === "router_restarting")) ||
+    ((status === 502 || status === 503) &&
+      envelopeCode === "upstream_unavailable")
+  ) {
     return "front-proxy-unavailable";
   }
   return null;
@@ -1770,6 +1777,7 @@ export function createOpenUncensored(
             ? routeBlockingFailureKind(
                 response.status,
                 envelope?.error?.message,
+                envelope?.error?.code,
                 upstreamError.body.length,
               )
             : null;

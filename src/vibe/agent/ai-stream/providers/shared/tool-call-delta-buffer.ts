@@ -201,12 +201,18 @@ const toolCallDeltaSchema = z.looseObject({
     .nullish(),
 });
 
+const streamReceiptId = z.string().regex(/^[a-z0-9_.:-]{1,128}$/i);
 const chunkSchema = z.looseObject({
   id: z.string().nullish(),
   object: z.string().nullish(),
   created: z.number().nullish(),
   model: z.string().nullish(),
   provider: z.string().nullish(),
+  request_id: streamReceiptId.nullish().catch(null),
+  ou: z
+    .looseObject({ request_id: streamReceiptId.nullish().catch(null) })
+    .nullish()
+    .catch(null),
   error: z.looseObject({ message: z.string().nullish() }).nullish(),
   choices: z
     .array(
@@ -1185,11 +1191,20 @@ async function* transformEvents(
 
       const code = chunk.error?.code;
       const codedMalformedToolCall = code === "malformed_tool_call";
-      const errorMessage =
-        chunk.error?.message ?? (codedMalformedToolCall ? code : null);
+      const ouGatewayCode =
+        opts.provider === "OpenUncensored" &&
+        (code === "router_restarting" || code === "upstream_unavailable")
+          ? code
+          : null;
+      if (opts.provider === "OpenUncensored" && chunk.error) {
+        providerRequestId ??=
+          chunk.ou?.request_id ?? chunk.request_id ?? undefined;
+      }
+      const knownErrorCode = codedMalformedToolCall ? code : ouGatewayCode;
+      const errorMessage = chunk.error?.message ?? knownErrorCode;
       if (errorMessage !== null) {
         const errorKey = providerErrorTranslationKey(
-          codedMalformedToolCall ? code : errorMessage,
+          knownErrorCode ?? errorMessage,
         );
         const malformed = errorKey === "errors.malformedToolCall";
         // Busy/overloaded/timed out mid-stream: the AI SDK only retries the
@@ -1310,7 +1325,7 @@ async function* transformEvents(
             retryBlockedBy,
             providerRequestId,
             upstreamReason: errorKey,
-            upstreamErrorCode: codedMalformedToolCall ? code : undefined,
+            upstreamErrorCode: knownErrorCode ?? undefined,
             upstreamFailureKind,
             upstreamStatus,
             attemptElapsedMs: Math.round(performance.now() - openedAt),
@@ -1419,12 +1434,23 @@ async function* transformEvents(
           // Deliver the receipt independently and leave the error terminal.
           yield sseData({ ...chunk, error: undefined, choices: [] });
         }
-        yield codedMalformedToolCall && !chunk.error?.message
-          ? sseData({
-              ...chunk,
-              error: { ...chunk.error, message: errorMessage },
-            })
-          : event.raw;
+        if (
+          ouGatewayCode !== null ||
+          (codedMalformedToolCall && !chunk.error?.message)
+        ) {
+          yield sseData({
+            ...chunk,
+            error: {
+              ...chunk.error,
+              message:
+                ouGatewayCode !== null && chunk.error?.message
+                  ? `${ouGatewayCode}: ${errorMessage}`
+                  : errorMessage,
+            },
+          });
+        } else {
+          yield event.raw;
+        }
         continue;
       }
 

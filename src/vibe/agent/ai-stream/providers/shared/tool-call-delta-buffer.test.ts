@@ -874,6 +874,45 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
     expect(body).not.toContain("finish_reason");
   });
 
+  it("keeps the gateway receipt and upstream cause when a router restart interrupts visible output", async () => {
+    const error = mock<typeof logger.error>(() => undefined);
+    const resend = mock(async () =>
+      sse([text("Duplicate answer."), finish("stop")]),
+    );
+    const buffered = withBufferedToolCalls(
+      sse([
+        ": keep-alive\n\n",
+        text("Partial answer."),
+        data({
+          error: { code: "router_restarting", message: "Restart in progress" },
+          ou: { request_id: "fixture-restart-receipt" },
+        }),
+        "data: [DONE]\n\n",
+      ]),
+      {
+        provider: "OpenUncensored",
+        logger: { ...logger, error },
+        retry: { resend, replaceVisible: false },
+        requiresTerminalEvent: true,
+      },
+    );
+
+    const body = await buffered.text();
+    expect(body).toContain("Partial answer.");
+    expect(body).toContain("router_restarting: Restart in progress");
+    expect(body).toContain("data: [DONE]");
+    expect(resend).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      "[OpenUncensored] Upstream reported an interrupted stream",
+      expect.objectContaining({
+        providerRequestId: "fixture-restart-receipt",
+        upstreamErrorCode: "router_restarting",
+        upstreamReason: "errors.upstreamConnectionClosed",
+        recovered: false,
+      }),
+    );
+  });
+
   it("reports a v1-style busy failure after reasoning and preserves terminal usage", async () => {
     const error = mock<typeof logger.error>(() => undefined);
     const resend = mock(async () => sse([text("Unexpected retry.")]));
@@ -922,10 +961,10 @@ describe("malformed tool call retry (NanoGPT shape)", () => {
     async (message) => {
     const error = mock<typeof logger.error>(() => undefined);
     const code = "malformed_tool_call";
-    const malformed = data({ error: { code, message } });
-    const original = sse([malformed]);
+    const malformedEvent = data({ error: { code, message } });
+    const original = sse([malformedEvent]);
     original.headers.set("x-request-id", "first-malformed");
-    const replacement = sse([malformed]);
+    const replacement = sse([malformedEvent]);
     replacement.headers.set("x-request-id", "second-malformed");
     const resend = mock(async () => replacement);
 

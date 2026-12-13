@@ -120,19 +120,6 @@ describe("OpenUncensored chat model", () => {
     spyOn(throttleLogger, "error").mockImplementation(() => {
       // The per-attempt 429 stays logged; keep the fixture quiet.
     });
-    const throttled = (): Response =>
-      Response.json(
-        {
-          error: {
-            message:
-              "Too many requests with unrecognised API keys right now. Retry shortly.",
-            type: "rate_limit_error",
-            param: null,
-            code: "rate_limit_exceeded",
-          },
-        },
-        { status: 429, headers: { "retry-after-ms": "1" } },
-      );
     const route = {
       apiProvider: ApiProvider.OPENUNCENSORED,
       providerModel: "keycheck-fixture",
@@ -140,7 +127,20 @@ describe("OpenUncensored chat model", () => {
     try {
       const provider = createOpenUncensored(
         throttleLogger,
-        fakeFetch(seen, throttled),
+        fakeFetch(seen, () =>
+          Response.json(
+            {
+              error: {
+                message:
+                  "Too many requests with unrecognised API keys right now. Retry shortly.",
+                type: "rate_limit_error",
+                param: null,
+                code: "rate_limit_exceeded",
+              },
+            },
+            { status: 429, headers: { "retry-after-ms": "1" } },
+          ),
+        ),
       );
       await expect(
         generateText({
@@ -155,12 +155,17 @@ describe("OpenUncensored chat model", () => {
     }
   });
 
-  it("holds the route for new turns when the front proxy answers every retry with an empty 503", async () => {
+  it.each([
+    { status: 503, code: null },
+    { status: 502, code: "upstream_unavailable" },
+    { status: 503, code: "upstream_unavailable" },
+    { status: 503, code: "router_restarting" },
+  ])("holds the route when every gateway attempt returns HTTP $status ($code)", async ({ status, code }) => {
     clearRouteStalls();
     const seen: SeenRequest[] = [];
     const proxyLogger = createEndpointLogger(false, defaultLocale);
-    spyOn(proxyLogger, "error").mockImplementation(() => {
-      // The per-attempt 503 stays logged; keep the fixture quiet.
+    const error = spyOn(proxyLogger, "error").mockImplementation(() => {
+      // Capture the failed upstream attempts without persisting fixture errors.
     });
     const route = {
       apiProvider: ApiProvider.OPENUNCENSORED,
@@ -171,12 +176,18 @@ describe("OpenUncensored chat model", () => {
         proxyLogger,
         fakeFetch(
           seen,
-          () =>
-            new Response(null, {
-              status: 503,
-              statusText: "Service Unavailable",
-              headers: { via: "1.1 fixture", "retry-after-ms": "1" },
-            }),
+          () => {
+            const headers = { via: "1.1 fixture", "retry-after-ms": "1" };
+            return code === null
+              ? new Response(null, { status, headers })
+              : Response.json(
+                  {
+                    error: { code, message: "Gateway unavailable" },
+                    ou: { request_id: "fixture-gateway-failure" },
+                  },
+                  { status, headers },
+                );
+          },
         ),
       );
       await expect(
@@ -187,6 +198,17 @@ describe("OpenUncensored chat model", () => {
       ).rejects.toThrow();
       expect(seen).toHaveLength(OU_KEYCHECK_THROTTLE_ATTEMPTS);
       expect(isRouteStalled(route)).toBe(true);
+      expect(error).toHaveBeenCalledWith(
+        "[OpenUncensored] API Error",
+        expect.objectContaining({
+          status,
+          recovered: false,
+          providerStepEvidence: expect.objectContaining({
+            upstreamErrorCode: code,
+            providerRequestId: code === null ? null : "fixture-gateway-failure",
+          }),
+        }),
+      );
     } finally {
       clearRouteStalls();
     }

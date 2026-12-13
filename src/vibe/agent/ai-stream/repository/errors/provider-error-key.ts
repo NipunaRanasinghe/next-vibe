@@ -33,7 +33,7 @@ export function isProviderTermsRefusalText(text: string | null): boolean {
 }
 
 const BUSY_PATTERN =
-  /\b(429|502|503|504|529)\b|overloaded|rate.?limit|temporarily unavailable|service unavailable|timed? ?out|provider_unavailable|try again (later|after)/i;
+  /\b(429|502|503|504|529)\b|overloaded|rate.?limit|temporarily unavailable|service unavailable|timed? ?out|provider_unavailable|\bupstream_unavailable\b|try again (later|after)/i;
 
 export function explicitUpstreamHttpStatus(
   text: string | null,
@@ -160,7 +160,7 @@ export function providerErrorTranslationKey(
   // OpenRouter grok-4.7, 5-36 s into the answer): the upstream stream closed
   // before its completion event, same class.
   if (
-    /\bupstream (?:connection closed|closed the connection)\b|\bmodel stopped responding\b|\bstream (?:interrupted|stalled)\b|\bpeer closed connection\b|\bstream ended without a finish (?:reason|chunk)\b|\bstream ended before a terminal response event\b/i.test(
+    /\bupstream (?:connection closed|closed the connection)\b|\bmodel stopped responding\b|\bstream (?:interrupted|stalled)\b|\bpeer closed connection\b|\bstream ended without a finish (?:reason|chunk)\b|\bstream ended before a terminal response event\b|\brouter_restarting\b/i.test(
       providerErrorText,
     )
   ) {
