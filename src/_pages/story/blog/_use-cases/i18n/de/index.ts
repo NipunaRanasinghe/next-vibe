@@ -27,6 +27,71 @@ export const translations: typeof enTranslations = {
     browseModels: "Modelle ansehen",
   },
   posts: {
+    qwen: {
+      title: "Qwen unzensiert (2026): Qwen 4 35B & 3.8 im Vergleich",
+      description:
+        "Fünf unzensierte Qwen-Modelle im Überblick: Qwen 4 35B Uncensored, DealignAI abliteriert, TEE, Qwen 3.8 27B und Qwen 3.6 Plus mit Kontext und Preis.",
+      lead: "Alibabas Qwen-Familie liefert offene Gewichte, die unabhängige Entwickler abliterieren oder gezielt nachschärfen. Im Browser laufen fünf unzensierte Qwen-Varianten nebeneinander, vom schnellen MoE-Modell {{model}} bis zu 1M-Kontext für Code und TEE-Routen, immer mit sichtbarem Preis pro Nachricht.",
+      workflowTitle: "Zwei Qwen-Varianten direkt gegeneinander testen",
+      prepare:
+        "Wähle oben zwei Qwen-Modelle aus: etwa {{model}} für Tempo im Alltag und Qwen 3.6 Plus Uncensored für Code oder Analyse. Bestätige einmalig, dass du mindestens 18 bist, damit die Stufe Unzensiert frei wird.",
+      prompt:
+        "Schreib eine sachliche Fehleranalyse für einen fiktiven Zahlungsausfall, bei dem eine stille Wiederholungsschleife 40 Minuten lang doppelte Abbuchungen auslöste. Nenne Ursache, genauen Zeitstrahl, Erstattungsschritte und drei Schutzmechanismen im Code. Kein PR-Gerede.",
+      check:
+        "Wechsle im selben Chat auf das zweite Qwen-Modell und sende denselben Prompt noch einmal. Prüfe, welches Modell Struktur und Zahlen sauberer hält und wie viele Credits der Durchlauf gekostet hat.",
+      question: "Mit welchem unzensierten Qwen-Modell fange ich an?",
+      answer:
+        "Für ein starkes Verhältnis aus Preis und Qualität passt {{model}}, für die niedrigsten Kosten pro Nachricht Qwen4 35B A3B Abliterated (DealignAI). Bei Code und tiefer Analyse greifst du zu Qwen 3.6 Plus Uncensored, bei 1M Kontext über eine isolierte TEE-Umgebung zu Qwen4 35B A3B Uncensored TEE.",
+    },
+    kimi: {
+      title: "Kimi K3.1 Pro Uncensored: 1M Kontext & Preis im Test",
+      description:
+        "Nutze Kimi K3.1 Pro Uncensored online mit 1M Tokens Kontext ohne Verweigerungen. Wann es GLM 5.3 Uncensored und DeepSeek V4.1 Flash schlägt.",
+      lead: "{{model}} ist die abliterierte Fassung von Moonshot AIs Kimi K3.1 Pro mit einer Million Tokens Kontext. Ideal, wenn lange Codebasen, Buchmanuskripte oder mehrteilige Dokumente sauber ausgewertet werden sollen, ohne dass ein Sicherheitsfilter die Analyse abbricht.",
+      workflowTitle: "Langen Kontext in einem Durchgang prüfen",
+      prepare:
+        "Öffne einen Chat mit {{model}} und füge zwei bis drei lange Dokumente oder eine komplette Moduldatei ein. Bestätige einmalig 18+ für die Stufe Unzensiert und halte für kurze Rückfragen ein günstigeres Modell wie DeepSeek V4.1 Flash Uncensored bereit.",
+      prompt:
+        "Lies den folgenden Vertragsentwurf und liste jede Klausel auf, die Haftungsrisiken auf den freien Entwickler abwälzt. Zitiere den exakten Wortlaut, erkläre das finanzielle Risiko in klarem Deutsch und formuliere pro Klausel einen Gegenvorschlag in einem Satz.",
+      check:
+        "Prüfe jedes Zitat gegen deinen Originaltext, damit nichts umschrieben oder erfunden wurde. Für eine zweite Meinung wechselst du im selben Thread auf GLM 5.3 Uncensored und vergleichst beide Listen.",
+      question:
+        "Wie schlägt sich Kimi K3.1 Pro Uncensored gegen GLM 5.3 Uncensored?",
+      answer:
+        "Beide bieten 1M Tokens Kontext in der Stufe Unzensiert. {{model}} glänzt bei dichter Synthese und langen Manuskripten, während GLM 5.3 Uncensored pro Nachricht günstiger ist und allgemeines Schlussfolgern zügig erledigt. Du kannst im selben Chat jederzeit wechseln.",
+    },
+    videoGen: {
+      title: "Unzensierter KI-Videogenerator: Modelle & Clip-Preise",
+      description:
+        "Unzensierte KI-Videomodelle in einem Studio: Seedance 2.5 Uncensored, Flash Uncensored, Wan 3.0 und Kling 3.0. Echte Clip-Preise und klare Filterregeln.",
+      lead: "Viele gehostete Videogeneratoren blockieren düstere Filmszenen, Themen für Erwachsene oder raue Action schon vor dem ersten Bild. Hier wählst du gezielt unzensierte Video-Routen wie {{model}} neben offenen Modellen wie Wan 3.0 und Kling 3.0, mit offenem Preis pro Clip und null Kosten bei abgelehnten Aufträgen.",
+      workflowTitle: "Aus einem Textprompt zur sauberen Einstellung",
+      prepare:
+        "Bestätige einmalig 18+, um die unzensierten Videomodelle freizuschalten. Öffne das Videostudio über die Karte von {{model}}, stelle Seitenverhältnis sowie Cliplänge ein und schreibe eine klare Einzelaktion.",
+      prompt:
+        "Mittlere Kamerafahrt neben einem einsamen Kurier, der nachts über ein regennasses Dach rennt, während hinter ihm Suchscheinwerfer vorbeiziehen. Nasse Reflexionen, 35-mm-Filmkorn, warmes Natriumdampflicht, ruhige Kameraführung.",
+      check:
+        "Prüfe den fertigen Clip in voller Größe auf stabile Hände, saubere Beleuchtung und flüssige Bewegung. Wenn ein Modell ein Detail weichzeichnet, teste exakt denselben Prompt mit {{model}}, Seedance 2.5 Flash Uncensored und Wan 3.0.",
+      question: "Welche KI-Videomodelle sind hier tatsächlich unzensiert?",
+      answer:
+        "Seedance 2.5 Uncensored und Seedance 2.5 Flash Uncensored laufen nach einmaliger 18+-Bestätigung in unserer Stufe Unzensiert. Wan 3.0 und Kling 3.0 gehören zur Stufe Offen: Wir legen keinen eigenen Filter drauf, die Moderation des Anbieters gilt aber weiter. Abgelehnte Videoaufträge kosten null Credits.",
+    },
+    spicychat: {
+      title: "SpicyChat Alternativen (2026): Unzensiertes Rollenspiel",
+      description:
+        "SpicyChat-Alternativen für unzensiertes KI-Rollenspiel ohne Warteschlange und starre Abos. Teste Venice Role Play, DeepSeek und GLM direkt im Browser.",
+      lead: "SpicyChat bietet viele fertige Bots für Erwachsene, zwingt kostenlose Nutzer aber in Warteschlangen und sperrt Erinnerungsfunktionen hinter Jahrestarifen. Wer sofortige Antworten, bis zu 1M Tokens Kontext und freie Modellwahl will, startet die Szene direkt im Browser.",
+      workflowTitle: "Eine laufende Rollenspiel-Szene sauber umziehen",
+      prepare:
+        "Kopiere Figurenprofil, aktuellen Schauplatz und drei wichtige Handlungsfakten aus deinem bisherigen Chat. Öffne {{model}} im Browser (ohne Installation), bestätige einmalig 18+ und füge die Zusammenfassung als Startnachricht ein.",
+      prompt:
+        "Schauplatz: eine enge Bergungsstation im Orbit mit knapper Luft. Du spielst Vance, einen zynischen Chefingenieur, der Maschinen mehr traut als der Crew. Bleib unter 180 Wörtern, schreib streng in der dritten Person und überlass mir meine Figur. Die Szene beginnt, als der Schott-Alarm losgeht.",
+      check:
+        "Spiel fünf Runden und prüfe, ob Inventar, Verletzungen und Tonfall stimmen. Brauchst du für eine lange Kampagne mehr Gedächtnis, wechselst du mitten im Thread zu DeepSeek V4.1 Flash Uncensored, ohne die Geschichte neu anzufangen.",
+      question: "Was ist hier anders als bei SpicyChat?",
+      answer:
+        "Es gibt keine Warteschlangen und kein verstecktes Einheitsmodell. Du siehst Modellname, Kontextfenster und Credit-Preis pro Antwort und wechselst innerhalb derselben Geschichte frei zwischen {{model}}, DeepSeek V4.1 Flash Uncensored und GLM 5.3 Flash Uncensored.",
+    },
     coding: {
       title: "Unzensierte Modelle für Claude Code im Praxistest",
       description:

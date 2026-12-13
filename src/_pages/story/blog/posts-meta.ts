@@ -8,6 +8,10 @@ import { getLanguageFromLocale } from "next-vibe/core/i18n/core/language-utils";
 import { SEO_LOCALES } from "next-vibe/core/i18n/core/seo-locales";
 
 export const BLOG_POST_DATES = {
+  "qwen-uncensored-model-guide": "2026-12-13",
+  "kimi-k3-uncensored-guide": "2026-12-13",
+  "uncensored-ai-video-generator": "2026-12-13",
+  "spicychat-alternatives": "2026-12-13",
   "uncensored-models-for-claude-code": "2026-12-07",
   "uncensored-ai-text-generator": "2026-12-07",
   "venice-uncensored-roleplay": "2026-12-07",

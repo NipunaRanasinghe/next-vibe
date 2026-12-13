@@ -27,6 +27,71 @@ export const translations: typeof enTranslations = {
     browseModels: "Ver modelos",
   },
   posts: {
+    qwen: {
+      title: "Guia Qwen sem censura (2026): Qwen 4 35B e 3.8",
+      description:
+        "Compare 5 modelos Qwen sem censura ao vivo: Qwen 4 35B Uncensored, DealignAI abliterado, TEE, Qwen 3.8 27B e Qwen 3.6 Plus. Contexto e preços.",
+      lead: "A família Qwen da Alibaba oferece pesos abertos que desenvolvedores independentes abliteram ou ajustam para zero recusas. Aqui você usa cinco modelos Qwen sem censura no mesmo chat no navegador, do MoE ágil {{model}} até 1M de contexto para código e rotas TEE.",
+      workflowTitle: "Compare duas versões do Qwen na mesma tarefa",
+      prepare:
+        "Escolha duas variantes nos cards acima: comece com {{model}} para velocidade no dia a dia e Qwen 3.6 Plus Uncensored para código ou análise pesada. Confirme 18+ uma única vez para liberar o nível Sem censura.",
+      prompt:
+        "Escreva um post-mortem técnico de uma falha fictícia de pagamentos em que um loop silencioso cobrou clientes em dobro por 40 minutos. Traga causa raiz, linha do tempo exata, reembolso e três travas no código. Sem enrolação corporativa.",
+      check:
+        "Troque o modelo na mesma conversa e reenvie o prompt. Veja qual versão manteve melhor a estrutura, preservou números concretos e quantos créditos cada resposta consumiu.",
+      question: "Por qual modelo Qwen sem censura devo começar?",
+      answer:
+        "Comece pelo {{model}} pelo equilíbrio entre custo e qualidade, ou pelo Qwen4 35B A3B Abliterated (DealignAI) para gastar o mínimo por turno. Use Qwen 3.6 Plus Uncensored para código e análise densa, ou Qwen4 35B A3B Uncensored TEE para 1M de contexto em rota isolada.",
+    },
+    kimi: {
+      title: "Kimi K3.1 Pro Uncensored: guia de 1M de contexto",
+      description:
+        "Use o Kimi K3.1 Pro Uncensored online com 1M de tokens de contexto e sem recusas. Quando ele supera GLM 5.3 Uncensored e DeepSeek V4.1 Flash.",
+      lead: "{{model}} é a versão abliterada do Kimi K3.1 Pro da Moonshot AI com janela de um milhão de tokens. Ideal quando um repositório grande, um manuscrito longo ou vários documentos pedem análise direta sem bloqueios no meio.",
+      workflowTitle: "Teste raciocínio em contexto longo de uma só vez",
+      prepare:
+        "Abra um chat com {{model}} e cole dois ou três documentos extensos ou um módulo inteiro de código. Confirme 18+ uma vez para o nível Sem censura e deixe o DeepSeek V4.1 Flash Uncensored pronto para ajustes rápidos.",
+      prompt:
+        "Leia este rascunho de contrato e liste cada cláusula que transfere responsabilidade para o desenvolvedor freelancer. Cite o trecho exato, explique o risco financeiro em português direto e escreva uma contraproposta de uma frase para cada item.",
+      check:
+        "Confira cada citação com o texto original para garantir que nada foi inventado. Se quiser uma segunda visão, mude para GLM 5.3 Uncensored na mesma conversa e compare as duas listas.",
+      question:
+        "Como o Kimi K3.1 Pro Uncensored se compara ao GLM 5.3 Uncensored?",
+      answer:
+        "Ambos entregam 1M de tokens de contexto no nível Sem censura. {{model}} se destaca em síntese densa e manuscritos longos, enquanto o GLM 5.3 Uncensored custa menos por mensagem e resolve raciocínio geral mais rápido. Você alterna entre eles no mesmo chat.",
+    },
+    videoGen: {
+      title: "Gerador de vídeo IA sem censura: modelos e preços",
+      description:
+        "Compare modelos de vídeo IA sem censura no mesmo estúdio: Seedance 2.5 Uncensored, Flash Uncensored, Wan 3.0 e Kling 3.0. Preços por clipe e filtros.",
+      lead: "A maioria dos geradores de vídeo bloqueia cenas sombrias, temas adultos ou ação pesada antes do primeiro quadro. Aqui você escolhe rotas dedicadas Sem censura como {{model}} ao lado de modelos Abertos como Wan 3.0 e Kling 3.0, com preço por clipe visível e cobrança zero em pedidos recusados.",
+      workflowTitle: "Crie uma cena limpa a partir de texto",
+      prepare:
+        "Confirme 18+ uma vez para liberar os modelos de vídeo sem censura. Abra o estúdio pelo card de {{model}}, escolha formato e duração e escreva uma única ação clara para a câmera.",
+      prompt:
+        "Travelling médio acompanhando um mensageiro solitário correndo por um telhado molhado de chuva à noite enquanto holofotes varrem o céu atrás dele. Reflexos úmidos, grão de 35 mm, postes de sódio, câmera firme.",
+      check:
+        "Assista ao clipe em tela cheia conferindo mãos, coerência da luz e fluidez do movimento. Se algum detalhe ficar suavizado demais, rode o mesmo prompt no {{model}}, Seedance 2.5 Flash Uncensored e Wan 3.0.",
+      question: "Quais modelos de vídeo são realmente sem censura aqui?",
+      answer:
+        "Seedance 2.5 Uncensored e Seedance 2.5 Flash Uncensored ficam no nosso nível Sem censura após confirmação 18+. Wan 3.0 e Kling 3.0 ficam no nível Abertos: não colocamos filtro próprio, mas a moderação do provedor continua ativa. Qualquer vídeo recusado custa zero créditos.",
+    },
+    spicychat: {
+      title: "Alternativas ao SpicyChat (2026): roleplay sem fila",
+      description:
+        "Compare alternativas ao SpicyChat para roleplay com IA sem censura, sem filas e sem planos engessados. Teste Venice Role Play, DeepSeek e GLM online.",
+      lead: "O SpicyChat traz bots adultos prontos, mas coloca contas grátis em filas e prende recursos de memória em planos anuais. Se você quer respostas na hora, janelas de até 1M de tokens e liberdade para escolher qual modelo sem censura conduz a cena, teste as opções abaixo no navegador.",
+      workflowTitle: "Traga uma história em andamento sem quebrar o ritmo",
+      prepare:
+        "Copie a ficha do personagem, o cenário atual e três fatos centrais do seu chat antigo. Abra {{model}} no navegador sem instalar nada, confirme 18+ uma vez e cole o resumo na primeira mensagem.",
+      prompt:
+        "Cenário: uma estação orbital apertada de sucata ficando sem oxigênio. Você faz Vance, engenheiro-chefe cínico que confia mais nas máquinas do que na tripulação. Fique abaixo de 180 palavras, sempre em terceira pessoa, sem escrever falas nem ações do meu personagem. A cena começa quando o alarme da antepara dispara.",
+      check:
+        "Jogue cinco turnos e veja se o modelo mantém inventário, ferimentos e tom. Quando a campanha crescer e precisar de mais memória, troque para DeepSeek V4.1 Flash Uncensored no meio da conversa sem recomeçar.",
+      question: "Qual é a diferença para o SpicyChat?",
+      answer:
+        "Não há filas de espera nem um único modelo escondido. Você vê o nome exato do modelo, a janela de contexto e o custo por turno, e alterna entre {{model}}, DeepSeek V4.1 Flash Uncensored e GLM 5.3 Flash Uncensored dentro da mesma história.",
+    },
     coding: {
       title: "Modelos sem censura para testar no Claude Code",
       description:

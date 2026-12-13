@@ -12,6 +12,10 @@ import {
 } from "next-vibe/agent/video-generation/models";
 
 export const USE_CASE_SUBJECTS = [
+  "qwen",
+  "kimi",
+  "videoGen",
+  "spicychat",
   "coding",
   "text",
   "roleplay",
@@ -21,6 +25,10 @@ export const USE_CASE_SUBJECTS = [
 export type UseCase = (typeof USE_CASE_SUBJECTS)[number];
 
 export const USE_CASE_SLUGS = {
+  qwen: "qwen-uncensored-model-guide",
+  kimi: "kimi-k3-uncensored-guide",
+  videoGen: "uncensored-ai-video-generator",
+  spicychat: "spicychat-alternatives",
   coding: "uncensored-models-for-claude-code",
   text: "uncensored-ai-text-generator",
   roleplay: "venice-uncensored-roleplay",
@@ -29,6 +37,28 @@ export const USE_CASE_SLUGS = {
 } as const;
 
 export const CHAT_PICKS = {
+  qwen: [
+    ChatModelId.QWEN_4_35B_UNCENSORED,
+    ChatModelId.QWEN_3_6_PLUS_UNCENSORED,
+    ChatModelId.QWEN_3_8_27B_UNCENSORED,
+    ChatModelId.QWEN4_DEALIGNAI,
+    ChatModelId.QWEN4_UNCENSORED_TEE,
+  ],
+  kimi: [
+    ChatModelId.KIMI_K3_1_PRO_UNCENSORED,
+    ChatModelId.GLM_5_3_UNCENSORED,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+  ],
+  videoGen: [
+    ChatModelId.GLM_5_3_UNCENSORED,
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+  ],
+  spicychat: [
+    ChatModelId.VENICE_UNCENSORED_ROLEPLAY,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.VENICE_UNCENSORED,
+  ],
   coding: [
     ChatModelId.GLM_5_3_UNCENSORED,
     ChatModelId.KIMI_K3_1_PRO_UNCENSORED,
@@ -57,6 +87,12 @@ export const MEDIA_PICKS = {
     VideoGenModelId.SEEDANCE_2_5_UNCENSORED,
     VideoGenModelId.SEEDANCE_2_5_FLASH_UNCENSORED,
   ],
+  videoGen: [
+    VideoGenModelId.SEEDANCE_2_5_UNCENSORED,
+    VideoGenModelId.SEEDANCE_2_5_FLASH_UNCENSORED,
+    VideoGenModelId.WAN_3_0,
+    VideoGenModelId.KLING_3_0_T2V,
+  ],
 } as const;
 
 /** These names identify the subject even when its model is offline. */
@@ -66,6 +102,8 @@ export function subjectModelName(subject: UseCase): string {
       return imageGenModelDefinitions[MEDIA_PICKS.image[0]].name;
     case "video":
       return videoGenModelDefinitions[MEDIA_PICKS.video[0]].name;
+    case "videoGen":
+      return videoGenModelDefinitions[MEDIA_PICKS.videoGen[0]].name;
     default:
       return chatModelDefinitions[CHAT_PICKS[subject][0]].name;
   }

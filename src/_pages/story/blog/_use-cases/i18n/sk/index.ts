@@ -27,6 +27,71 @@ export const translations: typeof enTranslations = {
     browseModels: "Prehliadať modely",
   },
   posts: {
+    qwen: {
+      title: "Qwen bez cenzúry (2026): Qwen 4 35B a 3.8 v praxi",
+      description:
+        "Porovnaj 5 živých modelov Qwen bez cenzúry: Qwen 4 35B Uncensored, abliterovaný DealignAI, TEE, Qwen 3.8 27B a Qwen 3.6 Plus. Kontext a ceny.",
+      lead: "Rodina Qwen od Alibaby prináša otvorené váhy, ktoré nezávislí vývojári abliterujú alebo dolaďujú bez odmietaní. V jednom čete v prehliadači máš päť necenzurovaných modelov Qwen, od svižného MoE {{model}} až po 1M kontext pre kód a TEE trasy.",
+      workflowTitle: "Porovnaj dva varianty Qwen na tej istej úlohe",
+      prepare:
+        "Vyber z kariet vyššie dva varianty: {{model}} na bežnú rýchlosť a Qwen 3.6 Plus Uncensored na kód či hlbšiu analýzu. Jednorazovo potvrď 18+, aby sa otvorila úroveň Bez cenzúry.",
+      prompt:
+        "Napíš technickú analýzu fiktívneho výpadku platieb, pri ktorom tichá slučka opakovaní účtovala zákazníkom dvojnásobok celých 40 minút. Uveď hlavnú príčinu, časovú os, postup vrátenia peňazí a tri poistky v kóde. Bez korporátnej vaty.",
+      check:
+        "Prepni model v tom istom vlákne a pošli prompt znova. Porovnaj, ktorý variant lepšie drží štruktúru, konkrétne čísla a koľko kreditov stála odpoveď.",
+      question: "Ktorým modelom Qwen bez cenzúry mám začať?",
+      answer:
+        "Začni s {{model}} pre vyvážený pomer ceny a kvality alebo s Qwen4 35B A3B Abliterated (DealignAI) pre najnižšiu cenu za správu. Na programovanie zvoľ Qwen 3.6 Plus Uncensored, na 1M kontext v izolovanom prostredí Qwen4 35B A3B Uncensored TEE.",
+    },
+    kimi: {
+      title: "Kimi K3.1 Pro Uncensored: 1M kontext a ceny (2026)",
+      description:
+        "Vyskúšaj Kimi K3.1 Pro Uncensored online s 1M tokenov kontextu bez odmietaní. Kedy prekoná GLM 5.3 Uncensored a DeepSeek V4.1 Flash.",
+      lead: "{{model}} je abliterovaná verzia Kimi K3.1 Pro od Moonshot AI s kontextovým oknom milión tokenov. Hodí sa na veľké repozitáre, dlhé rukopisy aj rozbor viacerých dokumentov bez toho, aby bezpečnostný filter rozbil tvoju prácu.",
+      workflowTitle: "Otestuj dlhý kontext v jedinom kroku",
+      prepare:
+        "Otvor čet s {{model}} a vlož dva či tri dlhé dokumenty alebo celý zdrojový modul. Potvrď raz 18+ pre úroveň Bez cenzúry a na rýchle doplňujúce otázky maj pripravený DeepSeek V4.1 Flash Uncensored.",
+      prompt:
+        "Prečítaj tento návrh zmluvy a vypíš každú klauzulu, ktorá presúva zodpovednosť na nezávislého vývojára. Cituj presné znenie, vysvetli reálne finančné riziko jasnou rečou a navrhni jednovetnú úpravu ku každej klauzule.",
+      check:
+        "Over každú citáciu oproti originálu, aby nič nebolo vymyslené. Ak chceš druhý pohľad, prepni v tom istom vlákne na GLM 5.3 Uncensored a porovnaj oba zoznamy.",
+      question:
+        "Ako si stojí Kimi K3.1 Pro Uncensored proti GLM 5.3 Uncensored?",
+      answer:
+        "Oba modely ponúkajú 1M tokenov kontextu v úrovni Bez cenzúry. {{model}} vyniká v hutnej syntéze a dlhých rukopisoch, zatiaľ čo GLM 5.3 Uncensored stojí menej za odpoveď a rýchlo zvláda všeobecné úlohy. Prepínaš ich priamo v jednom čete.",
+    },
+    videoGen: {
+      title: "AI generátor videa bez cenzúry: modely a ceny",
+      description:
+        "Porovnaj AI videomodely bez cenzúry v jednom štúdiu: Seedance 2.5 Uncensored, Flash Uncensored, Wan 3.0 a Kling 3.0. Ceny za klip a filtre.",
+      lead: "Väčšina videogenerátorov zablokuje temné scény, témy pre dospelých alebo tvrdšiu akciu skôr, než vyrenderuje prvý záber. Tu máš vyhradené modely Bez cenzúry ako {{model}} vedľa otvorených modelov Wan 3.0 a Kling 3.0, s jasnou cenou za klip a nulovým poplatkom za zamietnutý pokus.",
+      workflowTitle: "Vytvor čistý záber z textového zadania",
+      prepare:
+        "Jednorazovo potvrď 18+, čím sprístupníš videomodely bez cenzúry. Otvor videoštúdio z karty {{model}}, vyber pomer strán aj dĺžku klipu a napíš jednu prehľadnú akciu.",
+      prompt:
+        "Stredný záber sledujúci osamelého kuriéra, ktorý v noci uteká po dažďom zmáčanej streche, kým oblohu za ním pretínajú svetlomety. Mokré odlesky, 35 mm filmové zrno, sodíkové lampy, stabilná kamera.",
+      check:
+        "Pozri si klip v plnej veľkosti a skontroluj ruky, svetlo aj plynulosť pohybu. Ak niektorý model detail zjemní, vyskúšaj rovnaký prompt na {{model}}, Seedance 2.5 Flash Uncensored a Wan 3.0.",
+      question: "Ktoré AI videomodely sú tu naozaj bez cenzúry?",
+      answer:
+        "Seedance 2.5 Uncensored a Seedance 2.5 Flash Uncensored patria po jednorazovom potvrdení 18+ do úrovne Bez cenzúry. Wan 3.0 a Kling 3.0 sú v úrovni Otvorené: nepridávame vlastný filter, ale platí moderovanie poskytovateľa. Zamietnuté video nestojí ani kredit.",
+    },
+    spicychat: {
+      title: "Alternatívy k SpicyChat (2026): roleplay bez čakania",
+      description:
+        "Porovnaj alternatívy k SpicyChat pre AI roleplay bez cenzúry, bez radov a zviazaných taríf. Skús Venice Role Play, DeepSeek a GLM v prehliadači.",
+      lead: "SpicyChat ponúka hotové postavy pre dospelých, no v bezplatnej verzii ťa drží v rade a pokročilú pamäť viaže na ročné predplatné. Ak chceš odpovede hneď, kontext až 1M tokenov a slobodnú voľbu modelu bez cenzúry, porovnaj možnosti nižšie.",
+      workflowTitle: "Presuň rozohranú scénu bez straty deja",
+      prepare:
+        "Skopíruj profil postavy, aktuálne miesto a tri kľúčové fakty zo starého četu. Otvor {{model}} v prehliadači bez inštalácie, potvrď raz 18+ a vlož zhrnutie do prvej správy.",
+      prompt:
+        "Prostredie: tesná orbitálna záchranná stanica, ktorej dochádza vzduch. Hráš Vancea, cynického hlavného inžiniera, ktorý strojom verí viac než posádke. Drž sa pod 180 slovami, prísne v tretej osobe a nikdy nepíš repliky ani akcie mojej postavy. Scéna sa začína spustením poplachu pri prepážke.",
+      check:
+        "Odohraj päť ťahov a skontroluj, či si model pamätá výbavu, zranenia aj tón. Pri dlhej kampani prepni priamo uprostred vlákna na DeepSeek V4.1 Flash Uncensored bez reštartu príbehu.",
+      question: "V čom je rozdiel oproti SpicyChat?",
+      answer:
+        "Žiadne čakanie v rade a žiadny skrytý jednotný model. Vidíš presný názov modelu, dĺžku kontextu aj cenu správy a v rámci jedného príbehu prepínaš medzi {{model}}, DeepSeek V4.1 Flash Uncensored a GLM 5.3 Flash Uncensored.",
+    },
     coding: {
       title: "Modely bez cenzúry na skúšku v Claude Code",
       description:

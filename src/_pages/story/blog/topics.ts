@@ -22,6 +22,10 @@ export type BlogTopic = (typeof BLOG_TOPICS)[number];
 
 /** Section of each post on the blog index. Exhaustive: a new post needs one. */
 export const POST_TOPICS: Record<BlogPostSlug, BlogTopic> = {
+  "qwen-uncensored-model-guide": "uncensored",
+  "kimi-k3-uncensored-guide": "uncensored",
+  "uncensored-ai-video-generator": "media",
+  "spicychat-alternatives": "uncensored",
   "uncensored-models-for-claude-code": "developers",
   "uncensored-ai-text-generator": "uncensored",
   "venice-uncensored-roleplay": "uncensored",
@@ -127,7 +131,15 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
     "ask-uncensored-ai",
     "uncensored-models-what-each-is-good-at",
     "abliterated-vs-uncensored-models",
+    "qwen-uncensored-model-guide",
+    "kimi-k3-uncensored-guide",
     "venice-uncensored-1-2-guide",
+    "venice-uncensored-roleplay",
+    "uncensored-ai-text-generator",
+    "uncensored-ai-video-generator",
+    "seedance-2-5-uncensored",
+    "z-image-turbo-uncensored",
+    "uncensored-models-for-claude-code",
     "lustify-v8-image-guide",
     "seedream-uncensored-guide",
     "wan-video-model-guide",
@@ -145,6 +157,7 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
     "unbiased-ai-chatbot",
     "uncensored-ai-writer",
     "ai-roleplay-without-filter",
+    "spicychat-alternatives",
     "claude-alternatives",
     "gemini-4-vs-gpt-6-2",
     "janitor-ai-alternatives",
@@ -171,6 +184,8 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
   abliterated: [
     "abliterated-vs-uncensored-models",
     "best-uncensored-llm",
+    "qwen-uncensored-model-guide",
+    "kimi-k3-uncensored-guide",
     "deepseek-uncensored",
     "glm-uncensored-model-guide",
     "glm-flash-vs-deepseek-flash",
@@ -196,6 +211,38 @@ interface RelatedGuideSet {
 
 /** Curated hub + siblings. Posts not listed fall back to their topic. */
 const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
+  "qwen-uncensored-model-guide": {
+    hub: "abliterated",
+    related: [
+      "abliterated-vs-uncensored-models",
+      "glm-uncensored-model-guide",
+      "kimi-k3-uncensored-guide",
+    ],
+  },
+  "kimi-k3-uncensored-guide": {
+    hub: "abliterated",
+    related: [
+      "best-uncensored-llm",
+      "qwen-uncensored-model-guide",
+      "deepseek-uncensored",
+    ],
+  },
+  "uncensored-ai-video-generator": {
+    hub: "uncensored",
+    related: [
+      "seedance-2-5-uncensored",
+      "ai-video-generators-compared",
+      "wan-video-model-guide",
+    ],
+  },
+  "spicychat-alternatives": {
+    hub: "uncensored",
+    related: [
+      "ai-roleplay-without-filter",
+      "janitor-ai-alternatives",
+      "chub-ai-alternatives",
+    ],
+  },
   "uncensored-models-for-claude-code": {
     hub: "uncensored",
     related: ["unbottled-api-in-coding-tools", "uncensored-llm-api"],
