@@ -37,6 +37,7 @@ import type { EndpointLogger } from "../../logger/types";
 import { Platform } from "../../platforms/platforms";
 import { CallbackMode, EXECUTE_TOOL_ALIAS } from "../constants";
 import { TaskCompletion } from "./completion";
+import { PendingCalls } from "./pending-calls";
 import { runEndpointByName } from "./run-endpoint-by-name";
 
 export interface ConfirmedExecutionResult {
@@ -82,27 +83,21 @@ export class ConfirmedExecution {
       toolExecutionContext,
     } = params;
 
-    const baseArgs = updatedArgs
+    const baseArgsRecord = PendingCalls.toOutputObject(toolCall.args);
+    const baseArgs: WidgetData = updatedArgs
       ? {
-          ...(toolCall.args as Record<
-            string,
-            string | number | boolean | null
-          >),
+          ...(baseArgsRecord ?? {}),
           ...updatedArgs,
         }
       : toolCall.args;
+    const baseArgsObj = PendingCalls.toOutputObject(baseArgs);
 
     // Detect original callbackMode BEFORE overriding (needed for the wakeUp
     // fire-and-forget path).
     const isExecuteToolWrapper = toolCall.toolName === EXECUTE_TOOL_ALIAS;
     const originalCallbackMode =
-      isExecuteToolWrapper &&
-      typeof baseArgs === "object" &&
-      baseArgs !== null &&
-      !Array.isArray(baseArgs) &&
-      "callbackMode" in baseArgs
-        ? (baseArgs as Record<string, string | number | boolean | null>)
-            .callbackMode
+      isExecuteToolWrapper && baseArgsObj && "callbackMode" in baseArgsObj
+        ? baseArgsObj.callbackMode
         : null;
     const isWakeUpConfirm = originalCallbackMode === CallbackMode.WAKE_UP;
 
@@ -112,26 +107,22 @@ export class ConfirmedExecution {
     // APPROVE gate inside execute-tool. Exception: wakeUp — execute-tool's
     // local-async handler owns task creation, so the wrapper must stay.
     const shouldUnwrapExecuteTool = isExecuteToolWrapper && !isWakeUpConfirm;
+    const rawWrappedToolName = baseArgsObj?.toolName;
     const execToolName = shouldUnwrapExecuteTool
-      ? String(
-          (baseArgs as Record<string, string | number | boolean | null>)
-            .toolName ?? toolCall.toolName,
-        )
+      ? typeof rawWrappedToolName === "string" ||
+        typeof rawWrappedToolName === "number" ||
+        typeof rawWrappedToolName === "boolean"
+        ? String(rawWrappedToolName)
+        : toolCall.toolName
       : toolCall.toolName;
-    const execInput = shouldUnwrapExecuteTool
-      ? (((baseArgs as Record<string, WidgetData>).input as Record<
-          string,
-          WidgetData
-        > | null) ?? {})
-      : (baseArgs as Record<string, WidgetData>);
+    const execInput: Record<string, WidgetData> = shouldUnwrapExecuteTool
+      ? (PendingCalls.toOutputObject(baseArgsObj?.input) ?? {})
+      : (baseArgsObj ?? {});
     const targetInstanceId =
       shouldUnwrapExecuteTool &&
-      baseArgs !== null &&
-      typeof baseArgs === "object" &&
-      !Array.isArray(baseArgs) &&
-      "instanceId" in baseArgs &&
-      typeof baseArgs.instanceId === "string"
-        ? baseArgs.instanceId
+      baseArgsObj &&
+      typeof baseArgsObj.instanceId === "string"
+        ? baseArgsObj.instanceId
         : undefined;
 
     // Set currentToolMessageId so the wakeUp path calls handleTaskCompletion with

@@ -188,6 +188,10 @@ export class TaskHealthSeriesRepository {
           .groupBy(sql`1`)
           .orderBy(sql`1`);
       }
+      default: {
+        const exhaustive: never = data.metric;
+        return exhaustive;
+      }
     }
   }
 }

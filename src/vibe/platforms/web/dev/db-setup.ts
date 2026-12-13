@@ -295,6 +295,7 @@ export class DevDatabaseSetup {
       );
       cleanupPidFile(activePidFile);
       process.exit(1);
+      return false;
     }
   }
 

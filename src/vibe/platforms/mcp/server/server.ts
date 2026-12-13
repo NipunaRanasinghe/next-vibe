@@ -60,7 +60,7 @@ export class MCPServer {
     try {
       logger.debug(
         // eslint-disable-next-line i18next/no-literal-string
-        `[MCP Server] Starting locale=${String(locale)} debug=${String(logger.isDebugEnabled)} root=${process.env["PROJECT_ROOT"] ?? process.cwd()}`,
+        `[MCP Server] Starting locale=${locale} debug=${String(logger.isDebugEnabled)} root=${process.env["PROJECT_ROOT"] ?? process.cwd()}`,
       );
 
       // Create protocol handler

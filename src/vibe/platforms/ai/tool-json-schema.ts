@@ -26,6 +26,10 @@ type DefinitionMap = NonNullable<JSONSchema7["definitions"]>;
 const ROOT_REF = "#";
 const DEFINITION_REF_PREFIXES = ["#/definitions/", "#/$defs/"] as const;
 
+const JsonSchema7Schema = z.custom<JSONSchema7>(
+  (v) => v !== null && typeof v === "object" && !Array.isArray(v),
+);
+
 /**
  * Convert a tool input zod schema to a provider-safe draft-7 JSON Schema.
  */
@@ -44,9 +48,10 @@ export function toolInputToJsonSchema(schema: z.ZodType): JSONSchema7 {
       }
     },
   });
-  // zod's JSONSchema type carries an `unknown` index signature; the emitted
-  // draft-7 document is a JSONSchema7 by construction.
-  return inlineRecursiveRefs(converted as JSONSchema7);
+  // zod's JSONSchema type carries an `unknown` index signature; validate the
+  // emitted draft-7 document into JSONSchema7 via Zod.
+  const parsed = JsonSchema7Schema.safeParse(converted);
+  return inlineRecursiveRefs(parsed.success ? parsed.data : {});
 }
 
 /**

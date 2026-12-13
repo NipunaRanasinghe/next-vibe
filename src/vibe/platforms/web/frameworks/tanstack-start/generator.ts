@@ -16,6 +16,8 @@ import {
 } from "node:fs";
 import path, { join, relative, resolve } from "node:path";
 
+import { z } from "zod";
+
 import { GENERATED_DIR, getApiDir, getUiDir, VIBE_DIR } from "@/env/paths";
 
 import type { ApiSection } from "../../../../core/definition/endpoint-base";
@@ -37,8 +39,12 @@ import { Environment } from "../../../../env/env-util";
 import {
   filterPlatformMarkers,
   PlatformMarker,
-  type UserRoleValue,
+  UserRoleDB,
 } from "../../../../identity/roles/enum";
+
+const RolesHolderSchema = z.object({
+  allowedRoles: z.array(z.enum(UserRoleDB)),
+});
 
 /**
  * Where CountryLanguage actually lives. The emitted import resolves from the
@@ -237,12 +243,11 @@ function isWebExcluded(
     return false;
   }
   for (const method of Object.values(def)) {
-    if (!method || typeof method !== "object" || !("allowedRoles" in method)) {
+    const parsedRoles = RolesHolderSchema.safeParse(method);
+    if (!parsedRoles.success) {
       continue;
     }
-    const roles = (method as { allowedRoles: readonly UserRoleValue[] })
-      .allowedRoles;
-    const markers = filterPlatformMarkers(roles);
+    const markers = filterPlatformMarkers(parsedRoles.data.allowedRoles);
     if (markers.includes(PlatformMarker.WEB_OFF)) {
       return true;
     }
@@ -870,19 +875,35 @@ async function regenerateRouteTree(result: GenerationResult): Promise<void> {
   const srcDirectory = join(projectRoot(), `${GENERATED_DIR}/app-tanstack`);
   try {
     const routerGeneratorPkg = "@tanstack/router-generator";
-    const { Generator, getConfig } = (await import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ routerGeneratorPkg
-    )) as {
-      getConfig: (inlineConfig: {
-        routesDirectory: string;
-        generatedRouteTree: string;
-        enableRouteTreeFormatting: boolean;
-        routeTreeFileFooter?: string[];
-      }) => GeneratorConfig;
-      Generator: new (opts: { config: GeneratorConfig; root: string }) => {
-        run: () => Promise<void>;
-      };
-    };
+    const RouterGeneratorModuleSchema = z.object({
+      getConfig: z.custom<
+        (inlineConfig: {
+          routesDirectory: string;
+          generatedRouteTree: string;
+          enableRouteTreeFormatting: boolean;
+          routeTreeFileFooter?: string[];
+        }) => GeneratorConfig
+      >((v) => typeof v === "function"),
+      Generator: z.custom<
+        new (opts: { config: GeneratorConfig; root: string }) => {
+          run: () => Promise<void>;
+        }
+      >((v) => typeof v === "function"),
+    });
+    const parsedRouterGen = RouterGeneratorModuleSchema.safeParse(
+      await import(
+        /* webpackIgnore: true */ /* turbopackIgnore: true */ routerGeneratorPkg
+      ),
+    );
+    if (!parsedRouterGen.success) {
+      result.errors.push({
+        file: resolve(srcDirectory, "routeTree.gen.ts"),
+        error:
+          "Failed to load @tanstack/router-generator: unexpected module exports",
+      });
+      return;
+    }
+    const { Generator, getConfig } = parsedRouterGen.data;
     const config = getConfig({
       routesDirectory: resolve(srcDirectory, "routes"),
       generatedRouteTree: resolve(srcDirectory, "routeTree.gen.ts"),

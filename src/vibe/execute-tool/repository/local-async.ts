@@ -514,9 +514,7 @@ export class LocalExecutionAsync {
           ? CronTaskStatus.COMPLETED
           : CronTaskStatus.FAILED;
         errorMessage =
-          !result.success && "message" in result
-            ? String(result.message)
-            : null;
+          !result.success && "message" in result ? result.message : null;
         finalResult = result.success
           ? result.data !== undefined
             ? PendingCalls.toOutputObject(result.data)
@@ -756,7 +754,7 @@ export class LocalExecutionAsync {
       ? CronTaskStatus.COMPLETED
       : CronTaskStatus.FAILED;
     const errorMessage =
-      !result.success && "message" in result ? String(result.message) : null;
+      !result.success && "message" in result ? result.message : null;
     const finalResult = result.success
       ? (result.data ?? null)
       : TaskCompletion.failedOutput(result);

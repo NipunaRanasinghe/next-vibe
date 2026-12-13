@@ -170,6 +170,24 @@ function isWireRecord(value: WidgetData): value is Record<string, WidgetData> {
   );
 }
 
+async function marshalWireObject(
+  value: Record<string, WidgetData>,
+): Promise<Record<string, WidgetData>> {
+  const entries = await Promise.all(
+    Object.entries(value).map(
+      async ([key, entryValue]): Promise<[string, WidgetData]> => [
+        key,
+        await marshalWireValue(entryValue),
+      ],
+    ),
+  );
+  const result: Record<string, WidgetData> = {};
+  for (const [key, entryValue] of entries) {
+    result[key] = entryValue;
+  }
+  return result;
+}
+
 async function marshalWireValue(value: WidgetData): Promise<WidgetData> {
   if (value instanceof File) {
     return {
@@ -182,13 +200,7 @@ async function marshalWireValue(value: WidgetData): Promise<WidgetData> {
     return Promise.all(value.map((item) => marshalWireValue(item)));
   }
   if (value !== null && typeof value === "object" && !(value instanceof Date)) {
-    const entries = await Promise.all(
-      Object.entries(value).map(async ([key, entryValue]) => [
-        key,
-        await marshalWireValue(entryValue),
-      ]),
-    );
-    return Object.fromEntries(entries) as WidgetData;
+    return marshalWireObject(value);
   }
   return value;
 }
@@ -206,5 +218,5 @@ export async function marshalFilesForWire(
   if (input === null) {
     return null;
   }
-  return (await marshalWireValue(input)) as Record<string, WidgetData>;
+  return marshalWireObject(input);
 }

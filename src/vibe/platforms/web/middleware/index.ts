@@ -34,7 +34,10 @@ import {
 } from "../../../agent/cortex/_shared/document-download";
 import { SKILL_AVATAR_STORAGE_NAMESPACE } from "../../../agent/skills/constants";
 import { coreEnv } from "../../../core/env";
-import type { CountryLanguage } from "../../../core/i18n/core/config";
+import {
+  type CountryLanguage,
+  CountryLanguageValues,
+} from "../../../core/i18n/core/config";
 import { canonicalSeoLocale } from "../../../core/i18n/core/seo-locales";
 import { scopedTranslation as sharedTranslation } from "../../../core/i18n/shared";
 import { matchesAppOrigin } from "../../../core/route/csrf";
@@ -357,8 +360,11 @@ export async function middleware(
   }
 
   // Step 2: Extract locale from path for leadId middleware
+  const extractedLocale = extractLocaleFromPath(path);
   const locale =
-    (extractLocaleFromPath(path) as CountryLanguage) || options.defaultLocale;
+    (extractedLocale
+      ? Object.values(CountryLanguageValues).find((v) => v === extractedLocale)
+      : undefined) ?? options.defaultLocale;
   const guardIp = isApiPath ? refusalGuardIp(request) : null;
   const retryAfter = refusalGuardRetryAfter(guardIp);
   if (retryAfter) {

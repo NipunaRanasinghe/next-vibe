@@ -32,10 +32,12 @@ import type React from "react";
 import type { JSX, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { z } from "zod";
 
 import { coreClientEnv as envClient } from "../../core/env-client";
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import { parseError } from "../../core/utils/parse-error";
+import { Environment } from "../../env/env-util";
 import { createEndpointLogger } from "../../logger/server";
 import { scopedTranslation as reactNativeScopedTranslation } from "./i18n";
 
@@ -81,6 +83,10 @@ type AnyNextAsyncPageComponent = (
   props: AsyncLayoutRouterProps,
 ) => Promise<JSX.Element>;
 
+const NextComponentSchema = z.custom<AnyNextComponent>(
+  (v) => typeof v === "function",
+);
+
 /**
  * Creates a wrapper for Next.js page components with lazy loading and error boundaries
  *
@@ -118,8 +124,26 @@ export function createPageWrapperWithImport(
         try {
           // Dynamically import the component
           const componentModule = await importFn();
-          const PageComponent = componentModule.default as AnyNextComponent;
-          const result = await renderedComponent(PageComponent, params, null);
+          const parsedComponent = NextComponentSchema.safeParse(
+            componentModule.default,
+          );
+          if (!parsedComponent.success) {
+            if (!cancelled) {
+              setError(
+                new Error(
+                  reactNativeScopedTranslation
+                    .scopedT(params.locale)
+                    .t("errors.failedToLoadPage"),
+                ),
+              );
+            }
+            return;
+          }
+          const result = await renderedComponent(
+            parsedComponent.data,
+            params,
+            null,
+          );
 
           if (!cancelled) {
             setContent(result);
@@ -144,7 +168,7 @@ export function createPageWrapperWithImport(
               );
             } else {
               logger.error("Failed to load page", { error: parsedError });
-              if (envClient.NODE_ENV !== "production") {
+              if (envClient.NODE_ENV !== Environment.PRODUCTION) {
                 // eslint-disable-next-line restricted/restricted-syntax -- Development debugging: Re-throw in dev mode so developers see full stack trace. In production, error is logged and handled via state.
                 throw err;
               }

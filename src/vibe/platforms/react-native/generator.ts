@@ -90,8 +90,7 @@ export const generator: GeneratorDefinition = {
       ),
     ].toSorted();
   },
-  async generate(ctx) {
-    void ctx;
+  async generate() {
     const created: string[] = [];
     const skipped: string[] = [];
     const errors: { file: string; error: string }[] = [];

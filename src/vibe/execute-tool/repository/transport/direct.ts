@@ -5,16 +5,20 @@
  */
 import "server-only";
 
+import { z } from "zod";
+
 import {
   BEARER_LEAD_ID_SEPARATOR,
   REQUEST_ID_HEADER_NAME,
 } from "@/env/constants";
 
-import type {
-  ErrorResponseType,
-  ResponseType,
+import type { ResponseType } from "../../../core/route/response.schema";
+import {
+  ErrorResponseTypes,
+  fail,
+  success,
+  translatedMessageSchema,
 } from "../../../core/route/response.schema";
-import { ErrorResponseTypes, fail } from "../../../core/route/response.schema";
 import type { WidgetData } from "../../../core/utils/json";
 import { parseError } from "../../../core/utils/parse-error";
 import { mintRequestId } from "../../../logger/with-log-context";
@@ -27,6 +31,23 @@ import {
 import type { RouteExecuteResponseOutput } from "../../definition";
 import executeDefinition from "../../definition";
 import type { RouteExecuteContext } from "../types";
+
+const RemoteErrorBodySchema = z.object({
+  message: z.string().optional(),
+  errorType: z.object({ errorKey: z.string().optional() }).optional(),
+  cause: z
+    .object({
+      errorType: z.object({ errorKey: z.string().optional() }).optional(),
+    })
+    .optional(),
+});
+
+const RemoteSuccessBodySchema = z.object({
+  success: z.literal(true),
+  data: executeDefinition.POST.responseSchema,
+  isErrorResponse: z.literal(true).optional(),
+  performance: z.record(translatedMessageSchema, z.number()).optional(),
+});
 
 /**
  * Synchronous direct-http remote call: POST the target tool to the peer's
@@ -117,13 +138,18 @@ export async function callToolDirect(params: {
         let remoteErrorKey: string | undefined;
         let remoteCauseKey: string | undefined;
         try {
-          const errBody = (await resp.json()) as ErrorResponseType;
-          remoteMessage = errBody.message;
-          remoteErrorKey = errBody.errorType?.errorKey;
-          remoteCauseKey = errBody.cause?.errorType?.errorKey;
-          // A non-JSON or unhandled pre-handler error (Vite/Nitro 500 with
-          // {unhandled:true}) won't parse as ErrorResponseType — catch handles it.
-          preHandlerFailure = remoteMessage === undefined;
+          const parsedErr = RemoteErrorBodySchema.safeParse(await resp.json());
+          if (parsedErr.success) {
+            remoteMessage = parsedErr.data.message;
+            remoteErrorKey = parsedErr.data.errorType?.errorKey;
+            remoteCauseKey = parsedErr.data.cause?.errorType?.errorKey;
+            // A non-JSON or unhandled pre-handler error (Vite/Nitro 500 with
+            // {unhandled:true}) won't parse as ErrorResponseType — catch handles it.
+            preHandlerFailure = remoteMessage === undefined;
+          } else {
+            remoteMessage = undefined;
+            preHandlerFailure = true;
+          }
         } catch {
           remoteMessage = undefined;
           // A response whose body isn't even JSON (dev proxy HTML error page,
@@ -229,9 +255,31 @@ export async function callToolDirect(params: {
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
         });
       }
-      const body =
-        (await resp.json()) as ResponseType<RouteExecuteResponseOutput>;
-      return body;
+      const RemoteResponseBodySchema = z.union([
+        RemoteSuccessBodySchema,
+        RemoteErrorBodySchema,
+      ]);
+      const parsedBody = RemoteResponseBodySchema.safeParse(await resp.json());
+      if (parsedBody.success && "success" in parsedBody.data) {
+        return success(parsedBody.data.data, {
+          ...(parsedBody.data.isErrorResponse && { isErrorResponse: true }),
+          ...(parsedBody.data.performance && {
+            performance: parsedBody.data.performance,
+          }),
+        });
+      }
+      const failureMessage =
+        parsedBody.success && "message" in parsedBody.data
+          ? parsedBody.data.message
+          : undefined;
+      return fail({
+        message: failureMessage
+          ? t("executeTool.post.errors.remoteFailed.title", {
+              message: failureMessage,
+            })
+          : t("executeTool.post.errors.notFound.title"),
+        errorType: ErrorResponseTypes.INVALID_RESPONSE_ERROR,
+      });
     } catch (err) {
       // Bare "fetch failed" says nothing - parseError appends the cause
       // (ECONNREFUSED / ENOTFOUND / socket reset / timeout) and the peer origin

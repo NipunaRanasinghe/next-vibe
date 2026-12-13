@@ -7,6 +7,7 @@ import "server-only";
 
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { makeHeadlessContext } from "next-vibe/core/execution-context";
+import { z } from "zod";
 
 import { getFullPath } from "../../core/core-utils/path";
 import type { CountryLanguage } from "../../core/i18n/core/config";
@@ -14,10 +15,12 @@ import type { ResponseType } from "../../core/route/response.schema";
 import {
   ErrorResponseTypes,
   fail,
+  isContentResponse,
   isFileResponse,
   isStreamingResponse,
   success,
 } from "../../core/route/response.schema";
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import { db } from "../../database";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { UserPermissionRole } from "../../identity/roles/enum";
@@ -242,12 +245,12 @@ export class TaskExecuteRepository {
         abortSignal.addEventListener("abort", abortAttempt, { once: true });
       }
 
-      let typedResult: ResponseType<Record<string, string | number | boolean>>;
+      let typedResult: ResponseType<Record<string, WidgetData> | null>;
       let attemptFailureStatus: typeof CronTaskStatusValue =
         CronTaskStatus.FAILED;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        const result = (await Promise.race([
+        const result = await Promise.race<Awaited<ReturnType<typeof handler>>>([
           handler({
             data: handlerData,
             urlPathParams,
@@ -274,24 +277,32 @@ export class TaskExecuteRepository {
               abortAttempt();
             }, timeoutMs);
           }),
-        ])) as Awaited<ReturnType<typeof handler>>;
+        ]);
 
-        typedResult =
-          isStreamingResponse(result) || isFileResponse(result)
-            ? (fail({
-                message: tTask("errors.repositoryInternalError"),
-                errorType: ErrorResponseTypes.INTERNAL_ERROR,
-              }) as ResponseType<Record<string, string | number | boolean>>)
-            : (result as ResponseType<
-                Record<string, string | number | boolean>
-              >);
+        if (
+          isStreamingResponse(result) ||
+          isFileResponse(result) ||
+          isContentResponse(result)
+        ) {
+          typedResult = fail({
+            message: tTask("errors.repositoryInternalError"),
+            errorType: ErrorResponseTypes.INTERNAL_ERROR,
+          });
+        } else if (result.success) {
+          const parsedData = z
+            .record(z.string(), WidgetDataSchema)
+            .safeParse(result.data);
+          typedResult = success(parsedData.success ? parsedData.data : null);
+        } else {
+          typedResult = result;
+        }
       } catch (taskErr) {
         const isTimeout =
           taskErr instanceof Error && taskErr.message === "TASK_TIMEOUT";
         typedResult = fail({
           message: tTask("errors.repositoryInternalError"),
           errorType: ErrorResponseTypes.INTERNAL_ERROR,
-        }) as ResponseType<Record<string, string | number | boolean>>;
+        });
         attemptFailureStatus = isTimeout
           ? CronTaskStatus.TIMEOUT
           : CronTaskStatus.FAILED;

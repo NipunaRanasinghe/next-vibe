@@ -18,14 +18,13 @@ export function makeTaskInputRequestSchema(errors: {
     if (!value.trim()) {
       return {};
     }
-    let parsedJson: WidgetData;
+    let parsed: ReturnType<typeof taskInputSchema.safeParse>;
     try {
-      parsedJson = JSON.parse(value);
+      parsed = taskInputSchema.safeParse(JSON.parse(value));
     } catch {
       ctx.addIssue({ code: "custom", message: errors.invalidJson });
       return z.NEVER;
     }
-    const parsed = taskInputSchema.safeParse(parsedJson);
     if (!parsed.success) {
       ctx.addIssue({ code: "custom", message: errors.notObject });
       return z.NEVER;

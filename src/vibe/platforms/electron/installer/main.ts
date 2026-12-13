@@ -46,6 +46,7 @@ import {
 import { GithubHelper } from "./github";
 import type {
   ActionResult,
+  ConfigureRequest,
   ConnectAccountRequest,
   FolderCheck,
   GhCode,
@@ -55,6 +56,8 @@ import type {
   LogLine,
   OsPlatform,
   PickFolderRequest,
+  ProviderKeyCheckRequest,
+  ResetPasswordRequest,
   RunRequest,
 } from "./protocol";
 import { INSTALLER_CHANNELS } from "./protocol";
@@ -142,12 +145,43 @@ function sendLog(line: LogLine): void {
   send(INSTALLER_CHANNELS.log, line);
 }
 
+interface InstallerInvokeArgs {
+  [INSTALLER_CHANNELS.info]: undefined;
+  [INSTALLER_CHANNELS.pickFolder]: PickFolderRequest;
+  [INSTALLER_CHANNELS.checkFolder]: string;
+  [INSTALLER_CHANNELS.run]: RunRequest;
+  [INSTALLER_CHANNELS.ghStatus]: undefined;
+  [INSTALLER_CHANNELS.ghInstall]: undefined;
+  [INSTALLER_CHANNELS.ghLogin]: undefined;
+  [INSTALLER_CHANNELS.ghCancel]: undefined;
+  [INSTALLER_CHANNELS.ghCreate]: GhCreateRequest;
+  [INSTALLER_CHANNELS.configure]: ConfigureRequest;
+  [INSTALLER_CHANNELS.connectAccount]: ConnectAccountRequest;
+  [INSTALLER_CHANNELS.checkAccount]: ConnectAccountRequest;
+  [INSTALLER_CHANNELS.checkProviderKey]: ProviderKeyCheckRequest;
+  [INSTALLER_CHANNELS.stopServer]: string;
+  [INSTALLER_CHANNELS.serverRunning]: string;
+  [INSTALLER_CHANNELS.cancelRun]: undefined;
+  [INSTALLER_CHANNELS.removePartial]: string;
+  [INSTALLER_CHANNELS.getAutostart]: undefined;
+  [INSTALLER_CHANNELS.setAutostart]: boolean;
+  [INSTALLER_CHANNELS.pullUpdates]: string;
+  [INSTALLER_CHANNELS.resetPassword]: ResetPasswordRequest;
+  [INSTALLER_CHANNELS.openUrl]: string;
+  [INSTALLER_CHANNELS.openFolder]: string;
+  [INSTALLER_CHANNELS.quit]: undefined;
+}
+
 /** ipcMain.handle with a single typed argument (the event is not needed). */
-function handle<TArg, TResult>(
-  channel: string,
-  fn: (arg: TArg) => TResult | Promise<TResult>,
+function handle<TChannel extends keyof InstallerInvokeArgs, TResult>(
+  channel: TChannel,
+  fn: (arg: InstallerInvokeArgs[TChannel]) => TResult | Promise<TResult>,
 ): void {
-  ipcMain.handle(channel, (...args: [IpcMainInvokeEvent, TArg]) => fn(args[1]));
+  ipcMain.handle(
+    channel,
+    (...args: [IpcMainInvokeEvent, InstallerInvokeArgs[TChannel]]) =>
+      fn(args[1]),
+  );
 }
 
 const runner = new ScriptRunner(scriptsDir());

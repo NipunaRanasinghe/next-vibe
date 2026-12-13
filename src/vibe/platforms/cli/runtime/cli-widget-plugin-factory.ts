@@ -39,14 +39,8 @@ function rebaseRelativeImports(
   const webDir = toPosix(dirname(webFilePath));
   return contents.replaceAll(
     /(from\s+|import\s*\()(["'])(\.\.?\/[^"']+)(["'])/g,
-    (
-      fullMatch,
-      keyword: string,
-      q1: string,
-      importPath: string,
-      q2: string,
-    ) => {
-      void fullMatch;
+    (...args: [string, string, string, string, string]): string => {
+      const [, keyword, q1, importPath, q2] = args;
       const absTarget = toPosix(resolve(cliDir, importPath));
       const rebased = toPosix(relative(webDir, absTarget));
       const rel = rebased.startsWith(".") ? rebased : `./${rebased}`;
@@ -109,10 +103,8 @@ function lookupCliSibling(abs: string): string | undefined {
  *   factory (system/ui/{web,cli}), so bases are now derived from import.meta.dir
  *   and this param is ignored. Kept for call-site compatibility.
  */
-export function createCliWidgetPlugin(_rootDir?: string): BunPlugin {
-  // Param kept for call-site compatibility; bases are now derived from this
-  // file's own location (see doc comment above).
-  void _rootDir;
+export function createCliWidgetPlugin(rootDir?: string): BunPlugin;
+export function createCliWidgetPlugin(): BunPlugin {
   // This factory lives at vibe/platforms/cli/runtime/. The UI mirrors live at
   // vibe/ui/{web,cli}. Deriving the bases from this file's own location makes
   // the redirect independent of each caller's (historically inconsistent)

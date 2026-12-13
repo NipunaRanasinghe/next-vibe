@@ -16,7 +16,7 @@ import {
 import { parseError } from "../../../core/utils/parse-error";
 import { db } from "../../../database";
 import type { EndpointLogger } from "../../../logger/types";
-import { PulseExecutionStatus } from "../../enum";
+import { PulseExecutionStatus, PulseExecutionStatusDB } from "../../enum";
 import { pulseExecutions } from "../db";
 import { loadPulseTaskNames } from "../i18n-utils";
 import type {
@@ -33,18 +33,19 @@ export class PulseHistoryRepository {
     locale: CountryLanguage,
   ): Promise<ResponseType<PulseHistoryResponseOutput>> {
     try {
-      const limit =
-        data?.limit && Number(data.limit) > 0 ? Number(data.limit) : 50;
-      const offset = data?.offset ? Number(data.offset) : 0;
+      const limit = data?.limit && data.limit > 0 ? data.limit : 50;
+      const offset = data?.offset ?? 0;
 
       const conditions = [];
 
       if (data?.status) {
+        const matchedStatus = PulseExecutionStatusDB.find(
+          (s) => s === data.status,
+        );
         conditions.push(
-          eq(
-            pulseExecutions.status,
-            data.status as (typeof PulseExecutionStatus)[keyof typeof PulseExecutionStatus],
-          ),
+          matchedStatus
+            ? eq(pulseExecutions.status, matchedStatus)
+            : sql`FALSE`,
         );
       }
       if (data?.startDate) {
@@ -88,10 +89,9 @@ export class PulseHistoryRepository {
         .where(where);
 
       const successRate =
-        statsResult && Number(statsResult.totalExecutions) > 0
+        statsResult && statsResult.totalExecutions > 0
           ? Math.round(
-              (Number(statsResult.successfulExecutions) /
-                Number(statsResult.totalExecutions)) *
+              (statsResult.successfulExecutions / statsResult.totalExecutions) *
                 100,
             )
           : 0;
@@ -139,9 +139,9 @@ export class PulseHistoryRepository {
         totalCount,
         hasMore: totalCount > offset + limit,
         summary: {
-          totalExecutions: Number(statsResult?.totalExecutions ?? 0),
-          successfulExecutions: Number(statsResult?.successfulExecutions ?? 0),
-          failedExecutions: Number(statsResult?.failedExecutions ?? 0),
+          totalExecutions: statsResult?.totalExecutions ?? 0,
+          successfulExecutions: statsResult?.successfulExecutions ?? 0,
+          failedExecutions: statsResult?.failedExecutions ?? 0,
           averageDuration: statsResult?.averageDuration
             ? Math.round(Number(statsResult.averageDuration))
             : null,

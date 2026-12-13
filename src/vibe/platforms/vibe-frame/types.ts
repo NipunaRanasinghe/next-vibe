@@ -6,6 +6,7 @@
  */
 
 import type { CountryLanguage } from "../../core/i18n/core/config";
+import type { WidgetData } from "../../core/utils/json";
 
 // ─── Mount Config ────────────────────────────────────────────────────────────
 // What the host page passes to mount an endpoint
@@ -515,49 +516,57 @@ export function generateRequestId(): string {
 
 // ─── Type Guards ─────────────────────────────────────────────────────────────
 
+type IncomingMessageData =
+  | WidgetData
+  | TypedBridgeCall<BridgeAction>
+  | BridgeResponse<Record<string, never>>
+  | BridgeMessage;
+
+function isPlainRecord(
+  value: IncomingMessageData,
+): value is Record<string, WidgetData> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  );
+}
+
 /** Type guard for bridge calls from iframe */
 export function isBridgeCall(
-  event: MessageEvent,
+  event: MessageEvent<IncomingMessageData>,
 ): event is MessageEvent<TypedBridgeCall<BridgeAction>> {
+  const data = event.data;
   return (
-    typeof event.data === "object" &&
-    event.data !== null &&
-    "type" in event.data &&
-    (event.data as Record<string, string>).type === "BRIDGE_CALL" &&
-    "action" in event.data &&
-    typeof (event.data as Record<string, string>).action === "string" &&
-    "requestId" in event.data &&
-    typeof (event.data as Record<string, string>).requestId === "string"
+    isPlainRecord(data) &&
+    data["type"] === "BRIDGE_CALL" &&
+    typeof data["action"] === "string" &&
+    typeof data["requestId"] === "string"
   );
 }
 
 /** Type guard for bridge responses from parent */
 export function isBridgeResponse(
-  data: MessageEvent["data"],
+  data: IncomingMessageData,
 ): data is BridgeResponse<Record<string, never>> {
   return (
-    typeof data === "object" &&
-    data !== null &&
-    "type" in data &&
-    (data as Record<string, boolean | string>).type === "BRIDGE_RESPONSE" &&
-    "requestId" in data &&
-    typeof (data as Record<string, boolean | string>).requestId === "string" &&
-    "success" in data &&
-    typeof (data as Record<string, boolean | string>).success === "boolean"
+    isPlainRecord(data) &&
+    data["type"] === "BRIDGE_RESPONSE" &&
+    typeof data["requestId"] === "string" &&
+    typeof data["success"] === "boolean"
   );
 }
 
 /** Check if a MessageEvent contains a valid vibe-frame vf: message */
 export function isVibeFrameMessage(
-  event: MessageEvent,
+  event: MessageEvent<IncomingMessageData>,
 ): event is MessageEvent<BridgeMessage> {
-  const data = event.data as BridgeMessage | null;
+  const data = event.data;
   return (
-    typeof data === "object" &&
-    data !== null &&
-    "type" in data &&
-    typeof data.type === "string" &&
-    data.type.startsWith(BRIDGE_PREFIX)
+    isPlainRecord(data) &&
+    typeof data["type"] === "string" &&
+    data["type"].startsWith(BRIDGE_PREFIX)
   );
 }
 

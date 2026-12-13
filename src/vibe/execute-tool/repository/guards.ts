@@ -380,32 +380,35 @@ export class ExecuteToolGuards {
         ctx.platform === Platform.AI &&
         permissionBlock === "denied" &&
         canonicalToolName !== THREAD_RENAME_ALIAS;
-      (modelAskedDeniedTool ? logger.info : logger.warn).bind(logger)(
-        modelAskedDeniedTool
-          ? OperationalOutcome.MODEL_DENIED_TOOL_REFUSED
-          : "[RouteExecute] execute-tool denied by permission cascade",
-        {
-          targetAlias: target ? getPreferredToolName(target) : "[unrecognized]",
-          targetRequiredRoles: target?.allowedRoles ?? null,
-          targetLookupFailed: target === undefined,
-          callerPlatform: ctx.platform,
-          callerRoles: user.roles,
-          ...httpValidationEvidence(logger),
-          toolName,
-          canonicalToolName,
-          folderDeniesTarget: (
-            FOLDER_DENIED_TOOL_IDS[toolExecutionContext.rootFolderId] ?? []
-          ).some((id) => getPreferredName(id) === canonicalToolName),
-          headless: toolExecutionContext.headless === true,
-          reason: permissionBlock,
-          rootFolderId: toolExecutionContext.rootFolderId,
-          isPublic: user.isPublic,
-          hasFavorite: Boolean(toolExecutionContext.favoriteId),
-          hasSkill: Boolean(toolExecutionContext.skillId),
-          deniedToolIds: [...permissions.deniedToolIds],
-          whitelistSize: permissions.availableTools?.length ?? null,
-        },
-      );
+      const logMessage = modelAskedDeniedTool
+        ? OperationalOutcome.MODEL_DENIED_TOOL_REFUSED
+        : "[RouteExecute] execute-tool denied by permission cascade";
+      const logContext = {
+        targetAlias: target ? getPreferredToolName(target) : "[unrecognized]",
+        targetRequiredRoles: target?.allowedRoles ?? null,
+        targetLookupFailed: target === undefined,
+        callerPlatform: ctx.platform,
+        callerRoles: user.roles,
+        ...httpValidationEvidence(logger),
+        toolName,
+        canonicalToolName,
+        folderDeniesTarget: (
+          FOLDER_DENIED_TOOL_IDS[toolExecutionContext.rootFolderId] ?? []
+        ).some((id) => getPreferredName(id) === canonicalToolName),
+        headless: toolExecutionContext.headless === true,
+        reason: permissionBlock,
+        rootFolderId: toolExecutionContext.rootFolderId,
+        isPublic: user.isPublic,
+        hasFavorite: Boolean(toolExecutionContext.favoriteId),
+        hasSkill: Boolean(toolExecutionContext.skillId),
+        deniedToolIds: [...permissions.deniedToolIds],
+        whitelistSize: permissions.availableTools?.length ?? null,
+      };
+      if (modelAskedDeniedTool) {
+        logger.info(logMessage, logContext);
+      } else {
+        logger.warn(logMessage, logContext);
+      }
       // The message is the model's tool result: a bare "Forbidden" gave it
       // nothing to correct, so incognito turns kept wrapping rename-thread in
       // execute-tool (2026-11-14 23:41). Name the tool and the way out.

@@ -256,45 +256,47 @@ function showLoadingScreen(win: BrowserWindow): void {
 
 // ─── App Lifecycle ────────────────────────────────────────────────────────────
 
-app.on("ready", async () => {
-  // Derive port before spawning - env vars are already set by this point
-  // (either from shell or from the ELECTRON_SPAWN_VIBE_START env the caller set).
-  // IS_PREVIEW_MODE is set to "true" in the vibe start child env, but Electron
-  // itself also sets it so derivePort() reads the right value here.
-  process.env["IS_PREVIEW_MODE"] = "true";
-  const port = derivePort();
+app.on("ready", () => {
+  void (async (): Promise<void> => {
+    // Derive port before spawning - env vars are already set by this point
+    // (either from shell or from the ELECTRON_SPAWN_VIBE_START env the caller set).
+    // IS_PREVIEW_MODE is set to "true" in the vibe start child env, but Electron
+    // itself also sets it so derivePort() reads the right value here.
+    process.env["IS_PREVIEW_MODE"] = "true";
+    const port = derivePort();
 
-  const win = createWindow();
-  showLoadingScreen(win);
+    const win = createWindow();
+    showLoadingScreen(win);
 
-  if (spawnVibeStartInternally) {
-    vibeProcess = spawnVibeStart();
-  }
-
-  const ready = await waitForServer(port);
-
-  if (win.isDestroyed()) {
-    return;
-  }
-
-  if (ready) {
-    await win.loadURL(`http://localhost:${port}`);
-  } else {
-    const { response } = await dialog.showMessageBox(win, {
-      type: "error",
-      title: "Startup Failed",
-      message: "The vibe server failed to start within the timeout.",
-      detail: `Check logs for details. Port: ${port}`,
-      buttons: ["Retry", "Quit"],
-    });
-
-    if (response === 0) {
-      app.relaunch();
-      app.quit();
-    } else {
-      app.quit();
+    if (spawnVibeStartInternally) {
+      vibeProcess = spawnVibeStart();
     }
-  }
+
+    const ready = await waitForServer(port);
+
+    if (win.isDestroyed()) {
+      return;
+    }
+
+    if (ready) {
+      await win.loadURL(`http://localhost:${port}`);
+    } else {
+      const { response } = await dialog.showMessageBox(win, {
+        type: "error",
+        title: "Startup Failed",
+        message: "The vibe server failed to start within the timeout.",
+        detail: `Check logs for details. Port: ${port}`,
+        buttons: ["Retry", "Quit"],
+      });
+
+      if (response === 0) {
+        app.relaunch();
+        app.quit();
+      } else {
+        app.quit();
+      }
+    }
+  })();
 });
 
 app.on("window-all-closed", () => {

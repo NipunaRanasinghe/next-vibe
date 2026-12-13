@@ -16,6 +16,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type { WsWireMessage } from "../../realtime/core/types";
@@ -29,30 +31,21 @@ export type ControlAction = "cancel" | "detach" | "wakeUp";
 
 const CONTROL_EVENT = "tool-control" as const;
 
+const ControlSignalPayloadSchema = z.object({
+  callId: z.string(),
+  action: z.enum(["cancel", "detach", "wakeUp"]),
+});
+
 /** Narrow a wire payload to a control action for the given callId. */
 function parseFor(
   callId: string,
 ): (payload: WsWireMessage["data"]["payload"]) => ControlAction | null {
   return (payload) => {
-    if (
-      payload === null ||
-      typeof payload !== "object" ||
-      Array.isArray(payload)
-    ) {
+    const parsed = ControlSignalPayloadSchema.safeParse(payload);
+    if (!parsed.success || parsed.data.callId !== callId) {
       return null;
     }
-    const p = payload as { callId?: string; action?: ControlAction };
-    if (p.callId !== callId) {
-      return null;
-    }
-    if (
-      p.action === "cancel" ||
-      p.action === "detach" ||
-      p.action === "wakeUp"
-    ) {
-      return p.action;
-    }
-    return null;
+    return parsed.data.action;
   };
 }
 

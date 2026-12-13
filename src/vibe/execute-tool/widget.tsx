@@ -33,6 +33,7 @@ import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { getFullPath } from "../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../core/definition/endpoint-base";
+import { Methods } from "../core/definition/enums";
 import helpEndpoints from "../help-tool/definition";
 import { VibeFrameHost } from "../platforms/vibe-frame/VibeFrameHost";
 import remoteConnectionListDefinition from "../remote-connection/list/definition";
@@ -49,7 +50,6 @@ import {
   useWidgetUser,
   useWidgetValue,
 } from "../unified-ui/_shared/use-widget-context";
-import type { UseEndpointOptions } from "../unified-ui/hooks/endpoint-types";
 import { useEndpoint } from "../unified-ui/hooks/use-endpoint";
 import { EndpointRenderer } from "../unified-ui/renderers/web/EndpointRenderer";
 import { EndpointsPage } from "../unified-ui/renderers/web/EndpointsPage";
@@ -96,14 +96,6 @@ export function isSelfExecuteToolTarget(
     }
   }
   return false;
-}
-
-interface EndpointMethods {
-  GET?: CreateApiEndpointAny;
-  POST?: CreateApiEndpointAny;
-  PUT?: CreateApiEndpointAny;
-  PATCH?: CreateApiEndpointAny;
-  DELETE?: CreateApiEndpointAny;
 }
 
 export function ExecuteToolWidget(): JSX.Element {
@@ -200,13 +192,7 @@ export function ExecuteToolWidget(): JSX.Element {
     ? t("executeTool.post.widget.unknownTool", { toolName })
     : resolveError;
 
-  const method = resolvedEndpoint?.method as
-    | "GET"
-    | "POST"
-    | "PUT"
-    | "PATCH"
-    | "DELETE"
-    | undefined;
+  const method = resolvedEndpoint?.method;
 
   // Build endpointOptions to pre-fill the target endpoint's form
   // with data from the parent `input` JSON field
@@ -215,76 +201,157 @@ export function ExecuteToolWidget(): JSX.Element {
     inputData !== null &&
     Object.keys(inputData).length > 0;
 
-  const endpointOptions = useMemo(():
-    | UseEndpointOptions<EndpointMethods>
-    | undefined => {
-    if (!method) {
-      return undefined;
-    }
-
-    // GET/DELETE: pass as urlPathParams (the hook handles splitting)
-    if (method === "GET") {
-      return {
-        read: {
-          ...(hasInput ? { urlPathParams: inputData as never } : {}),
-          // Never auto-fetch inside execute-tool - user triggers fetch explicitly
-          queryOptions: { enabled: false },
-          // Disable auto-submit: prevents the debounced form-watch from calling
-          // query.refetch() (which ignores enabled:false) when form values change
-          formOptions: { autoSubmit: false },
-        },
-      };
-    }
-
-    if (!hasInput) {
-      return undefined;
-    }
-
-    // disabled mutations are no-ops - only GET needs the enabled flag
-
-    if (method === "DELETE") {
-      return {
-        delete: {
-          urlPathParams: inputData as never,
-          autoPrefillData: inputData as never,
-        },
-      };
-    }
-
-    // POST/PUT/PATCH: pass as autoPrefillData
-    if (method === "POST") {
-      return {
-        create: {
-          autoPrefillData: inputData as never,
-        },
-      };
-    }
-
-    if (method === "PATCH") {
-      return {
-        update: {
-          autoPrefillData: inputData as never,
-        },
-      };
-    }
-
-    if (method === "PUT") {
-      return {
-        create: {
-          autoPrefillData: inputData as never,
-        },
-      };
-    }
-
-    return undefined;
-  }, [hasInput, method, inputData]);
-
   const handleSubmit =
     form && onSubmit
       ? (): void => {
-          form.handleSubmit(onSubmit)();
+          void form.handleSubmit(onSubmit)();
         }
       : undefined;
+
+  const renderInteractiveEndpoint = (
+    ep: CreateApiEndpointAny,
+    epMethod: Methods,
+  ): JSX.Element | null => {
+    const commonProps = { logger, locale, user, platform, disabled };
+    switch (epMethod) {
+      case Methods.GET:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ GET: ep }}
+            endpointOptions={{
+              read: {
+                ...(hasInput ? { urlPathParams: inputData } : {}),
+                // Never auto-fetch inside execute-tool - user triggers fetch explicitly
+                queryOptions: { enabled: false },
+                // Disable auto-submit: prevents the debounced form-watch from calling
+                // query.refetch() (which ignores enabled:false) when form values change
+                formOptions: { autoSubmit: false },
+              },
+            }}
+          />
+        );
+      case Methods.DELETE:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ DELETE: ep }}
+            endpointOptions={
+              hasInput
+                ? {
+                    delete: {
+                      urlPathParams: inputData,
+                      autoPrefillData: inputData,
+                    },
+                  }
+                : undefined
+            }
+          />
+        );
+      case Methods.POST:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ POST: ep }}
+            endpointOptions={
+              hasInput ? { create: { autoPrefillData: inputData } } : undefined
+            }
+          />
+        );
+      case Methods.PATCH:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PATCH: ep }}
+            endpointOptions={
+              hasInput ? { update: { autoPrefillData: inputData } } : undefined
+            }
+          />
+        );
+      case Methods.PUT:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PUT: ep }}
+            endpointOptions={
+              hasInput ? { create: { autoPrefillData: inputData } } : undefined
+            }
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const renderResponseEndpoint = (
+    ep: CreateApiEndpointAny,
+    epMethod: Methods,
+  ): JSX.Element => {
+    const mergedResult =
+      inputData &&
+      resultData &&
+      typeof resultData === "object" &&
+      !Array.isArray(resultData) &&
+      !(resultData instanceof Date)
+        ? { ...inputData, ...resultData }
+        : resultData;
+    const mergedPrefill =
+      mergedResult !== null &&
+      mergedResult !== undefined &&
+      typeof mergedResult === "object" &&
+      !Array.isArray(mergedResult) &&
+      !(mergedResult instanceof Date)
+        ? mergedResult
+        : undefined;
+    const commonProps = { logger, locale, user, platform, disabled: true };
+    switch (epMethod) {
+      case Methods.GET:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ GET: ep }}
+            endpointOptions={{ read: { initialData: mergedResult } }}
+          />
+        );
+      case Methods.DELETE:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ DELETE: ep }}
+            endpointOptions={{
+              delete: {
+                urlPathParams: mergedPrefill,
+                autoPrefillData: mergedPrefill,
+              },
+            }}
+          />
+        );
+      case Methods.PATCH:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PATCH: ep }}
+            endpointOptions={{ update: { autoPrefillData: mergedPrefill } }}
+          />
+        );
+      case Methods.PUT:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PUT: ep }}
+            endpointOptions={{ create: { autoPrefillData: mergedPrefill } }}
+          />
+        );
+      default:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ POST: ep }}
+            endpointOptions={{ create: { autoPrefillData: mergedPrefill } }}
+          />
+        );
+    }
+  };
 
   return (
     <Div
@@ -330,15 +397,7 @@ export function ExecuteToolWidget(): JSX.Element {
         method &&
         !resultData && (
           <ExecuteToolDepthContext.Provider value={nestingDepth + 1}>
-            <EndpointsPage
-              logger={logger}
-              endpoint={{ [method]: resolvedEndpoint }}
-              locale={locale}
-              user={user}
-              platform={platform}
-              disabled={disabled}
-              endpointOptions={endpointOptions}
-            />
+            {renderInteractiveEndpoint(resolvedEndpoint, method)}
           </ExecuteToolDepthContext.Provider>
         )}
 
@@ -356,46 +415,15 @@ export function ExecuteToolWidget(): JSX.Element {
               locale={locale}
               user={user}
               logger={logger}
-              data={resultData as never}
-              response={{ success: true, data: resultData as never }}
+              data={resultData}
+              response={{ success: true, data: resultData }}
               responseOnly={true}
               platform={platform}
             />
           </ExecuteToolDepthContext.Provider>
         ) : (
           <ExecuteToolDepthContext.Provider value={nestingDepth + 1}>
-            <EndpointsPage
-              logger={logger}
-              endpoint={{ [method]: resolvedEndpoint }}
-              locale={locale}
-              user={user}
-              platform={platform}
-              disabled={true}
-              endpointOptions={(() => {
-                const mergedResult =
-                  inputData &&
-                  resultData &&
-                  typeof resultData === "object" &&
-                  !Array.isArray(resultData)
-                    ? { ...inputData, ...resultData }
-                    : resultData;
-                if (method === "GET") {
-                  return { read: { initialData: mergedResult as never } };
-                }
-                if (method === "DELETE") {
-                  return {
-                    delete: {
-                      urlPathParams: mergedResult as never,
-                      autoPrefillData: mergedResult as never,
-                    },
-                  };
-                }
-                if (method === "PATCH") {
-                  return { update: { autoPrefillData: mergedResult as never } };
-                }
-                return { create: { autoPrefillData: mergedResult as never } };
-              })()}
-            />
+            {renderResponseEndpoint(resolvedEndpoint, method)}
           </ExecuteToolDepthContext.Provider>
         ))}
 
@@ -424,7 +452,7 @@ export function ExecuteToolWidget(): JSX.Element {
               variant="ghost"
               data-testid="endpoint-submit"
               onClick={(): void => {
-                form.handleSubmit(onSubmit)();
+                void form.handleSubmit(onSubmit)();
               }}
             >
               {t("executeTool.post.actions.confirm")}
@@ -475,7 +503,7 @@ function ExecuteToolPicker({
 
   const toolOptions = useMemo((): AutocompleteOption[] => {
     const response = helpState?.read?.response;
-    if (!response || response.success !== true) {
+    if (!response || !response.success) {
       return [];
     }
     return response.data.tools
@@ -508,9 +536,7 @@ function ExecuteToolPicker({
         name="toolName"
         render={({ field: formField }) => (
           <FormItem>
-            <FormLabel>
-              {t("executeTool.post.fields.toolName.label")}
-            </FormLabel>
+            <FormLabel>{t("executeTool.post.fields.toolName.label")}</FormLabel>
             <AutocompleteField
               value={formField.value}
               onChange={(val) => {
@@ -518,9 +544,7 @@ function ExecuteToolPicker({
               }}
               onBlur={formField.onBlur}
               options={toolOptions}
-              placeholder={t(
-                "executeTool.post.fields.toolName.placeholder",
-              )}
+              placeholder={t("executeTool.post.fields.toolName.placeholder")}
               searchPlaceholder={t(
                 "executeTool.post.fields.toolName.description",
               )}
@@ -554,7 +578,7 @@ function RemoteToolPanel({
   const handleSubmit =
     form && onSubmit
       ? (): void => {
-          form.handleSubmit(onSubmit)();
+          void form.handleSubmit(onSubmit)();
         }
       : undefined;
 
@@ -575,7 +599,7 @@ function RemoteToolPanel({
   );
   const remoteConnection = useMemo(() => {
     const resp = connectionsState?.read?.response;
-    if (!resp || resp.success !== true) {
+    if (!resp || !resp.success) {
       return null;
     }
     return (
@@ -595,7 +619,19 @@ function RemoteToolPanel({
         data={
           inputData
             ? Object.fromEntries(
-                Object.entries(inputData).map(([k, v]) => [k, String(v)]),
+                Object.entries(inputData).map(([k, v]) => [
+                  k,
+                  typeof v === "string"
+                    ? v
+                    : typeof v === "number" ||
+                        typeof v === "boolean" ||
+                        v === null ||
+                        v === undefined
+                      ? String(v)
+                      : v instanceof Date
+                        ? v.toISOString()
+                        : JSON.stringify(v),
+                ]),
               )
             : undefined
         }
@@ -605,7 +641,7 @@ function RemoteToolPanel({
           if (form) {
             form.setValue("input", data);
             if (onSubmit) {
-              form.handleSubmit(onSubmit)();
+              void form.handleSubmit(onSubmit)();
             }
           }
         }}

@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import chalk from "chalk";
+import { z } from "zod";
 
 import type { SetupResult } from "../../core/setup/types";
 import { parseError } from "../../core/utils/parse-error";
@@ -781,10 +782,10 @@ if ($kept.Count -eq $parts.Count) {
               "package.json",
             );
             if (existsSync(packageJsonPath)) {
-              const packageJson: {
-                version?: string;
-              } = JSON.parse(await readFile(packageJsonPath, "utf8"));
-              version = packageJson.version;
+              const parsedPkg = z
+                .object({ version: z.string().optional() })
+                .safeParse(JSON.parse(await readFile(packageJsonPath, "utf8")));
+              version = parsedPkg.success ? parsedPkg.data.version : undefined;
             }
           } catch {
             // Ignore version detection errors

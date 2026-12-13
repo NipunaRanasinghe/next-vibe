@@ -90,7 +90,7 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     if (!bridge) {
-      return;
+      return undefined;
     }
     const load = async (): Promise<void> => {
       const loaded = await bridge.info();

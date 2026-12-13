@@ -71,7 +71,7 @@ export class RouteExecutionExecutor {
    * automatically split from `data` using the endpoint's requestUrlPathParamsSchema.
    * Callers that already have pre-split params (CLI) can pass urlPathParams directly.
    */
-  public static async executeGenericHandler<TResult>(params: {
+  public static async executeGenericHandler<TResult = never>(params: {
     toolName: string;
     data: Record<string, WidgetData>;
     /** Pre-split URL path params. If omitted, auto-split from data. */
@@ -86,7 +86,7 @@ export class RouteExecutionExecutor {
     preloadedHandler?: GenericHandlerBase | null;
     /** Task row ID when the handler runs as a tracked async task (goroutine) */
     cronTaskId?: string;
-  }): Promise<ResponseType<TResult>> {
+  }): Promise<ResponseType<Record<string, WidgetData> | TResult>> {
     const { t } = systemScopedTranslation.scopedT(params.locale);
     // Some AI providers mangle tool names: underscores instead of hyphens, or
     // leading/trailing whitespace (e.g. " execute-tool", "execute_tool").
@@ -327,9 +327,12 @@ export class RouteExecutionExecutor {
       // shape (see ./result-ai-parts for why).
       if (isContentResponse(result)) {
         if (params.platform === Platform.AI) {
-          return success(toAiToolResult<TResult>(result.content));
+          return success(toAiToolResult(result.content));
         }
-        return success(result as TResult);
+        return success({
+          isContentResponse: result.isContentResponse,
+          content: result.content,
+        });
       }
 
       if (result.success) {

@@ -376,7 +376,9 @@ export function metadataToHead(
 export async function resolvePageHead(
   sources: MetadataSource[],
 ): Promise<PageHead> {
-  const segments = await Promise.all(sources.map((source) => source()));
+  const segments = await Promise.all(
+    sources.map((source) => Promise.resolve(source())),
+  );
   let merged: Metadata = {};
   let template: string | null = null;
   let title: string | null = null;

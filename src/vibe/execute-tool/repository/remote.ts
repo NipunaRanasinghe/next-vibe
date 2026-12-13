@@ -217,19 +217,22 @@ export class RemoteDispatch {
       // lookups and other callers stay warnings.
       const modelNamedUnknownInstance =
         platform === Platform.AI && connectionState === "no-connection";
-      (modelNamedUnknownInstance ? logger.info : logger.warn).bind(logger)(
-        modelNamedUnknownInstance
-          ? OperationalOutcome.MODEL_UNKNOWN_INSTANCE_REFUSED
-          : "[RouteExecute] caller has no active connection for instance",
-        {
-          toolName,
-          instanceId,
-          toolNameWasNormalized: data.toolName !== toolName,
-          platform,
-          callbackMode: data.callbackMode ?? CallbackMode.WAIT,
-          connectionEvidence: { state: connectionState },
-        },
-      );
+      const logMessage = modelNamedUnknownInstance
+        ? OperationalOutcome.MODEL_UNKNOWN_INSTANCE_REFUSED
+        : "[RouteExecute] caller has no active connection for instance";
+      const logContext = {
+        toolName,
+        instanceId,
+        toolNameWasNormalized: data.toolName !== toolName,
+        platform,
+        callbackMode: data.callbackMode ?? CallbackMode.WAIT,
+        connectionEvidence: { state: connectionState },
+      };
+      if (modelNamedUnknownInstance) {
+        logger.info(logMessage, logContext);
+      } else {
+        logger.warn(logMessage, logContext);
+      }
       return {
         kind: "return",
         value: fail({
@@ -964,22 +967,25 @@ export class RemoteDispatch {
       const parksForResume = Boolean(
         effectiveToolMessageId && effectiveThreadId,
       );
-      (parksForResume ? logger.info : logger.warn).bind(logger)(
-        parksForResume
-          ? OperationalOutcome.REMOTE_WAIT_UPGRADED_TO_WAKE_UP
-          : "[RouteExecute] Remote inline wait timed out — auto-upgrading to wakeUp",
-        {
-          toolName,
-          instanceId,
-          callId,
-          inlineTimeoutMs,
-          callbackMode,
-          requestTransport: connInfo.transportMode,
-          resultTransport: connInfo.remoteTransportMode,
-          hasResumeThread: Boolean(effectiveThreadId),
-          hasResumeToolMessage: Boolean(effectiveToolMessageId),
-        },
-      );
+      const logMessage = parksForResume
+        ? OperationalOutcome.REMOTE_WAIT_UPGRADED_TO_WAKE_UP
+        : "[RouteExecute] Remote inline wait timed out — auto-upgrading to wakeUp";
+      const logContext = {
+        toolName,
+        instanceId,
+        callId,
+        inlineTimeoutMs,
+        callbackMode,
+        requestTransport: connInfo.transportMode,
+        resultTransport: connInfo.remoteTransportMode,
+        hasResumeThread: Boolean(effectiveThreadId),
+        hasResumeToolMessage: Boolean(effectiveToolMessageId),
+      };
+      if (parksForResume) {
+        logger.info(logMessage, logContext);
+      } else {
+        logger.warn(logMessage, logContext);
+      }
       if (effectiveToolMessageId && effectiveThreadId) {
         await TaskCompletion.parkResumeStreamTask({
           taskId: callId,

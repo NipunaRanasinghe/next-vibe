@@ -1214,7 +1214,7 @@ export function CronTasksContainer({ field }: WidgetProps): React.JSX.Element {
         {tabs.map((tab) => (
           <FilterTab
             key={tab.key}
-            label={t(tab.labelKey as Parameters<typeof t>[0])}
+            label={t(tab.labelKey)}
             count={tab.count}
             active={activeStatusTab === tab.key}
             onClick={() => handleStatusTabChange(tab.key)}
@@ -1286,11 +1286,7 @@ export function CronTasksContainer({ field }: WidgetProps): React.JSX.Element {
         {/* Priority filter - server-side */}
         <Select
           value={activePriority || "ALL"}
-          onValueChange={(v) =>
-            handlePriorityChange(
-              v === "ALL" ? "" : (v as (typeof CronTaskPriorityDB)[number]),
-            )
-          }
+          onValueChange={(v) => handlePriorityChange(v === "ALL" ? "" : v)}
         >
           <SelectTrigger
             aria-label={t("get.fields.priority.label")}
@@ -1313,11 +1309,7 @@ export function CronTasksContainer({ field }: WidgetProps): React.JSX.Element {
         {/* Category filter - server-side */}
         <Select
           value={activeCategory || "ALL"}
-          onValueChange={(v) =>
-            handleCategoryChange(
-              v === "ALL" ? "" : (v as (typeof TaskCategoryDB)[number]),
-            )
-          }
+          onValueChange={(v) => handleCategoryChange(v === "ALL" ? "" : v)}
         >
           <SelectTrigger
             aria-label={t("get.fields.category.label")}

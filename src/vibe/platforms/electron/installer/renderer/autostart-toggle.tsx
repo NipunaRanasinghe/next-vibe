@@ -39,12 +39,14 @@ export function AutostartToggle(): JSX.Element {
       <Switch
         checked={enabled === true}
         disabled={enabled === null}
-        onCheckedChange={async (next) => {
-          setEnabled(next);
-          const ok = await bridge.setAutostart(next);
-          if (!ok) {
-            setEnabled(!next);
-          }
+        onCheckedChange={(next): void => {
+          void (async (): Promise<void> => {
+            setEnabled(next);
+            const ok = await bridge.setAutostart(next);
+            if (!ok) {
+              setEnabled(!next);
+            }
+          })();
         }}
       />
     </Div>

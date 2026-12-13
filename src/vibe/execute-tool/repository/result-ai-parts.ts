@@ -18,6 +18,10 @@ type AiPart =
   | { type: "text"; text: string }
   | { type: "image-data"; data: string; mediaType: string };
 
+export type AiToolResult =
+  | { type: "content"; value: AiPart[] }
+  | { status: "screenshot_taken" };
+
 /**
  * Convert mixed content blocks (text + images) to ToolResultOutput
  * `{ type: "content", value: [...] }` so the AI SDK sends image parts as
@@ -29,7 +33,7 @@ type AiPart =
  * type for them, and an empty result is reported as a bare screenshot marker
  * (the only producer of image-only content today).
  */
-export function toAiToolResult<TResult>(content: ContentBlock[]): TResult {
+export function toAiToolResult(content: ContentBlock[]): AiToolResult {
   const parts: AiPart[] = [];
   for (const b of content) {
     if (b.type === "text") {
@@ -42,9 +46,7 @@ export function toAiToolResult<TResult>(content: ContentBlock[]): TResult {
       });
     }
   }
-  return (
-    parts.length > 0
-      ? { type: "content", value: parts }
-      : { status: "screenshot_taken" }
-  ) as TResult;
+  return parts.length > 0
+    ? { type: "content", value: parts }
+    : { status: "screenshot_taken" };
 }

@@ -228,7 +228,7 @@ function clickTrigger(selector: string, callback: () => void): () => void {
   }
 
   function onClick(event: Event): void {
-    const target = event.target as Element | null;
+    const target = event.target instanceof Element ? event.target : null;
     if (target?.closest(selector)) {
       callback();
     }
@@ -250,7 +250,7 @@ function hoverTrigger(selector: string, callback: () => void): () => void {
     if (fired) {
       return;
     }
-    const target = event.target as Element | null;
+    const target = event.target instanceof Element ? event.target : null;
     if (target?.closest(selector)) {
       fired = true;
       callback();

@@ -80,9 +80,11 @@ export function parseDispatchEnvelope(params: {
     !Array.isArray(input) &&
     "callbackMode" in input
   ) {
-    const misplaced = CallbackModeDB.find(
-      (m) => m === String(input["callbackMode"]),
-    );
+    const rawCallbackMode = input["callbackMode"];
+    const misplaced =
+      typeof rawCallbackMode === "string"
+        ? CallbackModeDB.find((m) => m === rawCallbackMode)
+        : undefined;
     // Only remove a field when we actually consume it. A conflicting or
     // invalid value stays in input for target validation.
     if (

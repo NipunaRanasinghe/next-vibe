@@ -245,8 +245,7 @@ export class CronHistoryRepository {
       const successRate =
         statsResult && statsResult.totalExecutions > 0
           ? Math.round(
-              (Number(statsResult.successfulExecutions) /
-                Number(statsResult.totalExecutions)) *
+              (statsResult.successfulExecutions / statsResult.totalExecutions) *
                 100,
             )
           : 0;
@@ -312,17 +311,17 @@ export class CronHistoryRepository {
         totalCount,
         hasMore: totalCount > offset + limit,
         statusCounts: {
-          all: Number(statusCountsResult?.all ?? 0),
-          running: Number(statusCountsResult?.running ?? 0),
-          completed: Number(statusCountsResult?.completed ?? 0),
-          failed: Number(statusCountsResult?.failed ?? 0),
-          timeout: Number(statusCountsResult?.timeout ?? 0),
-          cancelled: Number(statusCountsResult?.cancelled ?? 0),
+          all: statusCountsResult?.all ?? 0,
+          running: statusCountsResult?.running ?? 0,
+          completed: statusCountsResult?.completed ?? 0,
+          failed: statusCountsResult?.failed ?? 0,
+          timeout: statusCountsResult?.timeout ?? 0,
+          cancelled: statusCountsResult?.cancelled ?? 0,
         },
         summary: {
-          totalExecutions: Number(statsResult?.totalExecutions ?? 0),
-          successfulExecutions: Number(statsResult?.successfulExecutions ?? 0),
-          failedExecutions: Number(statsResult?.failedExecutions ?? 0),
+          totalExecutions: statsResult?.totalExecutions ?? 0,
+          successfulExecutions: statsResult?.successfulExecutions ?? 0,
+          failedExecutions: statsResult?.failedExecutions ?? 0,
           averageDuration: statsResult?.averageDuration
             ? Math.round(Number(statsResult.averageDuration))
             : null,

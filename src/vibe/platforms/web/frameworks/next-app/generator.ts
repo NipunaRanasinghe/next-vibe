@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
+import { z } from "zod";
+
 import {
   getApiDir,
   getGeneratedDir,
@@ -32,8 +34,12 @@ import { parseError } from "../../../../core/utils/parse-error";
 import {
   filterPlatformMarkers,
   PlatformMarker,
-  type UserRoleValue,
+  UserRoleDB,
 } from "../../../../identity/roles/enum";
+
+const RolesHolderSchema = z.object({
+  allowedRoles: z.array(z.enum(UserRoleDB)),
+});
 
 const PROJECT_ROOT = process.cwd();
 const UI_DIR = getUiDir();
@@ -87,12 +93,11 @@ function isWebExcluded(
     return false;
   }
   for (const method of Object.values(def)) {
-    if (!method || typeof method !== "object" || !("allowedRoles" in method)) {
+    const parsedRoles = RolesHolderSchema.safeParse(method);
+    if (!parsedRoles.success) {
       continue;
     }
-    const roles = (method as { allowedRoles: readonly UserRoleValue[] })
-      .allowedRoles;
-    const markers = filterPlatformMarkers(roles);
+    const markers = filterPlatformMarkers(parsedRoles.data.allowedRoles);
     if (
       markers.includes(PlatformMarker.WEB_OFF) ||
       markers.includes(PlatformMarker.PRODUCTION_OFF)

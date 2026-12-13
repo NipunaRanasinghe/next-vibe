@@ -263,11 +263,7 @@ const startSmartFileWatcher = async (
             logger.debug(`📝 File changed: ${filename} (${eventType})`);
 
             // Surgically update the live index
-            updateLiveIndex(
-              liveIndex,
-              eventType as "rename" | "change",
-              absPath,
-            );
+            updateLiveIndex(liveIndex, eventType, absPath);
 
             // Schedule a debounced run of dirty generators
             debouncedRun();

@@ -9,7 +9,13 @@ import type { NextRequest } from "next-vibe/ui/lib/request";
 import { LOCALE_COOKIE_NAME } from "@/env/constants";
 
 import { languageConfig } from "../../../../core/i18n";
-import type { CountryLanguage } from "../../../../core/i18n/core/config";
+import {
+  type Countries,
+  CountriesArr,
+  type CountryLanguage,
+  type Languages,
+  LanguagesArr,
+} from "../../../../core/i18n/core/config";
 import { canonicalSeoLocale } from "../../../../core/i18n/core/seo-locales";
 
 export interface LanguageMiddlewareOptions {
@@ -92,13 +98,25 @@ function expandLocales(
     return cached;
   }
   const languages = [
-    ...new Set(baseLocales.map((locale) => locale.split("-")[0])),
+    ...new Set(
+      baseLocales
+        .map((locale) => locale.split("-")[0])
+        .filter((lang): lang is Languages =>
+          LanguagesArr.some((valid) => valid === lang),
+        ),
+    ),
   ];
   const countries = [
-    ...new Set(baseLocales.map((locale) => locale.split("-")[1])),
+    ...new Set(
+      baseLocales
+        .map((locale) => locale.split("-")[1])
+        .filter((country): country is Countries =>
+          CountriesArr.some((valid) => valid === country),
+        ),
+    ),
   ];
-  const expanded = languages.flatMap((lang) =>
-    countries.map((country) => `${lang}-${country}` as CountryLanguage),
+  const expanded: CountryLanguage[] = languages.flatMap((lang) =>
+    countries.map((country): CountryLanguage => `${lang}-${country}`),
   );
   expandedLocaleCache.set(baseLocales, expanded);
   return expanded;

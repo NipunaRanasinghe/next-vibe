@@ -10,6 +10,8 @@ import "server-only";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { z } from "zod";
+
 import { getSrcDir } from "@/env/paths";
 
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
@@ -29,6 +31,26 @@ function toFreshUrl(relPath: string): string {
   return url.href;
 }
 
+const RouteHotModuleSchema = z.object({
+  tools: z
+    .record(
+      z.string(),
+      z.custom<GenericHandlerBase>((v) => typeof v === "function"),
+    )
+    .optional(),
+});
+
+const EndpointHotModuleSchema = z.object({
+  default: z
+    .record(
+      z.string(),
+      z.custom<CreateApiEndpointAny>(
+        (v) => v !== null && typeof v === "object" && "method" in v,
+      ),
+    )
+    .optional(),
+});
+
 /**
  * Import a route handler fresh (cache-busted) by tool name.
  * Resolves to an absolute path at runtime so no bundler alias resolution is needed.
@@ -43,10 +65,10 @@ export async function getRouteHandlerFresh(
   }
   // Constructed at runtime - bundler cannot statically trace this
   const url = toFreshUrl(entry.relPath);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const mod = await import(/* webpackIgnore: true */ /* @vite-ignore */ url);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-  return (mod.tools?.[entry.method] ?? null) as GenericHandlerBase | null;
+  const parsed = RouteHotModuleSchema.safeParse(
+    await import(/* webpackIgnore: true */ /* @vite-ignore */ url),
+  );
+  return parsed.success ? (parsed.data.tools?.[entry.method] ?? null) : null;
 }
 
 /**
@@ -63,8 +85,8 @@ export async function getEndpointFresh(
     return null;
   }
   const url = toFreshUrl(entry.relPath);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const mod = await import(/* webpackIgnore: true */ /* @vite-ignore */ url);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-  return (mod.default?.[entry.method] ?? null) as CreateApiEndpointAny | null;
+  const parsed = EndpointHotModuleSchema.safeParse(
+    await import(/* webpackIgnore: true */ /* @vite-ignore */ url),
+  );
+  return parsed.success ? (parsed.data.default?.[entry.method] ?? null) : null;
 }

@@ -319,7 +319,7 @@ export class RouteDelegationHandler {
 
       // Get endpoint definition for CLI-specific features (interactive forms, arg parsing)
       // For remote execution, skip access validation - the remote server handles its own auth
-      const endpointResult = await loader.load<CreateApiEndpointAny>({
+      const endpointResult = await loader.load({
         identifier: resolvedCommand,
         platform: options.platform,
         user: cliUser,
@@ -444,8 +444,8 @@ export class RouteDelegationHandler {
         const { t } = cliScopedTranslation.scopedT(options.locale);
         if (
           canPromptForConfirmation({
-            stdinIsTty: process.stdin.isTTY === true,
-            stderrIsTty: process.stderr.isTTY === true,
+            stdinIsTty: process.stdin.isTTY,
+            stderrIsTty: process.stderr.isTTY,
             output: options.output,
           })
         ) {

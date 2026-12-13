@@ -1126,8 +1126,7 @@ export function CronQueueContainer({ field }: WidgetProps): React.JSX.Element {
           value={activeHiddenFilter}
           onValueChange={(v) =>
             patchForm({
-              hidden:
-                v as (typeof CronTaskHiddenFilter)[keyof typeof CronTaskHiddenFilter],
+              hidden: v,
             })
           }
         >
@@ -1153,11 +1152,7 @@ export function CronQueueContainer({ field }: WidgetProps): React.JSX.Element {
         {/* Priority filter */}
         <Select
           value={activePriority || "ALL"}
-          onValueChange={(v) =>
-            handlePriorityChange(
-              v === "ALL" ? "" : (v as (typeof CronTaskPriorityDB)[number]),
-            )
-          }
+          onValueChange={(v) => handlePriorityChange(v === "ALL" ? "" : v)}
         >
           <SelectTrigger
             className="h-8 w-auto min-w-[110px] text-xs"

@@ -29,7 +29,9 @@ function summarizeField(field: FieldSchema, depth: number): string {
     return field ? "any" : "never";
   }
   if (field.enum) {
-    return field.enum.join("|");
+    return field.enum
+      .map((v) => (typeof v === "string" ? v : JSON.stringify(v)))
+      .join("|");
   }
   if (depth > 0) {
     const variants = field.anyOf;
@@ -197,8 +199,11 @@ export function unknownToolFields(
     const trimmed = value.trim();
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       try {
-        const decoded: WidgetData = JSON.parse(trimmed);
-        return unknownToolFields(schema, decoded, path, callbackModes);
+        const parsed = WidgetDataSchema.safeParse(JSON.parse(trimmed));
+        if (!parsed.success) {
+          return [];
+        }
+        return unknownToolFields(schema, parsed.data, path, callbackModes);
       } catch {
         return [];
       }
@@ -341,7 +346,7 @@ export function rawToolArgumentSchema(
         ctx.addIssue({
           code: "custom",
           path: ["callbackMode"],
-          message: `Expected ${modeField.enum.join("|")}`,
+          message: `Expected ${modeField.enum.map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join("|")}`,
         });
       }
       // Dispatch controls must be visible to the loop as well as the executor.

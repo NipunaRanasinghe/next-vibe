@@ -264,24 +264,26 @@ function toPosixPath(value: string): string {
 }
 
 /** Substitute placeholders in every string of a parsed template. */
-function substitute<T>(value: T, replacements: Record<string, string>): T {
+function substituteValue(
+  value: WidgetData,
+  replacements: Record<string, string>,
+): WidgetData {
   if (typeof value === "string") {
     let result: string = value;
     for (const [placeholder, replacement] of Object.entries(replacements)) {
       result = result.replaceAll(placeholder, replacement);
     }
-    return result as T;
+    return result;
   }
   if (Array.isArray(value)) {
-    return value.map((item: WidgetData) => substitute(item, replacements)) as T;
+    return value.map((item) => substituteValue(item, replacements));
   }
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        substitute(item, replacements),
-      ]),
-    ) as T;
+  if (value !== null && typeof value === "object" && !(value instanceof Date)) {
+    const out: Record<string, WidgetData> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = substituteValue(item, replacements);
+    }
+    return out;
   }
   return value;
 }
@@ -352,9 +354,11 @@ async function resolveMcpTemplate(): Promise<TemplateResult> {
     };
   }
 
-  let parsed: WidgetData;
+  let validated: ReturnType<typeof mcpTemplateSchema.safeParse>;
   try {
-    parsed = JSON.parse(await fs.readFile(MCP_TEMPLATE_PATH, "utf8"));
+    validated = mcpTemplateSchema.safeParse(
+      JSON.parse(await fs.readFile(MCP_TEMPLATE_PATH, "utf8")),
+    );
   } catch (error) {
     return {
       ok: false,
@@ -362,7 +366,6 @@ async function resolveMcpTemplate(): Promise<TemplateResult> {
     };
   }
 
-  const validated = mcpTemplateSchema.safeParse(parsed);
   if (!validated.success) {
     return {
       ok: false,
@@ -375,9 +378,14 @@ async function resolveMcpTemplate(): Promise<TemplateResult> {
   // Only PROJECT_PATH is a plain text substitution. The preload flag and its
   // module path are resolved together in applyRuntime, which needs them adjacent.
   const runtime = getRuntimeInvocation(coreEnv.PACKAGE_MANAGER, projectRoot);
-  const substituted = substitute(validated.data, {
-    [PROJECT_PATH_PLACEHOLDER]: toPosixPath(projectRoot),
-  });
+  const substitutedParsed = mcpTemplateSchema.safeParse(
+    substituteValue(validated.data, {
+      [PROJECT_PATH_PLACEHOLDER]: toPosixPath(projectRoot),
+    }),
+  );
+  const substituted = substitutedParsed.success
+    ? substitutedParsed.data
+    : validated.data;
 
   return {
     ok: true,

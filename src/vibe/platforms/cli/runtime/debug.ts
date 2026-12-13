@@ -23,12 +23,15 @@ interface InternalNodeHandle {
 }
 
 /**
- * Extended process type with internal Node.js APIs
- * Used for resource monitoring - these are undocumented internal APIs
+ * Augment NodeJS.Process with undocumented internal APIs used for resource monitoring
  */
-interface ProcessWithInternals {
-  _getActiveHandles?: () => InternalNodeHandle[];
-  _getActiveRequests?: () => never[];
+declare global {
+  namespace NodeJS {
+    interface Process {
+      _getActiveHandles?: () => InternalNodeHandle[];
+      _getActiveRequests?: () => never[];
+    }
+  }
 }
 
 /**
@@ -37,7 +40,11 @@ interface ProcessWithInternals {
 const WRITE_STREAM = "WriteStream";
 const READ_STREAM = "ReadStream";
 const TTY = "TTY";
-const SAFE_HANDLE_TYPES = [WRITE_STREAM, READ_STREAM, TTY] as const;
+const SAFE_HANDLE_TYPES: ReadonlySet<string> = new Set([
+  WRITE_STREAM,
+  READ_STREAM,
+  TTY,
+]);
 
 /**
  * Timing data structure for performance monitoring
@@ -187,10 +194,8 @@ class ResourceMonitor {
     const handles: ActiveHandle[] = [];
 
     try {
-      // Cast to access internal Node.js APIs
-      const proc = process as ProcessWithInternals;
-      if (proc._getActiveHandles) {
-        const activeHandles = proc._getActiveHandles();
+      if (process._getActiveHandles) {
+        const activeHandles = process._getActiveHandles();
         for (const handle of activeHandles) {
           handles.push({
             type: handle.constructor.name,
@@ -210,10 +215,8 @@ class ResourceMonitor {
    */
   getActiveRequestsCount(): number {
     try {
-      // Cast to access internal Node.js APIs
-      const proc = process as ProcessWithInternals;
-      if (proc._getActiveRequests) {
-        return proc._getActiveRequests().length;
+      if (process._getActiveRequests) {
+        return process._getActiveRequests().length;
       }
     } catch {
       // Ignore errors accessing internal APIs
@@ -228,12 +231,7 @@ class ResourceMonitor {
     const handles = this.getActiveHandles();
 
     // Any handle that's not in the safe list is potentially problematic
-    return handles.some((handle) => {
-      const handleType = handle.type;
-      return !SAFE_HANDLE_TYPES.includes(
-        handleType as (typeof SAFE_HANDLE_TYPES)[number],
-      );
-    });
+    return handles.some((handle) => !SAFE_HANDLE_TYPES.has(handle.type));
   }
 
   /**
@@ -241,10 +239,8 @@ class ResourceMonitor {
    */
   forceCloseHandles(): void {
     try {
-      // Cast to access internal Node.js APIs
-      const proc = process as ProcessWithInternals;
-      if (proc._getActiveHandles) {
-        const handles = proc._getActiveHandles();
+      if (process._getActiveHandles) {
+        const handles = process._getActiveHandles();
         for (const handle of handles) {
           try {
             // Skip stdio handles

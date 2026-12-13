@@ -121,7 +121,7 @@ export function VibeFrameHost({
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) {
-      return;
+      return undefined;
     }
 
     // mountUrl is built from serverUrl, so its origin is the server origin

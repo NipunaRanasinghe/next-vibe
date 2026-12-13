@@ -101,7 +101,9 @@ export class DevRepository {
     process.env[PREFERRED_DB_HOST_ENV] = "1";
     recordDerivedEnvKeys(process.env, [PREFERRED_DB_HOST_ENV]);
     // Exit promptly if a termination signal arrives during setup.
-    const earlyExitHandler = DevRepository.exitDuringSetup;
+    const earlyExitHandler = (): void => {
+      DevRepository.exitDuringSetup();
+    };
     process.on("SIGINT", earlyExitHandler);
     process.on("SIGTERM", earlyExitHandler);
     process.on("SIGHUP", earlyExitHandler);
@@ -242,9 +244,9 @@ export class DevRepository {
           const pipeFds = new Int32Array(2);
           if (lib.symbols.pipe(ptr(pipeFds)) === 0) {
             spawn("tee", ["-a", fullLogPath], {
-              stdio: [pipeFds[0]!, termFd, "ignore"],
+              stdio: [pipeFds[0], termFd, "ignore"],
             });
-            lib.symbols.dup2(pipeFds[1]!, 2);
+            lib.symbols.dup2(pipeFds[1], 2);
           }
 
           // Logger calls console.warn/error then separately calls onFileLog.

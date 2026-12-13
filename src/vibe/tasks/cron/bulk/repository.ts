@@ -173,13 +173,13 @@ export class CronBulkRepository {
         allowedIds.push(row.id);
       }
 
-      if (allowedIds.length > 0) {
+      if (allowedIds.length > 0 && (isAdmin || userId !== undefined)) {
         try {
           const whereClause = isAdmin
             ? inArray(cronTasks.id, allowedIds)
             : and(
                 inArray(cronTasks.id, allowedIds),
-                eq(cronTasks.userId, userId as string),
+                eq(cronTasks.userId, userId ?? ""),
               );
 
           await db

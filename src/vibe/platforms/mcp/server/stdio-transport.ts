@@ -5,9 +5,23 @@
 
 import * as readline from "node:readline";
 
+import { z } from "zod";
+
+import { WidgetDataSchema } from "../../../core/utils/json";
 import { parseError } from "../../../core/utils/parse-error";
 import type { EndpointLogger } from "../../../logger/types";
 import type { JsonRpcRequest, JsonRpcResponse } from "../types";
+
+const JsonRpcRequestSchema = z.object({
+  jsonrpc: z.literal("2.0"),
+  method: z.string(),
+  params: WidgetDataSchema.optional(),
+  id: z.union([z.string(), z.number()]).optional(),
+});
+
+const PartialIdSchema = z.object({
+  id: z.union([z.string(), z.number()]).optional(),
+});
 
 /**
  * MCP Transport Interface
@@ -171,7 +185,25 @@ export class StdioTransport implements IMCPTransport {
     }
 
     try {
-      const message = JSON.parse(line) as JsonRpcRequest;
+      const parsedMessage = JsonRpcRequestSchema.safeParse(JSON.parse(line));
+      if (!parsedMessage.success) {
+        this.logger.error("[MCP Transport] Invalid JSON-RPC request", {
+          line: line.slice(0, 100),
+        });
+        const parsedPartial = PartialIdSchema.safeParse(JSON.parse(line));
+        await this.send({
+          jsonrpc: "2.0",
+          error: {
+            code: -32700,
+            // eslint-disable-next-line i18next/no-literal-string
+            message: "Parse error",
+          },
+          id:
+            (parsedPartial.success ? parsedPartial.data.id : undefined) || null,
+        });
+        return;
+      }
+      const message = parsedMessage.data;
 
       // Mark initialization as received if this is an initialize method
       if (message.method === "initialize") {
@@ -197,7 +229,7 @@ export class StdioTransport implements IMCPTransport {
 
       // Send error response if we can parse the ID
       try {
-        const partialMessage = JSON.parse(line) as { id?: string | number };
+        const parsedPartial = PartialIdSchema.safeParse(JSON.parse(line));
         await this.send({
           jsonrpc: "2.0",
           error: {
@@ -205,7 +237,8 @@ export class StdioTransport implements IMCPTransport {
             // eslint-disable-next-line i18next/no-literal-string
             message: "Parse error",
           },
-          id: partialMessage.id || null,
+          id:
+            (parsedPartial.success ? parsedPartial.data.id : undefined) || null,
         });
       } catch {
         // Can't even parse for ID, ignore

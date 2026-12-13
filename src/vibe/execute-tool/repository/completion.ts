@@ -30,7 +30,7 @@ import { getEnvAvailability } from "../../agent/env-availability";
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import type { ErrorResponseType } from "../../core/route/response.schema";
 import { ErrorResponseTypes } from "../../core/route/response.schema";
-import type { WidgetData } from "../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import { db } from "../../database";
 import type {
   JwtPayloadType,
@@ -183,10 +183,14 @@ export class TaskCompletion {
         if (existing) {
           const toolCall = existing.metadata?.toolCall;
           // Apply sortObjectKeys to result for cache-stable serialization - same as ToolResultHandler
+          const parsedOutput =
+            output !== null && output !== undefined
+              ? WidgetDataSchema.safeParse(JSON.parse(JSON.stringify(output)))
+              : null;
           const stableResult =
             output !== null && output !== undefined
               ? TaskCompletion.sortObjectKeys(
-                  JSON.parse(JSON.stringify(output)) as WidgetData,
+                  parsedOutput?.success ? parsedOutput.data : output,
                 )
               : undefined;
 

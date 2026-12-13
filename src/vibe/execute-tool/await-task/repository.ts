@@ -142,7 +142,7 @@ export class AwaitTaskRepository {
           });
           if (
             remote.success &&
-            remote.data.waiting !== true &&
+            !remote.data.waiting &&
             (remote.data.status === CronTaskStatus.COMPLETED ||
               remote.data.status === CronTaskStatus.FAILED)
           ) {

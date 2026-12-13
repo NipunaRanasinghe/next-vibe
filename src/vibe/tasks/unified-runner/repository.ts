@@ -110,7 +110,7 @@ export class UnifiedTaskRunnerRepository {
           });
 
         case "stop":
-          await UnifiedTaskRunnerRepository.stop(systemLocale);
+          await UnifiedTaskRunnerRepository.stop();
           return success({
             success: true,
             actionResult: data.action,
@@ -119,7 +119,7 @@ export class UnifiedTaskRunnerRepository {
           });
 
         case "restart":
-          await UnifiedTaskRunnerRepository.stop(systemLocale);
+          await UnifiedTaskRunnerRepository.stop();
           await UnifiedTaskRunnerRepository.startAndBlock(
             systemLocale,
             logger,
@@ -195,27 +195,22 @@ export class UnifiedTaskRunnerRepository {
       UnifiedTaskRunnerRepository.systemLocale = systemLocale;
       UnifiedTaskRunnerRepository.logger = logger;
 
-      UnifiedTaskRunnerRepository.logger!.debug(
-        "Starting unified task runner",
-        {
-          taskCount: tasks.length,
-          environment: UnifiedTaskRunnerRepository.environment,
-        },
-      );
+      UnifiedTaskRunnerRepository.logger.debug("Starting unified task runner", {
+        taskCount: tasks.length,
+        environment: UnifiedTaskRunnerRepository.environment,
+      });
 
       UnifiedTaskRunnerRepository.isRunning = true;
 
       // Start all side tasks and task runners in background
-      void UnifiedTaskRunnerRepository.startTasksInBackground(
+      UnifiedTaskRunnerRepository.startTasksInBackground(
         tasks,
         signal,
         systemLocale,
         skipTanstack,
       );
 
-      UnifiedTaskRunnerRepository.logger!.debug(
-        "Task runner startup initiated",
-      );
+      UnifiedTaskRunnerRepository.logger.debug("Task runner startup initiated");
 
       return success();
     } catch (error) {
@@ -223,7 +218,7 @@ export class UnifiedTaskRunnerRepository {
 
       // Use logger if available, otherwise fall back to console (during initialization)
       if (UnifiedTaskRunnerRepository.logger) {
-        UnifiedTaskRunnerRepository.logger!.error(
+        UnifiedTaskRunnerRepository.logger.error(
           "Failed to start task runner",
           {
             error: errorMsg,
@@ -450,7 +445,7 @@ export class UnifiedTaskRunnerRepository {
       const shutdown = (): void => {
         logger.info("Shutting down task runner...");
         abortController.abort();
-        void UnifiedTaskRunnerRepository.stop(systemLocale).then(() => {
+        void UnifiedTaskRunnerRepository.stop().then(() => {
           resolve();
           return undefined;
         });
@@ -461,12 +456,7 @@ export class UnifiedTaskRunnerRepository {
     });
   }
 
-  private static async stop(
-    systemLocale: CountryLanguage,
-  ): Promise<ResponseType<void>> {
-    // Mark parameter as used for now
-    void systemLocale;
-
+  private static async stop(): Promise<ResponseType<void>> {
     UnifiedTaskRunnerRepository.isRunning = false;
 
     // Stop all running task runners

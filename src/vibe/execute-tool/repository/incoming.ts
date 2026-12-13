@@ -19,7 +19,7 @@ import {
   fail,
   success,
 } from "../../core/route/response.schema";
-import type { WidgetData } from "../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import { OperationalOutcome } from "../../logger/operational-outcomes";
 import type { EndpointLogger } from "../../logger/types";
@@ -71,23 +71,25 @@ export async function emitToolResult(
    *  broadcast (restart-revival fallback where the requester row is unknown). */
   targetInstanceId: string | undefined,
 ): Promise<void> {
+  const parsedSuccessData = result.success
+    ? WidgetDataSchema.safeParse(JSON.parse(JSON.stringify(result.data)))
+    : null;
   const resultData: WidgetData = result.success
-    ? (JSON.parse(JSON.stringify(result.data)) as WidgetData)
+    ? parsedSuccessData?.success
+      ? parsedSuccessData.data
+      : result.data
     : {
         // Failure fidelity across the wire: carry the ORIGINAL errorType so
         // the requester's inline mapping reconstructs the real failure
         // (e.g. 403 insufficient-credits) instead of a generic 5xx wrapper.
-        message:
-          "message" in result
-            ? String(result.message)
-            : "Tool execution failed",
+        message: "message" in result ? result.message : "Tool execution failed",
         errorKey: result.errorType.errorKey,
         errorCode: result.errorType.errorCode,
       };
   const hint = result.success
     ? undefined
     : "message" in result
-      ? String(result.message)
+      ? result.message
       : "Tool execution failed";
 
   // Explicit outcome on the wire — the requester must never have to infer

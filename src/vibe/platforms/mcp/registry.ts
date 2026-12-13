@@ -5,6 +5,8 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { fetchStorageFileAsBase64 } from "../../agent/chat/storage/url-utils";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import {
@@ -18,10 +20,7 @@ import {
   definitionsRegistry,
   type IDefinitionsRegistry,
 } from "../../core/route/definitions-registry";
-import type {
-  ContentBlock,
-  ResponseType,
-} from "../../core/route/response.schema";
+import type { ResponseType } from "../../core/route/response.schema";
 import { ErrorResponseTypes } from "../../core/route/response.schema";
 import type { WidgetData } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
@@ -43,6 +42,25 @@ import type {
   MCPToolMetadata,
 } from "./types";
 import { MCPErrorCode } from "./types";
+
+const ContentBlockSchema = z.union([
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({
+    type: z.literal("image"),
+    data: z.string(),
+    mimeType: z.string(),
+  }),
+  z.object({
+    type: z.literal("image_url"),
+    url: z.string(),
+    mimeType: z.string(),
+  }),
+]);
+
+const ContentResponseSchema = z.object({
+  isContentResponse: z.literal(true),
+  content: z.array(ContentBlockSchema),
+});
 
 /**
  * Tools excluded from hot-reload (use cached module loading instead).
@@ -255,7 +273,7 @@ export class MCPRegistry {
     const runTool = (): Promise<ResponseType<WidgetData>> =>
       runEndpointByName({
         toolName: context.toolName,
-        input: context.data as Record<string, WidgetData>,
+        input: context.data,
         callbackMode: "wait",
         user: context.user,
         locale: context.locale,
@@ -473,7 +491,7 @@ export class MCPRegistry {
     const { t } = mcpScopedTranslation.scopedT(locale);
 
     if (result.success && result.data) {
-      let data: TData = result.data;
+      let data: WidgetData = result.data;
 
       // execute-tool wraps the inner tool's response in { result }: unwrap it
       // so ContentResponse detection sees the real payload.
@@ -491,20 +509,15 @@ export class MCPRegistry {
           !Array.isArray(inner) &&
           "isContentResponse" in inner
         ) {
-          data = inner as TData;
+          data = inner;
         }
       }
 
       // ContentResponse (e.g. screenshots): return content blocks directly.
       // May appear at the top level or inside an unwrapped execute-tool wrapper.
-      if (
-        typeof data === "object" &&
-        data !== null &&
-        "isContentResponse" in data &&
-        "content" in data &&
-        Array.isArray((data as Record<string, ContentBlock[]>).content)
-      ) {
-        const rawContent = (data as Record<string, ContentBlock[]>).content;
+      const parsedContent = ContentResponseSchema.safeParse(data);
+      if (parsedContent.success) {
+        const rawContent = parsedContent.data.content;
         // Convert all blocks to MCP-compatible format.
         // image_url blocks are read from storage (with ownership check) and converted
         // to base64 image blocks so MCP clients can render them inline.

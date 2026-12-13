@@ -65,8 +65,8 @@ function exec(
       (error, stdout, stderr) => {
         resolve({
           ok: !error,
-          stdout: String(stdout).trim(),
-          stderr: String(stderr).trim(),
+          stdout: stdout.trim(),
+          stderr: stderr.trim(),
         });
       },
     );

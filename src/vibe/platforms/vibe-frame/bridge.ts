@@ -339,7 +339,7 @@ const actionMap: {
   setScrollPosition: setScrollPositionAction,
   getViewportInfo: getViewportInfoAction,
   trackInteraction: trackInteractionAction,
-  logMessage: logMessageAction as ActionHandler<"logMessage">,
+  logMessage: logMessageAction,
 };
 
 // ─── Outside Bridge (Parent-Side) ────────────────────────────────────────────
@@ -422,7 +422,7 @@ function handleBridgeCall<T extends BridgeAction>(
         requestId,
         success: false,
         error: `Unknown action: ${action}`,
-      } as TypedBridgeResponse<T>;
+      };
     } else {
       const data = handler(payload);
       response = {
@@ -430,7 +430,7 @@ function handleBridgeCall<T extends BridgeAction>(
         requestId,
         success: true,
         data,
-      } as TypedBridgeResponse<T>;
+      };
     }
   } catch (error) {
     response = {
@@ -438,7 +438,7 @@ function handleBridgeCall<T extends BridgeAction>(
       requestId,
       success: false,
       error: error instanceof Error ? error.message : "Unknown error",
-    } as TypedBridgeResponse<T>;
+    };
   }
 
   sendBridgeResponse(response, source);
@@ -448,8 +448,8 @@ function sendBridgeResponse<T extends BridgeAction>(
   response: BridgeResponse<ResponseFor<T>>,
   target: MessageEventSource | null,
 ): void {
-  if (target && "postMessage" in target) {
-    (target as Window).postMessage(response, "*");
+  if (target && "window" in target && "postMessage" in target) {
+    target.postMessage(response, "*");
   }
 }
 
@@ -479,7 +479,7 @@ export function createFrameBridge(options: {
     const msg = event.data;
     // Only handle parent-to-frame messages (no frameId on parent messages)
     if (!isFrameMessage(msg)) {
-      onMessage(msg as ParentToFrameMessage);
+      onMessage(msg);
     }
   }
 

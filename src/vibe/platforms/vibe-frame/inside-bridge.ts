@@ -109,7 +109,7 @@ async function bridgeCallFn<T extends BridgeAction>(
     }, 3000);
 
     pendingRequests.set(requestId, {
-      resolve: resolve as (value: ResponseFor<BridgeAction>) => void,
+      resolve,
       reject,
       timeout,
     });

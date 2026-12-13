@@ -11,12 +11,32 @@ import {
 import { FieldUsage } from "../../../core/definition/enums";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { UserPermissionRoleValue } from "../../../identity/roles/enum";
-import { hasChild, hasChildren } from "../../../unified-ui/_shared/type-guards";
-import type { SchemaTypes } from "../../../unified-ui/_shared/types";
 import { generateSchemaForUsage } from "../../../unified-ui/_shared/utils";
 import { dropEnumValues } from "../../ai/tool-json-schema";
 import { Platform } from "../../platforms";
 import type { MCPTool } from "../types";
+
+interface FieldMeta {
+  schemaType?: string;
+  description?: string;
+  fieldType?: string;
+  children?: Record<string, FieldMeta>;
+  child?: FieldMeta;
+}
+
+const FieldMetaSchema: z.ZodType<FieldMeta> = z.lazy(() =>
+  z.object({
+    schemaType: z.string().optional(),
+    description: z.string().optional(),
+    fieldType: z.string().optional(),
+    children: z.record(z.string(), FieldMetaSchema).optional(),
+    child: FieldMetaSchema.optional(),
+  }),
+);
+
+const McpInputSchemaValidator = z.custom<MCPTool["inputSchema"]>(
+  (v) => v !== null && typeof v === "object" && !Array.isArray(v),
+);
 
 /**
  * Generate input schema from endpoint fields with descriptions
@@ -62,12 +82,10 @@ function generateInputSchema(
       return z.object({});
     }
     // Add descriptions from field metadata
-    const shapeWithDescriptions = addFieldDescriptions(
-      combinedShape,
-      endpoint.fields,
-      locale,
-      endpoint,
-    );
+    const parsedFields = FieldMetaSchema.safeParse(endpoint.fields);
+    const shapeWithDescriptions = parsedFields.success
+      ? addFieldDescriptions(combinedShape, parsedFields.data, locale, endpoint)
+      : combinedShape;
 
     return z.object(shapeWithDescriptions);
   } catch {
@@ -79,17 +97,13 @@ function generateInputSchema(
  * Add descriptions to schema fields from endpoint field metadata
  * Recursively processes nested objects and arrays
  */
-function addFieldDescriptions<TFields>(
+function addFieldDescriptions(
   shape: Record<string, z.ZodTypeAny>,
-  fields: TFields,
+  fields: FieldMeta,
   locale: CountryLanguage,
   endpoint: CreateApiEndpointAny,
 ): Record<string, z.ZodTypeAny> {
-  if (!fields) {
-    return shape;
-  }
-
-  if (!hasChildren(fields)) {
+  if (!fields.children) {
     return shape;
   }
 
@@ -104,10 +118,9 @@ function addFieldDescriptions<TFields>(
 
     // Get description from field config if available
     let description: string | undefined;
-    if ("description" in fieldDef && typeof fieldDef.description === "string") {
-      const descKey = fieldDef.description;
-      const { t } = endpoint.scopedTranslation.scopedT(locale);
-      description = t(descKey);
+    if (fieldDef.description) {
+      const scoped = endpoint.scopedTranslation.scopedT(locale);
+      description = scoped.t(fieldDef.description);
     }
 
     // Recursively process nested schemas
@@ -125,12 +138,12 @@ function addFieldDescriptions<TFields>(
     // Handle ZodArray - recursively add descriptions to array items
     else if (
       schema instanceof z.ZodArray &&
-      "schemaType" in fieldDef &&
-      typeof fieldDef.schemaType === "string"
+      (fieldDef.schemaType === "array" ||
+        fieldDef.schemaType === "array-optional")
     ) {
       enhancedSchema = addDescriptionsToZodArray(
         schema,
-        fieldDef as { schemaType: SchemaTypes },
+        fieldDef,
         locale,
         endpoint,
       );
@@ -160,18 +173,13 @@ function addFieldDescriptions<TFields>(
 /**
  * Add descriptions to ZodObject fields recursively
  */
-function addDescriptionsToZodObject<TFieldDef>(
+function addDescriptionsToZodObject(
   schema: z.ZodTypeAny,
-  fieldDef: TFieldDef,
+  fieldDef: FieldMeta,
   locale: CountryLanguage,
   endpoint: CreateApiEndpointAny,
 ): z.ZodTypeAny {
-  if (!(schema instanceof z.ZodObject)) {
-    return schema;
-  }
-
-  // Use type guard to narrow to object fields
-  if (!hasChildren(fieldDef)) {
+  if (!(schema instanceof z.ZodObject) || !fieldDef.children) {
     return schema;
   }
 
@@ -184,20 +192,13 @@ function addDescriptionsToZodObject<TFieldDef>(
 /**
  * Add descriptions to ZodArray item schema recursively
  */
-function addDescriptionsToZodArray<
-  TFieldDef extends { schemaType: SchemaTypes },
->(
+function addDescriptionsToZodArray(
   schema: z.ZodTypeAny,
-  fieldDef: TFieldDef,
+  fieldDef: FieldMeta,
   locale: CountryLanguage,
   endpoint: CreateApiEndpointAny,
 ): z.ZodTypeAny {
-  if (!(schema instanceof z.ZodArray)) {
-    return schema;
-  }
-
-  // Use type guard to narrow to array fields
-  if (!hasChild(fieldDef)) {
+  if (!(schema instanceof z.ZodArray) || !fieldDef.child) {
     return schema;
   }
 
@@ -220,9 +221,9 @@ function addDescriptionsToZodArray<
 /**
  * Add descriptions to wrapped schemas (ZodOptional, ZodNullable)
  */
-function addDescriptionsToWrappedSchema<TFieldDef>(
+function addDescriptionsToWrappedSchema(
   schema: z.ZodTypeAny,
-  fieldDef: TFieldDef,
+  fieldDef: FieldMeta,
   locale: CountryLanguage,
   endpoint: CreateApiEndpointAny,
 ): z.ZodTypeAny {
@@ -249,14 +250,12 @@ function addDescriptionsToWrappedSchema<TFieldDef>(
     return enhancedInner.nullable();
   } else if (
     innerSchema instanceof z.ZodArray &&
-    typeof fieldDef === "object" &&
-    fieldDef !== null &&
-    "schemaType" in fieldDef &&
-    typeof fieldDef.schemaType === "string"
+    (fieldDef.schemaType === "array" ||
+      fieldDef.schemaType === "array-optional")
   ) {
     const enhancedInner = addDescriptionsToZodArray(
       innerSchema,
-      fieldDef as { schemaType: SchemaTypes },
+      fieldDef,
       locale,
       endpoint,
     );
@@ -283,9 +282,9 @@ export function endpointToMCPTool(
   const toolName = getPreferredToolName(endpoint);
 
   // Translate description - use description or title
-  const { t } = endpoint.scopedTranslation.scopedT(locale);
+  const scoped = endpoint.scopedTranslation.scopedT(locale);
   const descriptionKey = endpoint.description || endpoint.title;
-  const translatedDescription = descriptionKey ? t(descriptionKey) : "";
+  const translatedDescription = descriptionKey ? scoped.t(descriptionKey) : "";
 
   // Append credit cost if > 0
   const creditSuffix =
@@ -301,19 +300,22 @@ export function endpointToMCPTool(
 
   // Convert to JSON Schema using shared utility
   // z.toJSONSchema automatically handles transforms and includes descriptions
-  const jsonSchema = zodSchemaToJsonSchema(zodSchema);
+  const parsedSchema = McpInputSchemaValidator.safeParse(
+    zodSchemaToJsonSchema(zodSchema),
+  );
+  const jsonSchema: MCPTool["inputSchema"] = parsedSchema.success
+    ? parsedSchema.data
+    : { type: "object", properties: {} };
   dropEnumValues(jsonSchema, unavailableModelIds);
 
   // Enrich with fieldType metadata for accurate types (int vs number, uuid format, etc.)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const topLevelFields: Record<string, any> = {};
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const fieldsObj = endpoint.fields as any;
-  if (fieldsObj && typeof fieldsObj === "object" && "children" in fieldsObj) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const children = (fieldsObj as any).children;
-    if (children && typeof children === "object") {
-      Object.assign(topLevelFields, children);
+  const topLevelFields: Record<string, { fieldType?: string }> = {};
+  const parsedRootFields = FieldMetaSchema.safeParse(endpoint.fields);
+  if (parsedRootFields.success && parsedRootFields.data.children) {
+    for (const [key, field] of Object.entries(parsedRootFields.data.children)) {
+      if (field.fieldType) {
+        topLevelFields[key] = { fieldType: field.fieldType };
+      }
     }
   }
   enrichJsonSchemaFromFields(jsonSchema, topLevelFields);
@@ -321,6 +323,6 @@ export function endpointToMCPTool(
   return {
     name: toolName,
     description,
-    inputSchema: jsonSchema as MCPTool["inputSchema"],
+    inputSchema: jsonSchema,
   };
 }

@@ -10,12 +10,9 @@
 import { addWindowListener } from "next-vibe/ui/lib/dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type {
-  BridgeMessage,
-  FrameToParentMessage,
-  ParentToFrameMessage,
-} from "./types";
-import { BRIDGE_PREFIX } from "./types";
+import type { WidgetData } from "../../core/utils/json";
+import type { FrameToParentMessage, ParentToFrameMessage } from "./types";
+import { isFrameMessage, isVibeFrameMessage } from "./types";
 
 interface UseFrameBridgeReturn {
   /** Send a typed message to the parent frame */
@@ -47,25 +44,19 @@ export function useFrameBridge(
   }, []);
 
   useEffect(() => {
-    function handleMessage(event: MessageEvent): void {
-      const data = event.data as BridgeMessage | null;
-      if (
-        typeof data !== "object" ||
-        data === null ||
-        typeof data.type !== "string" ||
-        !data.type.startsWith(BRIDGE_PREFIX)
-      ) {
+    function handleMessage(event: MessageEvent<WidgetData>): void {
+      if (!isVibeFrameMessage(event)) {
         return;
       }
 
+      const data = event.data;
       // Only handle parent-to-frame messages (no frameId field)
-      if ("frameId" in data) {
+      if (isFrameMessage(data)) {
         return;
       }
 
-      const msg = data as ParentToFrameMessage;
-      setLastMessage(msg);
-      onMessageRef.current?.(msg);
+      setLastMessage(data);
+      onMessageRef.current?.(data);
     }
 
     const cleanup = addWindowListener("message", handleMessage);

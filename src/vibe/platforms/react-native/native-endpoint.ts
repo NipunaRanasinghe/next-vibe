@@ -15,11 +15,14 @@
  * - Clean architecture: Uses env-client.native.ts for configuration
  */
 
+import { z } from "zod";
+
 import { type CreateApiEndpointAny } from "../../core/definition/endpoint-base";
 import { coreClientEnv as envClient } from "../../core/env-client";
 import { type CountryLanguage } from "../../core/i18n/core/config";
 import type { ResponseType } from "../../core/route/response.schema";
 import { ErrorResponseTypes, fail } from "../../core/route/response.schema";
+import { WidgetDataSchema } from "../../core/utils/json";
 import { parseError } from "../../core/utils/parse-error";
 import type { EndpointLogger } from "../../logger/types";
 import { scopedTranslation as reactNativeScopedTranslation } from "./i18n";
@@ -85,10 +88,15 @@ function constructUrl<TEndpoint extends CreateApiEndpointAny>(
         const paramName = segment.slice(1, -1);
 
         // Get value from urlPathParams
-        const urlPathParams =
-          "urlPathParams" in params ? params.urlPathParams : {};
-        const paramValue =
-          urlPathParams[paramName as keyof typeof urlPathParams];
+        const parsedUrlParams =
+          "urlPathParams" in params
+            ? z
+                .record(z.string(), WidgetDataSchema)
+                .safeParse(params.urlPathParams)
+            : null;
+        const paramValue = parsedUrlParams?.success
+          ? parsedUrlParams.data[paramName]
+          : undefined;
 
         if (paramValue === undefined) {
           return fail({
@@ -102,7 +110,15 @@ function constructUrl<TEndpoint extends CreateApiEndpointAny>(
           });
         }
 
-        urlPath += `/${encodeURIComponent(String(paramValue))}`;
+        const paramStr =
+          typeof paramValue === "string"
+            ? paramValue
+            : typeof paramValue === "number" || typeof paramValue === "boolean"
+              ? String(paramValue)
+              : paramValue instanceof Date
+                ? paramValue.toISOString()
+                : JSON.stringify(paramValue);
+        urlPath += `/${encodeURIComponent(paramStr)}`;
       } else {
         urlPath += `/${segment}`;
       }
@@ -252,9 +268,23 @@ export async function nativeEndpoint<TEndpoint extends CreateApiEndpointAny>(
     });
 
     // Try to parse as JSON
+    const nativeResponseSchema = z.custom<
+      ResponseType<InferResponseOutput<TEndpoint>>
+    >((v) => typeof v === "object" && v !== null && "success" in v);
     let jsonResponse: ResponseType<InferResponseOutput<TEndpoint>>;
     try {
-      jsonResponse = JSON.parse(responseText);
+      const parsedResponse = nativeResponseSchema.safeParse(
+        JSON.parse(responseText),
+      );
+      if (!parsedResponse.success) {
+        return fail({
+          message: reactNativeScopedTranslation
+            .scopedT(locale)
+            .t("errors.networkError", { error: "Invalid JSON response shape" }),
+          errorType: ErrorResponseTypes.INTERNAL_ERROR,
+        });
+      }
+      jsonResponse = parsedResponse.data;
     } catch (jsonParseError) {
       logger.error("Failed to parse response as JSON", {
         error:

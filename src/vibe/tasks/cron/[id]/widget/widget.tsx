@@ -37,6 +37,7 @@ import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { getFullPath } from "../../../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../../../core/definition/endpoint-base";
+import { Methods } from "../../../../core/definition/enums";
 import type { CountryLanguage } from "../../../../core/i18n/core/config";
 import { getDefaultTimezone } from "../../../../core/i18n/core/localization-utils";
 import type { WidgetData } from "../../../../core/utils/json";
@@ -349,24 +350,58 @@ function TaskInputViewSection({
         </Div>
       )}
 
-      {definition && (
-        <EndpointsPage
-          logger={logger}
-          endpoint={{
-            [definition.method]: definition,
-          }}
-          locale={locale}
-          user={user}
-          platform={platform}
-          disabled={true}
-          endpointOptions={{
-            read: { initialData: taskInput as never },
-            create: { autoPrefillData: taskInput as never },
-            delete: { autoPrefillData: taskInput as never },
-            update: { autoPrefillData: taskInput as never },
-          }}
-        />
-      )}
+      {definition &&
+        (() => {
+          const commonProps = {
+            logger,
+            locale,
+            user,
+            platform,
+            disabled: true,
+          };
+          switch (definition.method) {
+            case Methods.GET:
+              return (
+                <EndpointsPage
+                  {...commonProps}
+                  endpoint={{ GET: definition }}
+                  endpointOptions={{ read: { initialData: taskInput } }}
+                />
+              );
+            case Methods.DELETE:
+              return (
+                <EndpointsPage
+                  {...commonProps}
+                  endpoint={{ DELETE: definition }}
+                  endpointOptions={{ delete: { autoPrefillData: taskInput } }}
+                />
+              );
+            case Methods.PATCH:
+              return (
+                <EndpointsPage
+                  {...commonProps}
+                  endpoint={{ PATCH: definition }}
+                  endpointOptions={{ update: { autoPrefillData: taskInput } }}
+                />
+              );
+            case Methods.PUT:
+              return (
+                <EndpointsPage
+                  {...commonProps}
+                  endpoint={{ PUT: definition }}
+                  endpointOptions={{ create: { autoPrefillData: taskInput } }}
+                />
+              );
+            default:
+              return (
+                <EndpointsPage
+                  {...commonProps}
+                  endpoint={{ POST: definition }}
+                  endpointOptions={{ create: { autoPrefillData: taskInput } }}
+                />
+              );
+          }
+        })()}
     </Div>
   );
 }
@@ -435,25 +470,23 @@ function ScheduleField({
   );
 
   const handleBlur = useCallback((): void => {
-    form.trigger("schedule");
+    void form.trigger("schedule");
   }, [form]);
 
   return (
     <Div className="flex flex-col gap-1.5">
-      <Div className="text-sm font-medium">
-        {t(field.label as Parameters<typeof t>[0])}
-      </Div>
+      <Div className="text-sm font-medium">{t(field.label)}</Div>
       <ScheduleAutocomplete
         value={value ?? ""}
         onChange={handleChange}
         onBlur={handleBlur}
-        placeholder={t(field.placeholder as Parameters<typeof t>[0])}
+        placeholder={t(field.placeholder)}
         locale={locale}
         timezone={data?.task?.timezone ?? "UTC"}
       />
       {field.description && (
         <Div className="text-xs text-muted-foreground">
-          {t(field.description as Parameters<typeof t>[0])}
+          {t(field.description)}
         </Div>
       )}
     </Div>
@@ -651,7 +684,7 @@ export function CronTaskDetailContainer({
 
   // ── Refresh ──
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const [refresh, setRefresh] = useState<{
@@ -688,7 +721,22 @@ export function CronTaskDetailContainer({
       const m = await import("../definition");
       navigate(m.default.PUT, {
         urlPathParams: { id: task.id },
-        data: task as never,
+        data: {
+          displayName: task.displayName,
+          description: task.description,
+          schedule: task.schedule,
+          enabled: task.enabled,
+          priority: task.priority,
+          outputMode: task.outputMode,
+          timeout: task.timeout ?? undefined,
+          retries: task.retries ?? undefined,
+          retryDelay: task.retryDelay ?? undefined,
+          taskInput: task.taskInput,
+          hidden: task.hidden,
+          runOnce: task.runOnce,
+          targetInstance: task.targetInstance,
+          lastExecutionStatus: task.lastExecutionStatus,
+        },
         prefillFromGet: true,
         getEndpoint: m.default.GET,
         popNavigationOnSuccess: 1,
@@ -946,7 +994,7 @@ export function CronTaskDetailContainer({
             </InfoRow>
             <InfoRow label={t("widget.category")}>
               <Badge
-                label={t(task.category as Parameters<typeof t>[0])}
+                label={t(task.category)}
                 className="bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
               />
             </InfoRow>

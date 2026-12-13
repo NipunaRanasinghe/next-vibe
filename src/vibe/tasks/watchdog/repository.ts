@@ -154,7 +154,7 @@ export class TaskWatchdogRepository {
         });
       } catch (error) {
         logger.error("[TaskWatchdog] Failed to write execution history", {
-          ...parseError(error),
+          error: parseError(error).message,
           taskId: row.id,
         });
       }

@@ -76,9 +76,7 @@ export class CliInputParser {
           methodIndex > 0 &&
           canonical.slice(0, methodIndex).replaceAll(PATH_SEPARATOR, "-") ===
             input &&
-          ALL_METHODS.some(
-            (method) => canonical.slice(methodIndex + 1) === method,
-          )
+          new Set<string>(ALL_METHODS).has(canonical.slice(methodIndex + 1))
         );
       });
       const [canonical] = matches;
@@ -551,8 +549,8 @@ export class CliInputParser {
   /**
    * Get missing required fields from schema
    */
-  private static getMissingRequiredFields<TData>(
-    data: TData,
+  private static getMissingRequiredFields(
+    data: WidgetData,
     schema: z.ZodTypeAny | null | undefined,
     logger: EndpointLogger,
   ): string[] {
@@ -838,7 +836,7 @@ export class CliInputParser {
         field = field.unwrap();
       }
       if (field instanceof z.ZodObject) {
-        const shape = field.shape;
+        const shape: Record<string, z.core.$ZodType> = field._zod.def.shape;
         field = Object.hasOwn(shape, key) ? shape[key] : undefined;
       } else if (field instanceof z.ZodArray && /^\d+$/.test(key)) {
         field = field.element;
@@ -969,11 +967,13 @@ export class CliInputParser {
       return;
     }
 
-    for (const [key, field] of Object.entries(schema.shape)) {
+    const shape: Record<string, z.core.$ZodType> = schema._zod.def.shape;
+    for (const [key, field] of Object.entries(shape)) {
       if (data[key] !== undefined) {
         continue;
       }
-      const group = field instanceof z.ZodPrefault ? field.unwrap() : field;
+      const group =
+        field instanceof z.ZodPrefault ? field._zod.def.innerType : field;
       if (!(group instanceof z.ZodObject)) {
         continue;
       }
@@ -1080,7 +1080,7 @@ export class CliInputParser {
           formData,
         );
       }
-    } else if (endpoint?.requestSchema && interactive !== false) {
+    } else if (endpoint?.requestSchema && interactive) {
       // No data provided and interactive mode allowed
       logger.info("📝 Request Data:");
       const formData = await CliInputParser.generateFormFromEndpoint(

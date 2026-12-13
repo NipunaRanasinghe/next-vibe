@@ -15,6 +15,8 @@ import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 
+import { z } from "zod";
+
 import {
   IMAGE_ALL_SIZES,
   IMAGE_MIN_CACHE_TTL_SECONDS,
@@ -69,15 +71,19 @@ type SharpFactory = (input: Uint8Array) => SharpPipeline;
 const cache = new Map<string, OptimizedImage>();
 let sharpFactory: Promise<SharpFactory | null> | null = null;
 
+const SharpModuleSchema = z.object({
+  default: z.custom<SharpFactory>((v) => typeof v === "function"),
+});
+
 function loadSharp(): Promise<SharpFactory | null> {
   sharpFactory ??= (async (): Promise<SharpFactory | null> => {
     // Native package: keep it out of the Nitro bundle and load it at run time.
     const sharpPackage = "sharp";
     try {
-      const sharpModule: { default: SharpFactory } = await import(
-        /* @vite-ignore */ sharpPackage
+      const parsed = SharpModuleSchema.safeParse(
+        await import(/* @vite-ignore */ sharpPackage),
       );
-      return sharpModule.default;
+      return parsed.success ? parsed.data.default : null;
     } catch {
       return null;
     }

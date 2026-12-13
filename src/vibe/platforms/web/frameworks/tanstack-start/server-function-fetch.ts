@@ -38,7 +38,13 @@ export async function fetchServerFunction(
         return Promise.reject(error);
       }
       const retrying = method === "GET" && attempt === 1;
-      const url = new URL(request?.url ?? String(input), "http://localhost");
+      const inputUrl =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      const url = new URL(request?.url ?? inputUrl, "http://localhost");
       const localeSegment = getCurrentPathname().split("/")[1];
       const locale =
         Object.values(CountryLanguageValues).find(

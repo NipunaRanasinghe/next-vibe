@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { coreEnv } from "../../../core/env";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import type { ResponseType } from "../../../core/route/response.schema";
@@ -58,25 +60,28 @@ function getSessionFilePath(): string {
  * Returns null if the file is missing or malformed.
  * Callers are responsible for deciding whether the session is still valid.
  */
+const SessionDataSchema = z.object({
+  token: z.string().min(1),
+  userId: z.string().min(1),
+  leadId: z.string().min(1),
+  expiresAt: z.string().min(1),
+  createdAt: z.string().default(""),
+});
+
 async function readSessionFileRaw(
   logger: EndpointLogger,
 ): Promise<SessionData | null> {
   try {
     const sessionPath = getSessionFilePath();
     const fileContent = await fs.readFile(sessionPath, "utf-8");
-    const sessionData = JSON.parse(fileContent) as SessionData;
+    const parsed = SessionDataSchema.safeParse(JSON.parse(fileContent));
 
-    if (
-      !sessionData.token ||
-      !sessionData.userId ||
-      !sessionData.leadId ||
-      !sessionData.expiresAt
-    ) {
+    if (!parsed.success) {
       logger.debug("[SESSION FILE] Session file malformed, ignoring");
       return null;
     }
 
-    return sessionData;
+    return parsed.data;
   } catch (error) {
     const parsedError = parseError(error);
     const isFileNotFoundError =

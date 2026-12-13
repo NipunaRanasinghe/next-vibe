@@ -51,7 +51,7 @@ export async function dispatchPrefixedToolName(
     await import("../../execute-tool/repository/run-endpoint-by-name");
   const result = await runEndpointByName({
     toolName: context.toolName,
-    input: context.data as Record<string, WidgetData>,
+    input: context.data,
     callbackMode: "wait",
     user: context.user,
     locale: context.locale,
@@ -101,7 +101,7 @@ export async function dispatchRoutedTool(
     await import("../../execute-tool/repository/run-endpoint-by-name");
   return await runEndpointByName({
     toolName: context.toolName,
-    input: context.data as Record<string, WidgetData>,
+    input: context.data,
     instanceId: target.instanceId,
     callbackMode: "wait",
     user: context.user,

@@ -41,6 +41,7 @@ import { getCurrentOrigin } from "next-vibe/ui/lib/location";
 import { getLanguage } from "next-vibe/ui/lib/media";
 
 import type { CountryLanguage } from "../../core/i18n/core/config";
+import type { WidgetData } from "../../core/utils/json";
 import type { ParentBridge } from "./bridge";
 import {
   checkDisplayFrequency,
@@ -366,7 +367,7 @@ async function insertInline(
 
   if (typeof targetSpec === "string") {
     const el = await waitForElement(targetSpec);
-    if (!el) {
+    if (!el || !(el instanceof HTMLElement)) {
       // Fallback: attach to body so frame still mounts
       const fallback = createElement("div");
       appendToBody(fallback);
@@ -374,7 +375,7 @@ async function insertInline(
       return fallback;
     }
     scheduleIdle(() => el.append(iframe));
-    return el as HTMLElement;
+    return el;
   }
 
   scheduleIdle(() => targetSpec.append(iframe));
@@ -534,10 +535,6 @@ interface ConfigWidgetResponse {
   widgetUrl: string;
 }
 
-interface ConfigResponse {
-  widgets?: ConfigWidgetResponse[];
-}
-
 interface ConfigBody {
   integrations: ConfigIntegrationRequest[];
   leadId?: string;
@@ -576,19 +573,83 @@ async function fetchFrameConfig(
       return [];
     }
 
-    const json = (await res.json()) as { data?: ConfigResponse };
-    return json.data?.widgets ?? [];
+    return parseConfigWidgets(await res.json());
   } catch {
     return [];
   }
 }
 
+function parseConfigWidgets(raw: WidgetData): ConfigWidgetResponse[] {
+  if (
+    typeof raw !== "object" ||
+    raw === null ||
+    Array.isArray(raw) ||
+    raw instanceof Date
+  ) {
+    return [];
+  }
+  const data = raw["data"];
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    Array.isArray(data) ||
+    data instanceof Date
+  ) {
+    return [];
+  }
+  const widgets = data["widgets"];
+  if (!Array.isArray(widgets)) {
+    return [];
+  }
+  const result: ConfigWidgetResponse[] = [];
+  for (const item of widgets) {
+    if (
+      typeof item === "object" &&
+      item !== null &&
+      !Array.isArray(item) &&
+      !(item instanceof Date) &&
+      typeof item["frameId"] === "string" &&
+      typeof item["widgetUrl"] === "string"
+    ) {
+      result.push({ frameId: item["frameId"], widgetUrl: item["widgetUrl"] });
+    }
+  }
+  return result;
+}
+
+const SUPPORTED_EMBED_LOCALES: readonly CountryLanguage[] = [
+  "en-US",
+  "en-GB",
+  "en-CA",
+  "en-AU",
+  "de-DE",
+  "de-AT",
+  "de-CH",
+  "pl-PL",
+  "fr-FR",
+  "fr-CA",
+  "fr-CH",
+  "fr-BE",
+  "it-IT",
+  "es-ES",
+  "es-MX",
+  "sk-SK",
+  "hi-IN",
+  "pt-BR",
+  "pt-PT",
+  "id-ID",
+];
+
 function detectLocale(): CountryLanguage {
   const lang = getLanguage();
-  if (lang.includes("-")) {
-    return lang as CountryLanguage;
+  const exact = SUPPORTED_EMBED_LOCALES.find(
+    (candidate) => candidate.toLowerCase() === lang.toLowerCase(),
+  );
+  if (exact) {
+    return exact;
   }
 
+  const baseLang = lang.split("-")[0]?.toLowerCase() ?? "en";
   const regionMap: Record<string, CountryLanguage> = {
     en: "en-US",
     de: "de-DE",
@@ -601,7 +662,7 @@ function detectLocale(): CountryLanguage {
     pt: "pt-BR",
     id: "id-ID",
   };
-  return regionMap[lang] ?? "en-US";
+  return regionMap[baseLang] ?? "en-US";
 }
 
 // ─── Stub Instance ────────────────────────────────────────────────────────────

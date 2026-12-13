@@ -67,7 +67,7 @@ function statusIcon(status: string | null | undefined): string {
 
 function renderCli(value: TaskExecuteResponseOutput): string {
   const lines: string[] = [];
-  const isSuccess = value.success === true;
+  const isSuccess = value.success;
   const status = value.status;
   const icon = statusIcon(status);
 
@@ -107,7 +107,7 @@ function renderCli(value: TaskExecuteResponseOutput): string {
 
 function renderMcp(value: TaskExecuteResponseOutput): string {
   const lines: string[] = [];
-  const isSuccess = value.success === true;
+  const isSuccess = value.success;
   const status = value.status;
 
   lines.push(

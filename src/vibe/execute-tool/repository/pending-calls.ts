@@ -45,30 +45,28 @@ import type {
   TaskCompletionSignal,
 } from "./types-dispatch";
 
+declare global {
+  var __vibePendingCalls: Map<string, PendingCallEntry> | undefined;
+  var __vibeTaskCompletionWaiters:
+    | Map<string, Array<(signal: TaskCompletionSignal) => void>>
+    | undefined;
+}
+
 export class PendingCalls {
   /** How long completed entries stay queryable for late waiters/duplicates. */
   private static readonly TOMBSTONE_TTL_MS = 10 * 60 * 1000;
 
   private static get registry(): Map<string, PendingCallEntry> {
-    const g = globalThis as {
-      __vibePendingCalls?: Map<string, PendingCallEntry>;
-    };
-    g.__vibePendingCalls ??= new Map<string, PendingCallEntry>();
-    return g.__vibePendingCalls;
+    globalThis.__vibePendingCalls ??= new Map<string, PendingCallEntry>();
+    return globalThis.__vibePendingCalls;
   }
 
   private static get taskWaiters(): Map<
     string,
     Array<(signal: TaskCompletionSignal) => void>
   > {
-    const g = globalThis as {
-      __vibeTaskCompletionWaiters?: Map<
-        string,
-        Array<(signal: TaskCompletionSignal) => void>
-      >;
-    };
-    g.__vibeTaskCompletionWaiters ??= new Map();
-    return g.__vibeTaskCompletionWaiters;
+    globalThis.__vibeTaskCompletionWaiters ??= new Map();
+    return globalThis.__vibeTaskCompletionWaiters;
   }
 
   static register(params: {
@@ -293,7 +291,7 @@ export class PendingCalls {
       typeof value === "object" &&
       !Array.isArray(value) &&
       !(value instanceof Date)
-      ? (value as Record<string, WidgetData>)
+      ? value
       : null;
   }
 

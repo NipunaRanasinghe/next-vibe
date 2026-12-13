@@ -31,6 +31,62 @@ import { createEndpointLogger } from "../../logger/server";
 import type { EndpointLogger } from "../../logger/types";
 import { Platform } from "../../platforms/platforms";
 import { CallbackMode, type CallbackModeValue } from "../constants";
+import { PendingCalls } from "./pending-calls";
+
+async function runEndpointRemoteInternal<
+  TDef extends CreateApiEndpointAny,
+>(params: {
+  definition: TDef;
+  instanceId: string;
+  callbackMode?: CallbackModeValue;
+  user: JwtPayloadType;
+  locale: CountryLanguage;
+  logger: EndpointLogger;
+  toolExecutionContext?: ToolExecutionContext;
+  platform: Platform;
+  input?: WidgetData;
+  urlPathParams?: WidgetData;
+}): Promise<ResponseType<TDef["types"]["ResponseOutput"]>> {
+  const { definition, input, urlPathParams, ...rest } = params;
+  const logger = rest.logger ?? createEndpointLogger(false, rest.locale);
+  const toolExecutionContext =
+    rest.toolExecutionContext ??
+    makeHeadlessContext(undefined, undefined, "UTC");
+
+  const rawToolName =
+    definition.aliases?.[0] ??
+    `${definition.path.join("_")}_${definition.method}`;
+  const toolName = rawToolName.replaceAll(/\[([^\]]+)\]/g, "$1");
+
+  const { scopedTranslation } = await import("../../platforms/ai/i18n");
+  const { t } = scopedTranslation.scopedT(rest.locale);
+  const { RouteExecuteRepository } = await import("./index");
+  const result = await RouteExecuteRepository.execute(
+    {
+      toolName,
+      input: {
+        ...(PendingCalls.toOutputObject(input) ?? {}),
+        ...(PendingCalls.toOutputObject(urlPathParams) ?? {}),
+      },
+      instanceId: rest.instanceId,
+      callbackMode: rest.callbackMode ?? CallbackMode.WAIT,
+    },
+    rest.user,
+    rest.locale,
+    logger,
+    t,
+    toolExecutionContext,
+    rest.platform ?? Platform.NEXT_API,
+  );
+  if (!result.success) {
+    return result;
+  }
+  const payload = result.data.result ?? result.data;
+  return success(payload as TDef["types"]["ResponseOutput"], {
+    ...(result.isErrorResponse && { isErrorResponse: true }),
+    ...(result.performance && { performance: result.performance }),
+  });
+}
 
 export async function runEndpointRemote<TDef extends CreateApiEndpointAny>(
   params: {
@@ -51,44 +107,17 @@ export async function runEndpointRemote<TDef extends CreateApiEndpointAny>(
       ? { urlPathParams?: never }
       : { urlPathParams: TDef["types"]["UrlVariablesOutput"] }),
 ): Promise<ResponseType<TDef["types"]["ResponseOutput"]>> {
-  const { definition, input, urlPathParams, ...rest } = params;
-  const logger = rest.logger ?? createEndpointLogger(false, rest.locale);
-  const toolExecutionContext =
-    rest.toolExecutionContext ??
-    makeHeadlessContext(undefined, undefined, "UTC");
-
-  const rawToolName =
-    definition.aliases?.[0] ??
-    `${definition.path.join("_")}_${definition.method}`;
-  const toolName = rawToolName.replaceAll(/\[([^\]]+)\]/g, "$1");
-
-  const { scopedTranslation } = await import("../../platforms/ai/i18n");
-  const { t } = scopedTranslation.scopedT(rest.locale);
-  const { RouteExecuteRepository } = await import("./index");
-  const result = await RouteExecuteRepository.execute(
-    {
-      toolName,
-      input: {
-        ...(input as Record<string, WidgetData> | undefined),
-        ...(urlPathParams as Record<string, WidgetData> | undefined),
-      },
-      instanceId: rest.instanceId,
-      callbackMode: rest.callbackMode ?? CallbackMode.WAIT,
-    },
-    rest.user,
-    rest.locale,
-    logger,
-    t,
-    toolExecutionContext,
-    rest.platform ?? Platform.NEXT_API,
-  );
-  if (!result.success) {
-    return result as ResponseType<TDef["types"]["ResponseOutput"]>;
-  }
-  const payload = result.data.result ?? result.data;
-  return success(payload as TDef["types"]["ResponseOutput"], {
-    ...(result.isErrorResponse && { isErrorResponse: true }),
-    ...(result.performance && { performance: result.performance }),
+  return runEndpointRemoteInternal({
+    definition: params.definition,
+    instanceId: params.instanceId,
+    callbackMode: params.callbackMode,
+    user: params.user,
+    locale: params.locale,
+    logger: params.logger,
+    toolExecutionContext: params.toolExecutionContext,
+    platform: params.platform,
+    input: params.input,
+    urlPathParams: params.urlPathParams,
   });
 }
 
@@ -125,7 +154,7 @@ export async function runEndpointAsSystemProvider<
     return fail({
       message: spt("executeTool.post.errors.validation.title"),
       errorType: ErrorResponseTypes.UNAUTHORIZED,
-    }) as ResponseType<TDef["types"]["ResponseOutput"]>;
+    });
   }
 
   const { ExecuteToolRouting } =
@@ -138,14 +167,18 @@ export async function runEndpointAsSystemProvider<
     return fail({
       message: spt("executeTool.post.errors.notFound.title"),
       errorType: ErrorResponseTypes.BAD_REQUEST,
-    }) as ResponseType<TDef["types"]["ResponseOutput"]>;
+    });
   }
 
-  return runEndpointRemote({
-    ...params,
-    logger,
+  return runEndpointRemoteInternal({
+    definition: params.definition,
     instanceId: inferenceTarget.instanceId,
+    user,
+    locale,
+    logger,
     toolExecutionContext,
     platform: platform ?? Platform.AI,
-  } as Parameters<typeof runEndpointRemote<TDef>>[0]);
+    input: params.input,
+    urlPathParams: params.urlPathParams,
+  });
 }

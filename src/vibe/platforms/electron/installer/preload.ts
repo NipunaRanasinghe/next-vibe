@@ -31,11 +31,19 @@ import type {
 } from "./protocol";
 import { INSTALLER_CHANNELS } from "./protocol";
 
-function subscribe<T>(
-  channel: string,
-  handler: (payload: T) => void,
+interface InstallerEventPayloads {
+  [INSTALLER_CHANNELS.log]: LogLine;
+  [INSTALLER_CHANNELS.state]: InstallState;
+  [INSTALLER_CHANNELS.ghCode]: GhCode;
+}
+
+function subscribe<TChannel extends keyof InstallerEventPayloads>(
+  channel: TChannel,
+  handler: (payload: InstallerEventPayloads[TChannel]) => void,
 ): () => void {
-  const listener = (...args: [IpcRendererEvent, T]): void => {
+  const listener = (
+    ...args: [IpcRendererEvent, InstallerEventPayloads[TChannel]]
+  ): void => {
     handler(args[1]);
   };
   ipcRenderer.on(channel, listener);

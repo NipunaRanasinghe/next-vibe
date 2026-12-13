@@ -192,7 +192,7 @@ export class TaskGuard {
       return success(null);
     } catch (error) {
       logger.error("[TaskWatchdog] Failed to record spend", {
-        ...parseError(error),
+        error: parseError(error).message,
         taskId: params.taskId,
       });
       return failInline({
@@ -222,9 +222,9 @@ export class TaskGuard {
         ),
       );
     return {
-      turns: Number(row?.turns ?? 0),
-      toolCalls: Number(row?.toolCalls ?? 0),
-      spend: Number(row?.spend ?? 0),
+      turns: row?.turns ?? 0,
+      toolCalls: row?.toolCalls ?? 0,
+      spend: row?.spend ?? 0,
       lastBilledAt: row?.lastBilledAt ?? null,
     };
   }
@@ -236,7 +236,7 @@ export class TaskGuard {
       })
       .from(taskSpendLedger)
       .where(gte(taskSpendLedger.createdAt, utcDayStart(now)));
-    return Number(row?.spend ?? 0);
+    return row?.spend ?? 0;
   }
 
   static async goalSpend(goal: string, now: Date): Promise<number> {
@@ -251,7 +251,7 @@ export class TaskGuard {
           gte(taskSpendLedger.createdAt, utcDayStart(now)),
         ),
       );
-    return Number(row?.spend ?? 0);
+    return row?.spend ?? 0;
   }
 
   /** Enabled cap rows. */
@@ -453,7 +453,7 @@ export class TaskGuard {
       logger.error(
         "[TaskWatchdog] Task guard could not evaluate limits - stopping task",
         {
-          ...parseError(error),
+          error: parseError(error).message,
           taskId,
           checkPhase,
         },
@@ -519,9 +519,9 @@ export class TaskGuard {
       .groupBy(taskSpendLedger.taskId);
     for (const r of rows) {
       out.set(r.taskId, {
-        turns: Number(r.turns),
-        toolCalls: Number(r.toolCalls),
-        spend: Number(r.spend),
+        turns: r.turns,
+        toolCalls: r.toolCalls,
+        spend: r.spend,
       });
     }
     return out;

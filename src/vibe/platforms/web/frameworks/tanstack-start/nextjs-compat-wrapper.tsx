@@ -7,6 +7,7 @@
 
 import { NextRequest } from "next-vibe/ui/lib/request";
 import type { ReactNode } from "react";
+import { z } from "zod";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -53,12 +54,12 @@ interface TanstackHandlerCtx {
 /** Strip TanStack $name prefix → plain Next.js param names */
 export function toNextParams<
   T extends Record<string, string> = Record<string, string>,
->(raw: Record<string, string>): T {
-  const out: Record<string, string> = {};
+>(raw: Record<string, string>, fallback?: T): T {
+  const out: Record<string, string> = fallback ? { ...fallback } : {};
   for (const [k, v] of Object.entries(raw)) {
     out[k.startsWith("$") ? k.slice(1) : k] = v;
   }
-  return out as T;
+  return z.custom<T>((v) => typeof v === "object" && v !== null).parse(out);
 }
 
 /**

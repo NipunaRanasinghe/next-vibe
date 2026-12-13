@@ -345,7 +345,7 @@ export function PulseHistoryContainer({
   const children = field.children;
   const { endpointMutations } = useWidgetContext();
   const { push: navigate } = useWidgetNavigation();
-  const form = useWidgetForm();
+  const form = useWidgetForm<typeof endpoints.GET>();
   const onSubmit = useWidgetOnSubmit();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -388,14 +388,14 @@ export function PulseHistoryContainer({
       if (onSubmit) {
         onSubmit();
       } else {
-        endpointMutations?.read?.refetch?.();
+        void endpointMutations?.read?.refetch?.();
       }
     },
     [form, onSubmit, endpointMutations],
   );
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleViewStats = useCallback((): void => {

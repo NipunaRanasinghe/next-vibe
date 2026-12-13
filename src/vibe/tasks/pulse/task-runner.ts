@@ -8,6 +8,7 @@ import "server-only";
 import { coreEnv } from "../../core/env";
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import { parseError } from "../../core/utils/parse-error";
+import { Environment } from "../../env/env-util";
 import type { JwtPrivatePayloadType } from "../../identity/auth/types";
 import { formatDuration, formatTask } from "../../logger/formatters";
 import type { EndpointLogger } from "../../logger/types";
@@ -142,7 +143,7 @@ const pulseTaskRunner: TaskRunner<TasksTranslationKey> = {
           const skippedCount = summary.tasksSkipped.length;
           const duration = summary.totalExecutionTimeMs;
 
-          if (coreEnv.NODE_ENV !== "production") {
+          if (coreEnv.NODE_ENV !== Environment.PRODUCTION) {
             logger.info(
               formatTask(
                 `Pulse #${pulseCount}: ${successCount} tasks succeeded, ${failureCount} tasks failed, ${skippedCount} tasks skipped in ${formatDuration(duration)}`,

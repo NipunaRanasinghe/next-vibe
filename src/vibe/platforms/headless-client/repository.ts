@@ -4,6 +4,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
+import { z } from "zod";
+
 import { coreEnv } from "../../core/env";
 import type { CountryLanguage } from "../../core/i18n/core/config";
 import {
@@ -237,9 +239,12 @@ export class HeadlessClientRepository {
         "meta",
         "_journal.json",
       );
-      const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
-        entries: Array<{ tag: string }>;
-      };
+      const parsedJournal = z
+        .object({ entries: z.array(z.object({ tag: z.string() })) })
+        .safeParse(JSON.parse(readFileSync(journalPath, "utf8")));
+      const journal = parsedJournal.success
+        ? parsedJournal.data
+        : { entries: [] };
 
       for (const entry of journal.entries) {
         if (appliedSet.has(entry.tag)) {

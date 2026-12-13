@@ -14,21 +14,32 @@ import "./renderer-listeners";
 
 import { Server } from "node:http";
 
+import { z } from "zod";
+
+const ListenMethodSchema = z.custom<Server["listen"]>(
+  (v) => typeof v === "function",
+);
+
 if (globalThis.__vibeRendererListeners === undefined) {
   const listeners = new Set<Server>();
   globalThis.__vibeRendererListeners = listeners;
-  const listen = Server.prototype.listen;
-  // `listen` is overloaded; forward every call shape unchanged.
-  Object.defineProperty(Server.prototype, "listen", {
-    configurable: true,
-    writable: true,
-    value: function recordListener(
-      this: Server,
-      ...args: Parameters<Server["listen"]>
-    ): Server {
-      listeners.add(this);
-      this.once("close", () => listeners.delete(this));
-      return Reflect.apply(listen, this, args);
-    },
-  });
+  const originalListen = ListenMethodSchema.safeParse(
+    Reflect.get(Server.prototype, "listen"),
+  );
+  if (originalListen.success) {
+    const listen = originalListen.data;
+    // `listen` is overloaded; forward every call shape unchanged.
+    Object.defineProperty(Server.prototype, "listen", {
+      configurable: true,
+      writable: true,
+      value: function recordListener(
+        this: Server,
+        ...args: Parameters<Server["listen"]>
+      ): Server {
+        listeners.add(this);
+        this.once("close", () => listeners.delete(this));
+        return Reflect.apply(listen, this, args);
+      },
+    });
+  }
 }

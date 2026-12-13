@@ -9,6 +9,7 @@ import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { getFullPath } from "../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import { Methods } from "../../core/definition/enums";
 import type { WidgetData } from "../../core/utils/json";
 import {
   useWidgetDisabled,
@@ -110,24 +111,80 @@ export function AwaitTaskWidget(): JSX.Element {
     return {};
   }, [originalArgs, resultData]);
 
-  const resolvedMethod = resolvedEndpoint?.method ?? "POST";
-  const displayOptions = useMemo(() => {
-    if (resolvedMethod === "GET") {
-      return { read: { initialData: mergedData as never } };
+  const resolvedMethod = resolvedEndpoint?.method ?? Methods.POST;
+  const renderedEndpoint = useMemo(() => {
+    if (!resolvedEndpoint) {
+      return null;
     }
-    if (resolvedMethod === "DELETE") {
-      return {
-        delete: {
-          urlPathParams: mergedData as never,
-          autoPrefillData: mergedData as never,
-        },
-      };
+    const commonProps = {
+      logger,
+      locale,
+      user,
+      platform,
+      disabled: true,
+    };
+    switch (resolvedMethod) {
+      case Methods.GET:
+        return (
+          <EndpointsPage
+            key={originalToolName}
+            {...commonProps}
+            endpoint={{ GET: resolvedEndpoint }}
+            endpointOptions={{ read: { initialData: mergedData } }}
+          />
+        );
+      case Methods.DELETE:
+        return (
+          <EndpointsPage
+            key={originalToolName}
+            {...commonProps}
+            endpoint={{ DELETE: resolvedEndpoint }}
+            endpointOptions={{
+              delete: {
+                urlPathParams: mergedData,
+                autoPrefillData: mergedData,
+              },
+            }}
+          />
+        );
+      case Methods.PATCH:
+        return (
+          <EndpointsPage
+            key={originalToolName}
+            {...commonProps}
+            endpoint={{ PATCH: resolvedEndpoint }}
+            endpointOptions={{ update: { autoPrefillData: mergedData } }}
+          />
+        );
+      case Methods.PUT:
+        return (
+          <EndpointsPage
+            key={originalToolName}
+            {...commonProps}
+            endpoint={{ PUT: resolvedEndpoint }}
+            endpointOptions={{ create: { autoPrefillData: mergedData } }}
+          />
+        );
+      default:
+        return (
+          <EndpointsPage
+            key={originalToolName}
+            {...commonProps}
+            endpoint={{ POST: resolvedEndpoint }}
+            endpointOptions={{ create: { autoPrefillData: mergedData } }}
+          />
+        );
     }
-    if (resolvedMethod === "PATCH") {
-      return { update: { autoPrefillData: mergedData as never } };
-    }
-    return { create: { autoPrefillData: mergedData as never } };
-  }, [resolvedMethod, mergedData]);
+  }, [
+    resolvedEndpoint,
+    resolvedMethod,
+    originalToolName,
+    logger,
+    locale,
+    user,
+    platform,
+    mergedData,
+  ]);
 
   return (
     <Div className={disabled ? "flex flex-col gap-0" : "flex flex-col gap-2"}>
@@ -144,18 +201,7 @@ export function AwaitTaskWidget(): JSX.Element {
           {t("post.widget.resolving")}
         </P>
       )}
-      {resolvedEndpoint && (
-        <EndpointsPage
-          logger={logger}
-          key={originalToolName}
-          endpoint={{ [resolvedMethod]: resolvedEndpoint }}
-          locale={locale}
-          user={user}
-          platform={platform}
-          disabled={true}
-          endpointOptions={displayOptions}
-        />
-      )}
+      {renderedEndpoint}
     </Div>
   );
 }

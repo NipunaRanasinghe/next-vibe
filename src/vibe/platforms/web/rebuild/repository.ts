@@ -164,8 +164,7 @@ export class RebuildRepository {
           rmSync(stagingPath, { recursive: true, force: true });
         }
 
-        const buildArgs =
-          data.webpack !== false ? ["build", "--webpack"] : ["build"];
+        const buildArgs = data.webpack ? ["build", "--webpack"] : ["build"];
         const runner = buildPackageRunnerCommand(
           coreEnv.PACKAGE_MANAGER,
           "next",

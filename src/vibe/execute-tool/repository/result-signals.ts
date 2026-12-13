@@ -15,7 +15,9 @@
 
 import "server-only";
 
-import type { WidgetData } from "../../core/utils/json";
+import { z } from "zod";
+
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
 import type { JwtPayloadType } from "../../identity/auth/types";
 import type { EndpointLogger } from "../../logger/types";
 import type { WsWireMessage } from "../../realtime/core/types";
@@ -38,6 +40,13 @@ export interface ToolExecuteResultSignal {
   hint?: string;
 }
 
+const ResultSignalPayloadSchema = z.object({
+  callId: z.string(),
+  status: z.enum(["completed", "failed"]),
+  output: z.record(z.string(), WidgetDataSchema).nullable().optional(),
+  hint: z.string().optional(),
+});
+
 /** Narrow a wire payload to a result signal for the given callId. */
 function parseFor(
   callId: string,
@@ -45,26 +54,15 @@ function parseFor(
   payload: WsWireMessage["data"]["payload"],
 ) => ToolExecuteResultSignal | null {
   return (payload) => {
-    if (
-      payload === null ||
-      typeof payload !== "object" ||
-      Array.isArray(payload)
-    ) {
+    const parsed = ResultSignalPayloadSchema.safeParse(payload);
+    if (!parsed.success || parsed.data.callId !== callId) {
       return null;
     }
-    const p = payload as {
-      callId?: string;
-      status?: "completed" | "failed";
-      output?: Record<string, WidgetData> | null;
-      hint?: string;
+    return {
+      status: parsed.data.status,
+      output: parsed.data.output ?? null,
+      hint: parsed.data.hint,
     };
-    if (p.callId !== callId) {
-      return null;
-    }
-    if (p.status !== "completed" && p.status !== "failed") {
-      return null;
-    }
-    return { status: p.status, output: p.output ?? null, hint: p.hint };
   };
 }
 

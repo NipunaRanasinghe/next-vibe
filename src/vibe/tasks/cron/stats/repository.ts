@@ -265,12 +265,12 @@ export class CronStatsRepository {
         value: value ?? 0,
         previous: hasPrevious ? previous : null,
       });
-      const runs = Number(k?.runs ?? 0);
-      const done = Number(k?.done ?? 0);
-      const failed = Number(k?.failed ?? 0);
-      const pRuns = Number(k?.pRuns ?? 0);
-      const pDone = Number(k?.pDone ?? 0);
-      const pFailed = Number(k?.pFailed ?? 0);
+      const runs = k?.runs ?? 0;
+      const done = k?.done ?? 0;
+      const failed = k?.failed ?? 0;
+      const pRuns = k?.pRuns ?? 0;
+      const pDone = k?.pDone ?? 0;
+      const pFailed = k?.pFailed ?? 0;
 
       // ── Trend per bucket ────────────────────────────────────────────────
       const bucketExpr = bucketSql(cronTaskExecutions.startedAt, period.bucket);
@@ -300,10 +300,7 @@ export class CronStatsRepository {
           return row ? pick(row) : 0;
         });
       const rateByBucket = new Map(
-        trendRows.map((r) => [
-          r.bucket,
-          ratio(Number(r.done), Number(r.failed)),
-        ]),
+        trendRows.map((r) => [r.bucket, ratio(r.done, r.failed)]),
       );
       const p50ByBucket = new Map(trendRows.map((r) => [r.bucket, num(r.p50)]));
       const p95ByBucket = new Map(trendRows.map((r) => [r.bucket, num(r.p95)]));
@@ -350,18 +347,18 @@ export class CronStatsRepository {
         p95ByTaskBucket.set(row.taskId, durKey);
         const byKey =
           rateByTaskBucket.get(row.taskId) ?? new Map<string, number | null>();
-        byKey.set(row.bucket, ratio(Number(row.done), Number(row.failed)));
+        byKey.set(row.bucket, ratio(row.done, row.failed));
         rateByTaskBucket.set(row.taskId, byKey);
       }
       // Failed runs by task (top 5 + other): shows where a spike came from.
       const kpiTaskIds = new Set(includeDisabled ? taskIds : enabledIds);
       const failedByTask = new Map<string, Map<string, number>>();
       for (const row of perTaskBuckets) {
-        if (!kpiTaskIds.has(row.taskId) || Number(row.failed) === 0) {
+        if (!kpiTaskIds.has(row.taskId) || row.failed === 0) {
           continue;
         }
         const byKey = failedByTask.get(row.taskId) ?? new Map<string, number>();
-        byKey.set(row.bucket, Number(row.failed));
+        byKey.set(row.bucket, row.failed);
         failedByTask.set(row.taskId, byKey);
       }
       const ranked = [...failedByTask.entries()].toSorted(
@@ -393,7 +390,7 @@ export class CronStatsRepository {
       };
 
       const ranTaskIds = perTask
-        .filter((r) => kpiTaskIds.has(r.taskId) && Number(r.runs) > 0)
+        .filter((r) => kpiTaskIds.has(r.taskId) && r.runs > 0)
         .map((r) => r.taskId);
       const tasksWithFailures = {
         value: ranTaskIds.filter((id) => (failedByTask.get(id)?.size ?? 0) > 0)
@@ -467,7 +464,7 @@ export class CronStatsRepository {
         ...FAILED_TASK_STATUSES,
       ];
       const candidates = [...statsByTask.entries()]
-        .filter(([, st]) => Number(st.failed) > 0)
+        .filter(([, st]) => st.failed > 0)
         .map(([id]) => id);
       const recentOk = new Map<string, boolean>(
         await Promise.all(
@@ -496,8 +493,8 @@ export class CronStatsRepository {
       const windowRuns = (id: string): TaskWindowRuns => {
         const stats = statsByTask.get(id);
         return {
-          completed: Number(stats?.done ?? 0),
-          failed: Number(stats?.failed ?? 0),
+          completed: stats?.done ?? 0,
+          failed: stats?.failed ?? 0,
           recentAllOk: recentOk.get(id) ?? false,
         };
       };
@@ -695,7 +692,7 @@ export class CronStatsRepository {
             row.lastExecutionStatus === CronTaskStatus.RUNNING
               ? null
               : (nextFire(row, now)?.toISOString() ?? null),
-          runs: Number(s?.runs ?? 0),
+          runs: s?.runs ?? 0,
           failures: inWindow.failed,
           successRate: ratio(inWindow.completed, inWindow.failed),
           p50DurationMs: num(s?.p50),
@@ -719,21 +716,16 @@ export class CronStatsRepository {
           successRate: kpi(ratio(done, failed), ratio(pDone, pFailed)),
           p50DurationMs: kpi(num(k?.p50), num(k?.pP50)),
           p95DurationMs: kpi(num(k?.p95), num(k?.pP95)),
-          timedOutRuns: kpi(
-            Number(k?.timedOut ?? 0),
-            Number(k?.pTimedOut ?? 0),
-          ),
+          timedOutRuns: kpi(k?.timedOut ?? 0, k?.pTimedOut ?? 0),
         },
         runsTrend: {
           buckets,
           series: [
-            { key: "completed", values: countSeries((r) => Number(r.done)) },
-            { key: "failed", values: countSeries((r) => Number(r.failed)) },
+            { key: "completed", values: countSeries((r) => r.done) },
+            { key: "failed", values: countSeries((r) => r.failed) },
             {
               key: "other",
-              values: countSeries(
-                (r) => Number(r.runs) - Number(r.done) - Number(r.failed),
-              ),
+              values: countSeries((r) => r.runs - r.done - r.failed),
             },
           ],
         },

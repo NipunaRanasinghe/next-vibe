@@ -21,6 +21,7 @@ import { getEndpoint } from "@/generated/endpoints/endpoint";
 
 import { getFullPath } from "../../core/core-utils/path";
 import type { CreateApiEndpointAny } from "../../core/definition/endpoint-base";
+import { Methods } from "../../core/definition/enums";
 import {
   useWidgetContext,
   useWidgetForm,
@@ -32,7 +33,6 @@ import {
   useWidgetUser,
   useWidgetValue,
 } from "../../unified-ui/_shared/use-widget-context";
-import { type UseEndpointOptions } from "../../unified-ui/hooks/endpoint-types";
 import { useEndpoint } from "../../unified-ui/hooks/use-endpoint";
 import { EndpointsPage } from "../../unified-ui/renderers/web/EndpointsPage";
 import { TextFieldWidget } from "../../unified-ui/widgets/form-fields/text-field/widget";
@@ -50,14 +50,6 @@ import { formatExecutionDate } from "./format-execution-date";
 
 interface WidgetProps {
   field: (typeof endpoints.POST)["fields"];
-}
-
-interface EndpointMethods {
-  GET?: CreateApiEndpointAny;
-  POST?: CreateApiEndpointAny;
-  PUT?: CreateApiEndpointAny;
-  PATCH?: CreateApiEndpointAny;
-  DELETE?: CreateApiEndpointAny;
 }
 
 // ---------------------------------------------------------------------------
@@ -175,48 +167,75 @@ export function TaskExecuteContainer({ field }: WidgetProps): JSX.Element {
     };
   }, [routeId]);
 
-  const toolMethod = toolEndpoint?.method as
-    | "GET"
-    | "POST"
-    | "PUT"
-    | "PATCH"
-    | "DELETE"
-    | undefined;
+  const toolMethod = toolEndpoint?.method;
 
-  // Build prefill options for the embedded tool endpoint form
-  const toolEndpointOptions = useMemo(():
-    | UseEndpointOptions<EndpointMethods>
-    | undefined => {
-    if (!toolMethod || !taskInput || Object.keys(taskInput).length === 0) {
-      return undefined;
+  const renderToolEndpoint = (
+    ep: CreateApiEndpointAny,
+    epMethod: Methods,
+    mode: "preview" | "result",
+  ): JSX.Element | null => {
+    const commonProps = { logger, locale, user, platform, disabled: true };
+    const hasTaskInput =
+      taskInput !== undefined && Object.keys(taskInput).length > 0;
+    if (mode === "preview" && !hasTaskInput) {
+      return null;
     }
-    if (toolMethod === "GET") {
-      return {
-        read: {
-          urlPathParams: taskInput as never,
-          queryOptions: { enabled: false },
-        },
-      };
+    switch (epMethod) {
+      case Methods.GET:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ GET: ep }}
+            endpointOptions={{
+              read:
+                mode === "result"
+                  ? { initialData: taskInput, queryOptions: { enabled: false } }
+                  : {
+                      urlPathParams: taskInput,
+                      queryOptions: { enabled: false },
+                    },
+            }}
+          />
+        );
+      case Methods.DELETE:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ DELETE: ep }}
+            endpointOptions={{
+              delete: {
+                urlPathParams: taskInput,
+                autoPrefillData: taskInput,
+              },
+            }}
+          />
+        );
+      case Methods.PATCH:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PATCH: ep }}
+            endpointOptions={{ update: { autoPrefillData: taskInput } }}
+          />
+        );
+      case Methods.PUT:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ PUT: ep }}
+            endpointOptions={{ create: { autoPrefillData: taskInput } }}
+          />
+        );
+      default:
+        return (
+          <EndpointsPage
+            {...commonProps}
+            endpoint={{ POST: ep }}
+            endpointOptions={{ create: { autoPrefillData: taskInput } }}
+          />
+        );
     }
-    if (toolMethod === "POST") {
-      return { create: { autoPrefillData: taskInput as never } };
-    }
-    if (toolMethod === "PUT") {
-      return { create: { autoPrefillData: taskInput as never } };
-    }
-    if (toolMethod === "PATCH") {
-      return { update: { autoPrefillData: taskInput as never } };
-    }
-    if (toolMethod === "DELETE") {
-      return {
-        delete: {
-          urlPathParams: taskInput as never,
-          autoPrefillData: taskInput as never,
-        },
-      };
-    }
-    return undefined;
-  }, [toolMethod, taskInput]);
+  };
 
   // ── Loading / submitting state ──
   if (isSubmitting) {
@@ -232,7 +251,7 @@ export function TaskExecuteContainer({ field }: WidgetProps): JSX.Element {
 
   // ── Result state ──
   if (result) {
-    const isSuccess = result.success === true;
+    const isSuccess = result.success;
     const status = result.status;
 
     const statusBgClass = isSuccess
@@ -319,35 +338,9 @@ export function TaskExecuteContainer({ field }: WidgetProps): JSX.Element {
         </Div>
 
         {/* Tool result rendered via its own endpoint UI */}
-        {toolEndpoint && toolMethod && (
-          <EndpointsPage
-            logger={logger}
-            endpoint={{ [toolMethod]: toolEndpoint }}
-            locale={locale}
-            user={user}
-            platform={platform}
-            disabled={true}
-            endpointOptions={
-              toolMethod === "GET"
-                ? {
-                    read: {
-                      initialData: taskInput as never,
-                      queryOptions: { enabled: false },
-                    },
-                  }
-                : toolMethod === "DELETE"
-                  ? {
-                      delete: {
-                        urlPathParams: taskInput as never,
-                        autoPrefillData: taskInput as never,
-                      },
-                    }
-                  : toolMethod === "PATCH"
-                    ? { update: { autoPrefillData: taskInput as never } }
-                    : { create: { autoPrefillData: taskInput as never } }
-            }
-          />
-        )}
+        {toolEndpoint &&
+          toolMethod &&
+          renderToolEndpoint(toolEndpoint, toolMethod, "result")}
       </Div>
     );
   }
@@ -383,17 +376,10 @@ export function TaskExecuteContainer({ field }: WidgetProps): JSX.Element {
               {routeId}
             </Span>
           </Div>
-          {toolEndpoint && toolMethod && Object.keys(taskInput).length > 0 && (
-            <EndpointsPage
-              logger={logger}
-              endpoint={{ [toolMethod]: toolEndpoint } as EndpointMethods}
-              locale={locale}
-              user={user}
-              platform={platform}
-              endpointOptions={toolEndpointOptions}
-              disabled
-            />
-          )}
+          {toolEndpoint &&
+            toolMethod &&
+            Object.keys(taskInput).length > 0 &&
+            renderToolEndpoint(toolEndpoint, toolMethod, "preview")}
         </Div>
       )}
     </WidgetShell>

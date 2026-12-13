@@ -96,7 +96,7 @@ export function startNextDev({
           chunk.toString().replaceAll(String(internalPort), String(publicPort)),
         );
         process.stdout.write(formatted);
-        void appendRawToServerLog(formatted);
+        appendRawToServerLog(formatted);
       };
       nextProcess.stdout?.on("data", rewritePort);
       nextProcess.stderr?.on("data", rewritePort);
@@ -104,12 +104,12 @@ export function startNextDev({
       nextProcess.stdout?.on("data", (chunk: Buffer) => {
         const formatted = formatNextjs(chunk.toString());
         process.stdout.write(formatted);
-        void appendRawToServerLog(formatted);
+        appendRawToServerLog(formatted);
       });
       nextProcess.stderr?.on("data", (chunk: Buffer) => {
         const formatted = formatNextjs(chunk.toString());
         process.stderr.write(formatted);
-        void appendRawToServerLog(formatted);
+        appendRawToServerLog(formatted);
       });
     }
 

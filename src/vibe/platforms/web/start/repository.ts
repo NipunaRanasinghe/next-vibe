@@ -504,7 +504,7 @@ export class ServerStartRepository {
         error: err.message,
         stack: err.stack,
       });
-      void writeServerLogOfflineHint();
+      writeServerLogOfflineHint();
       process.exit(2);
     });
     process.on("unhandledRejection", (reason) => {
@@ -634,7 +634,7 @@ export class ServerStartRepository {
             "[Supervisor] Crash loop: exiting so the container restarts with a fresh process tree",
             { recentCrashes: crashLoop.recentCrashes, ...crashInfo },
           );
-          void writeServerLogOfflineHint();
+          writeServerLogOfflineHint();
           // Give the error log row a moment to be written.
           setTimeout(() => {
             signalChildProcesses(process.pid, "SIGKILL");
@@ -674,7 +674,8 @@ export class ServerStartRepository {
     // The child writes .tmp/.vibe-health.json every 60s. If the file goes stale for
     // FREEZE_WATCHDOG_THRESHOLD_MS, we assume the child is frozen and force-kill it so the
     // supervisor can restart it. This catches hangs that don't trigger an exit event.
-    const freezeWatchdog = setInterval(() => {
+    // Supervisor exits only via signal handlers (process.exit) - no need to unref.
+    setInterval(() => {
       if (supervisorShuttingDown || !ServerStartRepository.supervisedChild) {
         return;
       }
@@ -710,9 +711,6 @@ export class ServerStartRepository {
         // Health snapshot doesn't exist yet (child still starting) - not a freeze
       }
     }, FREEZE_WATCHDOG_INTERVAL_MS);
-    // Supervisor exits only via signal handlers (process.exit) - no need to unref.
-    // The freezeWatchdog variable is intentionally unused after this point.
-    void freezeWatchdog;
 
     // SIGINT arrives at the whole process group (child gets it too) - just set the flag.
     process.on("SIGINT", () => {
@@ -767,8 +765,11 @@ export class ServerStartRepository {
     // message on every tick when the server is consistently under pressure.
     let lastPressureLevel = 0;
     let writingSnapshot = false;
-    ServerStartRepository.runningTasksProbe ??=
-      SnapshotTaskRegistry.describeWindow;
+    ServerStartRepository.runningTasksProbe ??= (
+      nowMs,
+      sinceMs,
+    ): ReturnType<typeof SnapshotTaskRegistry.describeWindow> =>
+      SnapshotTaskRegistry.describeWindow(nowMs, sinceMs);
 
     const writeSnapshot = async (): Promise<void> => {
       if (writingSnapshot) {
@@ -955,7 +956,7 @@ export class ServerStartRepository {
         nativeBodyReads: string | undefined;
         pgResultDecodes: ReturnType<typeof summarizePgResultDecodes>;
       } | null = null;
-      const stallTicker = setInterval(() => {
+      setInterval(() => {
         const now = performance.now();
         const stallMs = now - lastTickAt - STALL_TICK_MS;
         lastTickAt = now;
@@ -1031,7 +1032,6 @@ export class ServerStartRepository {
           }
         }
       }, STALL_TICK_MS);
-      void stallTicker;
 
       const reportsHostCpuSteal =
         resolveLogTarget() === "db" &&
@@ -1413,11 +1413,10 @@ export class ServerStartRepository {
           collectingLagWindow = false;
         }
       };
-      const lagInterval = setInterval(() => {
+      // Child exits only via process.exit() in signal handlers - no need to unref.
+      setInterval(() => {
         void logLagWindow();
       }, 5_000);
-      // Child exits only via process.exit() in signal handlers - no need to unref.
-      void lagInterval;
     } catch {
       // perf_hooks.monitorEventLoopDelay may not be available in all runtimes
       logger.debug(
@@ -1841,8 +1840,14 @@ export class ServerStartRepository {
 
     // Register early SIGINT/SIGTERM so Ctrl+C during setup exits immediately.
     // Use stable named functions so process.off() can remove them precisely.
-    process.on("SIGINT", ServerStartRepository.earlyExitOnInt);
-    process.on("SIGTERM", ServerStartRepository.earlyExitOnTerm);
+    const earlyExitOnInt = (): void => {
+      ServerStartRepository.earlyExitOnInt();
+    };
+    const earlyExitOnTerm = (): void => {
+      ServerStartRepository.earlyExitOnTerm();
+    };
+    process.on("SIGINT", earlyExitOnInt);
+    process.on("SIGTERM", earlyExitOnTerm);
 
     // Setup database if enabled
     if (runDb) {
@@ -1923,8 +1928,8 @@ export class ServerStartRepository {
       ServerStartRepository.startHealthSnapshot(logger);
       onServerReady();
       // Replace early exit handler with graceful shutdown
-      process.off("SIGINT", ServerStartRepository.earlyExitOnInt);
-      process.off("SIGTERM", ServerStartRepository.earlyExitOnTerm);
+      process.off("SIGINT", earlyExitOnInt);
+      process.off("SIGTERM", earlyExitOnTerm);
       const handleShutdown = (): void => {
         ServerStartRepository.stopAllProcesses();
         process.exit(0);
@@ -1996,8 +2001,8 @@ export class ServerStartRepository {
     }
 
     // Replace early exit handler with full graceful shutdown
-    process.off("SIGINT", ServerStartRepository.earlyExitOnInt);
-    process.off("SIGTERM", ServerStartRepository.earlyExitOnTerm);
+    process.off("SIGINT", earlyExitOnInt);
+    process.off("SIGTERM", earlyExitOnTerm);
 
     const handleShutdownOnInt = (): void => {
       void ServerStartRepository.gracefulShutdown(logger).then(() => {
@@ -2436,7 +2441,8 @@ export class ServerStartRepository {
           return;
         }
         if (proxyOpening) {
-          return proxyOpening;
+          await proxyOpening;
+          return;
         }
         proxyOpening = trackStartupPhase("web-proxy-open", async () => {
           if (!disableProxy && agentEnv.CHAT_STORAGE_TYPE === "s3") {
@@ -2594,7 +2600,7 @@ export class ServerStartRepository {
               // JSC GC budget from the cgroup-derived start policy (8192 MB
               // when unlimited); an operator's explicit value wins.
               [BUN_RAM_SIZE_ENV]: String(rendererRam.ramSizeBytes),
-            } as NodeJS.ProcessEnv,
+            },
           },
         );
         const watchdog = new NextRendererWatchdog({
@@ -2627,14 +2633,14 @@ export class ServerStartRepository {
           outputTail.push(text);
           const formatted = formatNextjs(text);
           process.stdout.write(formatted);
-          void appendRawToServerLog(formatted);
+          appendRawToServerLog(formatted);
         });
         proc.stderr?.on("data", (chunk: Buffer) => {
           const text = chunk.toString();
           outputTail.push(text);
           const formatted = formatNextjs(text);
           process.stderr.write(formatted);
-          void appendRawToServerLog(formatted);
+          appendRawToServerLog(formatted);
         });
 
         proc.on("exit", (code, signal) => {

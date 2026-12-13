@@ -43,8 +43,26 @@ import { scopedTranslation as cronIdScopedTranslation } from "../i18n";
 // Preset definitions
 // ---------------------------------------------------------------------------
 
+type PresetKey =
+  | "everyMinute"
+  | "every5m"
+  | "every15m"
+  | "every30m"
+  | "everyHour"
+  | "every2h"
+  | "every4h"
+  | "every6h"
+  | "every12h"
+  | "dailyMidnight"
+  | "daily6am"
+  | "dailyNoon"
+  | "daily6pm"
+  | "weeklyMon"
+  | "weeklySun"
+  | "monthlyFirst";
+
 interface Preset {
-  key: string;
+  key: PresetKey;
   cron: string;
   group: "minutes" | "hours" | "daily" | "weekly" | "monthly";
 }
@@ -492,11 +510,7 @@ export function ScheduleAutocomplete({
                             )}
                             onClick={() => handlePresetSelect(preset.cron)}
                           >
-                            {t(
-                              `widget.schedulePicker.presets.${preset.key}` as Parameters<
-                                typeof t
-                              >[0],
-                            )}
+                            {t(`widget.schedulePicker.presets.${preset.key}`)}
                           </Button>
                         );
                       })}
@@ -646,10 +660,7 @@ function CustomBuilder({
             className="w-16 h-7 text-sm text-center"
           />
         )}
-        <Select
-          value={state.unit}
-          onValueChange={(v) => onChange({ unit: v as FrequencyUnit })}
-        >
+        <Select value={state.unit} onValueChange={(v) => onChange({ unit: v })}>
           <SelectTrigger className="h-7 w-32 text-sm">
             <SelectValue />
           </SelectTrigger>
@@ -734,13 +745,13 @@ function CustomBuilder({
           <Span className="text-xs text-foreground">
             {t("widget.schedulePicker.custom.preview", {
               description,
-            } as Parameters<typeof t>[1])}
+            })}
           </Span>
           {nextTimes.length > 0 && (
             <Span className="text-xs text-muted-foreground">
               {t("widget.schedulePicker.custom.nextRun", {
                 time: nextTimes[0],
-              } as Parameters<typeof t>[1])}
+              })}
             </Span>
           )}
         </Div>
@@ -830,7 +841,7 @@ function AdvancedInput({
 
       <Input
         value={rawInput}
-        onChange={(e) => handleChange(String(e.target.value))}
+        onChange={(e) => handleChange(e.target.value)}
         placeholder={t("widget.schedulePicker.custom.advancedPlaceholder")}
         className={cn(
           "h-8 font-mono text-sm",
@@ -851,13 +862,13 @@ function AdvancedInput({
           <Span className="text-xs text-foreground">
             {t("widget.schedulePicker.custom.preview", {
               description,
-            } as Parameters<typeof t>[1])}
+            })}
           </Span>
           {nextTime && (
             <Span className="text-xs text-muted-foreground">
               {t("widget.schedulePicker.custom.nextRun", {
                 time: nextTime,
-              } as Parameters<typeof t>[1])}
+              })}
             </Span>
           )}
         </Div>

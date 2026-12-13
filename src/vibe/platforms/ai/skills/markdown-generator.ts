@@ -24,6 +24,7 @@ import { coreEnv } from "../../../core/env";
 import type { CountryLanguage } from "../../../core/i18n/core/config";
 import { getLanguageFromLocale } from "../../../core/i18n/core/language-utils";
 import type { WidgetData } from "../../../core/utils/json";
+import { WidgetDataSchema } from "../../../core/utils/json";
 import { filterUserPermissionRoles } from "../../../identity/roles/enum";
 import { generateSchemaForUsage } from "../../../unified-ui/_shared/utils";
 import { Platform } from "../../platforms";
@@ -87,6 +88,19 @@ interface JsonSchemaObject {
   description?: string;
   default?: WidgetData;
 }
+
+const JsonSchemaObjectSchema: z.ZodType<JsonSchemaObject> = z.lazy(() =>
+  z.object({
+    type: z.union([z.string(), z.array(z.string())]).optional(),
+    properties: z.record(z.string(), JsonSchemaObjectSchema).optional(),
+    required: z.array(z.string()).optional(),
+    items: JsonSchemaObjectSchema.optional(),
+    enum: z.array(WidgetDataSchema).optional(),
+    anyOf: z.array(JsonSchemaObjectSchema).optional(),
+    description: z.string().optional(),
+    default: WidgetDataSchema.optional(),
+  }),
+);
 
 /**
  * Returns true if a string looks like an i18n translation key (dotted path, no spaces).
@@ -162,7 +176,12 @@ function formatType(prop: JsonSchemaObject): string {
     const enumVals = prop.enum;
     // Show up to 8 enum values inline (using shortened display names); beyond that summarise
     if (enumVals.length <= 8) {
-      return enumVals.map((v) => `"${v}"`).join(" | ");
+      return enumVals
+        .map(
+          (v) =>
+            `"${typeof v === "string" ? v : v instanceof Date ? v.toISOString() : JSON.stringify(v)}"`,
+        )
+        .join(" | ");
     }
     return `enum(${enumVals.length} values)`;
   }
@@ -177,7 +196,7 @@ function formatType(prop: JsonSchemaObject): string {
   if (!prop.type && !prop.enum && !prop.anyOf) {
     return "string";
   }
-  return String(prop.type ?? "any");
+  return prop.type ?? "any";
 }
 
 // ============================================================================
@@ -226,10 +245,13 @@ async function renderInputSchemaBlock(toolName: string): Promise<string> {
     }
 
     const combinedSchema = z.object(combinedShape);
-    const jsonSchemaObj = zodSchemaToJsonSchema(
-      combinedSchema,
-    ) as JsonSchemaObject;
-    const rendered = renderJsonSchemaAsMarkdown(jsonSchemaObj);
+    const parsedJsonSchema = JsonSchemaObjectSchema.safeParse(
+      zodSchemaToJsonSchema(combinedSchema),
+    );
+    if (!parsedJsonSchema.success) {
+      return "";
+    }
+    const rendered = renderJsonSchemaAsMarkdown(parsedJsonSchema.data);
     return rendered ? `\n**Parameters:**\n${rendered}` : "";
   } catch {
     return "";
@@ -623,9 +645,7 @@ export async function generateSkillAiRunMarkdown(
 
   const hasTools =
     charInfo.availableTools !== null && charInfo.availableTools.length > 0;
-  const exampleModel = pickExampleModel(
-    modelSelection as Parameters<typeof pickExampleModel>[0],
-  );
+  const exampleModel = pickExampleModel(modelSelection);
   const exampleFolder = hasTools ? "background" : "incognito";
   const exampleMaxTurns = hasTools ? 5 : 1;
   const authLine = charInfo.requiresAuth
@@ -1050,9 +1070,7 @@ export async function generateSkillSkillMarkdown(
   const apiBase = `${baseUrl}/api/${locale}`;
   const hasTools =
     charInfo.availableTools !== null && charInfo.availableTools.length > 0;
-  const exampleModel = pickExampleModel(
-    modelSelection as Parameters<typeof pickExampleModel>[0],
-  );
+  const exampleModel = pickExampleModel(modelSelection);
   const lines: string[] = [];
 
   // ── Header ──────────────────────────────────────────────────────────────────

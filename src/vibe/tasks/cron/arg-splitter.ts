@@ -6,9 +6,13 @@
 
 import "server-only";
 
+import { z } from "zod";
+
 import { getEndpoint } from "@/generated/endpoints/endpoint";
 
-import type { WidgetData } from "../../core/utils/json";
+import { type WidgetData, WidgetDataSchema } from "../../core/utils/json";
+
+const widgetRecordSchema = z.record(z.string(), WidgetDataSchema);
 
 /**
  * Split flat merged args into urlPathParams + data using the endpoint's
@@ -29,8 +33,11 @@ export async function splitTaskArgs(
 
   const urlParseResult =
     definition.requestUrlPathParamsSchema.safeParse(mergedArgs);
-  const urlPathParams: Record<string, WidgetData> = urlParseResult.success
-    ? (urlParseResult.data as Record<string, WidgetData>)
+  const parsedRecord = urlParseResult.success
+    ? widgetRecordSchema.safeParse(urlParseResult.data)
+    : null;
+  const urlPathParams: Record<string, WidgetData> = parsedRecord?.success
+    ? parsedRecord.data
     : {};
 
   const urlKeySet = new Set(Object.keys(urlPathParams));

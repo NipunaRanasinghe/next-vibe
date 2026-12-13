@@ -41,9 +41,20 @@ export interface NotificationTarget {
 
 // ─── Core Task Types ─────────────────────────────────────────────────────────
 
+type CronTaskRoute = (
+  props: Omit<
+    Parameters<GenericHandlerBase>[0],
+    "data" | "urlPathParams" | "user"
+  > & {
+    data: never;
+    urlPathParams: never;
+    user?: never;
+  },
+) => ReturnType<GenericHandlerBase>;
+
 /**
  * Type-erased CronTask for heterogeneous collections (registries, arrays).
- * Uses GenericHandlerBase so tasks with different endpoint types can coexist.
+ * Uses CronTaskRoute so tasks with different endpoint types can coexist.
  */
 export interface CronTaskAny {
   type: "cron";
@@ -51,7 +62,7 @@ export interface CronTaskAny {
   id: string;
   name: string;
   definition: CreateApiEndpointAny;
-  route: GenericHandlerBase;
+  route: CronTaskRoute;
   description: string;
   schedule: string;
   category: (typeof TaskCategory)[keyof typeof TaskCategory];
@@ -159,7 +170,7 @@ export function createCronTask<const T extends CreateApiEndpointAny>(
   return {
     type: "cron" as const,
     definition,
-    route: route as GenericHandlerBase,
+    route,
     ...config,
     taskInput: config.taskInput,
   };

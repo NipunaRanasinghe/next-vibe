@@ -19,7 +19,7 @@ import { plugin } from "bun";
 
 import { createCliWidgetPlugin } from "./cli-widget-plugin-factory";
 
-plugin(
+void plugin(
   createCliWidgetPlugin(
     // import.meta.dir = src/vibe/unified-interface/cli
     // 6 levels up → src/   (packages/next-vibe-ui lives under src/)

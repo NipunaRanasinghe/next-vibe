@@ -21,14 +21,16 @@ async function getTaskTranslation(
 ): Promise<TaskTranslation | undefined> {
   const endpoint = await getEndpoint(task.routeId);
   if (endpoint) {
-    return endpoint.scopedTranslation.scopedT(locale).t;
+    const scoped = endpoint.scopedTranslation.scopedT(locale);
+    return (key: string) => scoped.t(key);
   }
 
   // Seeded tasks can be listed even when their endpoint is not in the public
   // catalog, such as the model price refresh task outside development.
   const { cronTasks } = await import("@/generated/tasks/index");
   const registeredTask = cronTasks.find((entry) => entry.id === task.id);
-  return registeredTask?.definition.scopedTranslation.scopedT(locale).t;
+  const scoped = registeredTask?.definition.scopedTranslation.scopedT(locale);
+  return scoped ? (key: string) => scoped.t(key) : undefined;
 }
 
 function resolveName(
