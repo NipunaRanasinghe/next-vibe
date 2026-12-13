@@ -66,6 +66,12 @@ interface OutOfCreditsCardProps {
   balance?: number;
   /** Selected model: the daily limit card suggests a lighter one. */
   currentModelId?: string;
+  /**
+   * Surface-specific lighter model offer for daily-limit cards outside chat
+   * (e.g. Media Studio). `undefined` uses chat's model picker; `null` hides
+   * the offer when no model on this surface fits the remaining allowance.
+   */
+  lighterModel?: { name: string; onPick: () => void } | null;
   className?: string;
 }
 
@@ -97,6 +103,7 @@ export function OutOfCreditsCard({
   allowance,
   balance,
   currentModelId,
+  lighterModel,
   className,
 }: OutOfCreditsCardProps): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
@@ -149,6 +156,7 @@ export function OutOfCreditsCard({
             allowance={allowance}
             balance={balance}
             currentModelId={currentModelId}
+            lighterModel={lighterModel}
             onDismiss={onDismiss}
           />
         ) : isGuest ? (
@@ -201,6 +209,7 @@ function DailyLimitBody({
   allowance,
   balance,
   currentModelId,
+  lighterModel,
   onDismiss,
 }: {
   locale: CountryLanguage;
@@ -208,6 +217,7 @@ function DailyLimitBody({
   allowance: AllowanceRefusal;
   balance: number | undefined;
   currentModelId: string | undefined;
+  lighterModel: { name: string; onPick: () => void } | null | undefined;
   onDismiss: (() => void) | undefined;
 }): JSX.Element {
   const { t } = scopedTranslation.scopedT(locale);
@@ -215,12 +225,26 @@ function DailyLimitBody({
   const availability = useProviderAvailability();
   const pathname = usePathname();
   const reset = describeReset(allowance.resetsAt, locale);
-  const lighter = findLighterModel({
-    remaining: allowance.remaining,
-    currentModelId,
-    user,
-    availability,
-  });
+  const chatLighter =
+    lighterModel === undefined
+      ? findLighterModel({
+          remaining: allowance.remaining,
+          currentModelId,
+          user,
+          availability,
+        })
+      : null;
+  const lighterAction =
+    lighterModel !== undefined
+      ? lighterModel
+      : chatLighter
+        ? {
+            name: chatLighter.model.name,
+            onPick: (): void => {
+              useModelSelectorState.getState().setModelSelectorOpen(true);
+            },
+          }
+        : null;
   const requestedCredits = allowance.requestedCredits;
   const why =
     requestedCredits !== undefined
@@ -257,14 +281,14 @@ function DailyLimitBody({
         )}
         description={`${why} ${kept}`}
       />
-      {lighter && (
+      {lighterAction && (
         <Div
           data-testid="daily-limit-lighter"
           className="mt-3 flex flex-col gap-2 @md/ooc:flex-row @md/ooc:items-center @md/ooc:justify-between @md/ooc:gap-4 @md/ooc:pl-11"
         >
           <P className="m-0 text-xs leading-snug text-muted-foreground">
             {t("outOfCredits.dailyLimit.lighterFits", {
-              model: lighter.model.name,
+              model: lighterAction.name,
             })}
           </P>
           <Button
@@ -274,7 +298,7 @@ function DailyLimitBody({
             className="w-full flex-shrink-0 @md/ooc:w-auto"
             onClick={(): void => {
               onDismiss?.();
-              useModelSelectorState.getState().setModelSelectorOpen(true);
+              lighterAction.onPick();
             }}
           >
             <Layers className="mr-1.5 h-4 w-4" />

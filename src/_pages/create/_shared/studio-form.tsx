@@ -57,6 +57,7 @@ import { FormAlertWidget } from "next-vibe/unified-ui/widgets/interactive/form-a
 import { type JSX, type ReactNode, useEffect, useId, useState } from "react";
 
 import { creditPolicyReason } from "@/credits/anti-farming/reason";
+import { useCreditsBalance } from "@/credits/hooks";
 import {
   formatCreditAmount,
   formatCreditsAsMoney,
@@ -66,6 +67,10 @@ import { authPageHref } from "@/user/public/login/callback-url";
 
 import { scopedTranslation } from "../i18n";
 import { createHref, type CreateKind, rerunHref } from "./create-kinds";
+import {
+  findLighterStudioModel,
+  isStudioRefusalBlocked,
+} from "./studio-allowance";
 import { refreshStudioHistory } from "./studio-history";
 import { STUDIO_ICONS } from "./studio-shell";
 import type { StudioModel } from "./studio-types";
@@ -285,6 +290,7 @@ export function StudioForm({
   submitLabel,
   showModelPicker = true,
   leading,
+  estimateModelCost,
 }: {
   kind: CreateKind;
   models: StudioModel[];
@@ -304,6 +310,8 @@ export function StudioForm({
   showModelPicker?: boolean;
   /** Rendered above the model picker (e.g. the image mode switch). */
   leading?: ReactNode;
+  /** Exact credit quote for another Studio model under the current form settings. */
+  estimateModelCost?: (candidate: StudioModel) => number | undefined;
 }): JSX.Element {
   const locale = useWidgetLocale();
   const user = useWidgetUser();
@@ -330,6 +338,14 @@ export function StudioForm({
     response?.success === false &&
     response.errorType.errorCode ===
       ErrorResponseTypes.PAYMENT_REQUIRED.errorCode;
+  const allowance = outOfCredits ? response.allowance : undefined;
+  const creditsBalance = useCreditsBalance(
+    user,
+    logger,
+    outOfCredits && !user.isPublic,
+  );
+  const hasPaidCredits =
+    creditsBalance !== undefined && creditsBalance.total > creditsBalance.free;
   // A guest refused for this cost cannot run it again; any cheaper setup can.
   // Recorded per refusal while rendering (no effect), compared on later edits.
   const [refusal, setRefusal] = useState<{
@@ -341,11 +357,25 @@ export function StudioForm({
   }
   const refusedCost =
     outOfCredits && refusal?.response === response ? refusal.cost : undefined;
-  const blocked =
-    user.isPublic &&
-    cost !== undefined &&
-    refusedCost !== undefined &&
-    cost >= refusedCost;
+  const blocked = isStudioRefusalBlocked({
+    outOfCredits,
+    isGuest: user.isPublic,
+    allowance,
+    cost,
+    refusedCost,
+    hasPaidCredits,
+  });
+  const lighterStudioModel =
+    allowance && allowance.scope !== "inFlight" && showModelPicker
+      ? findLighterStudioModel({
+          kind,
+          models,
+          currentModel: model,
+          cost,
+          remaining: allowance.remaining,
+          estimateModelCost,
+        })
+      : null;
   const { t } = scopedTranslation.scopedT(locale);
   const submit = useWidgetOnSubmit();
   const consent = useUncensoredConsent(user, logger);
@@ -431,7 +461,16 @@ export function StudioForm({
           locale={locale}
           isGuest={user.isPublic}
           reason={creditPolicyReason(response.errorType.errorKey)}
-          allowance={response.allowance}
+          allowance={allowance}
+          balance={creditsBalance?.total}
+          lighterModel={
+            lighterStudioModel
+              ? {
+                  name: lighterStudioModel.name,
+                  onPick: () => onModel(lighterStudioModel.id),
+                }
+              : null
+          }
           className="max-w-none"
         />
       ) : (

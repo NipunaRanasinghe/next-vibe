@@ -119,12 +119,27 @@ export function useCreditsTotal(
   logger: EndpointLogger,
   enabled: boolean,
 ): number | undefined {
+  return useCreditsBalance(user, logger, enabled)?.total;
+}
+
+/**
+ * Total and free credit balances from the shared cache (no WS subscription,
+ * the balance owner subscribes). Refetches on window focus when active so a
+ * top-up in another tab clears client-side free-tier blocks immediately.
+ */
+export function useCreditsBalance(
+  user: JwtPayloadType,
+  logger: EndpointLogger,
+  enabled: boolean,
+): { total: number; free: number } | undefined {
+  const active = enabled && !user.isPublic;
   const endpoint = useEndpoint(
     definitions,
     {
       read: {
         queryOptions: {
-          enabled: enabled && !user.isPublic,
+          enabled: active,
+          refetchOnWindowFocus: active,
           staleTime: 10 * 1000,
         },
       },
@@ -133,5 +148,7 @@ export function useCreditsTotal(
     user,
   );
   const response = endpoint.read?.response;
-  return response?.success ? response.data.total : undefined;
+  return response?.success
+    ? { total: response.data.total, free: response.data.free }
+    : undefined;
 }

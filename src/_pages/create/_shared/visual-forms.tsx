@@ -162,6 +162,29 @@ export function StudioImage({
       models={models}
       model={model}
       cost={quote?.creditCost ?? model?.rate}
+      estimateModelCost={(candidate) => {
+        const candidateId = matchEnumValue(
+          Object.values(ImageGenModelId),
+          candidate.id,
+        );
+        const candidateRoute = candidateId
+          ? getImageGenModelById(candidateId)
+          : undefined;
+        if (
+          !candidateRoute ||
+          candidateRoute.creditCostPerImage === undefined
+        ) {
+          return candidate.rate;
+        }
+        return priceImageGeneration(
+          candidateRoute,
+          ratio && size === ImageSize.SQUARE_1024
+            ? aspectRatioToImageSize(ratio, candidateRoute.supportedSizes)
+            : size,
+          quality,
+          Boolean(ref),
+        ).creditCost;
+      }}
       refusalQuote={
         fixed && quote
           ? mediaRefusalQuote(fixed, quote.catalogProviderCredits)
@@ -387,6 +410,28 @@ export function StudioVideo({
       models={models}
       model={model}
       cost={quote?.creditCost}
+      estimateModelCost={(candidate) => {
+        const candidateId = matchEnumValue(
+          Object.values(VideoGenModelId),
+          candidate.id,
+        );
+        const candidateRoute = candidateId
+          ? getVideoGenModelById(candidateId)
+          : undefined;
+        if (!candidateRoute) {
+          return undefined;
+        }
+        return resolveVideoRequest(candidateRoute, {
+          saveToStudio: true,
+          duration: requested,
+          resolution:
+            selectedResolution &&
+            candidateRoute.supportedResolutions?.includes(selectedResolution)
+              ? selectedResolution
+              : undefined,
+          frameReferences: frames,
+        }).creditCost;
+      }}
       refusalQuote={
         route && quote
           ? mediaRefusalQuote(route, quote.catalogProviderCredits)

@@ -114,6 +114,7 @@ const resetsAt = new Date(Date.now() + 5 * 3_600_000).toISOString();
 async function render(
   allowance: AllowanceRefusal | undefined,
   isGuest = false,
+  lighterModel?: { name: string; onPick: () => void } | null,
 ): Promise<string> {
   const { OutOfCreditsCard } = await import("./out-of-credits-card");
   return renderToStaticMarkup(
@@ -124,6 +125,7 @@ async function render(
       allowance={allowance}
       balance={37.02}
       currentModelId="kimi-k3"
+      lighterModel={lighterModel}
       onDismiss={(): void => undefined}
     />,
   );
@@ -156,6 +158,23 @@ describe("OutOfCreditsCard per refusal reason", () => {
     expect(markup).toContain(t("outOfCredits.dailyLimit.whyPool"));
     expect(markup).toContain('data-testid="daily-limit-lighter"');
     expect(markup).toContain(t("outOfCredits.dailyLimit.pickLighter"));
+  });
+
+  it("uses surface-specific lighterModel in Studio and hides chat suggestions when null", async () => {
+    const hidden = await render(
+      { scope: "pool", remaining: 0.5, requestedCredits: 18.8, resetsAt },
+      false,
+      null,
+    );
+    expect(hidden).not.toContain('data-testid="daily-limit-lighter"');
+
+    const studio = await render(
+      { scope: "pool", remaining: 2, requestedCredits: 6.5, resetsAt },
+      false,
+      { name: "Chroma", onPick: (): void => undefined },
+    );
+    expect(studio).toContain('data-testid="daily-limit-lighter"');
+    expect(studio).toContain("Chroma");
   });
 
   it("explains why a guest's turn costs more than today's remaining allowance", async () => {
