@@ -233,7 +233,7 @@ export class CampaignStatsRepository {
         consecutiveFailures: row.consecutiveFailures,
         lastError:
           row.consecutiveFailures > 0 && failure?.error?.message
-            ? truncate(String(failure.error.message), 160)
+            ? truncate(failure.error.message, 160)
             : null,
       };
     });
@@ -251,9 +251,7 @@ export class CampaignStatsRepository {
       const win = resolveAnalyticsWindow(
         data,
         new Date(),
-        floor?.first
-          ? new Date(`${String(floor.first).replace(" ", "T")}Z`)
-          : null,
+        floor?.first ? new Date(`${floor.first.replace(" ", "T")}Z`) : null,
       );
       const cte = sql`WITH ${campaignRowsCte(data)}`;
       const cur = (col: string): SQL => inWindowSql(sql.raw(col), win);

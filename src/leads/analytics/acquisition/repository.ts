@@ -1169,7 +1169,7 @@ async function computeSourceComparisonAndCoverage(
   return {
     sourceComparison: (result?.sources ?? []).map((row) => ({
       ...row,
-      revenueUsd: Number(row.revenueUsd),
+      revenueUsd: row.revenueUsd,
     })),
     attributionCoverage: {
       totalSignups,

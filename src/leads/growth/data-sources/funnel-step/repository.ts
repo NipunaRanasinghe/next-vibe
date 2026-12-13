@@ -97,7 +97,7 @@ export class GrowthFunnelStepRepository {
 
     const raw = rows.map((r): DataPoint => ({
       timestamp: new Date(r.bucket),
-      value: Number(r.cnt),
+      value: r.cnt,
     }));
     return success({
       result: fillGaps(raw, range, resolution),
@@ -109,19 +109,14 @@ export class GrowthFunnelStepRepository {
   }
 
   private static stepColumn(step: typeof FunnelStepValue): PgColumn {
-    switch (step) {
-      case FunnelStep.VISIT:
-        return growthJourneys.firstTouchAt;
-      case FunnelStep.CHAT:
-        return growthJourneys.firstChatAt;
-      case FunnelStep.SIGNUP:
-        return growthJourneys.signedUpAt;
-      case FunnelStep.NEWSLETTER:
-        return growthJourneys.newsletterConfirmedAt;
-      case FunnelStep.PAID:
-        return growthJourneys.firstPaidAt;
-      case FunnelStep.RETAINED:
-        return growthJourneys.retainedAt;
-    }
+    const columns: Record<typeof FunnelStepValue, PgColumn> = {
+      [FunnelStep.VISIT]: growthJourneys.firstTouchAt,
+      [FunnelStep.CHAT]: growthJourneys.firstChatAt,
+      [FunnelStep.SIGNUP]: growthJourneys.signedUpAt,
+      [FunnelStep.NEWSLETTER]: growthJourneys.newsletterConfirmedAt,
+      [FunnelStep.PAID]: growthJourneys.firstPaidAt,
+      [FunnelStep.RETAINED]: growthJourneys.retainedAt,
+    };
+    return columns[step];
   }
 }

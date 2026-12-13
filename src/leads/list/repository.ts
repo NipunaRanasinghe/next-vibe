@@ -115,9 +115,7 @@ async function summarize(where: SQL | undefined): Promise<{
   return rows[0] ?? { total: 0, humans: 0, signups: 0, paid: 0, agents: 0 };
 }
 
-function orderBy(
-  field: LeadListGetRequestTypeOutput["sortingOptions"],
-): SQL | ReturnType<typeof desc> {
+function orderBy(field: LeadListGetRequestTypeOutput["sortingOptions"]): SQL {
   const sortBy = field?.sortBy ?? LeadSortField.CREATED_AT;
   const asc = field?.sortOrder === SortOrder.ASC;
   const column =

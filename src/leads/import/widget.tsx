@@ -84,7 +84,7 @@ function CsvColumnBadge({ col }: { col: string }): React.JSX.Element {
 function ImportGuideNote({
   t,
 }: {
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: ReturnType<typeof useWidgetTranslation<typeof definition.POST>>;
 }): React.JSX.Element {
   return (
     <Span className="text-xs text-muted-foreground mt-1">
@@ -99,7 +99,7 @@ function ImportGuideNote({
 function FileRequirementChunked({
   t,
 }: {
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: ReturnType<typeof useWidgetTranslation<typeof definition.POST>>;
 }): React.JSX.Element {
   return (
     <Li>
@@ -116,7 +116,7 @@ function BackgroundProcessingNote({
   jobId,
   totalRows,
 }: {
-  t: ReturnType<typeof useWidgetTranslation>;
+  t: ReturnType<typeof useWidgetTranslation<typeof definition.POST>>;
   jobId: string;
   totalRows: number;
 }): React.JSX.Element {

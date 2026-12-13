@@ -116,6 +116,7 @@ import { RecordStatusbar } from "next-vibe/unified-ui/templates/record/statusbar
 import { AdminForm } from "next-vibe/unified-ui/widgets/containers/admin-form/widget";
 import { parseFormDate } from "next-vibe/unified-ui/widgets/form-fields/_shared/date-value";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { z } from "zod";
 
 import { configScopedTranslation } from "@/env/i18n";
 import leadsListDefinitions from "@/leads/list/definition";
@@ -161,31 +162,26 @@ type EmailCampaignStageValue =
 type CountryValue = (typeof CountriesArr)[number];
 type LanguageValue = (typeof LanguagesArr)[number];
 
+const navUrlIdSchema = z.object({ id: z.string() });
+
 function asLeadStatus(v: string): LeadStatusValue | undefined {
-  const values = Object.values(LeadStatus) as string[];
-  return values.includes(v) ? (v as LeadStatusValue) : undefined;
+  return Object.values(LeadStatus).find((item) => item === v);
 }
 
 function asLeadSource(v: string): LeadSourceValue | undefined {
-  const values = Object.values(LeadSource) as string[];
-  return values.includes(v) ? (v as LeadSourceValue) : undefined;
+  return Object.values(LeadSource).find((item) => item === v);
 }
 
 function asEmailCampaignStage(v: string): EmailCampaignStageValue | undefined {
-  const values = Object.values(EmailCampaignStage) as string[];
-  return values.includes(v) ? (v as EmailCampaignStageValue) : undefined;
+  return Object.values(EmailCampaignStage).find((item) => item === v);
 }
 
 function asCountry(v: string): CountryValue | undefined {
-  return (CountriesArr as readonly string[]).includes(v)
-    ? (v as CountryValue)
-    : undefined;
+  return CountriesArr.find((item) => item === v);
 }
 
 function asLanguage(v: string): LanguageValue | undefined {
-  return (LanguagesArr as readonly string[]).includes(v)
-    ? (v as LanguageValue)
-    : undefined;
+  return LanguagesArr.find((item) => item === v);
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -1226,7 +1222,7 @@ export function LeadDetailContainer(): React.JSX.Element {
       },
       popNavigationOnSuccess: 1,
       onSuccessCallback: () => {
-        endpointMutations?.read?.refetch?.();
+        void endpointMutations?.read?.refetch?.();
       },
     });
   }, [navigation, leadId, data, endpointMutations]);
@@ -1846,7 +1842,12 @@ export function LeadEditContainer(): React.JSX.Element {
 
   const leadId = form.watch("id");
 
-  const currentId = navigation.current?.params?.urlPathParams?.id;
+  const parsedNavParams = navUrlIdSchema.safeParse(
+    navigation.current?.params?.urlPathParams,
+  );
+  const currentId = parsedNavParams.success
+    ? parsedNavParams.data.id
+    : undefined;
   const targetId = currentId ?? leadId;
   const leadRead = useEndpoint(
     { GET: definition.GET },

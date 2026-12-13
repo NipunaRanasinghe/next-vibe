@@ -77,14 +77,12 @@ export class ABTestingService {
 
     // Calculate cumulative weights
     let cumulativeWeight = 0;
-    const variants = Object.entries(this.config.variants) as Array<
-      [
-        (typeof EmailJourneyVariant)[keyof typeof EmailJourneyVariant],
-        { weight: number; description: string },
-      ]
-    >;
 
-    for (const [variant, variantConfig] of variants) {
+    for (const [key, variantConfig] of Object.entries(this.config.variants)) {
+      const variant = Object.values(EmailJourneyVariant).find((v) => v === key);
+      if (!variant || !variantConfig) {
+        continue;
+      }
       cumulativeWeight += variantConfig.weight;
       if (percentage < cumulativeWeight) {
         logger.info("ab.test.assignment.success", {

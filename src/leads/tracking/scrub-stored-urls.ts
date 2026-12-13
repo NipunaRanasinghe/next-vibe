@@ -55,17 +55,17 @@ interface Target {
 }
 
 interface CleanupDatabase {
-  query<Row>(
+  query(
     statement: string,
     args?: (string | number | null)[],
-  ): Promise<{ rows: Row[] }>;
+  ): Promise<{ rows: StoredRow[] }>;
 }
 
 export async function findDuplicateLeadIds(
   db: CleanupDatabase,
 ): Promise<ReadonlySet<string>> {
   // SYSTEM (100) visits every heap page and avoids the suspect email index.
-  const { rows } = await db.query<{ id: string }>(
+  const { rows } = await db.query(
     `SELECT id FROM (
        SELECT id, count(*) OVER (PARTITION BY lower(btrim(email))) AS copies
        FROM leads TABLESAMPLE SYSTEM (100)
@@ -146,7 +146,7 @@ async function writePage(
     (column) =>
       `stored.${column} IS NOT DISTINCT FROM ${valueSql("before_value", column)}`,
   );
-  const { rows } = await db.query<{ id: string }>(
+  const { rows } = await db.query(
     `UPDATE ${target.table} AS stored SET ${assignments.join(", ")}
      FROM jsonb_to_recordset($1::jsonb) AS patch(id uuid, before_value jsonb, after_value jsonb)
      WHERE stored.id = patch.id AND ${matches.join(" AND ")}
@@ -185,7 +185,7 @@ async function scanTarget(
     await db.query(apply ? "BEGIN" : "BEGIN READ ONLY");
     try {
       for (let scanned = 0; scanned < BATCH_SIZE; scanned += PAGE_SIZE) {
-        const { rows } = await db.query<StoredRow>(
+        const { rows } = await db.query(
           `SELECT id, ${target.columns.join(", ")} FROM ${target.table}
            ${cursor.id === null ? "" : "WHERE id > $2::uuid"} ORDER BY id LIMIT $1`,
           cursor.id === null ? [PAGE_SIZE] : [PAGE_SIZE, cursor.id],

@@ -201,7 +201,7 @@ export function LeadsExportContainer({
                     <Checkbox
                       checked={includeMetadata}
                       onCheckedChange={(checked) => {
-                        form.setValue("includeMetadata", checked === true);
+                        form.setValue("includeMetadata", checked);
                       }}
                     />
                     <Span>{t(children.includeMetadata.label)}</Span>
@@ -210,10 +210,7 @@ export function LeadsExportContainer({
                     <Checkbox
                       checked={includeEngagementData}
                       onCheckedChange={(checked) => {
-                        form.setValue(
-                          "includeEngagementData",
-                          checked === true,
-                        );
+                        form.setValue("includeEngagementData", checked);
                       }}
                     />
                     <Span>{t(children.includeEngagementData.label)}</Span>

@@ -65,17 +65,12 @@ export function JourneyVariantsWidget(): React.JSX.Element {
   const hasEdits = edits.size > 0;
 
   // Get effective value (edited or original)
-  const getEffective = useCallback(
-    <K extends keyof VariantEdit>(
-      item: VariantItem,
-      key: K,
-    ): VariantItem[K] => {
-      const edit = edits.get(item.id);
-      if (edit && edit[key] !== undefined) {
-        return edit[key] as VariantItem[K];
-      }
-      return item[key];
-    },
+  const getEffectiveActive = useCallback(
+    (item: VariantItem): boolean => edits.get(item.id)?.active ?? item.active,
+    [edits],
+  );
+  const getEffectiveWeight = useCallback(
+    (item: VariantItem): number => edits.get(item.id)?.weight ?? item.weight,
     [edits],
   );
 
@@ -107,9 +102,9 @@ export function JourneyVariantsWidget(): React.JSX.Element {
   }, [edits, updateMutation]);
 
   // Compute active weights for distribution bar
-  const activeItems = items.filter((item) => getEffective(item, "active"));
+  const activeItems = items.filter((item) => getEffectiveActive(item));
   const totalWeight = activeItems.reduce(
-    (sum, item) => sum + (getEffective(item, "weight") as number),
+    (sum, item) => sum + getEffectiveWeight(item),
     0,
   );
 
@@ -150,7 +145,7 @@ export function JourneyVariantsWidget(): React.JSX.Element {
           {/* Stacked bar */}
           <Div className="flex h-6 rounded-lg overflow-hidden">
             {activeItems.map((item, idx) => {
-              const w = getEffective(item, "weight") as number;
+              const w = getEffectiveWeight(item);
               const pct = totalWeight > 0 ? (w / totalWeight) * 100 : 0;
               return (
                 <Div
@@ -192,8 +187,8 @@ export function JourneyVariantsWidget(): React.JSX.Element {
       {items.length > 0 && (
         <Div className="flex flex-col gap-2">
           {items.map((item, idx) => {
-            const isActive = getEffective(item, "active") as boolean;
-            const weight = getEffective(item, "weight") as number;
+            const isActive = getEffectiveActive(item);
+            const weight = getEffectiveWeight(item);
             const hasErrors = item.checkErrors.length > 0;
 
             return (
@@ -243,7 +238,7 @@ export function JourneyVariantsWidget(): React.JSX.Element {
                         value={weight}
                         aria-label={`${t("widget.weightLabel")}: ${item.displayName}`}
                         onChange={(e) => {
-                          const num = Number(e.target.value);
+                          const num = e.target.value;
                           if (!Number.isNaN(num) && num >= 1 && num <= 100) {
                             setEdit(item.id, "weight", num);
                           }

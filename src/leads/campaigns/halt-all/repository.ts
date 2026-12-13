@@ -32,7 +32,7 @@ export class HaltAllCampaignsRepository {
     logger: EndpointLogger,
     t: CampaignsHaltAllT,
   ): Promise<ResponseType<HaltAllCampaignsPostResponseOutput>> {
-    if (data.confirm !== true) {
+    if (!data.confirm) {
       return fail({
         message: t("post.errors.validation.description"),
         errorType: ErrorResponseTypes.VALIDATION_ERROR,

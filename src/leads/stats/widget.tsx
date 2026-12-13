@@ -327,7 +327,11 @@ function ConversionFunnel({
   }
 
   const funnelStages: Array<{
-    key: keyof typeof definition.GET.types.ResponseOutput;
+    key:
+      | "totalLeads"
+      | "campaignRunningLeads"
+      | "signedUpLeads"
+      | "subscriptionConfirmedLeads";
     label: string;
     color: string;
   }> = [
@@ -355,7 +359,7 @@ function ConversionFunnel({
 
   const stages = funnelStages.map((s) => ({
     ...s,
-    value: (data[s.key] as number | null | undefined) ?? 0,
+    value: data[s.key] ?? 0,
   }));
 
   const topValue = stages[0]?.value ?? 1;
@@ -517,14 +521,14 @@ export function LeadsStatsContainer({
     });
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleApplyFilters = useCallback((): void => {
     if (onSubmit) {
       onSubmit();
     } else {
-      endpointMutations?.read?.refetch?.();
+      void endpointMutations?.read?.refetch?.();
     }
   }, [onSubmit, endpointMutations]);
 
@@ -887,7 +891,7 @@ export function LeadsStatsContainer({
                 <Checkbox
                   checked={form.watch(key) ?? false}
                   onCheckedChange={(checked) => {
-                    form.setValue(key, checked === true);
+                    form.setValue(key, checked);
                   }}
                 />
                 <Span className="text-sm">{t(children[key].label)}</Span>

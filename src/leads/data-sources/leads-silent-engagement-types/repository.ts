@@ -84,7 +84,7 @@ export class QueryLeadsSilentEngagementTypesRepository {
     const counts = new Map<string, Map<number, number>>();
     for (const row of rows) {
       const perBucket = counts.get(row.type) ?? new Map<number, number>();
-      perBucket.set(new Date(row.bucket).getTime(), Number(row.cnt));
+      perBucket.set(new Date(row.bucket).getTime(), row.cnt);
       counts.set(row.type, perBucket);
     }
 

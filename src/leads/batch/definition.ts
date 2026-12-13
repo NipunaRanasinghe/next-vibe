@@ -339,7 +339,7 @@ const { DELETE } = createEndpoint({
         fieldType: FieldDataType.BOOLEAN,
         label: "delete.confirmDelete.label",
         description: "delete.confirmDelete.description",
-        schema: z.boolean().refine((val) => val === true, {
+        schema: z.boolean().refine((val) => val, {
           message: "Delete confirmation required",
         }),
       }),

@@ -36,22 +36,18 @@ function journeyLabel(
   t: LifecycleT,
   journey: typeof LifecycleJourneyValue,
 ): string {
-  switch (journey) {
-    case LifecycleJourney.FIRST_CHAT:
-      return t("enums.journey.firstChat");
-    case LifecycleJourney.OUT_OF_CREDITS:
-      return t("enums.journey.outOfCredits");
-    case LifecycleJourney.WHATS_NEW:
-      return t("enums.journey.whatsNew");
-    case LifecycleJourney.WIN_BACK:
-      return t("enums.journey.winBack");
-    case LifecycleJourney.NEWSLETTER_INVITE:
-      return t("enums.journey.newsletterInvite");
-    case LifecycleJourney.CUSTOMER_CHECKIN:
-      return t("enums.journey.customerCheckin");
-    case LifecycleJourney.LAPSED_WINBACK:
-      return t("enums.journey.lapsedWinback");
-  }
+  const labels: Record<typeof LifecycleJourneyValue, () => string> = {
+    [LifecycleJourney.FIRST_CHAT]: () => t("enums.journey.firstChat"),
+    [LifecycleJourney.OUT_OF_CREDITS]: () => t("enums.journey.outOfCredits"),
+    [LifecycleJourney.WHATS_NEW]: () => t("enums.journey.whatsNew"),
+    [LifecycleJourney.WIN_BACK]: () => t("enums.journey.winBack"),
+    [LifecycleJourney.NEWSLETTER_INVITE]: () =>
+      t("enums.journey.newsletterInvite"),
+    [LifecycleJourney.CUSTOMER_CHECKIN]: () =>
+      t("enums.journey.customerCheckin"),
+    [LifecycleJourney.LAPSED_WINBACK]: () => t("enums.journey.lapsedWinback"),
+  };
+  return labels[journey]();
 }
 
 export function LifecycleOverviewWidget(): React.JSX.Element {

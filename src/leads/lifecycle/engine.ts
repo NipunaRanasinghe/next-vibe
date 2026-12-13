@@ -763,7 +763,7 @@ export async function getOverview(now: Date): Promise<{
     .select({
       journey: lifecycleEnrollments.journey,
       sent: count(),
-      sent24h: sql<number>`count(*) filter (where ${lifecycleSends.sentAt} >= ${since24h})`,
+      sent24h: sql<number>`count(*) filter (where ${lifecycleSends.sentAt} >= ${since24h})::int`,
     })
     .from(lifecycleSends)
     .innerJoin(
@@ -803,7 +803,7 @@ export async function getOverview(now: Date): Promise<{
       if (r.journey !== journey) {
         continue;
       }
-      const n = Number(r.n);
+      const n = r.n;
       o.enrolled += n;
       if (r.status === LifecycleEnrollmentStatus.ACTIVE) {
         o.active += n;
@@ -820,11 +820,9 @@ export async function getOverview(now: Date): Promise<{
       }
     }
     const s = sendRows.find((x) => x.journey === journey);
-    o.sent = Number(s?.sent ?? 0);
-    o.sent24h = Number(s?.sent24h ?? 0);
-    o.attributedPaid = Number(
-      paidRows.find((x) => x.journey === journey)?.n ?? 0,
-    );
+    o.sent = s?.sent ?? 0;
+    o.sent24h = s?.sent24h ?? 0;
+    o.attributedPaid = paidRows.find((x) => x.journey === journey)?.n ?? 0;
     return o;
   });
   return { settings, journeys };

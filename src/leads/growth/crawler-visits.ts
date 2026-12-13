@@ -138,7 +138,7 @@ export async function flushCrawlerVisits(
         });
     } catch (error) {
       logger?.warn("Failed to flush verified crawler visits", {
-        ...parseError(error),
+        error: parseError(error).message,
         buckets: batch.length,
       });
     }

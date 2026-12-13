@@ -62,18 +62,30 @@ export class LeadSearchRepository {
     const leadsT: LeadsT = leadsScopedTranslation.scopedT(locale).t;
 
     // Map LeadStatus value → LeadStatusFilter value (same keys, different i18n paths)
+    const leadStatusToFilter: Record<
+      string,
+      (typeof LeadStatusFilter)[keyof typeof LeadStatusFilter] | undefined
+    > = {
+      [LeadStatus.NEW]: LeadStatusFilter.NEW,
+      [LeadStatus.PENDING]: LeadStatusFilter.PENDING,
+      [LeadStatus.CAMPAIGN_RUNNING]: LeadStatusFilter.CAMPAIGN_RUNNING,
+      [LeadStatus.WEBSITE_USER]: LeadStatusFilter.WEBSITE_USER,
+      [LeadStatus.NEWSLETTER_SUBSCRIBER]:
+        LeadStatusFilter.NEWSLETTER_SUBSCRIBER,
+      [LeadStatus.IN_CONTACT]: LeadStatusFilter.IN_CONTACT,
+      [LeadStatus.SIGNED_UP]: LeadStatusFilter.SIGNED_UP,
+      [LeadStatus.SUBSCRIPTION_CONFIRMED]:
+        LeadStatusFilter.SUBSCRIPTION_CONFIRMED,
+      [LeadStatus.UNSUBSCRIBED]: LeadStatusFilter.UNSUBSCRIBED,
+      [LeadStatus.BOUNCED]: LeadStatusFilter.BOUNCED,
+      [LeadStatus.INVALID]: LeadStatusFilter.INVALID,
+    };
+    const mappedFilter = data.status
+      ? leadStatusToFilter[data.status]
+      : undefined;
     const statusFilterValue:
       | (typeof LeadStatusFilter)[keyof typeof LeadStatusFilter][]
-      | undefined = data.status
-      ? (() => {
-          const key = Object.keys(LeadStatus).find(
-            (k) => LeadStatus[k as keyof typeof LeadStatus] === data.status,
-          ) as keyof typeof LeadStatusFilter | undefined;
-          return key && LeadStatusFilter[key]
-            ? [LeadStatusFilter[key]]
-            : undefined;
-        })()
-      : undefined;
+      | undefined = mappedFilter ? [mappedFilter] : undefined;
 
     // Use the existing listLeads method with search filter
     const searchResult = await LeadsRepository.listLeads(

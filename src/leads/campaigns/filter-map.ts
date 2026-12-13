@@ -10,56 +10,52 @@ import {
   EmailJourneyVariantFilter,
 } from "next-vibe/identity/lead/enum";
 
+const JOURNEY_VARIANT_FROM_FILTER: Record<
+  (typeof EmailJourneyVariantFilter)[keyof typeof EmailJourneyVariantFilter],
+  (typeof EmailJourneyVariant)[keyof typeof EmailJourneyVariant] | null
+> = {
+  [EmailJourneyVariantFilter.UNCENSORED_CONVERT]:
+    EmailJourneyVariant.UNCENSORED_CONVERT,
+  [EmailJourneyVariantFilter.SIDE_HUSTLE]: EmailJourneyVariant.SIDE_HUSTLE,
+  [EmailJourneyVariantFilter.QUIET_RECOMMENDATION]:
+    EmailJourneyVariant.QUIET_RECOMMENDATION,
+  [EmailJourneyVariantFilter.SIGNUP_NURTURE]:
+    EmailJourneyVariant.SIGNUP_NURTURE,
+  [EmailJourneyVariantFilter.RETENTION]: EmailJourneyVariant.RETENTION,
+  [EmailJourneyVariantFilter.WINBACK]: EmailJourneyVariant.WINBACK,
+  [EmailJourneyVariantFilter.NEWSLETTER_MAY_2026]:
+    EmailJourneyVariant.NEWSLETTER_MAY_2026,
+  [EmailJourneyVariantFilter.NEWSLETTER_NOV_2026]:
+    EmailJourneyVariant.NEWSLETTER_NOV_2026,
+  [EmailJourneyVariantFilter.ALL]: null,
+};
+
 export function journeyVariantFromFilter(
   value:
     | (typeof EmailJourneyVariantFilter)[keyof typeof EmailJourneyVariantFilter]
     | undefined,
 ): (typeof EmailJourneyVariant)[keyof typeof EmailJourneyVariant] | null {
-  switch (value) {
-    case EmailJourneyVariantFilter.UNCENSORED_CONVERT:
-      return EmailJourneyVariant.UNCENSORED_CONVERT;
-    case EmailJourneyVariantFilter.SIDE_HUSTLE:
-      return EmailJourneyVariant.SIDE_HUSTLE;
-    case EmailJourneyVariantFilter.QUIET_RECOMMENDATION:
-      return EmailJourneyVariant.QUIET_RECOMMENDATION;
-    case EmailJourneyVariantFilter.SIGNUP_NURTURE:
-      return EmailJourneyVariant.SIGNUP_NURTURE;
-    case EmailJourneyVariantFilter.RETENTION:
-      return EmailJourneyVariant.RETENTION;
-    case EmailJourneyVariantFilter.WINBACK:
-      return EmailJourneyVariant.WINBACK;
-    case EmailJourneyVariantFilter.NEWSLETTER_MAY_2026:
-      return EmailJourneyVariant.NEWSLETTER_MAY_2026;
-    case EmailJourneyVariantFilter.NEWSLETTER_NOV_2026:
-      return EmailJourneyVariant.NEWSLETTER_NOV_2026;
-    case EmailJourneyVariantFilter.ALL:
-    case undefined:
-      return null;
-  }
+  return value ? JOURNEY_VARIANT_FROM_FILTER[value] : null;
 }
+
+const STAGE_FROM_FILTER: Record<
+  (typeof EmailCampaignStageFilter)[keyof typeof EmailCampaignStageFilter],
+  (typeof EmailCampaignStage)[keyof typeof EmailCampaignStage] | null
+> = {
+  [EmailCampaignStageFilter.NOT_STARTED]: EmailCampaignStage.NOT_STARTED,
+  [EmailCampaignStageFilter.INITIAL]: EmailCampaignStage.INITIAL,
+  [EmailCampaignStageFilter.FOLLOWUP_1]: EmailCampaignStage.FOLLOWUP_1,
+  [EmailCampaignStageFilter.FOLLOWUP_2]: EmailCampaignStage.FOLLOWUP_2,
+  [EmailCampaignStageFilter.FOLLOWUP_3]: EmailCampaignStage.FOLLOWUP_3,
+  [EmailCampaignStageFilter.NURTURE]: EmailCampaignStage.NURTURE,
+  [EmailCampaignStageFilter.REACTIVATION]: EmailCampaignStage.REACTIVATION,
+  [EmailCampaignStageFilter.ALL]: null,
+};
 
 export function stageFromFilter(
   value:
     | (typeof EmailCampaignStageFilter)[keyof typeof EmailCampaignStageFilter]
     | undefined,
 ): (typeof EmailCampaignStage)[keyof typeof EmailCampaignStage] | null {
-  switch (value) {
-    case EmailCampaignStageFilter.NOT_STARTED:
-      return EmailCampaignStage.NOT_STARTED;
-    case EmailCampaignStageFilter.INITIAL:
-      return EmailCampaignStage.INITIAL;
-    case EmailCampaignStageFilter.FOLLOWUP_1:
-      return EmailCampaignStage.FOLLOWUP_1;
-    case EmailCampaignStageFilter.FOLLOWUP_2:
-      return EmailCampaignStage.FOLLOWUP_2;
-    case EmailCampaignStageFilter.FOLLOWUP_3:
-      return EmailCampaignStage.FOLLOWUP_3;
-    case EmailCampaignStageFilter.NURTURE:
-      return EmailCampaignStage.NURTURE;
-    case EmailCampaignStageFilter.REACTIVATION:
-      return EmailCampaignStage.REACTIVATION;
-    case EmailCampaignStageFilter.ALL:
-    case undefined:
-      return null;
-  }
+  return value ? STAGE_FROM_FILTER[value] : null;
 }

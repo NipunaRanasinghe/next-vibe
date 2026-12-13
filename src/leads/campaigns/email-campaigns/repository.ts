@@ -264,7 +264,7 @@ export class EmailCampaignsRepository {
       logger,
     );
     if (!saveResult.success) {
-      return saveResult as never;
+      return saveResult;
     }
 
     const { batchSize, maxEmailsPerRun, dryRun } = data;

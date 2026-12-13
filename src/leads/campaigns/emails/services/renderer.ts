@@ -6,11 +6,8 @@
 import "server-only";
 
 import { coreEnv } from "next-vibe/core/env";
-import type {
-  Countries,
-  CountryLanguage,
-  Languages,
-} from "next-vibe/core/i18n/core/config";
+import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
+import { getLanguageAndCountryFromLocale } from "next-vibe/core/i18n/core/language-utils";
 import { parseError } from "next-vibe/core/utils/parse-error";
 import {
   EmailCampaignStage,
@@ -308,9 +305,9 @@ export class EmailRendererService {
       return [];
     }
 
-    return Object.keys(journeyTemplates) as Array<
-      (typeof EmailCampaignStage)[keyof typeof EmailCampaignStage]
-    >;
+    return Object.keys(journeyTemplates).flatMap((key) =>
+      Object.values(EmailCampaignStage).filter((stage) => stage === key),
+    );
   }
 
   /**
@@ -329,9 +326,9 @@ export class EmailRendererService {
   getAvailableJourneys(): Array<
     (typeof EmailJourneyVariant)[keyof typeof EmailJourneyVariant]
   > {
-    return Object.keys(JOURNEY_TEMPLATES) as Array<
-      (typeof EmailJourneyVariant)[keyof typeof EmailJourneyVariant]
-    >;
+    return Object.keys(JOURNEY_TEMPLATES).flatMap((key) =>
+      Object.values(EmailJourneyVariant).filter((variant) => variant === key),
+    );
   }
 
   /**
@@ -448,10 +445,9 @@ export class EmailRendererService {
       companyEmail: string;
     },
   ): Promise<EmailTemplateResult | null> {
-    const [country, language] = context.locale.split("-") as [
-      Countries,
-      Languages,
-    ];
+    const { country, language } = getLanguageAndCountryFromLocale(
+      context.locale,
+    );
     const { t } = scopedTranslation.scopedT(context.locale);
 
     // Create mock lead data for preview

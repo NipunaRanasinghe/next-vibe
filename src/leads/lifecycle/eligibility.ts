@@ -310,22 +310,19 @@ export function isGoalMet(
   const cameBack =
     snapshot.lastActivityAt !== null &&
     snapshot.lastActivityAt.getTime() > enrolledAt.getTime();
-  switch (key) {
-    case LifecycleJourney.FIRST_CHAT:
-      return snapshot.hasChatted || snapshot.isPaid;
-    case LifecycleJourney.OUT_OF_CREDITS:
-      return snapshot.segment === PaymentSegment.ACTIVE_SUB;
-    case LifecycleJourney.WHATS_NEW:
-    case LifecycleJourney.WIN_BACK:
-      return cameBack;
-    case LifecycleJourney.LAPSED_WINBACK:
-      return cameBack || snapshot.segment === PaymentSegment.ACTIVE_SUB;
-    case LifecycleJourney.CUSTOMER_CHECKIN:
-      // Runs its course while they pay; a lapse makes it ineligible instead.
-      return false;
-    case LifecycleJourney.NEWSLETTER_INVITE:
-      return snapshot.user !== null;
-  }
+  const goalByJourney: Record<typeof LifecycleJourneyValue, boolean> = {
+    [LifecycleJourney.FIRST_CHAT]: snapshot.hasChatted || snapshot.isPaid,
+    [LifecycleJourney.OUT_OF_CREDITS]:
+      snapshot.segment === PaymentSegment.ACTIVE_SUB,
+    [LifecycleJourney.WHATS_NEW]: cameBack,
+    [LifecycleJourney.WIN_BACK]: cameBack,
+    [LifecycleJourney.LAPSED_WINBACK]:
+      cameBack || snapshot.segment === PaymentSegment.ACTIVE_SUB,
+    // Runs its course while they pay; a lapse makes it ineligible instead.
+    [LifecycleJourney.CUSTOMER_CHECKIN]: false,
+    [LifecycleJourney.NEWSLETTER_INVITE]: snapshot.user !== null,
+  };
+  return goalByJourney[key];
 }
 
 /** Earliest moment the frequency cap lets another email go out. */

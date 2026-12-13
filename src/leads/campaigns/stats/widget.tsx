@@ -124,22 +124,23 @@ function leadLabel(key: string | null, locale: CountryLanguage): string {
   return key;
 }
 
+const TASK_STATE_VARIANT: Record<
+  CampaignAutomation["state"],
+  "success" | "warning" | "danger" | "muted"
+> = {
+  running: "success",
+  failing: "danger",
+  disabled: "warning",
+  dryRun: "warning",
+  delayed: "warning",
+  waiting: "warning",
+  missing: "muted",
+};
+
 function taskStateVariant(
   state: CampaignAutomation["state"],
 ): "success" | "warning" | "danger" | "muted" {
-  switch (state) {
-    case "running":
-      return "success";
-    case "failing":
-      return "danger";
-    case "disabled":
-    case "dryRun":
-    case "delayed":
-    case "waiting":
-      return "warning";
-    case "missing":
-      return "muted";
-  }
+  return TASK_STATE_VARIANT[state];
 }
 
 function dispatcherStatus(
@@ -151,55 +152,56 @@ function dispatcherStatus(
   detail: string;
   tone: "warning" | "destructive" | "success";
 } {
-  switch (dispatcher.state) {
-    case "missing":
-      return {
-        title: t("widget.engine.offTitle"),
-        detail: t("widget.engine.missingSummary"),
-        tone: "warning",
-      };
-    case "disabled":
-      return {
-        title: t("widget.engine.offTitle"),
-        detail: t("widget.engine.disabledSummary"),
-        tone: "warning",
-      };
-    case "dryRun":
-      return {
-        title: t("widget.engine.dryRun"),
-        detail: t("widget.engine.dryRunNote"),
-        tone: "warning",
-      };
-    case "delayed":
-      return {
-        title: t("widget.engine.delayed"),
-        detail: t("widget.engine.delayedNote"),
-        tone: "warning",
-      };
-    case "waiting":
-      return {
-        title: t("widget.engine.waiting"),
-        detail: t("widget.engine.waitingNote"),
-        tone: "warning",
-      };
-    case "failing":
-      return {
-        title: t("widget.engine.failingTitle", {
-          count: dispatcher.consecutiveFailures,
-        }),
-        detail: dispatcher.lastError ?? t("widget.engine.noError"),
-        tone: "destructive",
-      };
-    case "running":
-      return {
-        title: t("widget.engine.onTitle"),
-        detail: t("widget.engine.on", {
-          last: formatWhen(dispatcher.lastRunAt, locale),
-          next: formatWhen(dispatcher.nextRunAt, locale),
-        }),
-        tone: "success",
-      };
-  }
+  const statusByState: Record<
+    CampaignAutomation["state"],
+    () => {
+      title: string;
+      detail: string;
+      tone: "warning" | "destructive" | "success";
+    }
+  > = {
+    missing: () => ({
+      title: t("widget.engine.offTitle"),
+      detail: t("widget.engine.missingSummary"),
+      tone: "warning",
+    }),
+    disabled: () => ({
+      title: t("widget.engine.offTitle"),
+      detail: t("widget.engine.disabledSummary"),
+      tone: "warning",
+    }),
+    dryRun: () => ({
+      title: t("widget.engine.dryRun"),
+      detail: t("widget.engine.dryRunNote"),
+      tone: "warning",
+    }),
+    delayed: () => ({
+      title: t("widget.engine.delayed"),
+      detail: t("widget.engine.delayedNote"),
+      tone: "warning",
+    }),
+    waiting: () => ({
+      title: t("widget.engine.waiting"),
+      detail: t("widget.engine.waitingNote"),
+      tone: "warning",
+    }),
+    failing: () => ({
+      title: t("widget.engine.failingTitle", {
+        count: dispatcher.consecutiveFailures,
+      }),
+      detail: dispatcher.lastError ?? t("widget.engine.noError"),
+      tone: "destructive",
+    }),
+    running: () => ({
+      title: t("widget.engine.onTitle"),
+      detail: t("widget.engine.on", {
+        last: formatWhen(dispatcher.lastRunAt, locale),
+        next: formatWhen(dispatcher.nextRunAt, locale),
+      }),
+      tone: "success",
+    }),
+  };
+  return statusByState[dispatcher.state]();
 }
 
 function EngineStatus({
@@ -409,7 +411,9 @@ export function CampaignStatsWidget({
         }
         submit();
       }}
-      onRefresh={() => endpointMutations?.read?.refetch?.()}
+      onRefresh={() => {
+        void endpointMutations?.read?.refetch?.();
+      }}
       isLoading={endpointMutations?.read?.isLoading === true}
       filters={chips}
       onClearFilters={() => {
@@ -466,7 +470,9 @@ export function CampaignStatsWidget({
               title={t("get.errors.server.title")}
               action={{
                 label: t("analytics.chart.refresh"),
-                onClick: () => endpointMutations?.read?.refetch?.(),
+                onClick: () => {
+                  void endpointMutations?.read?.refetch?.();
+                },
               }}
             />
             {formAlert}

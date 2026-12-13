@@ -213,14 +213,12 @@ export interface LifecycleCopy {
 }
 
 function tierLabel(t: LifecycleT, content: ModelChangelogContent): string {
-  switch (content) {
-    case "mainstream":
-      return t("emails.tier.mainstream");
-    case "open":
-      return t("emails.tier.open");
-    case "uncensored":
-      return t("emails.tier.uncensored");
-  }
+  const labels: Record<ModelChangelogContent, () => string> = {
+    mainstream: () => t("emails.tier.mainstream"),
+    open: () => t("emails.tier.open"),
+    uncensored: () => t("emails.tier.uncensored"),
+  };
+  return labels[content]();
 }
 
 /** List up to NEW_MODELS_LISTED; never leave "plus 1 more", list that one too. */
@@ -510,6 +508,8 @@ function buildCopy(
         ps: t("emails.inviteReminder.ps", p),
       };
   }
+  const exhaustive: never = template;
+  return exhaustive;
 }
 
 export function getLifecycleCopy(
@@ -598,23 +598,22 @@ type FooterKind = "account" | "marketing" | "billing";
  * them and offer "stop these emails"; marketing mails keep the newsletter
  * unsubscribe line; billing notices carry no opt-out (they are not optional).
  */
+const FOOTER_KIND: Record<typeof LifecycleTemplateValue, FooterKind> = {
+  [LifecycleTemplate.PAYMENT_FAILED]: "billing",
+  [LifecycleTemplate.FIRST_CHAT_PROMPTS]: "account",
+  [LifecycleTemplate.FIRST_CHAT_SKILLS]: "account",
+  [LifecycleTemplate.OUT_OF_CREDITS]: "account",
+  [LifecycleTemplate.CUSTOMER_LIKES]: "account",
+  [LifecycleTemplate.CUSTOMER_BUILD_NEXT]: "account",
+  [LifecycleTemplate.WHATS_NEW]: "marketing",
+  [LifecycleTemplate.WIN_BACK]: "marketing",
+  [LifecycleTemplate.LAPSED_WINBACK]: "marketing",
+  [LifecycleTemplate.INVITE_SIGNUP]: "marketing",
+  [LifecycleTemplate.INVITE_REMINDER]: "marketing",
+};
+
 function footerKind(template: typeof LifecycleTemplateValue): FooterKind {
-  switch (template) {
-    case LifecycleTemplate.PAYMENT_FAILED:
-      return "billing";
-    case LifecycleTemplate.FIRST_CHAT_PROMPTS:
-    case LifecycleTemplate.FIRST_CHAT_SKILLS:
-    case LifecycleTemplate.OUT_OF_CREDITS:
-    case LifecycleTemplate.CUSTOMER_LIKES:
-    case LifecycleTemplate.CUSTOMER_BUILD_NEXT:
-      return "account";
-    case LifecycleTemplate.WHATS_NEW:
-    case LifecycleTemplate.WIN_BACK:
-    case LifecycleTemplate.LAPSED_WINBACK:
-    case LifecycleTemplate.INVITE_SIGNUP:
-    case LifecycleTemplate.INVITE_REMINDER:
-      return "marketing";
-  }
+  return FOOTER_KIND[template];
 }
 
 export function LifecycleEmail({

@@ -19,8 +19,8 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
-import type { ChartType } from "next-vibe/core/core-utils/stats-filtering.schema";
 import {
+  ChartType,
   resolveStatsDateRange,
   TimePeriod,
 } from "next-vibe/core/core-utils/stats-filtering.schema";
@@ -439,7 +439,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalLeads = Number(totalLeadsResult[0]?.count || 0);
+    const totalLeads = totalLeadsResult[0]?.count || 0;
     const emailMetrics = emailMetricsResult[0] || {
       totalEmailsSent: 0,
       totalEmailsOpened: 0,
@@ -458,10 +458,9 @@ export class LeadStatsRepository {
         ? emailMetrics.totalEmailsClicked / emailMetrics.totalEmailsSent
         : 0;
 
-    const signedUpLeads = Number(signedUpLeadsResult[0]?.count || 0);
-    const subscriptionConfirmedLeads = Number(
-      subscriptionConfirmedLeadsResult[0]?.count || 0,
-    );
+    const signedUpLeads = signedUpLeadsResult[0]?.count || 0;
+    const subscriptionConfirmedLeads =
+      subscriptionConfirmedLeadsResult[0]?.count || 0;
 
     // Fix conversion rate calculation - converted means having convertedAt timestamp
     const actualConvertedLeads = await db
@@ -473,7 +472,7 @@ export class LeadStatsRepository {
           : isNotNull(leads.convertedAt),
       );
 
-    const actualConverted = Number(actualConvertedLeads[0]?.count || 0);
+    const actualConverted = actualConvertedLeads[0]?.count || 0;
 
     const conversionRate = totalLeads > 0 ? actualConverted / totalLeads : 0;
     const signupRate = totalLeads > 0 ? signedUpLeads / totalLeads : 0;
@@ -494,22 +493,20 @@ export class LeadStatsRepository {
       );
 
     const leadsWithoutEmailEngagement =
-      totalLeads - Number(leadsWithEmailEngagement[0]?.count || 0);
+      totalLeads - (leadsWithEmailEngagement[0]?.count || 0);
 
     return {
       totalLeads,
       newLeads: totalLeads, // For current period stats, new leads = total leads in the filtered period
-      activeLeads: Number(activeLeadsResult[0]?.count || 0),
+      activeLeads: activeLeadsResult[0]?.count || 0,
       conversionRate,
       averageOpenRate:
         Math.round((averageOpenRate + Number.EPSILON) * 100) / 100,
       averageClickRate:
         Math.round((averageClickRate + Number.EPSILON) * 100) / 100,
-      campaignRunningLeads: Number(campaignRunningLeadsResult[0]?.count || 0),
-      websiteUserLeads: Number(websiteUserLeadsResult[0]?.count || 0),
-      newsletterSubscriberLeads: Number(
-        newsletterSubscriberLeadsResult[0]?.count || 0,
-      ),
+      campaignRunningLeads: campaignRunningLeadsResult[0]?.count || 0,
+      websiteUserLeads: websiteUserLeadsResult[0]?.count || 0,
+      newsletterSubscriberLeads: newsletterSubscriberLeadsResult[0]?.count || 0,
       convertedLeads: actualConverted, // Use the corrected converted count
       leadsByCampaignStage:
         await LeadStatsRepository.getLeadsByCampaignStage(whereConditions),
@@ -526,10 +523,10 @@ export class LeadStatsRepository {
       signedUpLeads,
       consultationBookedLeads: 0,
       subscriptionConfirmedLeads,
-      unsubscribedLeads: Number(unsubscribedLeadsResult[0]?.count || 0),
-      bouncedLeads: Number(bouncedLeadsResult[0]?.count || 0),
-      invalidLeads: Number(invalidLeadsResult[0]?.count || 0),
-      leadsWithEmailEngagement: Number(leadsWithEmailEngagement[0]?.count || 0),
+      unsubscribedLeads: unsubscribedLeadsResult[0]?.count || 0,
+      bouncedLeads: bouncedLeadsResult[0]?.count || 0,
+      invalidLeads: invalidLeadsResult[0]?.count || 0,
+      leadsWithEmailEngagement: leadsWithEmailEngagement[0]?.count || 0,
       leadsWithoutEmailEngagement,
       averageEmailEngagementScore:
         emailMetrics.totalEmailsSent > 0
@@ -761,127 +758,127 @@ export class LeadStatsRepository {
       return {
         totalLeads: {
           name: "response.totalLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: totalLeadsData,
           color: "#3b82f6",
         },
         newLeads: {
           name: "response.newLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: newLeadsData,
           color: "#10b981",
         },
         activeLeads: {
           name: "response.activeLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: activeLeadsData,
           color: "#f59e0b",
         },
         campaignRunningLeads: {
           name: "response.campaignRunningLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: campaignRunningLeadsData,
           color: "#10b981",
         },
         websiteUserLeads: {
           name: "response.websiteUserLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: websiteUserLeadsData,
           color: "#8b5cf6",
         },
         newsletterSubscriberLeads: {
           name: "response.newsletterSubscriberLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: newsletterSubscriberLeadsData,
           color: "#06b6d4",
         },
         convertedLeads: {
           name: "response.convertedLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: convertedLeadsData,
           color: "#06b6d4",
         },
         signedUpLeads: {
           name: "response.signedUpLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: signedUpLeadsData,
           color: "#84cc16",
         },
         subscriptionConfirmedLeads: {
           name: "response.subscriptionConfirmedLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: subscriptionConfirmedLeadsData,
           color: "#ef4444",
         },
         unsubscribedLeads: {
           name: "response.unsubscribedLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: unsubscribedLeadsData,
           color: "#6b7280",
         },
         bouncedLeads: {
           name: "response.bouncedLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: bouncedLeadsData,
           color: "#dc2626",
         },
         invalidLeads: {
           name: "response.invalidLeads",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: invalidLeadsData,
           color: "#9ca3af",
         },
         emailsSent: {
           name: "response.totalEmailsSent",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: emailsSentData,
           color: "#3b82f6",
         },
         emailsOpened: {
           name: "response.totalEmailsOpened",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: emailsOpenedData,
           color: "#10b981",
         },
         emailsClicked: {
           name: "response.totalEmailsClicked",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: emailsClickedData,
           color: "#f59e0b",
         },
         openRate: {
           name: "response.averageOpenRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: openRateData,
           color: "#8b5cf6",
         },
         clickRate: {
           name: "response.averageClickRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: clickRateData,
           color: "#06b6d4",
         },
         conversionRate: {
           name: "response.conversionRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: conversionRateData,
           color: "#84cc16",
         },
         signupRate: {
           name: "response.signupRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: signupRateData,
           color: "#f97316",
         },
         subscriptionConfirmationRate: {
           name: "response.subscriptionConfirmationRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: subscriptionConfirmationRateData,
           color: "#6b7280",
         },
         averageEmailEngagementScore: {
           name: "response.averageEmailEngagementScore",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: await LeadStatsRepository.calculateEngagementScore(
             intervals,
             timePeriod,
@@ -892,7 +889,7 @@ export class LeadStatsRepository {
         },
         leadVelocity: {
           name: "response.leadVelocity",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: await LeadStatsRepository.calculateLeadVelocity(
             intervals,
             timePeriod,
@@ -903,7 +900,7 @@ export class LeadStatsRepository {
         },
         dataCompletenessRate: {
           name: "response.dataCompletenessRate",
-          type: "line" as ChartType,
+          type: ChartType.LINE,
           data: await LeadStatsRepository.calculateDataCompleteness(
             intervals,
             timePeriod,
@@ -924,7 +921,7 @@ export class LeadStatsRepository {
       // Return empty historical data structure to prevent UI crashes
       const emptyData = {
         name: "errors.server.title" as const,
-        type: "line" as ChartType,
+        type: ChartType.LINE,
         data: [],
         color: "#ef4444",
       };
@@ -1054,11 +1051,11 @@ export class LeadStatsRepository {
       .limit(5);
 
     return campaignStats.map((campaign) => {
-      const totalLeads = Number(campaign.totalLeads);
-      const convertedLeads = Number(campaign.convertedLeads);
-      const emailsSent = Number(campaign.emailsSent);
-      const emailsOpened = Number(campaign.emailsOpened);
-      const emailsClicked = Number(campaign.emailsClicked);
+      const totalLeads = campaign.totalLeads;
+      const convertedLeads = campaign.convertedLeads;
+      const emailsSent = campaign.emailsSent;
+      const emailsOpened = campaign.emailsOpened;
+      const emailsClicked = campaign.emailsClicked;
 
       return {
         campaignId:
@@ -1102,8 +1099,8 @@ export class LeadStatsRepository {
       .limit(5);
 
     return sourceStats.map((source) => {
-      const totalLeads = Number(source.totalLeads);
-      const convertedLeads = Number(source.convertedLeads);
+      const totalLeads = source.totalLeads;
+      const convertedLeads = source.convertedLeads;
 
       return {
         source: source.source,
@@ -1830,9 +1827,7 @@ export class LeadStatsRepository {
 
     // Add status filter if specified (single value, not array)
     if (filters.status && filters.status !== LeadStatusFilter.ALL) {
-      const mappedStatus = mapStatusFilter(
-        filters.status as (typeof LeadStatusFilter)[keyof typeof LeadStatusFilter],
-      );
+      const mappedStatus = mapStatusFilter(filters.status);
       if (mappedStatus) {
         conditions.push(eq(leads.status, mappedStatus));
       }
@@ -1840,9 +1835,7 @@ export class LeadStatsRepository {
 
     // Add source filter if specified (single value, not array)
     if (filters.source && filters.source !== LeadSourceFilter.ALL) {
-      const mappedSource = mapSourceFilter(
-        filters.source as (typeof LeadSourceFilter)[keyof typeof LeadSourceFilter],
-      );
+      const mappedSource = mapSourceFilter(filters.source);
       if (mappedSource) {
         conditions.push(eq(leads.source, mappedSource));
       }
@@ -2107,7 +2100,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     const statusGroups = await db
       .select({
@@ -2121,9 +2114,9 @@ export class LeadStatsRepository {
     // Return array of data points - chart name and type come from UI config
     return statusGroups.map((group) => ({
       category: group.status, // Translation key for the status
-      value: Number(group.count),
+      value: group.count,
       color: LeadStatsRepository.getStatusColor(group.status),
-      percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+      percentage: totalCount > 0 ? group.count / totalCount : 0,
     }));
   }
 
@@ -2139,7 +2132,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     const sourceGroups = await db
       .select({
@@ -2154,10 +2147,10 @@ export class LeadStatsRepository {
     return sourceGroups
       .filter((group) => group.source !== null)
       .map((group) => ({
-        category: group.source!,
-        value: Number(group.count),
+        category: group.source,
+        value: group.count,
         color: "#10b981",
-        percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+        percentage: totalCount > 0 ? group.count / totalCount : 0,
       }));
   }
 
@@ -2173,7 +2166,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     const countryGroups = await db
       .select({
@@ -2189,9 +2182,9 @@ export class LeadStatsRepository {
       .filter((group) => group.country !== null)
       .map((group) => ({
         category: group.country, // Country code
-        value: Number(group.count),
+        value: group.count,
         color: "#f59e0b",
-        percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+        percentage: totalCount > 0 ? group.count / totalCount : 0,
       }));
   }
 
@@ -2207,7 +2200,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     const languageGroups = await db
       .select({
@@ -2223,9 +2216,9 @@ export class LeadStatsRepository {
       .filter((group) => group.language !== null)
       .map((group) => ({
         category: group.language, // Language code
-        value: Number(group.count),
+        value: group.count,
         color: "#8b5cf6",
-        percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+        percentage: totalCount > 0 ? group.count / totalCount : 0,
       }));
   }
 
@@ -2241,7 +2234,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     const stageGroups = await db
       .select({
@@ -2257,9 +2250,9 @@ export class LeadStatsRepository {
       .filter((group) => group.stage !== null)
       .map((group) => ({
         category: group.stage!, // Campaign stage (translation key)
-        value: Number(group.count),
+        value: group.count,
         color: "#06b6d4",
-        percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+        percentage: totalCount > 0 ? group.count / totalCount : 0,
       }));
   }
 
@@ -2313,9 +2306,9 @@ export class LeadStatsRepository {
       // Create a map of results for quick lookup
       const resultMap = new Map<string, number>();
       for (const result of queryResults) {
-        const totalEmails = Number(result.totalEmails || 0);
-        const totalOpened = Number(result.totalOpened || 0);
-        const totalClicked = Number(result.totalClicked || 0);
+        const totalEmails = result.totalEmails || 0;
+        const totalOpened = result.totalOpened || 0;
+        const totalClicked = result.totalClicked || 0;
 
         // Calculate engagement score: (opens + clicks * 2) / total emails (as decimal)
         // Clicks are weighted more heavily as they indicate higher engagement
@@ -2503,8 +2496,8 @@ export class LeadStatsRepository {
       // Create a map of results for quick lookup
       const resultMap = new Map<string, number>();
       for (const result of queryResults) {
-        const totalLeads = Number(result.totalLeads || 0);
-        const completeLeads = Number(result.completeLeads || 0);
+        const totalLeads = result.totalLeads || 0;
+        const completeLeads = result.completeLeads || 0;
 
         // Calculate completeness rate as decimal (0-1)
         const completenessRate =
@@ -2555,7 +2548,7 @@ export class LeadStatsRepository {
           : sql`${leads[fieldName]} IS NOT NULL`,
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2573,8 +2566,8 @@ export class LeadStatsRepository {
       .where(whereConditions);
 
     const data = result[0];
-    const totalLeads = Number(data?.totalLeads || 0);
-    const completeLeads = Number(data?.completeLeads || 0);
+    const totalLeads = data?.totalLeads || 0;
+    const completeLeads = data?.completeLeads || 0;
 
     return totalLeads > 0 ? completeLeads / totalLeads : 0;
   }
@@ -2612,7 +2605,7 @@ export class LeadStatsRepository {
           : gte(leads.createdAt, startDate),
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2648,7 +2641,7 @@ export class LeadStatsRepository {
           : gte(leads.updatedAt, startDate),
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2685,7 +2678,7 @@ export class LeadStatsRepository {
             ),
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2705,7 +2698,7 @@ export class LeadStatsRepository {
           : sql`${leads.currentCampaignStage} IS NOT NULL`,
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2725,7 +2718,7 @@ export class LeadStatsRepository {
           : sql`${leads.currentCampaignStage} IS NULL`,
       );
 
-    return Number(result[0]?.count || 0);
+    return result[0]?.count || 0;
   }
 
   /**
@@ -2746,7 +2739,7 @@ export class LeadStatsRepository {
     const grouped: Record<string, number> = {};
     for (const row of result) {
       if (row.stage) {
-        grouped[row.stage] = Number(row.count);
+        grouped[row.stage] = row.count;
       }
     }
     return grouped;
@@ -2772,7 +2765,7 @@ export class LeadStatsRepository {
     const grouped: Record<string, number> = {};
     for (const row of result) {
       if (row.variant !== null) {
-        grouped[row.variant] = Number(row.count);
+        grouped[row.variant] = row.count;
       }
     }
     return grouped;
@@ -2795,7 +2788,7 @@ export class LeadStatsRepository {
 
     const grouped: Record<string, number> = {};
     for (const row of result) {
-      grouped[row.country] = Number(row.count);
+      grouped[row.country] = row.count;
     }
     return grouped;
   }
@@ -2817,7 +2810,7 @@ export class LeadStatsRepository {
 
     const grouped: Record<string, number> = {};
     for (const row of result) {
-      grouped[row.language] = Number(row.count);
+      grouped[row.language] = row.count;
     }
     return grouped;
   }
@@ -2840,7 +2833,7 @@ export class LeadStatsRepository {
     const grouped: Record<string, number> = {};
     for (const row of result) {
       if (row.source) {
-        grouped[row.source] = Number(row.count);
+        grouped[row.source] = row.count;
       }
     }
     return grouped;
@@ -2863,7 +2856,7 @@ export class LeadStatsRepository {
 
     const grouped: Record<string, number> = {};
     for (const row of result) {
-      grouped[row.status] = Number(row.count);
+      grouped[row.status] = row.count;
     }
     return grouped;
   }
@@ -2885,7 +2878,7 @@ export class LeadStatsRepository {
           : isNotNull(leads.convertedAt),
       );
 
-    return Number(result[0]?.avgDays || 0);
+    return result[0]?.avgDays || 0;
   }
 
   /**
@@ -2905,7 +2898,7 @@ export class LeadStatsRepository {
           : isNotNull(leads.signedUpAt),
       );
 
-    return Number(result[0]?.avgDays || 0);
+    return result[0]?.avgDays || 0;
   }
 
   /**
@@ -2920,7 +2913,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     // Journey variants are stored in email campaigns
     const variantGroups = await db
@@ -2938,9 +2931,9 @@ export class LeadStatsRepository {
       .filter((group) => group.variant !== null)
       .map((group) => ({
         category: group.variant!, // Journey variant (translation key)
-        value: Number(group.count),
+        value: group.count,
         color: "#f59e0b",
-        percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+        percentage: totalCount > 0 ? group.count / totalCount : 0,
       }));
   }
 
@@ -2956,7 +2949,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     // Calculate engagement levels based on email interactions with proper enum values
     const engagementGroups = await db
@@ -2991,8 +2984,8 @@ export class LeadStatsRepository {
 
     return engagementGroups.map((group) => ({
       category: levelToTranslationKey[group.level] || group.level,
-      value: Number(group.count),
-      percentage: totalCount > 0 ? Number(group.count) / totalCount : 0,
+      value: group.count,
+      percentage: totalCount > 0 ? group.count / totalCount : 0,
     }));
   }
 
@@ -3008,7 +3001,7 @@ export class LeadStatsRepository {
       .from(leads)
       .where(whereConditions);
 
-    const totalCount = Number(totalCountResult[0]?.count || 0);
+    const totalCount = totalCountResult[0]?.count || 0;
 
     // Get counts for each individual status (not grouped)
     const statusGroups = await db
@@ -3026,7 +3019,7 @@ export class LeadStatsRepository {
       number
     >();
     for (const group of statusGroups) {
-      statusCounts.set(group.status, Number(group.count));
+      statusCounts.set(group.status, group.count);
     }
 
     // Define all lead statuses as funnel stages for proper conversion tracking
@@ -3050,7 +3043,7 @@ export class LeadStatsRepository {
   private static createEmptyHistoricalDataStructure(): LeadsStatsHistoricalData {
     const emptyData = {
       name: "errors.server.title" as const,
-      type: "line" as ChartType,
+      type: ChartType.LINE,
       data: [],
       color: "#ef4444",
     };

@@ -822,12 +822,11 @@ export class LeadsImportRepository {
         fileName: job.fileName,
         skipDuplicates: job.skipDuplicates,
         updateExisting: job.updateExisting,
-        defaultCountry: job.defaultCountry as Countries,
-        defaultLanguage: job.defaultLanguage as Languages,
-        defaultStatus: job.defaultStatus as typeof LeadStatusValue,
-        defaultCampaignStage:
-          job.defaultCampaignStage as typeof EmailCampaignStageValue,
-        defaultSource: job.defaultSource as typeof LeadSourceValue,
+        defaultCountry: job.defaultCountry,
+        defaultLanguage: job.defaultLanguage,
+        defaultStatus: job.defaultStatus,
+        defaultCampaignStage: job.defaultCampaignStage,
+        defaultSource: job.defaultSource,
         useChunkedProcessing: true,
         batchSize: job.batchSize,
       };

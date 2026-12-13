@@ -387,7 +387,9 @@ export function AcquisitionReportWidget(): JSX.Element {
       locale={locale}
       period={dashboard ? undefined : period}
       isLoading={isLoading}
-      onRefresh={() => endpointMutations?.read?.refetch?.()}
+      onRefresh={() => {
+        void endpointMutations?.read?.refetch?.();
+      }}
       value={{
         range: form.watch("range") ?? AnalyticsRange.LAST_7_DAYS,
         granularity: form.watch("granularity"),

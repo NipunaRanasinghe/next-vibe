@@ -61,10 +61,10 @@ export class ChannelSpendRepository {
           ...row,
           periodStart: ChannelSpendRepository.isoDay(row.periodStart),
           periodEnd: ChannelSpendRepository.isoDay(row.periodEnd),
-          signups: Number(row.signups),
-          paid: Number(row.paid),
-          costPerPaidCents: costPer(row.amountCents, Number(row.paid)),
-          costPerSignupCents: costPer(row.amountCents, Number(row.signups)),
+          signups: row.signups,
+          paid: row.paid,
+          costPerPaidCents: costPer(row.amountCents, row.paid),
+          costPerSignupCents: costPer(row.amountCents, row.signups),
         })),
       });
     } catch (error) {

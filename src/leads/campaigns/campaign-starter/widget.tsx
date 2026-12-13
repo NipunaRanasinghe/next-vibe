@@ -494,7 +494,7 @@ function LocaleConfigRow({
             className="w-24 h-7 text-sm"
             value={entry.leadsPerWeek}
             onChange={(e) => {
-              const num = Number(e.target.value);
+              const num = e.target.value;
               if (!Number.isNaN(num) && num >= 1) {
                 updateEntry({ leadsPerWeek: num });
               }
@@ -533,7 +533,7 @@ function LocaleConfigRow({
                 updateEntry({ enabledDays: days });
               }}
             >
-              {t(DAY_LABEL_KEYS[i] as Parameters<typeof t>[0])}
+              {t(DAY_LABEL_KEYS[i])}
             </Button>
           );
         })}
@@ -551,7 +551,7 @@ function LocaleConfigRow({
           className="w-16 h-7 text-sm"
           value={entry.enabledHours.start}
           onChange={(e) => {
-            const val = Math.max(0, Math.min(23, Number(e.target.value)));
+            const val = Math.max(0, Math.min(23, e.target.value));
             updateEntry({
               enabledHours: { ...entry.enabledHours, start: val },
             });
@@ -567,7 +567,7 @@ function LocaleConfigRow({
           className="w-16 h-7 text-sm"
           value={entry.enabledHours.end}
           onChange={(e) => {
-            const val = Math.max(0, Math.min(23, Number(e.target.value)));
+            const val = Math.max(0, Math.min(23, e.target.value));
             updateEntry({ enabledHours: { ...entry.enabledHours, end: val } });
           }}
         />

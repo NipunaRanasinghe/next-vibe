@@ -45,20 +45,21 @@ function formatUsd(value: number | null): string {
   return `${sign}$${Math.abs(value).toFixed(2)}`;
 }
 
+const GATE_PILL_VARIANT: Record<
+  (typeof ExperimentGateStatus)[keyof typeof ExperimentGateStatus],
+  StatusPillVariant
+> = {
+  [ExperimentGateStatus.WINNER]: "success",
+  [ExperimentGateStatus.RETIRE]: "danger",
+  [ExperimentGateStatus.INSTRUMENTATION_ALERT]: "danger",
+  [ExperimentGateStatus.KEEP_RUNNING]: "info",
+  [ExperimentGateStatus.UNDERPOWERED]: "warning",
+};
+
 function gatePillVariant(
   status: (typeof ExperimentGateStatus)[keyof typeof ExperimentGateStatus],
 ): StatusPillVariant {
-  switch (status) {
-    case ExperimentGateStatus.WINNER:
-      return "success";
-    case ExperimentGateStatus.RETIRE:
-    case ExperimentGateStatus.INSTRUMENTATION_ALERT:
-      return "danger";
-    case ExperimentGateStatus.KEEP_RUNNING:
-      return "info";
-    case ExperimentGateStatus.UNDERPOWERED:
-      return "warning";
-  }
+  return GATE_PILL_VARIANT[status];
 }
 
 export function ExperimentsReportWidget(): JSX.Element {

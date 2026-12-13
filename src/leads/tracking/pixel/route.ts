@@ -4,6 +4,7 @@ import "server-only";
 import { coreEnv } from "next-vibe/core/env";
 import {
   type CountryLanguage,
+  CountryLanguageValues,
   defaultLocale,
 } from "next-vibe/core/i18n/core/config";
 import { Environment } from "next-vibe/env/env-util";
@@ -28,10 +29,11 @@ export const GET = (request: NextRequest): Response => {
   // Extract locale from URL path for logger initialization
   const url = new URL(request.url);
   const pathSegments = url.pathname.split("/");
-  const localeSegment: CountryLanguage =
-    (pathSegments.find((segment) =>
-      /^[a-z]{2}-[A-Z]{2}$/.test(segment),
-    ) as CountryLanguage) || defaultLocale;
+  const allLocales = Object.values(CountryLanguageValues);
+  const matchedLocale = pathSegments
+    .map((segment) => allLocales.find((loc) => loc === segment))
+    .find((loc): loc is CountryLanguage => loc !== undefined);
+  const localeSegment: CountryLanguage = matchedLocale ?? defaultLocale;
 
   const logger = createEndpointLogger(
     coreEnv.NODE_ENV === Environment.DEVELOPMENT,

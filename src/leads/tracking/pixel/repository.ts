@@ -67,40 +67,42 @@ export class PixelTrackingRepository {
 
       // Record engagement asynchronously to avoid blocking pixel response
       // This ensures the pixel loads quickly even if database is slow
-      setImmediate(async () => {
-        try {
-          const leadsT = leadsScopedTranslation.scopedT(locale).t;
-          const result = await LeadTrackingRepository.handleTrackingPixel(
-            trackedLeadId,
-            campaignId,
-            clientInfo,
-            logger,
-            leadsT,
-          );
+      setImmediate(() => {
+        void (async (): Promise<void> => {
+          try {
+            const leadsT = leadsScopedTranslation.scopedT(locale).t;
+            const result = await LeadTrackingRepository.handleTrackingPixel(
+              trackedLeadId,
+              campaignId,
+              clientInfo,
+              logger,
+              leadsT,
+            );
 
-          if (result.success) {
-            logger.info("tracking.pixel.engagement.recorded", {
+            if (result.success) {
+              logger.info("tracking.pixel.engagement.recorded", {
+                leadId: trackedLeadId,
+                campaignId,
+                clientIp,
+                engagementRecorded: result.data.engagementRecorded,
+              });
+            } else {
+              logger.error("tracking.pixel.engagement.failed", {
+                leadId: trackedLeadId,
+                campaignId,
+                error: result.message,
+                clientIp,
+              });
+            }
+          } catch (error) {
+            logger.error("tracking.pixel.engagement.error", {
+              error: parseError(error),
               leadId: trackedLeadId,
               campaignId,
-              clientIp,
-              engagementRecorded: result.data.engagementRecorded,
-            });
-          } else {
-            logger.error("tracking.pixel.engagement.failed", {
-              leadId: trackedLeadId,
-              campaignId,
-              error: result.message,
               clientIp,
             });
           }
-        } catch (error) {
-          logger.error("tracking.pixel.engagement.error", {
-            error: parseError(error),
-            leadId: trackedLeadId,
-            campaignId,
-            clientIp,
-          });
-        }
+        })();
       });
 
       logger.info("tracking.pixel.served", {

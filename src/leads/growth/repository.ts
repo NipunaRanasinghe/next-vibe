@@ -648,35 +648,34 @@ export class GrowthJourneyRepository {
     paidKind: typeof PaidKindValue | undefined,
   ): PgUpdateSetSource<typeof growthJourneys> | null {
     const now = new Date();
-    switch (step) {
-      case FunnelStep.CHAT:
-        return {
-          firstChatAt: sql`coalesce(${growthJourneys.firstChatAt}, now())`,
-          updatedAt: now,
-        };
-      case FunnelStep.NEWSLETTER:
-        return {
-          newsletterConfirmedAt: sql`coalesce(${growthJourneys.newsletterConfirmedAt}, now())`,
-          updatedAt: now,
-        };
-      case FunnelStep.PAID:
-        return {
-          firstPaidAt: sql`coalesce(${growthJourneys.firstPaidAt}, now())`,
-          firstPaidKind: paidKind
-            ? sql`coalesce(${growthJourneys.firstPaidKind}, ${paidKind})`
-            : undefined,
-          updatedAt: now,
-        };
-      case FunnelStep.RETAINED:
-        return {
-          retainedAt: sql`coalesce(${growthJourneys.retainedAt}, now())`,
-          updatedAt: now,
-        };
-      case FunnelStep.VISIT:
-      case FunnelStep.SIGNUP:
-        // Visit = recordTouch, signup = attachUser
-        return null;
-    }
+    const builders: Record<
+      typeof FunnelStepValue,
+      () => PgUpdateSetSource<typeof growthJourneys> | null
+    > = {
+      [FunnelStep.CHAT]: () => ({
+        firstChatAt: sql`coalesce(${growthJourneys.firstChatAt}, now())`,
+        updatedAt: now,
+      }),
+      [FunnelStep.NEWSLETTER]: () => ({
+        newsletterConfirmedAt: sql`coalesce(${growthJourneys.newsletterConfirmedAt}, now())`,
+        updatedAt: now,
+      }),
+      [FunnelStep.PAID]: () => ({
+        firstPaidAt: sql`coalesce(${growthJourneys.firstPaidAt}, now())`,
+        firstPaidKind: paidKind
+          ? sql`coalesce(${growthJourneys.firstPaidKind}, ${paidKind})`
+          : undefined,
+        updatedAt: now,
+      }),
+      [FunnelStep.RETAINED]: () => ({
+        retainedAt: sql`coalesce(${growthJourneys.retainedAt}, now())`,
+        updatedAt: now,
+      }),
+      // Visit = recordTouch, signup = attachUser
+      [FunnelStep.VISIT]: () => null,
+      [FunnelStep.SIGNUP]: () => null,
+    };
+    return builders[step]();
   }
 
   /** utm_id must point at an existing link, otherwise it is ignored. */

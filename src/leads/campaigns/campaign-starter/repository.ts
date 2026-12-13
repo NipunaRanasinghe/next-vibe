@@ -609,7 +609,7 @@ export class CampaignStarterRepository {
       startOfWeek.setUTCHours(0, 0, 0, 0);
 
       const failedLeads = await db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(leads)
         .where(
           and(
@@ -620,7 +620,7 @@ export class CampaignStarterRepository {
           ),
         );
 
-      const count = Number(failedLeads[0]?.count || 0);
+      const count = failedLeads[0]?.count ?? 0;
 
       if (count > 0) {
         logger.debug("Found failed leads for rebalancing", {
@@ -776,12 +776,15 @@ export class CampaignStarterRepository {
         logger,
       );
       if (!saveResult.success) {
-        return saveResult as never;
+        return saveResult;
       }
     }
 
-    const locale = (Object.keys(data.localeConfig)[0] ??
-      "en-GLOBAL") as CountryLanguage;
+    const firstLocaleKey = Object.keys(data.localeConfig)[0];
+    const locale: CountryLanguage =
+      Object.values(CountryLanguageValues).find(
+        (loc) => loc === firstLocaleKey,
+      ) ?? "en-GLOBAL";
 
     const configResult = await CampaignStarterRepository.ensureConfigExists(
       user,

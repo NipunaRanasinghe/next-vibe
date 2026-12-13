@@ -46,7 +46,7 @@ interface CustomWidgetProps {
   field: (typeof definition.GET)["fields"];
 }
 
-type TFunc = ReturnType<typeof useWidgetTranslation>;
+type TFunc = ReturnType<typeof useWidgetTranslation<typeof definition.GET>>;
 
 // ---------------------------------------------------------------------------
 // Status badge config
@@ -153,30 +153,33 @@ function JobRow({
           {/* Row counts */}
           <Div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <Span>
-              {t("widget.job.total")}{" "}
+              {t("status.widget.job.total")}{" "}
               <Strong className="text-foreground">
                 {job.totalRows ?? "?"}
               </Strong>
             </Span>
             <Span className="text-info">
-              {t("widget.job.processed")} <Strong>{job.processedRows}</Strong>
+              {t("status.widget.job.processed")}{" "}
+              <Strong>{job.processedRows}</Strong>
             </Span>
             <Span className="text-success">
-              {t("widget.job.ok")} <Strong>{job.successfulImports}</Strong>
+              {t("status.widget.job.ok")}{" "}
+              <Strong>{job.successfulImports}</Strong>
             </Span>
             <Span className="text-destructive">
-              {t("widget.job.fail")} <Strong>{job.failedImports}</Strong>
+              {t("status.widget.job.fail")} <Strong>{job.failedImports}</Strong>
             </Span>
           </Div>
 
           {/* Timestamps */}
           <Div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
             <Span>
-              {t("widget.job.created")} {formatTimestamp(job.createdAt, locale)}
+              {t("status.widget.job.created")}{" "}
+              {formatTimestamp(job.createdAt, locale)}
             </Span>
             {job.completedAt && (
               <Span>
-                {t("widget.job.done")}{" "}
+                {t("status.widget.job.done")}{" "}
                 {formatTimestamp(job.completedAt, locale)}
               </Span>
             )}
@@ -185,7 +188,7 @@ function JobRow({
             <ProgressBlock
               value={job.processedRows}
               max={job.totalRows}
-              label={`${job.processedRows.toLocaleString(locale)} / ${job.totalRows.toLocaleString(locale)} ${t("widget.progress.rows")}`}
+              label={`${job.processedRows.toLocaleString(locale)} / ${job.totalRows.toLocaleString(locale)} ${t("status.widget.progress.rows")}`}
             />
           )}
           {job.error && (

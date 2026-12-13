@@ -123,7 +123,9 @@ export function FunnelReportWidget(): JSX.Element {
       locale={locale}
       period={period}
       isLoading={isLoading}
-      onRefresh={() => endpointMutations?.read?.refetch?.()}
+      onRefresh={() => {
+        void endpointMutations?.read?.refetch?.();
+      }}
       value={{
         range: form.watch("range"),
         granularity: form.watch("granularity"),

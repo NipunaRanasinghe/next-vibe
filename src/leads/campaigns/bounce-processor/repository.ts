@@ -337,7 +337,7 @@ export class BounceProcessorRepository {
     } catch (err) {
       logger.warn("bounce.processor.imap.trash.error", {
         emailId,
-        ...parseError(err),
+        error: parseError(err).message,
       });
     }
 

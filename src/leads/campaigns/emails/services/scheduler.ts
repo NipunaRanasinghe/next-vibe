@@ -720,7 +720,7 @@ export class CampaignSchedulerService {
 
       const delayMs =
         RETRY_DELAYS_MS[currentRetryCount] ??
-        RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]!;
+        RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
       const nextScheduledAt = new Date(Date.now() + delayMs);
       const nextRetryCount = currentRetryCount + 1;
 

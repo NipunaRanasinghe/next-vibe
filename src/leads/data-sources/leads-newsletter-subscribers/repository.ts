@@ -52,7 +52,7 @@ export class QueryLeadsNewsletterSubscribersRepository {
           ),
         );
 
-      points.push({ timestamp: bucket, value: Number(row?.cnt ?? 0) });
+      points.push({ timestamp: bucket, value: row?.cnt ?? 0 });
       ts += stepMs;
     }
 

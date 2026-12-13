@@ -40,7 +40,7 @@ function sourceSeries(
   for (const row of rows) {
     if (all || row.sourceType === data.sourceType) {
       const ts = new Date(row.bucket).getTime();
-      totals.set(ts, (totals.get(ts) ?? 0) + Number(row.value));
+      totals.set(ts, (totals.get(ts) ?? 0) + row.value);
     }
   }
   return fillGaps(

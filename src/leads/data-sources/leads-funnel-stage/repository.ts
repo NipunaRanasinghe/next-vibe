@@ -99,7 +99,7 @@ export class LeadFunnelStageRepository {
     const rows = await stageRows(resolution, range);
     const raw = rows.map((row): DataPoint => ({
       timestamp: new Date(row.bucket),
-      value: Number(row[column]),
+      value: row[column],
     }));
     return success({
       result: fillGaps(raw, range, resolution),

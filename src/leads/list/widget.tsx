@@ -7,7 +7,7 @@
 import type { CountryLanguage } from "next-vibe/core/i18n/core/config";
 import { CountriesOptions } from "next-vibe/core/i18n/core/config";
 import {
-  type LeadStatusFilter,
+  LeadStatusFilter,
   type LeadStatusFilterValue,
 } from "next-vibe/identity/lead/enum";
 import {
@@ -506,8 +506,12 @@ export function LeadsListContainer({
         "enums.leadStatus.",
         "enums.leadStatusFilter.",
       );
-      const typed =
-        filterKey as (typeof LeadStatusFilter)[keyof typeof LeadStatusFilter];
+      const typed = Object.values(LeadStatusFilter).find(
+        (v) => v === filterKey,
+      );
+      if (!typed) {
+        return;
+      }
       const next = current.includes(typed)
         ? current.filter((s) => s !== typed)
         : [...current, typed];
@@ -547,7 +551,7 @@ export function LeadsListContainer({
   }, [navigation, preserveDirectory]);
 
   const handleRefresh = useCallback((): void => {
-    endpointMutations?.read?.refetch?.();
+    void endpointMutations?.read?.refetch?.();
   }, [endpointMutations]);
 
   const handleExport = useCallback((): void => {

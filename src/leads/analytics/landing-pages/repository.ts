@@ -165,16 +165,14 @@ export class LandingPagesReportRepository {
   }
 
   private static keySql(groupBy: typeof LandingPagesGroupByValue): SQL {
-    switch (groupBy) {
-      case LandingPagesGroupBy.SIGNUP_PAGE:
-        return LandingPagesReportRepository.pagePathSql(sql`j.signup_path`);
-      case LandingPagesGroupBy.FIRST_MODEL:
-        return sql`j.first_model`;
-      case LandingPagesGroupBy.LANDING_PAGE:
-        return LandingPagesReportRepository.pagePathSql(
-          sql`j.first_landing_path`,
-        );
-    }
+    const builders: Record<typeof LandingPagesGroupByValue, () => SQL> = {
+      [LandingPagesGroupBy.SIGNUP_PAGE]: () =>
+        LandingPagesReportRepository.pagePathSql(sql`j.signup_path`),
+      [LandingPagesGroupBy.FIRST_MODEL]: () => sql`j.first_model`,
+      [LandingPagesGroupBy.LANDING_PAGE]: () =>
+        LandingPagesReportRepository.pagePathSql(sql`j.first_landing_path`),
+    };
+    return builders[groupBy]();
   }
 
   /**

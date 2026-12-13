@@ -65,37 +65,37 @@ export function cell(value: string, width: number): string {
   return clipped.padEnd(width);
 }
 
+const CONTACT_STATUS_VARIANT: Record<
+  typeof OutreachContactStatusValue,
+  StatusPillVariant
+> = {
+  [OutreachContactStatus.SENT]: "muted",
+  [OutreachContactStatus.REPLIED]: "info",
+  [OutreachContactStatus.INTERESTED]: "warning",
+  [OutreachContactStatus.DEAL]: "success",
+  [OutreachContactStatus.DECLINED]: "default",
+  [OutreachContactStatus.OPT_OUT]: "danger",
+  [OutreachContactStatus.BOUNCED]: "danger",
+};
+
 export function contactStatusVariant(
   status: typeof OutreachContactStatusValue,
 ): StatusPillVariant {
-  switch (status) {
-    case OutreachContactStatus.SENT:
-      return "muted";
-    case OutreachContactStatus.REPLIED:
-      return "info";
-    case OutreachContactStatus.INTERESTED:
-      return "warning";
-    case OutreachContactStatus.DEAL:
-      return "success";
-    case OutreachContactStatus.DECLINED:
-      return "default";
-    case OutreachContactStatus.OPT_OUT:
-    case OutreachContactStatus.BOUNCED:
-      return "danger";
-  }
+  return CONTACT_STATUS_VARIANT[status];
 }
+
+const DEAL_STATUS_VARIANT: Record<
+  typeof OutreachDealStatusValue,
+  StatusPillVariant
+> = {
+  [OutreachDealStatus.PROPOSED]: "info",
+  [OutreachDealStatus.COMMITTED]: "warning",
+  [OutreachDealStatus.PAID]: "success",
+  [OutreachDealStatus.CANCELED]: "muted",
+};
 
 export function dealStatusVariant(
   status: typeof OutreachDealStatusValue,
 ): StatusPillVariant {
-  switch (status) {
-    case OutreachDealStatus.PROPOSED:
-      return "info";
-    case OutreachDealStatus.COMMITTED:
-      return "warning";
-    case OutreachDealStatus.PAID:
-      return "success";
-    case OutreachDealStatus.CANCELED:
-      return "muted";
-  }
+  return DEAL_STATUS_VARIANT[status];
 }
