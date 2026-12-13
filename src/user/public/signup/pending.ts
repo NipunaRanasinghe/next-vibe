@@ -599,6 +599,7 @@ export async function consumeSignupChallenge(
       "attempts" | "sentAt" | "expiresAt" | "deliveryFailed"
     >,
     linkEvidence?: SignupLinkEvidence,
+    recordedAttempt?: number | null,
   ): ErrorResponseType => {
     // No email, code or token: only what tells the cases apart. For a wrong
     // code: its shape (a pasted space or a 5-digit typo vs a stale code from
@@ -608,6 +609,12 @@ export async function consumeSignupChallenge(
     const rejectedAt = Date.now();
     const linkState = linkEvidence?.state ?? null;
     const latestEvent = linkEvidence?.latestEvent;
+    const attemptNumber =
+      recordedAttempt !== undefined
+        ? recordedAttempt
+        : row
+          ? row.attempts + 1
+          : null;
     const challengeEvidence = {
       challengeType: proof.token ? "link" : "code",
       hasPendingId: Boolean(proof.pendingId),
@@ -632,7 +639,10 @@ export async function consumeSignupChallenge(
             : /^\d+$/.test(entered)
               ? "wrong-digit-count"
               : "non-digit",
-      attemptNumber: row ? row.attempts + 1 : null,
+      attemptNumber,
+      ...(recordedAttempt !== undefined && {
+        attemptRecorded: recordedAttempt !== null,
+      }),
       codeAgeMs:
         row?.sentAt instanceof Date ? rejectedAt - row.sentAt.getTime() : null,
       expiredForMs:
@@ -675,7 +685,8 @@ export async function consumeSignupChallenge(
       markHttpRefusalReported(confirmed);
       return confirmed;
     }
-    const guessesLeft = row ? MAX_GUESSES - (row.attempts + 1) : 0;
+    const guessesLeft =
+      attemptNumber === null ? 0 : MAX_GUESSES - attemptNumber;
     const codeChallengeUnavailable =
       options?.signupForm === true &&
       Boolean(entered) &&
@@ -833,7 +844,7 @@ export async function consumeSignupChallenge(
           Buffer.from(codeDigest(row.tokenHash, proof.code), "hex"),
         )
       ) {
-        await tx
+        const [updated] = await tx
           .update(pendingSignups)
           .set({ attempts: sql`${pendingSignups.attempts} + 1` })
           .where(
@@ -842,8 +853,14 @@ export async function consumeSignupChallenge(
               eq(pendingSignups.tokenHash, row.tokenHash),
               lt(pendingSignups.attempts, MAX_GUESSES),
             ),
-          );
-        return invalid(SignupChallengeRejectReason.MISMATCH, row);
+          )
+          .returning({ attempts: pendingSignups.attempts });
+        return invalid(
+          SignupChallengeRejectReason.MISMATCH,
+          row,
+          undefined,
+          updated?.attempts ?? null,
+        );
       }
     }
     const normalized = normalizeEmailForUniqueness(row.email);

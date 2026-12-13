@@ -468,6 +468,7 @@ it("logs why a confirmation proof was refused, never what was sent", async () =>
     "submittedProof",
     "enteredCodeLength",
     "attemptNumber",
+    "attemptRecorded",
     "codeAgeMs",
     "expiredForMs",
     "codeDeliveryFailed",
@@ -483,6 +484,7 @@ it("logs why a confirmation proof was refused, never what was sent", async () =>
     expect(Object.values(warning)).not.toContain("123456");
   }
   expect(warnings.at(-1)?.enteredCodeShape).toBe("six-digits");
+  expect(warnings.at(-1)?.attemptRecorded).toBe(true);
   expect(warnings[0]?.linkState).toBe("none");
   expect(warnings[0]?.hasMatchingPendingRow).toBe(false);
   // The two unknown links are counted; expired, exhausted and wrong codes warn.

@@ -15,6 +15,7 @@ import {
 } from "@/env/constants";
 import trackingDefinitions from "@/leads/tracking/definition";
 import summaryDefinitions from "@/users/summary/definition";
+import { scopedTranslation as verifyEmailTranslation } from "@/user/public/verify-email/i18n";
 
 import { AuthRepository } from "../../identity/auth/repository";
 import { EngagementTypes } from "../../identity/lead/enum";
@@ -64,6 +65,36 @@ describe("queryKeysForLog", () => {
     expect(keys).toHaveLength(30);
     expect(keys.every((key) => key.length <= 80)).toBe(true);
   });
+});
+
+it("keeps the confirmation address in the login response only", async () => {
+  const logger = serverLogger.createEndpointLogger(false, "en-US");
+  const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+  const address = "private-confirmation@example.test";
+  const { t } = verifyEmailTranslation.scopedT("en-US");
+  try {
+    const response = wrapErrorResponse(
+      fail({
+        message: t("accountChallenge.prompt", { email: address }),
+        errorType: ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED,
+      }),
+      logger,
+      "en-US",
+    );
+    expect(response.status).toBe(202);
+    expect(await response.text()).toContain(address);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("errorTypes.email_confirmation_required / 202"),
+      expect.objectContaining({
+        refusalDetail: expect.objectContaining({
+          chain: "[errorTypes.email_confirmation_required / 202]",
+        }),
+      }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(address);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 it("correlates a reported browser build and thread navigation without keeping either thread ID", () => {

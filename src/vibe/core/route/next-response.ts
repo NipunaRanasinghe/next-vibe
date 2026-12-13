@@ -71,6 +71,11 @@ function buildErrorChain(error: ErrorResponseType): {
   const logChain: string[] = [];
   const humanReadableParts: string[] = [];
   const causeKeys: string[] = [];
+  // The confirmation prompt includes the address the caller just verified
+  // with a password. Keep the delivery outcome and error keys in server logs.
+  const logMessages =
+    error.errorType.errorKey !==
+    ErrorResponseTypes.EMAIL_CONFIRMATION_REQUIRED.errorKey;
 
   let currentError: ErrorResponseType | undefined = error;
   let depth = 0;
@@ -80,8 +85,9 @@ function buildErrorChain(error: ErrorResponseType): {
     const indent = "  ".repeat(depth);
 
     // For logging (includes error codes)
+    const logMessage = logMessages ? `${currentError.message} ` : "";
     logChain.push(
-      `${indent}${currentError.message} [${currentError.errorType.errorKey} / ${currentError.errorType.errorCode}]`,
+      `${indent}${logMessage}[${currentError.errorType.errorKey} / ${currentError.errorType.errorCode}]`,
     );
 
     // For human-readable output (clean and simple)
