@@ -6,6 +6,7 @@
  * network.
  */
 
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { DefaultFolderId, rootlessToolExecutionContext } from "next-vibe/core/execution-context";
@@ -22,6 +23,7 @@ import { ThreadStreamingState } from "../../../chat/enum";
 import { ApiProvider, calculateCreditCost } from "../../../models/models";
 import { ChatModelId, getChatModelById } from "../../models";
 import { createNanoGPT } from "../../providers/nano-gpt";
+import { OpenRouterGenerationAttempts } from "../../providers/openrouter/generation-attempts";
 import { scopedTranslation } from "../../stream/i18n";
 import {
   AbortReason,
@@ -33,6 +35,7 @@ import { AbortErrorHandler } from "../errors/errors";
 import { billCompletedSteps, complete } from "./finalize";
 import { stepProducedOutput } from "./helpers";
 import { StreamLoop } from "./loop";
+import type { StreamLoopParams } from "./state";
 import { onStepFinish } from "./steps";
 
 afterEach(() => mock.restore());
@@ -50,8 +53,14 @@ const EMPTY_STEP = {
 function chunkStream(
   ...chunks: ReadonlyArray<{
     content?: string;
+    reasoning?: string;
     finishReason?: string;
-    usage?: { prompt_tokens: number; completion_tokens: number };
+    usage?: {
+      prompt_tokens: number;
+      completion_tokens: number;
+      total_tokens?: number;
+      cost?: number;
+    };
   }>
 ): string {
   return `${chunks
@@ -62,7 +71,7 @@ function chunkStream(
           choices: [
             {
               index: 0,
-              delta: chunk.content ? { content: chunk.content } : {},
+              delta: { content: chunk.content, reasoning: chunk.reasoning },
               finish_reason: chunk.finishReason ?? null,
             },
           ],
@@ -87,7 +96,11 @@ interface Harness {
   warningCalls: () => Parameters<EndpointLogger["warn"]>[];
 }
 
-function setup(model: ChatModelId, body: string): Harness {
+function setup(
+  model: ChatModelId,
+  body: string,
+  providerOverride?: StreamLoopParams["provider"],
+): Harness {
   const logger = createEndpointLogger(false, defaultLocale);
   const warning = spyOn(logger, "warn");
   const { t } = scopedTranslation.scopedT(defaultLocale);
@@ -125,12 +138,14 @@ function setup(model: ChatModelId, body: string): Harness {
   spyOn(ctx.dbWriter, "writeTokenMetadataOnly").mockResolvedValue(undefined);
   spyOn(ctx.dbWriter, "emitContentDone").mockResolvedValue(undefined);
   const deduct = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(undefined);
-  const provider = createNanoGPT(
-    logger,
-    Object.assign(async () => new Response(body), {
-      preconnect: fetch.preconnect,
-    }),
-  );
+  const provider =
+    providerOverride ??
+    createNanoGPT(
+      logger,
+      Object.assign(async () => new Response(body), {
+        preconnect: fetch.preconnect,
+      }),
+    );
   const providerModel = provider.chat("fixture");
   const loop = new StreamLoop({
     provider,
@@ -337,6 +352,110 @@ describe("turn completion (models without tools)", () => {
 });
 
 describe("step-tracked turns (models with tools)", () => {
+  it("settles a completed OpenRouter tool step once and leaves the empty step unbilled", async () => {
+    const paidId = "gen-paid-tool";
+    const emptyId = "gen-absorbed-empty";
+    const responses = [
+      {
+        id: paidId,
+        body: chunkStream({
+          finishReason: "tool_calls",
+          usage: {
+            prompt_tokens: 1000,
+            completion_tokens: 200,
+            total_tokens: 1200,
+          },
+        }),
+      },
+      {
+        id: emptyId,
+        body: chunkStream(
+          { reasoning: "Still thinking" },
+          {
+            finishReason: "stop",
+            usage: {
+              prompt_tokens: 1200,
+              completion_tokens: 100,
+              total_tokens: 1300,
+              cost: 0.02,
+            },
+          },
+        ),
+      },
+    ].values();
+    const attempts = new OpenRouterGenerationAttempts({
+      modelId: ChatModelId.GROK_4_7,
+      recorder: {
+        started: () => Promise.resolve(),
+        ended: () => Promise.resolve(),
+      },
+      now: () => 1,
+    });
+    const upstream = Object.assign(
+      (): Promise<Response> => {
+        const next = responses.next();
+        return Promise.resolve(
+          next.done
+            ? new Response(null, { status: 500 })
+            : new Response(next.value.body, {
+                headers: {
+                  "content-type": "text/event-stream",
+                  "x-generation-id": next.value.id,
+                },
+              }),
+        );
+      },
+      { preconnect: fetch.preconnect },
+    );
+    const sdk = createOpenRouter({
+      apiKey: "fixture",
+      fetch: Object.assign(
+        (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+          attempts.scope(upstream)(input, init),
+        { preconnect: upstream.preconnect },
+      ),
+    });
+    const { loop, ctx, run } = setup(ChatModelId.GROK_4_7, "", {
+      chat: sdk.chat,
+      generationAttempts: attempts,
+    });
+    const deduct = spyOn(ctx.dbWriter, "deductAndEmitCredits").mockResolvedValue(
+      undefined,
+    );
+    const finishedTool = run();
+    onStepFinish(loop, {
+      ...EMPTY_STEP,
+      toolCallCount: 1,
+      finishReason: "tool-calls",
+      usage: await finishedTool.usage,
+      response: await finishedTool.response,
+      providerMetadata: await finishedTool.providerMetadata,
+    });
+    const empty = run();
+    onStepFinish(loop, {
+      ...EMPTY_STEP,
+      text: await empty.text,
+      usage: await empty.usage,
+      response: await empty.response,
+      providerMetadata: await empty.providerMetadata,
+    });
+    expect(await empty.reasoningText).toBe("Still thinking");
+    await complete(loop, empty);
+    expect(await billCompletedSteps(loop)).toBeNull();
+
+    expect(ctx.tokenStepCount).toBe(1);
+    expect(ctx.emptyModelSteps).toBe(1);
+    expect(ctx.providerJobIds).toEqual([paidId]);
+    expect(deduct.mock.calls).toHaveLength(1);
+    expect(deduct.mock.calls[0]?.[0]).toMatchObject({
+      providerJob: { providerJobId: paidId },
+      turnBudget: { totalInputTokens: 1000, totalOutputTokens: 200 },
+      upstreamCost: { billingBasis: "token_price", upstreamCostUsd: 0 },
+    });
+    expect(deduct.mock.calls[0]?.[0].amount).toBeGreaterThan(0);
+    expect(attempts.latestGenerationIdSince(1)).toBeNull();
+  });
+
   it("keeps the unanswered step's request id out of the paid tool turn", async () => {
     const { loop, ctx, run } = setup(
       ChatModelId.GROK_4_7,

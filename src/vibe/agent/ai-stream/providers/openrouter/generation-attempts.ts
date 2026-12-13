@@ -26,9 +26,9 @@
  * The turn also reads from here:
  * - `latestGenerationIdSince`: the in-flight request's id for a cut-off
  *   step's cost lookup, even when no chunk arrived yet.
- * - `takeBilledGenerationIds`: the ids whose usage the step billed. A guard
- *   resend keeps the FIRST attempt's response headers, so the header id the
- *   SDK reports belongs to the aborted attempt, not the billed one.
+ * - `takeResponseGenerationId`: the attempt whose response the SDK used.
+ *   Stream guards keep the first attempt's headers on a resend, so the
+ *   original response links the step to its tracked request.
  */
 
 import "server-only";
@@ -44,6 +44,7 @@ const BOUNDED_NAME = /^[a-z0-9_./:@ -]{1,160}$/i;
 
 /** Attempts kept in memory for the turn's lookups (older ones are persisted). */
 const MAX_TRACKED_ATTEMPTS = 64;
+const TRACKED_ATTEMPT_HEADER = "x-unbottled-openrouter-attempt-id";
 
 export function readGenerationId(
   value: string | null | undefined,
@@ -87,10 +88,28 @@ export interface GenerationAttemptContext {
   messageId: string | undefined;
 }
 
+interface TrackedResponseMetadata {
+  id?: string;
+  headers?: Readonly<Record<string, string>>;
+}
+
 interface TrackedAttempt extends GenerationAttemptRecord {
+  chatRequest: ChatRequest | null;
+  isEventStream: boolean;
   startedAtMs: number;
   taken: boolean;
   persisted: Promise<void>;
+}
+
+interface ChatRequest {
+  latestAttempt: number;
+}
+
+function isSuperseded(attempt: TrackedAttempt): boolean {
+  return (
+    attempt.chatRequest !== null &&
+    attempt.attempt < attempt.chatRequest.latestAttempt
+  );
 }
 
 function requestModel(body: RequestInit["body"]): string | null {
@@ -145,7 +164,7 @@ export class OpenRouterGenerationAttempts {
   private readonly attempts: TrackedAttempt[] = [];
   /** Submitted video jobs whose attempt waits for a terminal poll. */
   private readonly videoJobs = new Map<string, TrackedAttempt>();
-  /** Body reads still running for JSON responses (flush waits for them). */
+  /** Background reads of media and embedding JSON responses. */
   private readonly reads = new Set<Promise<void>>();
 
   constructor(
@@ -166,6 +185,7 @@ export class OpenRouterGenerationAttempts {
    */
   scope(fetchImpl: typeof globalThis.fetch): typeof globalThis.fetch {
     let attemptNumber = 0;
+    const chatRequest: ChatRequest = { latestAttempt: 0 };
     return Object.assign(
       (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const request = classifyRequest(input, init);
@@ -176,12 +196,68 @@ export class OpenRouterGenerationAttempts {
           return this.observeVideoPoll(fetchImpl, input, init, request.jobId);
         }
         attemptNumber += 1;
-        return request.kind === "chat"
-          ? this.observe(fetchImpl, input, init, attemptNumber)
-          : this.observeMedia(fetchImpl, input, init, attemptNumber);
+        if (request.kind === "chat") {
+          // A replacement may be interrupted before its headers or first chunk.
+          chatRequest.latestAttempt = attemptNumber;
+          return this.observe(
+            fetchImpl,
+            input,
+            init,
+            attemptNumber,
+            chatRequest,
+          );
+        }
+        return this.observeMedia(fetchImpl, input, init, attemptNumber);
       },
       { preconnect: fetchImpl.preconnect },
     );
+  }
+
+  /**
+   * Resolve the step to its SDK request and retire every attempt in it.
+   * Stream retries keep the original headers and switch to the new body.
+   * A JSON response carries the headers of the attempt actually returned.
+   */
+  takeResponseGenerationId(
+    response: TrackedResponseMetadata | undefined,
+  ): string | null | undefined {
+    const attemptId = response?.headers?.[TRACKED_ATTEMPT_HEADER];
+    const bodyId = readGenerationId(response?.id);
+    const headerId = readGenerationId(response?.headers?.["x-generation-id"]);
+    const anchor =
+      this.attempts.findLast(
+        (attempt) => attempt.chatRequest !== null && attempt.id === attemptId,
+      ) ??
+      this.attempts.findLast(
+        (attempt) =>
+          attempt.chatRequest !== null &&
+          bodyId !== null &&
+          attempt.generationId === bodyId,
+      ) ??
+      this.attempts.findLast(
+        (attempt) =>
+          attempt.chatRequest !== null &&
+          headerId !== null &&
+          attempt.generationId === headerId,
+      );
+    if (!anchor) {
+      return undefined;
+    }
+    let delivered = anchor;
+    for (const attempt of this.attempts) {
+      if (attempt.chatRequest === anchor.chatRequest) {
+        attempt.taken = true;
+        if (
+          anchor.isEventStream &&
+          attempt.isEventStream &&
+          attempt.attempt > delivered.attempt
+        ) {
+          delivered = attempt;
+        }
+      }
+    }
+    // A replacement without an ID must not inherit the original header ID.
+    return delivered.generationId ?? (delivered !== anchor ? null : undefined);
   }
 
   /**
@@ -193,9 +269,10 @@ export class OpenRouterGenerationAttempts {
       const attempt = this.attempts[i];
       if (
         !attempt ||
-        (sinceMs !== undefined && attempt.startedAtMs < sinceMs)
+        (sinceMs !== undefined && attempt.startedAtMs < sinceMs) ||
+        isSuperseded(attempt)
       ) {
-        break;
+        continue;
       }
       if (attempt.taken) {
         return null;
@@ -205,25 +282,6 @@ export class OpenRouterGenerationAttempts {
       }
     }
     return null;
-  }
-
-  /**
-   * Ids of attempts whose streamed usage reached the SDK since the last call
-   * (the ones a finished step bills). Each id is returned once.
-   */
-  takeBilledGenerationIds(): string[] {
-    const ids: string[] = [];
-    for (const attempt of this.attempts) {
-      if (
-        !attempt.taken &&
-        attempt.reportedCostUsd !== null &&
-        attempt.generationId
-      ) {
-        attempt.taken = true;
-        ids.push(attempt.generationId);
-      }
-    }
-    return ids;
   }
 
   /** Every body read and write started so far has settled (tests, shutdown). */
@@ -249,34 +307,33 @@ export class OpenRouterGenerationAttempts {
     input: RequestInfo | URL,
     init: RequestInit | undefined,
     attemptNumber: number,
+    chatRequest: ChatRequest,
   ): Promise<Response> {
     const startedAtMs = this.now();
     const response = await fetchImpl(input, init);
-    const attempt = this.track(response, init, attemptNumber, startedAtMs);
+    const attempt = this.track(
+      response,
+      init,
+      attemptNumber,
+      startedAtMs,
+      chatRequest,
+    );
 
     if (!response.ok || !response.body) {
       this.finish(attempt, response.ok ? "body" : "http-error");
       return response;
     }
-    if (!response.headers.get("content-type")?.includes("text/event-stream")) {
-      // Non-streaming completion: read a copy, hand the original on.
-      const copy = response.clone();
-      this.readInBackground(async (): Promise<void> => {
-        try {
-          this.readPayload(attempt, parseJsonValue(await copy.text()));
-          this.finish(attempt, "body");
-        } catch {
-          this.finish(attempt, "body-error");
-        }
-      });
-      return response;
-    }
+    attempt.isEventStream =
+      response.headers.get("content-type")?.includes("text/event-stream") ??
+      false;
+    const headers = new Headers(response.headers);
+    headers.set(TRACKED_ATTEMPT_HEADER, attempt.id);
     return new Response(
-      this.observeStream(attempt, response.body, init?.signal),
+      this.observeChatBody(attempt, response.body, init?.signal),
       {
         status: response.status,
         statusText: response.statusText,
-        headers: response.headers,
+        headers,
       },
     );
   }
@@ -368,6 +425,7 @@ export class OpenRouterGenerationAttempts {
     init: RequestInit | undefined,
     attemptNumber: number,
     startedAtMs: number,
+    chatRequest: ChatRequest | null = null,
   ): TrackedAttempt {
     const context = this.options.context?.();
     const attempt: TrackedAttempt = {
@@ -393,6 +451,8 @@ export class OpenRouterGenerationAttempts {
       reportedCostUsd: null,
       startedAt: new Date(startedAtMs),
       endedAt: null,
+      chatRequest,
+      isEventStream: false,
       startedAtMs,
       taken: false,
       persisted: Promise.resolve(),
@@ -405,7 +465,7 @@ export class OpenRouterGenerationAttempts {
     return attempt;
   }
 
-  private observeStream(
+  private observeChatBody(
     attempt: TrackedAttempt,
     source: ReadableStream<Uint8Array>,
     signal: AbortSignal | null | undefined,
@@ -439,12 +499,22 @@ export class OpenRouterGenerationAttempts {
             return;
           }
           if (done) {
-            readLines(`${decoder.decode()}\n`);
+            const last = decoder.decode();
+            if (attempt.isEventStream) {
+              readLines(`${last}\n`);
+            } else {
+              this.readPayload(attempt, parseJsonValue(buffer + last));
+            }
             this.finish(attempt, "body");
             controller.close();
             return;
           }
-          readLines(decoder.decode(value, { stream: true }));
+          const decoded = decoder.decode(value, { stream: true });
+          if (attempt.isEventStream) {
+            readLines(decoded);
+          } else {
+            buffer += decoded;
+          }
           controller.enqueue(value);
         } catch (error) {
           if (!cancelled) {

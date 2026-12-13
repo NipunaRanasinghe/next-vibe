@@ -17,6 +17,7 @@ import { createEndpointLogger } from "next-vibe/logger/server";
 import { ApiProvider } from "../../../models/models";
 import { chatModelOptionsPool } from "../../models";
 import { providerGenerationAttempts } from "../../provider-costs/db";
+import { recordBilledProviderRequestIds } from "../loop/provider-request-ids";
 import { ProviderFactory } from "./infra";
 
 const encoder = new TextEncoder();
@@ -146,9 +147,11 @@ describe("OpenRouter attempts through ProviderFactory", () => {
       // The SDK reports the aborted attempt's header id ...
       expect(response.headers?.["x-generation-id"]).toBe(BAD_ID);
       // ... the step bills the resend.
-      expect(provider.generationAttempts.takeBilledGenerationIds()).toEqual([
+      const paidIds: string[] = [];
+      expect(recordBilledProviderRequestIds(provider, response, paidIds)).toBe(
         GOOD_ID,
-      ]);
+      );
+      expect(paidIds).toEqual([GOOD_ID]);
 
       await provider.generationAttempts.flush();
       const rows = await db

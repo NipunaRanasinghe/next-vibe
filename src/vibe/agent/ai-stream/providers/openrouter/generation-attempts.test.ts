@@ -11,15 +11,24 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { streamText } from "ai";
+import { generateText, type JSONValue, streamText } from "ai";
 import { describe, expect, it } from "bun:test";
+import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import { createEndpointLogger } from "next-vibe/logger/server";
 import { z } from "zod";
 
+import {
+  inFlightGenerationId,
+  recordBilledProviderRequestIds,
+} from "../../repository/loop/provider-request-ids";
+import { withBufferedToolCalls } from "../shared/tool-call-delta-buffer";
+import { fetchWithGarbledGuard } from "./garbled-guard";
 import {
   type GenerationAttemptRecord,
   type GenerationAttemptRecorder,
   OpenRouterGenerationAttempts,
 } from "./generation-attempts";
+import { isJsonRecord, type JsonRecord, parseJsonValue } from "./routing";
 
 const FIXTURES = join(
   import.meta.dir,
@@ -72,6 +81,45 @@ const SECOND = recorded(
 );
 const FIRST_ID = "gen-1794848461-UF154O8ZjiTM2jscVkdb";
 const SECOND_ID = "gen-1794848464-A0ngoE5CLdIU2aIMVrxl";
+const ATTEMPT_HEADER = "x-unbottled-openrouter-attempt-id";
+const ANSWER = "Quantum computers encode information in qubits.";
+const GARBLED = '<｜DSML｜ calls>\n<｜DSML｜ invoke name="execute-tool">';
+
+const retryCases: [
+  string,
+  {
+    firstCost?: number;
+    retryCost?: number;
+    retryId: "body" | "header" | "none";
+    malformedTool?: boolean;
+    noFirstHeader?: boolean;
+  },
+][] = [
+  [
+    "attributes a guard resend with tokens and no dollar receipt",
+    { firstCost: 0.0002, retryId: "body" },
+  ],
+  [
+    "uses the delivered receipt when both attempts have a receipt",
+    { firstCost: 0.0002, retryCost: 0.0001, retryId: "body" },
+  ],
+  [
+    "attributes a resend with a header-only id when neither attempt has a receipt",
+    { retryId: "header" },
+  ],
+  [
+    "does not reuse the original id when the delivered resend has no id",
+    { firstCost: 0.0002, retryId: "none" },
+  ],
+  [
+    "attributes a tool-buffer resend with a header-only id and no dollar receipt",
+    { firstCost: 0.0002, retryId: "header", malformedTool: true },
+  ],
+  [
+    "associates a header-only resend with a request missing its original generation header",
+    { firstCost: 0.0002, retryId: "header", noFirstHeader: true },
+  ],
+];
 
 function toResponse(
   fixture: z.infer<typeof recordedSchema>,
@@ -115,6 +163,65 @@ function replay(
     },
     preconnect: fetch.preconnect,
   });
+}
+
+function guardedProvider(
+  attempts: OpenRouterGenerationAttempts,
+  upstream: typeof globalThis.fetch,
+): {
+  chat: ReturnType<typeof createOpenRouter>["chat"];
+  generationAttempts: OpenRouterGenerationAttempts;
+} {
+  const logger = createEndpointLogger(false, defaultLocale);
+  const sdk = createOpenRouter({
+    apiKey: "fixture",
+    fetch: Object.assign(
+      async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const body = parseJsonValue(String(init?.body));
+        if (!isJsonRecord(body)) {
+          return new Response(null, { status: 400 });
+        }
+        const options = {
+          fetchImpl: attempts.scope(upstream),
+          logger,
+          serialize: (value: JsonRecord): string => JSON.stringify(value),
+          replaceAfterRelease: false,
+        };
+        const guarded = await fetchWithGarbledGuard(url, init, body, options);
+        return withBufferedToolCalls(guarded, {
+          provider: "OpenRouter",
+          logger,
+          retry: {
+            replaceVisible: false,
+            resend: () => fetchWithGarbledGuard(url, init, body, options),
+          },
+        });
+      },
+      { preconnect: upstream.preconnect },
+    ),
+  });
+  return { chat: sdk.chat, generationAttempts: attempts };
+}
+
+function sse(
+  events: ReadonlyArray<Record<string, JSONValue | undefined>>,
+  headerId?: string,
+): Response {
+  const headers = new Headers({ "content-type": "text/event-stream" });
+  if (headerId) {
+    headers.set("x-generation-id", headerId);
+  }
+  const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`);
+  return new Response(`${body.join("")}data: [DONE]\n\n`, { headers });
+}
+
+function tokenUsage(cost?: number): JsonRecord {
+  return {
+    prompt_tokens: 10,
+    completion_tokens: 5,
+    total_tokens: 15,
+    ...(cost === undefined ? {} : { cost }),
+  };
 }
 
 /** Recorder that keeps every write in arrays (start and end). */
@@ -187,8 +294,11 @@ describe("OpenRouterGenerationAttempts", () => {
       finishReason: "tool_calls",
       reportedCostUsd: 0.00101168,
     });
-    expect(attempts.takeBilledGenerationIds()).toEqual([FIRST_ID]);
-    expect(attempts.takeBilledGenerationIds()).toEqual([]);
+    expect(
+      attempts.takeResponseGenerationId({
+        headers: Object.fromEntries(response.headers),
+      }),
+    ).toBe(FIRST_ID);
     // Billed by its step: no longer the request in flight.
     expect(attempts.latestGenerationIdSince(0)).toBeNull();
   });
@@ -216,8 +326,6 @@ describe("OpenRouterGenerationAttempts", () => {
       endedBy: "cancelled",
       reportedCostUsd: null,
     });
-    // Nothing billed by the step: the deferred lookup prices it.
-    expect(attempts.takeBilledGenerationIds()).toEqual([]);
     // A later step does not see the earlier step's attempt.
     expect(attempts.latestGenerationIdSince(Date.now() + 1)).toBeNull();
   });
@@ -252,13 +360,290 @@ describe("OpenRouterGenerationAttempts", () => {
         [2, SECOND_ID, "body"],
       ],
     );
-    expect(attempts.takeBilledGenerationIds()).toEqual([SECOND_ID]);
+    expect(
+      attempts.takeResponseGenerationId({
+        headers: Object.fromEntries(first.headers),
+      }),
+    ).toBe(SECOND_ID);
 
     // A new SDK request starts its own numbering.
     const next = attempts.scope(replay([() => toResponse(FIRST)]));
     await (await next(URL_CHAT, chatInit({ stream: true }))).text();
     await attempts.flush();
     expect(rec.ended.at(-1)?.attempt).toBe(1);
+  });
+
+  it.each(retryCases)(
+    "%s",
+    async (_label, { firstCost, retryCost, retryId, malformedTool, noFirstHeader }) => {
+      const rec = recorder();
+      const attempts = new OpenRouterGenerationAttempts({
+        recorder: rec.recorder,
+        modelId: null,
+        now: () => 1,
+      });
+      // The tracker sees the first receipt before the guard drops its events.
+      const bad = { id: FIRST_ID, provider: "BadHost", model: "fixture" };
+      const rejected = malformedTool
+        ? [
+            {
+              ...bad,
+              error: {
+                code: "malformed_tool_call",
+                message: "Provider could not complete the request",
+              },
+              usage: tokenUsage(firstCost),
+            },
+          ]
+        : [
+            {
+              ...bad,
+              choices: [{ index: 0, delta: { content: GARBLED } }],
+            },
+            {
+              ...bad,
+              choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+              usage: tokenUsage(firstCost),
+            },
+          ];
+      const good = {
+        id: retryId === "body" ? SECOND_ID : undefined,
+        provider: "Wafer",
+        model: "fixture",
+      };
+      const upstream = replay([
+        () => sse(rejected, noFirstHeader ? undefined : FIRST_ID),
+        () =>
+          sse(
+            [
+              { ...good, choices: [{ index: 0, delta: { content: ANSWER } }] },
+              {
+                ...good,
+                choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+                usage: tokenUsage(retryCost),
+              },
+            ],
+            retryId === "header" ? SECOND_ID : undefined,
+          ),
+      ]);
+      const provider = guardedProvider(attempts, upstream);
+      const result = streamText({
+        model: provider.chat("fixture"),
+        prompt: "Explain quantum computing briefly.",
+      });
+      expect(await result.text).toBe(ANSWER);
+      expect(await result.usage).toMatchObject({ inputTokens: 10, outputTokens: 5 });
+      const response = await result.response;
+      expect(response.headers?.["x-generation-id"]).toBe(
+        noFirstHeader ? undefined : FIRST_ID,
+      );
+      if (retryId === "body") {
+        expect(response.id).toBe(SECOND_ID);
+      }
+
+      await attempts.flush();
+      expect(rec.started).toHaveLength(2);
+      expect(response.headers?.[ATTEMPT_HEADER]).toBe(rec.started[0]?.id);
+      expect(rec.ended).toHaveLength(2);
+      expect(rec.ended).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          attempt: 1,
+          generationId: FIRST_ID,
+          reportedCostUsd: firstCost ?? null,
+        }),
+        expect.objectContaining({
+          attempt: 2,
+          generationId: retryId === "none" ? null : SECOND_ID,
+          reportedCostUsd: retryCost ?? null,
+        }),
+      ]));
+
+      const paidIds: string[] = [];
+      const paidId = retryId === "none" ? undefined : SECOND_ID;
+      expect(recordBilledProviderRequestIds(provider, response, paidIds)).toBe(paidId);
+      expect(recordBilledProviderRequestIds(provider, response, paidIds, true))
+        .toBe(paidId);
+      expect(paidIds).toEqual(paidId ? [paidId] : []);
+      if (retryId === "body") {
+        expect(recordBilledProviderRequestIds(provider, { id: response.id }, []))
+          .toBe(SECOND_ID);
+      }
+      if (!noFirstHeader) {
+        expect(
+          recordBilledProviderRequestIds(
+            provider,
+            { headers: { "x-generation-id": FIRST_ID } },
+            [],
+          ),
+        ).toBe(paidId);
+      }
+      expect(attempts.latestGenerationIdSince(1)).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
+    "attributes a non-SSE JSON reply without provider generation headers (resend: %s)",
+    async (resend) => {
+      const rec = recorder();
+      const attempts = new OpenRouterGenerationAttempts({
+        recorder: rec.recorder,
+        modelId: null,
+        now: () => 1,
+      });
+      const json = (id: string, host: string, content: string): Response => {
+        const reply = {
+          generation_id: id,
+          model: "fixture",
+          provider: host,
+          choices: [{
+            message: { role: "assistant", content },
+            finish_reason: "stop",
+          }],
+          usage: tokenUsage(0.0001),
+        };
+        return resend ? Response.json(reply) : new Response(JSON.stringify(reply));
+      };
+      const upstream = replay(
+        resend
+          ? [() => json(FIRST_ID, "BadHost", GARBLED), () => json(SECOND_ID, "Wafer", ANSWER)]
+          : [() => json(FIRST_ID, "Wafer", ANSWER)],
+      );
+      const provider = guardedProvider(attempts, upstream);
+      const result = await generateText({
+        model: provider.chat("fixture"),
+        prompt: "Explain quantum computing briefly.",
+      });
+      const delivered = resend ? SECOND_ID : FIRST_ID;
+      expect(result.text).toBe(ANSWER);
+      expect(result.response.headers?.["x-generation-id"]).toBeUndefined();
+      expect(result.response.headers?.[ATTEMPT_HEADER]).toBe(rec.started.at(-1)?.id);
+      const paidIds: string[] = [];
+      expect(recordBilledProviderRequestIds(provider, result.response, paidIds))
+        .toBe(delivered);
+      expect(paidIds).toEqual([delivered]);
+
+      const priorPaidIds = ["gen-earlier-paid"];
+      expect(recordBilledProviderRequestIds(provider, result.response, priorPaidIds, true))
+        .toBe("gen-earlier-paid");
+      expect(priorPaidIds).toEqual(["gen-earlier-paid"]);
+      expect(recordBilledProviderRequestIds(provider, { id: "aitxt-fixture" }, []))
+        .toBeUndefined();
+
+      await attempts.flush();
+      expect(rec.ended.at(-1)).toMatchObject({
+        generationId: delivered,
+        reportedCostUsd: 0.0001,
+      });
+      for (const record of [...rec.started, ...rec.ended]) {
+        expect(record).not.toHaveProperty("chatRequest");
+        expect(record).not.toHaveProperty("isEventStream");
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "skips a rejected generation when an ID-less resend is aborted before its first chunk (concurrent request: %s)",
+    async (concurrent) => {
+      const rec = recorder();
+      const attempts = new OpenRouterGenerationAttempts({
+        recorder: rec.recorder,
+        modelId: null,
+        now: () => 1,
+      });
+      const resendHeaders = Promise.withResolvers<Response>();
+      let firstCall = true;
+      const upstream = Object.assign(
+        (): Promise<Response> => {
+          if (firstCall) {
+            firstCall = false;
+            return Promise.resolve(toResponse(FIRST));
+          }
+          return resendHeaders.promise;
+        },
+        { preconnect: fetch.preconnect },
+      );
+      const requestFetch = attempts.scope(upstream);
+      const init = chatInit({ stream: true });
+      const other = concurrent
+        ? await attempts.scope(
+            replay([() => toResponse(SECOND, { holdBody: true })]),
+          )(URL_CHAT, init)
+        : undefined;
+      const first = await requestFetch(URL_CHAT, init);
+      await first.text();
+      expect(attempts.latestGenerationIdSince(1)).toBe(FIRST_ID);
+
+      const abort = new AbortController();
+      const replacement = requestFetch(URL_CHAT, { ...init, signal: abort.signal });
+      const beforeHeaders = attempts.latestGenerationIdSince(1);
+      resendHeaders.resolve(
+        new Response(new ReadableStream<Uint8Array>(), {
+          headers: { "content-type": "text/event-stream" },
+        }),
+      );
+      const response = await replacement;
+      abort.abort();
+      await response.body?.cancel("user stop before the first chunk");
+      const interrupted = attempts.latestGenerationIdSince(1);
+      await other?.body?.cancel();
+      await attempts.flush();
+      expect(rec.ended).toEqual(expect.arrayContaining([
+        expect.objectContaining({ generationId: FIRST_ID, reportedCostUsd: 0.00101168 }),
+        expect.objectContaining({ attempt: 2, generationId: null, endedBy: "cancelled" }),
+      ]));
+      expect(interrupted).toBe(concurrent ? SECOND_ID : null);
+      expect(beforeHeaders).toBe(concurrent ? SECOND_ID : null);
+    },
+  );
+
+  it("keeps a later aborted request in flight when an earlier scope is recorded", async () => {
+    const rec = recorder();
+    const attempts = new OpenRouterGenerationAttempts({
+      recorder: rec.recorder,
+      modelId: null,
+      now: () => 1,
+    });
+    const finished = await attempts.scope(replay([() => toResponse(FIRST)]))(
+      URL_CHAT,
+      chatInit({ stream: true }),
+    );
+    await finished.text();
+
+    const partial = { choices: [{ delta: { content: "Partial answer" } }] };
+    const pending = replay([
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller): void {
+              const event = `data: ${JSON.stringify(partial)}\n\n`;
+              controller.enqueue(new TextEncoder().encode(event));
+            },
+          }),
+          { headers: {
+            "content-type": "text/event-stream",
+            "x-generation-id": SECOND_ID,
+          } },
+        ),
+    ]);
+    const interrupted = await attempts.scope(pending)(URL_CHAT, chatInit({ stream: true }));
+    const reader = interrupted.body?.getReader();
+    expect(await reader?.read()).toMatchObject({ done: false });
+    await reader?.cancel("user stop");
+    const provider = guardedProvider(attempts, pending);
+    const paidIds: string[] = [];
+    recordBilledProviderRequestIds(
+      provider,
+      { headers: Object.fromEntries(finished.headers) },
+      paidIds,
+    );
+    expect(paidIds).toEqual([FIRST_ID]);
+    expect(inFlightGenerationId(provider, 1)).toBe(SECOND_ID);
+    await attempts.flush();
+    expect(rec.ended.at(-1)).toMatchObject({
+      generationId: SECOND_ID,
+      endedBy: "cancelled",
+      reportedCostUsd: null,
+    });
   });
 
   it("records HTTP errors and passes non-chat requests straight through", async () => {
@@ -315,7 +700,7 @@ describe("OpenRouterGenerationAttempts", () => {
     expect(usage.inputTokens).toBe(7764);
     expect(response.headers?.["x-generation-id"]).toBe(FIRST_ID);
     await attempts.flush();
-    expect(attempts.takeBilledGenerationIds()).toEqual([FIRST_ID]);
+    expect(attempts.takeResponseGenerationId(response)).toBe(FIRST_ID);
     expect(rec.ended[0]?.reportedCostUsd).toBe(0.00101168);
   });
 });
