@@ -38,6 +38,7 @@ import { useUser } from "@/user/private/me/hooks";
 
 import { getChatModelForUser } from "../../../../../ai-stream/models";
 import { StreamErrorType } from "../../../../../ai-stream/repository/core/constants";
+import { isClientOnly } from "../../../../../ai-stream/stream/hooks/send-parent";
 import { scopedTranslation as streamScopedTranslation } from "../../../../../ai-stream/stream/i18n";
 import { InferenceAccessCard } from "../../../../../ai-stream/stream/widget/inference-access-card";
 import {
@@ -50,6 +51,7 @@ import type { ChatMessage } from "../../../../db";
 import { ChatMessageRole } from "../../../../enum";
 import { useModelSelectorState } from "../../../../model-selector-state";
 import { useChatSettings } from "../../../../settings/hooks";
+import { removeMessage } from "../hooks/update-messages";
 import { scopedTranslation } from "../i18n";
 import { isBalanceCutStreamError } from "./balance-cut";
 import { CopyButton } from "./copy-button";
@@ -355,6 +357,24 @@ export function ErrorMessageBubble({
     }
   };
 
+  // Client-only bubbles (local error notices, optimistic placeholders) never
+  // existed in Postgres: drop them from the local cache without hitting DELETE.
+  const handleDelete = (): void => {
+    if (isClientOnly(message)) {
+      removeMessage(message.threadId, rootFolderId, logger, message.id);
+      return;
+    }
+    void (async (): Promise<void> => {
+      const messageIdDefs = await import("../[messageId]/definition");
+      navigate(messageIdDefs.default.DELETE, {
+        urlPathParams: { threadId: message.threadId, messageId: message.id },
+        data: { rootFolderId },
+        renderInModal: true,
+        popNavigationOnSuccess: 1,
+      });
+    })();
+  };
+
   if (isStepLimit) {
     return (
       <TurnPauseNotice
@@ -444,21 +464,7 @@ export function ErrorMessageBubble({
           >
             <MessageActionButton
               icon={Trash2}
-              onClick={(): void => {
-                void (async (): Promise<void> => {
-                  const messageIdDefs =
-                    await import("../[messageId]/definition");
-                  navigate(messageIdDefs.default.DELETE, {
-                    urlPathParams: {
-                      threadId: message.threadId,
-                      messageId: message.id,
-                    },
-                    data: { rootFolderId },
-                    renderInModal: true,
-                    popNavigationOnSuccess: 1,
-                  });
-                })();
-              }}
+              onClick={handleDelete}
               title={ts("widget.common.userMessageActions.deleteMessage")}
               variant="destructive"
             />
@@ -508,18 +514,6 @@ export function ErrorMessageBubble({
 
   const handleTryAnotherModel = (): void => {
     setModelSelectorOpen(true);
-  };
-
-  const handleDelete = (): void => {
-    void (async (): Promise<void> => {
-      const messageIdDefs = await import("../[messageId]/definition");
-      navigate(messageIdDefs.default.DELETE, {
-        urlPathParams: { threadId: message.threadId, messageId: message.id },
-        data: { rootFolderId },
-        renderInModal: true,
-        popNavigationOnSuccess: 1,
-      });
-    })();
   };
 
   const handleReport = (): void => {

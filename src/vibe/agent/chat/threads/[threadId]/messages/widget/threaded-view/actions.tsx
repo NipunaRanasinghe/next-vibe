@@ -23,6 +23,7 @@ import {
 } from "next-vibe/unified-ui/_shared/use-widget-context";
 import type { JSX } from "react";
 
+import { isClientOnly } from "../../../../../../ai-stream/stream/hooks/send-parent";
 import { DEFAULT_TTS_VOICE_ID } from "../../../../../../text-to-speech/constants";
 import type { TtsModelId } from "../../../../../../text-to-speech/models";
 import { useReadAloudEstimate } from "../../../../../../text-to-speech/voices/hooks";
@@ -33,6 +34,7 @@ import {
   useChatNavigationStore,
 } from "../../../../../hooks/use-chat-navigation-store";
 import { useMessageEditorStore } from "../../hooks/use-message-editor-store";
+import { removeMessage } from "../../hooks/update-messages";
 import { scopedTranslation } from "../../i18n";
 import { useMessageGroupName } from "../embedded-context";
 
@@ -109,6 +111,10 @@ export function ThreadedMessageActions({
   const startReply = useMessageEditorStore((s) => s.startReply);
 
   const handleDelete = (): void => {
+    if (isClientOnly(message) && rootFolderId) {
+      removeMessage(message.threadId, rootFolderId, logger, message.id);
+      return;
+    }
     void (async (): Promise<void> => {
       const messageIdDefs = await import("../../[messageId]/definition");
       navigate(messageIdDefs.default.DELETE, {

@@ -15,10 +15,12 @@ import { cn } from "next-vibe/unified-ui/_shared/cn";
 import { useWidgetNavigation } from "next-vibe/unified-ui/_shared/use-widget-context";
 import type React from "react";
 
+import { isClientOnly } from "../../../../../ai-stream/stream/hooks/send-parent";
 import { DEFAULT_TTS_VOICE_ID } from "../../../../../text-to-speech/constants";
 import { useTTSAudio } from "../../../../../text-to-speech/hooks";
 import { useReadAloudEstimate } from "../../../../../text-to-speech/voices/hooks";
 import type { ChatMessage } from "../../../../db";
+import { removeMessage } from "../hooks/update-messages";
 import { scopedTranslation } from "../i18n";
 import { CopyButton } from "./copy-button";
 import { useMessageGroupName } from "./embedded-context";
@@ -79,6 +81,10 @@ export function UserMessageActions({
   });
 
   const handleDelete = (): void => {
+    if (isClientOnly(message) && rootFolderId) {
+      removeMessage(message.threadId, rootFolderId, logger, message.id);
+      return;
+    }
     void (async (): Promise<void> => {
       const messageIdDefs = await import("../[messageId]/definition");
       navigate(messageIdDefs.default.DELETE, {

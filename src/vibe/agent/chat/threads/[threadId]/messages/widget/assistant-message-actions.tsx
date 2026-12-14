@@ -33,6 +33,7 @@ import {
   type CreditUsageChannelValue,
 } from "@/credits/usage-channel";
 
+import { isClientOnly } from "../../../../../ai-stream/stream/hooks/send-parent";
 import { DEFAULT_TTS_VOICE_ID } from "../../../../../text-to-speech/constants";
 import {
   prepareTextForTTS,
@@ -42,6 +43,7 @@ import { useTTSAudio } from "../../../../../text-to-speech/hooks";
 import type { TtsModelId } from "../../../../../text-to-speech/models";
 import { useReadAloudEstimate } from "../../../../../text-to-speech/voices/hooks";
 import type messagesDefinition from "../definition";
+import { removeMessage } from "../hooks/update-messages";
 import { scopedTranslation } from "../i18n";
 import { CopyButton } from "./copy-button";
 import { useMessageGroupName } from "./embedded-context";
@@ -124,7 +126,19 @@ export function AssistantMessageActions({
   const { groupHover } = useMessageGroupName();
   const { push: navigate } = useWidgetNavigation();
 
+  // Check if this message is currently streaming
+  const liveMessage = useWidgetItem<typeof messagesDefinition.GET>()(
+    (d) => d?.messages ?? [],
+    (m) => m.id,
+    messageId,
+  );
+  const isMessageStreaming = liveMessage?.metadata?.isStreaming ?? false;
+
   const handleDelete = (): void => {
+    if (liveMessage && isClientOnly(liveMessage) && rootFolderId) {
+      removeMessage(threadId, rootFolderId, logger, messageId);
+      return;
+    }
     void (async (): Promise<void> => {
       const messageIdDefs = await import("../[messageId]/definition");
       navigate(messageIdDefs.default.DELETE, {
@@ -135,14 +149,6 @@ export function AssistantMessageActions({
       });
     })();
   };
-
-  // Check if this message is currently streaming
-  const liveMessage = useWidgetItem<typeof messagesDefinition.GET>()(
-    (d) => d?.messages ?? [],
-    (m) => m.id,
-    messageId,
-  );
-  const isMessageStreaming = liveMessage?.metadata?.isStreaming ?? false;
 
   // Prepare content for TTS (strip think tags, markdown, convert line breaks)
   const ttsText = prepareTextForTTS(stripThinkTags(content));

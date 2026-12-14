@@ -34,6 +34,7 @@ import {
   sendMessage as sendMessageOp,
   type SendMessageResult,
 } from "../../../../../ai-stream/stream/hooks/send-message";
+import { isClientOnly } from "../../../../../ai-stream/stream/hooks/send-parent";
 import type { StartStreamFn } from "../../../../../ai-stream/stream/hooks/shared";
 import type { UseAIStreamReturn } from "../../../../../ai-stream/stream/hooks/use-ai-stream";
 import type { AiStreamT } from "../../../../../ai-stream/stream/i18n";
@@ -242,6 +243,7 @@ export function useMessageOperations(
   // Keep a ref to deps so async callbacks always use the latest values.
   // Prevents stale closures when React batches state updates during navigation.
   const depsRef = useRef(deps);
+  const deletingMessageIdsRef = useRef<Set<string>>(new Set());
   // Stop pressed while a new thread's first send had no real id yet.
   const stopRequestedBeforeThreadIdRef = useRef(false);
   useLayoutEffect(() => {
@@ -493,6 +495,18 @@ export function useMessageOperations(
         return;
       }
 
+      // Client-only messages (local error bubbles, optimistic placeholders)
+      // were never persisted server-side: remove from local cache only.
+      if (isClientOnly(message)) {
+        removeMessage(activeThreadId, currentRootFolderId, logger, messageId);
+        return;
+      }
+
+      if (deletingMessageIdsRef.current.has(messageId)) {
+        return;
+      }
+      deletingMessageIdsRef.current.add(messageId);
+
       // Handle server-side message deletion
       try {
         logger.debug("Message operations: Making DELETE request to server", {
@@ -543,6 +557,8 @@ export function useMessageOperations(
           "Message operations: Exception during message deletion",
           parseError(error),
         );
+      } finally {
+        deletingMessageIdsRef.current.delete(messageId);
       }
     },
     [logger, activeThreadId, currentRootFolderId, deleteMutateAsync],
