@@ -66,6 +66,88 @@ type AccessCheck = (
 /** Where in a history message a removed reference sat. */
 type RefSource = "attachment" | "generatedMedia" | "toolResult";
 
+const MEDIA_RESULT_KEYS = new Set(["file", "imageUrl", "videoUrl", "audioUrl"]);
+
+function resolveToolNames(toolCall: ToolCallMetadata): {
+  diagnosticName: string | null;
+  effectiveName: string | null;
+} {
+  const outer = toolCall.toolName?.trim() || null;
+  if (!outer) {
+    return { diagnosticName: null, effectiveName: null };
+  }
+  if (
+    outer === "execute-tool" &&
+    toolCall.args &&
+    typeof toolCall.args === "object" &&
+    !Array.isArray(toolCall.args) &&
+    !(toolCall.args instanceof Date)
+  ) {
+    const innerRaw = toolCall.args.toolName;
+    if (typeof innerRaw === "string" && innerRaw.trim().length > 0) {
+      const inner = innerRaw.trim();
+      return {
+        diagnosticName: `execute-tool:${inner}`,
+        effectiveName: inner,
+      };
+    }
+  }
+  return { diagnosticName: outer, effectiveName: outer };
+}
+
+/**
+ * True when a tool result has the shape `tool-output.ts` actually reads
+ * storage bytes from (`ContentResponse` or a media result carrying
+ * `file` / `imageUrl` / `videoUrl` / `audioUrl`, directly or under `result`).
+ */
+function hasLoadableMediaShape(result: WidgetData): boolean {
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result) ||
+    result instanceof Date
+  ) {
+    return false;
+  }
+  if ("isContentResponse" in result && Array.isArray(result.content)) {
+    return true;
+  }
+  for (const key of MEDIA_RESULT_KEYS) {
+    if (key in result) {
+      return true;
+    }
+  }
+  if (
+    "result" in result &&
+    result.result &&
+    typeof result.result === "object" &&
+    !Array.isArray(result.result) &&
+    !(result.result instanceof Date)
+  ) {
+    for (const key of MEDIA_RESULT_KEYS) {
+      if (key in result.result) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * `tool-help` returns endpoint documentation & synthetic example URLs
+ * (`/threads/files/7d3c1e6a-.../a.png`). Those are schema docs, never real
+ * storage objects — skip scanning them unless the result carries a media-load
+ * shape that `tool-output.ts` would actually fetch (prod 2026-12-14 02:26,
+ * `YWPFvbbzywVREyNx`: 16 fake doc URLs from `execute-tool:tool-help`).
+ */
+function isReadOnlySchemaDiscoveryResult(
+  toolCall: ToolCallMetadata,
+  result: WidgetData,
+): boolean {
+  const { effectiveName } = resolveToolNames(toolCall);
+  return effectiveName === "tool-help" && !hasLoadableMediaShape(result);
+}
+
 /** Every storage reference among the string leaves of a tool result. */
 function collectStorageRefs(value: WidgetData, out: StorageRef[]): void {
   if (typeof value === "string") {
@@ -218,7 +300,10 @@ export async function restrictIncognitoHistoryStorage(
     }
 
     let toolCall = metadata.toolCall;
-    if (toolCall?.result !== undefined) {
+    if (
+      toolCall?.result !== undefined &&
+      !isReadOnlySchemaDiscoveryResult(toolCall, toolCall.result)
+    ) {
       const refs: StorageRef[] = [];
       collectStorageRefs(toolCall.result, refs);
       const access = await Promise.all(
@@ -229,8 +314,9 @@ export async function restrictIncognitoHistoryStorage(
       );
       const refused = access.filter(({ verdict }) => verdict !== "allowed");
       if (refused.length > 0) {
-        if (toolCall.toolName) {
-          affectedToolNames.add(toolCall.toolName);
+        const { diagnosticName } = resolveToolNames(toolCall);
+        if (diagnosticName) {
+          affectedToolNames.add(diagnosticName);
         }
         const allMissing = refused.every(
           ({ verdict }) => verdict === "storage-metadata-missing",

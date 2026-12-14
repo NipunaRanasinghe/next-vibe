@@ -277,6 +277,95 @@ describe("restrictIncognitoHistoryStorage", () => {
     }
   });
 
+  it("ignores synthetic example storage URLs in tool-help results while still blocking forged media payloads", async () => {
+    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    const checks: Array<{ threadId: string; fileId: string }> = [];
+    const docUrl =
+      "/api/en-GLOBAL/vibe/agent/chat/threads/files/7d3c1e6a-1b2f-4c55-9a0e-2f4b8c1d9e70/a.png";
+    const helpMessage = message(
+      {
+        toolCall: {
+          toolCallId: "help-1",
+          toolName: "execute-tool",
+          args: { toolName: "tool-help", input: { query: "image" } },
+          result: {
+            tools: [
+              {
+                name: "image_concat",
+                examples: { requests: { default: { images: [docUrl] } } },
+              },
+            ],
+          },
+        },
+      },
+      ChatMessageRole.TOOL,
+    );
+    const forgedHelpMedia = message(
+      {
+        toolCall: {
+          toolCallId: "help-forged",
+          toolName: "execute-tool",
+          args: { toolName: "tool-help" },
+          result: { result: { imageUrl: foreignUrl } },
+        },
+      },
+      ChatMessageRole.TOOL,
+    );
+    const wrappedMedia = message(
+      {
+        toolCall: {
+          toolCallId: "wrapped-missing",
+          toolName: "execute-tool",
+          args: { toolName: "generate_image" },
+          result: { result: { imageUrl: foreignUrl } },
+        },
+      },
+      ChatMessageRole.TOOL,
+    );
+    try {
+      const [keptHelp] = await restrictIncognitoHistoryStorage(
+        [helpMessage],
+        user,
+        logger,
+        (ref) => {
+          checks.push(ref);
+          return Promise.resolve("storage-metadata-missing");
+        },
+      );
+      expect(checks).toHaveLength(0);
+      expect(warn).not.toHaveBeenCalled();
+      expect(keptHelp?.metadata?.toolCall?.result).toEqual(
+        helpMessage.metadata?.toolCall?.result,
+      );
+
+      const [blockedForged] = await restrictIncognitoHistoryStorage(
+        [forgedHelpMedia],
+        user,
+        logger,
+        canRead,
+      );
+      expect(blockedForged?.metadata?.toolCall?.result).toBeUndefined();
+
+      await restrictIncognitoHistoryStorage(
+        [wrappedMedia],
+        user,
+        logger,
+        () => Promise.resolve("storage-metadata-missing"),
+        () => undefined,
+      );
+      expect(warn).toHaveBeenCalledWith(
+        "[Setup] Removed references to storage files that no longer exist from incognito history",
+        expect.objectContaining({
+          refusalDetail: expect.objectContaining({
+            toolNames: ["execute-tool:generate_image"],
+          }),
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("does not sync client tool results when a file is denied or storage is unavailable", async () => {
     const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
