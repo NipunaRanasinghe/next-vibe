@@ -41,8 +41,8 @@ let productId = "";
 describe("Whop multi-currency accounting offer mappings", () => {
   beforeAll(async () => {
     const created = await createTestUser(`whop-mappings-${key}@example.com`);
+    expect(created.success).toBe(true);
     if (!created.success) {
-      expect.fail("test user not created");
       return;
     }
     owner = created.data;
@@ -101,8 +101,10 @@ describe("Whop multi-currency accounting offer mappings", () => {
         defaultTaxRate: 0,
       })
       .returning({ id: catalogProducts.id });
+    expect(
+      Boolean(receivable && clearing && revenue && packProduct),
+    ).toBe(true);
     if (!receivable || !clearing || !revenue || !packProduct) {
-      expect.fail("accounting fixture rows not created");
       return;
     }
     productId = packProduct.id;
