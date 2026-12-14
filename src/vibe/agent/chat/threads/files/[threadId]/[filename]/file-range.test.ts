@@ -8,6 +8,7 @@ import type { JWTPublicPayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 import { attachmentTargetTag } from "next-vibe/logger/attachment-target";
 import {
+  hasReportedHttpRefusal,
   httpFailureSource,
   setHttpSecurityContext,
 } from "next-vibe/logger/security-event";
@@ -303,11 +304,21 @@ test.each([
       user,
       logger,
       defaultLocale,
+      "resolve-media-reference",
     );
     expect(missing.failure).toBe("attachment-no-thread-or-metadata");
     expect(error.mock.calls.map(([message]) => message)).toEqual([
       "Chat file not found: no thread row and no file metadata",
     ]);
+    expect(error.mock.calls[0]?.[1]).toMatchObject({
+      refusalDetail: {
+        transport: "in-process",
+        inProcessCaller: "resolve-media-reference",
+        threadIdIsUuid: true,
+        attachmentTargetTag: expect.stringMatching(/^[A-Za-z0-9_-]{12}$/),
+        fileExtension: ".png",
+      },
+    });
     error.mockClear();
     const failed = await ChatFileRepository.getFile(
       { threadId, filename: `${fileId}.png` },
@@ -356,6 +367,7 @@ test("a missing file records request context without storing credentials or the 
     );
     expect(response).toMatchObject({ success: false });
     if ("success" in response && !response.success) {
+      expect(hasReportedHttpRefusal(response)).toBe(true);
       const source = httpFailureSource(response);
       expect(source).toMatchObject({
         stage: "handler-result",

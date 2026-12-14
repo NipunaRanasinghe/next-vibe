@@ -512,7 +512,9 @@ describe("media credit holds", () => {
         "en-GLOBAL",
       );
 
-      // Concurrent request sees pool credits held and is refused before dispatch.
+      // Concurrent request sees pool credits held and is refused before dispatch
+      // with an inFlight allowance so Studio renders the running-request state
+      // instead of an insufficient-credits wall.
       const second = await checkMediaBalance(
         user,
         33.7,
@@ -524,7 +526,59 @@ describe("media credit holds", () => {
       expect(second).toMatchObject({
         success: false,
         errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+        allowance: {
+          scope: "inFlight",
+          remaining: 6.3,
+          resetsAt: expect.any(String),
+        },
       });
+      const { hasReportedHttpRefusal, setHttpSecurityContext } =
+        await import("next-vibe/logger/security-event");
+      expect(second.success ? null : hasReportedHttpRefusal(second)).toBe(false);
+
+      // Same-origin browser requests mark the planned inFlight refusal as
+      // already reported (the info row above holds the math), avoiding a
+      // duplicate HTTP 402 warning row.
+      reserve.mockResolvedValueOnce(
+        success({
+          holdId: null,
+          granted: 0,
+          available: 6.3,
+          spendable: 40,
+          reserved: 33.7,
+          activeHolderCount: 1,
+        }),
+      );
+      const { NextRequest } = await import("next-vibe/ui/lib/request");
+      const sameOriginRequest = new NextRequest(
+        "https://example.test/api/en-GLOBAL/vibe/agent/video-generation",
+        {
+          method: "POST",
+          headers: { "sec-fetch-site": "same-origin" },
+        },
+      );
+      setHttpSecurityContext(
+        logger,
+        sameOriginRequest.headers,
+        undefined,
+        sameOriginRequest,
+      );
+      const sameOriginHeld = await checkMediaBalance(
+        user,
+        33.7,
+        "en-GLOBAL",
+        logger,
+        VideoGenModelId.KLING_V2_5_TURBO_T2V,
+        { reserve: true },
+      );
+      expect(sameOriginHeld).toMatchObject({
+        success: false,
+        errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+        allowance: { scope: "inFlight", remaining: 6.3 },
+      });
+      expect(
+        sameOriginHeld.success ? null : hasReportedHttpRefusal(sameOriginHeld),
+      ).toBe(true);
       expect(info).toHaveBeenCalledWith(
         "[MediaGen] Pool credits held by another in-flight request",
         expect.objectContaining({
@@ -533,6 +587,7 @@ describe("media credit holds", () => {
             requiredCredits: 33.7,
             reservedCredits: 33.7,
             availableCredits: 6.3,
+            heldByOtherRequest: true,
           }),
         }),
       );

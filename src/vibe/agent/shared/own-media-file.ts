@@ -52,7 +52,13 @@ export async function loadOwnMediaFile(params: {
   const { url, position, user, locale, logger, logTag, onFailure } = params;
   const ref = parseStorageFileRef(url);
   if (ref) {
-    const file = await ChatFileRepository.getFile(ref, user, logger, locale);
+    const file = await ChatFileRepository.getFile(
+      ref,
+      user,
+      logger,
+      locale,
+      logTag,
+    );
     if (file.buffer.length === 0) {
       onFailure?.(file.failure ?? "empty");
       logger.info(`${logTag} File not readable`, {

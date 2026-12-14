@@ -30,6 +30,8 @@ import { protectedBalance } from "@/credits/anti-farming/spending";
 import type { UsageAttribution, UsageUpstreamCost } from "@/credits/db";
 import type { CreditsT } from "@/credits/i18n";
 import { scopedTranslation as creditsScopedTranslation } from "@/credits/i18n";
+import { scopedTranslation as publicCapTranslation } from "@/credits/public-cap/i18n";
+import { PublicCapRepository } from "@/credits/public-cap/repository";
 import {
   CREDIT_HOLD_KEEPALIVE_MS,
   CreditRepository,
@@ -111,7 +113,13 @@ export async function resolveMediaReference(
   }
   const ref = parseStorageFileRef(url);
   if (ref) {
-    const file = await ChatFileRepository.getFile(ref, user, logger, locale);
+    const file = await ChatFileRepository.getFile(
+      ref,
+      user,
+      logger,
+      locale,
+      "resolve-media-reference",
+    );
     if (file.buffer.length === 0) {
       onFailure?.(file.failure ?? "attachment-content-empty");
       return null;
@@ -360,6 +368,16 @@ export async function checkMediaBalance(
       return reservation;
     }
     if (!reservation.data.holdId) {
+      const heldByOtherRequest =
+        reservation.data.reserved > 0 &&
+        reservation.data.spendable + 1e-9 >= creditCost;
+      const inFlightAllowance = heldByOtherRequest
+        ? {
+            scope: "inFlight" as const,
+            remaining: Math.max(0, reservation.data.available),
+            resetsAt: PublicCapRepository.nextReset().toISOString(),
+          }
+        : undefined;
       logger.info("[MediaGen] Pool credits held by another in-flight request", {
         refusalDetail: {
           model,
@@ -369,14 +387,20 @@ export async function checkMediaBalance(
           reservedCredits: reservation.data.reserved,
           availableCredits: reservation.data.available,
           activeHolderCount: reservation.data.activeHolderCount ?? 0,
+          heldByOtherRequest,
           stage: "before-provider-request",
         },
       });
-      return withHttpFailureSource(
+      const refusal = withHttpFailureSource(
         logger,
         fail({
-          message: tCredits("errors.insufficientCredits", { cost: creditCost }),
+          message: heldByOtherRequest
+            ? publicCapTranslation
+                .scopedT(locale)
+                .t("repository.reservedByRunningReply")
+            : tCredits("errors.insufficientCredits", { cost: creditCost }),
           errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+          ...(inFlightAllowance ? { allowance: inFlightAllowance } : {}),
         }),
         "handler-result",
         "media-credit-hold-contention",
@@ -387,6 +411,13 @@ export async function checkMediaBalance(
           reservedCredits: reservation.data.reserved,
         },
       );
+      if (
+        isPlannedAllowanceRefusal(inFlightAllowance, !user.isPublic) &&
+        httpCallerForLogger(logger)?.requestContext?.fetchSite === "same-origin"
+      ) {
+        markHttpRefusalReported(refusal);
+      }
+      return refusal;
     }
     const holdId = reservation.data.holdId;
     const keepAliveTimer = setInterval(() => {

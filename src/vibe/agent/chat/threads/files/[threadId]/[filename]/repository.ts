@@ -57,6 +57,7 @@ import {
 import { findDeletedThreadNamespaces } from "../../../../storage/storage-purge/thread-deletion";
 import { THREAD_TOMBSTONES_LIVE_AT } from "../../../../storage/thread-orphan-sweep/constants";
 import { findReferencedNamespaces } from "../../../../storage/thread-orphan-sweep/references";
+import { buildStorageFilePath } from "../../../../storage/storage-url";
 import { isThreadNamespaceCandidate } from "../../../../storage/thread-orphan-sweep/selection";
 import {
   isSinglePathSegment,
@@ -395,6 +396,7 @@ export class ChatFileRepository {
     logger: EndpointLogger,
     locale: CountryLanguage,
     request?: Request,
+    inProcessCaller?: string,
   ): Promise<
     { source: StoredFileSource } | { source: null; denialCode: string }
   > {
@@ -448,6 +450,14 @@ export class ChatFileRepository {
         if (!fileMetadata) {
           // Not a permission question: nothing exists under this thread id
           // (deleted file, wrong link, probe). Served as 404 like a denial.
+          const targetUrl =
+            request?.url ??
+            `https://in-process.invalid${buildStorageFilePath(data.threadId, data.filename)}`;
+          const boundedCaller =
+            inProcessCaller
+              ?.replace(/[^a-z0-9._:/ -]/gi, "")
+              .trim()
+              .slice(0, 64) || null;
           logger.error(
             "Chat file not found: no thread row and no file metadata",
             {
@@ -457,9 +467,12 @@ export class ChatFileRepository {
                 data.threadId === SKILL_AVATAR_STORAGE_NAMESPACE,
               refusalDetail: {
                 ...describeAttachmentRequest(request),
-                attachmentTargetTag: request
-                  ? await attachmentTargetTag(request.url, request.url)
-                  : null,
+                attachmentTargetTag: await attachmentTargetTag(
+                  targetUrl,
+                  targetUrl,
+                ),
+                threadIdIsUuid: isThreadNamespaceCandidate(data.threadId),
+                ...(request ? {} : { inProcessCaller: boundedCaller }),
                 fileExtension:
                   /^\.(?:png|jpe?g|webp|gif|svg|mp4|webm|mp3|wav|pcm)$/i
                     .exec(path.extname(data.filename))?.[0]
@@ -631,12 +644,15 @@ export class ChatFileRepository {
     user: JwtPayloadType | undefined,
     logger: EndpointLogger,
     locale: CountryLanguage,
+    inProcessCaller?: string,
   ): Promise<{ buffer: Buffer; contentType: string; failure?: string }> {
     const lookup = await ChatFileRepository.lookupFileSource(
       data,
       user,
       logger,
       locale,
+      undefined,
+      inProcessCaller,
     );
     const { source } = lookup;
     if (source === null) {
@@ -727,7 +743,7 @@ export class ChatFileRepository {
           markHttpRefusalReported(refusal);
           return refusal;
         }
-        return withHttpFailureSource(
+        const refusal = withHttpFailureSource(
           logger,
           notFound(),
           "handler-result",
@@ -741,6 +757,19 @@ export class ChatFileRepository {
             storage: agentEnv.CHAT_STORAGE_TYPE,
           },
         );
+        // These denial paths already logged their primary logger.error row
+        // with full attachment evidence on the same requestId: avoid emitting
+        // a second generic HTTP 404 warning row for the same request.
+        if (
+          lookup.denialCode === "attachment-no-thread-or-metadata" ||
+          lookup.denialCode === "attachment-owner-mismatch" ||
+          lookup.denialCode === "attachment-thread-access-denied" ||
+          lookup.denialCode === "attachment-no-identity" ||
+          lookup.denialCode === "attachment-metadata-read-failed"
+        ) {
+          markHttpRefusalReported(refusal);
+        }
+        return refusal;
       }
       const source = lookup.source;
       // ?download=<name>: the Media Studio download button asks for a
