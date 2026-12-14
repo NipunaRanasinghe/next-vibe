@@ -1783,7 +1783,11 @@ class FetchUrlService {
           response.status === 401 ||
           response.status === 402 ||
           response.status === 403
-            ? describeSupplierAccessRefusal(raw, envelope?.status?.error)
+            ? describeSupplierAccessRefusal(
+                raw,
+                envelope?.status?.error,
+                response.headers,
+              )
             : undefined;
         const target = evidence.targetStatusCode
           ? `Target HTTP ${evidence.targetStatusCode}.`

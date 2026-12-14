@@ -65,35 +65,142 @@ export function describeSupplierError(error: string): {
   };
 }
 
+interface AccessRefusalHeaderEvidence {
+  serverVendor: "cloudflare" | "nginx" | "envoy" | "aws" | "other" | null;
+  hasCfRay: boolean;
+  contentTypeKind: "json" | "text" | "html" | "other" | null;
+}
+
+function describeAccessRefusalHeaders(
+  headers: Pick<Headers, "get">,
+): AccessRefusalHeaderEvidence {
+  const server = headers.get("server")?.toLowerCase() ?? "";
+  const serverVendor: AccessRefusalHeaderEvidence["serverVendor"] =
+    server === ""
+      ? null
+      : server.includes("cloudflare")
+        ? "cloudflare"
+        : server.includes("nginx")
+          ? "nginx"
+          : server.includes("envoy")
+            ? "envoy"
+            : server.includes("aws") || server.includes("cloudfront")
+              ? "aws"
+              : "other";
+  const contentType = headers.get("content-type")?.toLowerCase() ?? "";
+  const contentTypeKind: AccessRefusalHeaderEvidence["contentTypeKind"] =
+    contentType === ""
+      ? null
+      : contentType.includes("json")
+        ? "json"
+        : contentType.includes("html")
+          ? "html"
+          : contentType.includes("text/")
+            ? "text"
+            : "other";
+  return {
+    serverVendor,
+    hasCfRay: Boolean(headers.get("cf-ray")),
+    contentTypeKind,
+  };
+}
+
 /** Small supplier access refusals can arrive outside the JSON envelope. */
 export function describeSupplierAccessRefusal(
   raw: string | undefined,
   envelopeMessage: string | undefined,
+  headers?: Pick<Headers, "get">,
 ): {
   bodyKind: "unread" | "empty" | "json" | "markup" | "text";
-  reportedReason: "credential" | "credits" | "ip-restriction" | null;
+  reportedReason:
+    | "credential"
+    | "credits"
+    | "ip-restriction"
+    | "domain-blocked"
+    | "rate-limit"
+    | "plan-restriction"
+    | "account-suspended"
+    | "waf-or-edge"
+    | null;
+  serverVendor?: AccessRefusalHeaderEvidence["serverVendor"];
+  hasCfRay?: boolean;
+  contentTypeKind?: AccessRefusalHeaderEvidence["contentTypeKind"];
 } {
   const prefix = raw?.slice(0, 512).trimStart();
-  const bodyKind = prefix === undefined
-    ? "unread"
-    : prefix === ""
-      ? "empty"
-      : prefix.startsWith("{") || prefix.startsWith("[")
-        ? "json"
-        : prefix.startsWith("<")
-          ? "markup"
-          : "text";
-  const message = envelopeMessage ?? (bodyKind === "text" && raw && raw.length <= 512 ? raw : "");
-  if (/\b(?:invalid|expired|revoked|missing) api key\b|\bapi key (?:is )?(?:invalid|expired|revoked|missing|not valid)\b/iu.test(message)) {
-    return { bodyKind, reportedReason: "credential" };
+  const bodyKind =
+    prefix === undefined
+      ? "unread"
+      : prefix === ""
+        ? "empty"
+        : prefix.startsWith("{") || prefix.startsWith("[")
+          ? "json"
+          : prefix.startsWith("<")
+            ? "markup"
+            : "text";
+  const headerEvidence: Partial<AccessRefusalHeaderEvidence> = headers
+    ? describeAccessRefusalHeaders(headers)
+    : {};
+  const message =
+    envelopeMessage ??
+    (bodyKind === "text" && raw && raw.length <= 512 ? raw : "");
+  if (
+    /\b(?:invalid|expired|revoked|missing) api key\b|\bapi key (?:is )?(?:invalid|expired|revoked|missing|not valid)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "credential", ...headerEvidence };
   }
-  if (/\binsufficient (?:credits|balance)\b|\b(?:credits|balance) (?:are |is )?(?:exhausted|depleted)\b/iu.test(message)) {
-    return { bodyKind, reportedReason: "credits" };
+  if (
+    /\binsufficient (?:credits|balance)\b|\b(?:credits|balance) (?:are |is )?(?:exhausted|depleted)\b|\b(?:out of|no) credits\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "credits", ...headerEvidence };
   }
-  if (/\bip(?: address)? (?:is )?(?:not allowed|not allowlisted|not whitelisted|blocked)\b/iu.test(message)) {
-    return { bodyKind, reportedReason: "ip-restriction" };
+  if (
+    /\bip(?: address)? (?:is )?(?:not allowed|not allowlisted|not whitelisted|blocked)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "ip-restriction", ...headerEvidence };
   }
-  return { bodyKind, reportedReason: null };
+  if (
+    /\b(?:domain|website|site|url|host|target) (?:is )?(?:blocked|restricted|forbidden|prohibited|blacklisted|not allowed|not supported|disallowed)\b|\b(?:blocked|blacklisted|restricted|prohibited) (?:domain|website|site|url|host)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "domain-blocked", ...headerEvidence };
+  }
+  if (
+    /\b(?:rate limit|too many requests|concurrent|concurrency|quota exceeded|daily limit|monthly limit)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "rate-limit", ...headerEvidence };
+  }
+  if (
+    /\b(?:subscription|plan|tier|trial)\b[^.]{0,40}\b(?:expired|inactive|required|upgrade|limit|not included)\b|\bupgrade (?:your )?(?:plan|account|subscription)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "plan-restriction", ...headerEvidence };
+  }
+  if (
+    /\baccount (?:is |has been )?(?:suspended|disabled|banned|locked|terminated|deactivated)\b/iu.test(
+      message,
+    )
+  ) {
+    return { bodyKind, reportedReason: "account-suspended", ...headerEvidence };
+  }
+  if (
+    /\b(?:cloudflare|waf|ray id|attention required|access denied|forbidden)\b/iu.test(
+      message,
+    ) ||
+    headerEvidence.hasCfRay === true
+  ) {
+    return { bodyKind, reportedReason: "waf-or-edge", ...headerEvidence };
+  }
+  return { bodyKind, reportedReason: null, ...headerEvidence };
 }
 
 // Extract status evidence even when the HTTP status and body disagree.

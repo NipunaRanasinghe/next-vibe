@@ -105,17 +105,72 @@ it("records the phases of a successful AI scrape with no persisted tool message"
 });
 
 describe("Scrappey proxy failures", () => {
-  it.each([
-    { body: "Invalid API key: private-fixture", bodyKind: "text", reportedReason: "credential" },
-    { body: "Insufficient credits: private-fixture", bodyKind: "text", reportedReason: "credits" },
-    { body: "<html>private-fixture</html>", bodyKind: "markup", reportedReason: null },
-  ])("retains bounded access evidence from a Scrappey 403 $bodyKind response", async (fixture) => {
+  const accessFixtures: Array<{
+    body: string;
+    headers: Record<string, string>;
+    bodyKind: string;
+    reportedReason: string | null;
+    serverVendor: string | null;
+    hasCfRay: boolean;
+    contentTypeKind: string | null;
+  }> = [
+    {
+      body: "Invalid API key: private-fixture",
+      headers: { "content-type": "text/plain" },
+      bodyKind: "text",
+      reportedReason: "credential",
+      serverVendor: null,
+      hasCfRay: false,
+      contentTypeKind: "text",
+    },
+    {
+      body: "Insufficient credits: private-fixture",
+      headers: { "content-type": "text/plain" },
+      bodyKind: "text",
+      reportedReason: "credits",
+      serverVendor: null,
+      hasCfRay: false,
+      contentTypeKind: "text",
+    },
+    {
+      body: "Domain is blocked by policy: private-fixture",
+      headers: { "content-type": "text/plain", server: "cloudflare" },
+      bodyKind: "text",
+      reportedReason: "domain-blocked",
+      serverVendor: "cloudflare",
+      hasCfRay: false,
+      contentTypeKind: "text",
+    },
+    {
+      body: "error code: 1010 private-fixture",
+      headers: {
+        "content-type": "text/plain",
+        server: "cloudflare",
+        "cf-ray": "999999999999-FRA",
+      },
+      bodyKind: "text",
+      reportedReason: "waf-or-edge",
+      serverVendor: "cloudflare",
+      hasCfRay: true,
+      contentTypeKind: "text",
+    },
+    {
+      body: "<html>private-fixture</html>",
+      headers: { "content-type": "text/html" },
+      bodyKind: "markup",
+      reportedReason: null,
+      serverVendor: null,
+      hasCfRay: false,
+      contentTypeKind: "html",
+    },
+  ];
+  it.each(accessFixtures)("retains bounded access evidence from a Scrappey 403 $bodyKind response ($reportedReason)", async (fixture) => {
     const service = FetchUrlContentRepository.getFetchUrlService();
     const list = spyOn(getStorageAdapter(), "listFilesByThread").mockResolvedValue([]);
     let attempts = 0;
     const upstream = proxyResponse(() => {
       attempts += 1;
-      return new Response(fixture.body, { status: 403 });
+      return new Response(fixture.body, { status: 403, headers: fixture.headers });
     });
     try {
       const result = await service.fetchUrl(
@@ -132,6 +187,9 @@ describe("Scrappey proxy failures", () => {
             supplierAccessRefusal: {
               bodyKind: fixture.bodyKind,
               reportedReason: fixture.reportedReason,
+              serverVendor: fixture.serverVendor,
+              hasCfRay: fixture.hasCfRay,
+              contentTypeKind: fixture.contentTypeKind,
             },
           }),
         })],
