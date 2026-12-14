@@ -159,6 +159,8 @@ class ReleaseAssetsTest(unittest.TestCase):
         badge = "images/badges/example-light.svg"
         icon = "images/site-icon-white.png"
         provider = "images/providers/example.ai.png"
+        favicon_svg = "favicon.svg"
+        favicon_ico = "favicon.ico"
         expired = "images/badges/older-dark.png"
         rejected = [
             "images/badges/../escape.svg",
@@ -167,6 +169,7 @@ class ReleaseAssetsTest(unittest.TestCase):
             "images/home-drafts/draft.png",
             "images/other/private.svg",
             "images/a..b.png",
+            "robots.txt",
         ]
         with tempfile.TemporaryDirectory() as folder:
             public = Path(folder)
@@ -181,19 +184,23 @@ class ReleaseAssetsTest(unittest.TestCase):
                     badge: b"current",
                     icon: b"new-icon",
                     provider: b"provider-logo",
+                    favicon_svg: b"<svg/>",
+                    favicon_ico: b"ico",
                     **dict.fromkeys(rejected, b"private"),
                 }),
                 public,
             )
-            self.assertEqual(copied, 3)
-            self.assertEqual(list(public.rglob("*.svg")), [public / badge])
+            self.assertEqual(copied, 5)
+            self.assertEqual(sorted(public.rglob("*.svg")), sorted([public / badge, public / favicon_svg]))
             self.assertEqual((public / badge).read_bytes(), b"current")
             self.assertEqual((public / icon).read_bytes(), b"new-icon")
             self.assertEqual((public / provider).read_bytes(), b"provider-logo")
+            self.assertEqual((public / favicon_ico).read_bytes(), b"ico")
+            self.assertFalse((public / "robots.txt").exists())
             self.assertFalse((public / expired).exists())
             config = (HERE.parent / "ha/edge-lb/routing/ingress.caddy").read_text()
-            matcher = re.search(r"path_regexp (\^/images/[^\n]+)", config).group(1)
-            for name in (badge, icon, provider, expired, *rejected):
+            matcher = re.search(r"path_regexp (\^/\(\?:images/[^\n]+)", config).group(1)
+            for name in (badge, icon, provider, favicon_svg, favicon_ico, "logo.png", "og-image.jpg", expired, *rejected):
                 self.assertEqual(
                     bool(assets.PUBLIC_IMAGE.fullmatch(name)),
                     bool(re.fullmatch(matcher, "/" + name)),

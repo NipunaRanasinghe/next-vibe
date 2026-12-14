@@ -22,10 +22,12 @@ ASSET = re.compile(
     r"|media/[a-zA-Z0-9_.~-]*[0-9a-f]{8,}[a-zA-Z0-9_.~-]*"
     r"\.(?:woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp|avif|ico))"
 )
-# Keep this public-only image path aligned with @cached_public_image in ingress.caddy.
+# Keep this public-only asset path aligned with @cached_public_image in ingress.caddy.
+# Excludes robots.txt so edge canaries still probe the live application.
 PUBLIC_IMAGE = re.compile(
-    r"images/(?:(?:badges|business|providers|skill-preview)/)?[a-z0-9](?:[a-z0-9-]*|\.[a-z0-9-]+)*\.(?:png|svg|jpe?g|webp)"
+    r"(?:images/(?:(?:badges|business|providers|skill-preview)/)?[a-z0-9](?:[a-z0-9-]*|\.[a-z0-9-]+)*\.(?:png|svg|jpe?g|webp)|favicon\.(?:ico|svg)|logo\.png|og-image\.jpg)"
 )
+ROOT_PUBLIC_ASSETS = ("favicon.ico", "favicon.svg", "logo.png", "og-image.jpg")
 RETENTION_SECONDS = 7 * 24 * 60 * 60
 RELEASE_KEEP = 10
 RELEASE_MAX_AGE = 3 * 24 * 60 * 60
@@ -152,8 +154,14 @@ def stage_public_images(source, public):
 
 
 def stage_running_public_images(app, public):
-    # A self-hosted build can omit the directory. Stream an empty tar then.
-    cmd = "cd /app/public && if test -d images; then tar -cf - images; else tar -cf - -T /dev/null; fi"
+    # A self-hosted build can omit images or root brand assets. Stream only what exists.
+    roots = " ".join(ROOT_PUBLIC_ASSETS)
+    cmd = (
+        f"cd /app/public && items=''; "
+        f"if test -d images; then items='images'; fi; "
+        f"for f in {roots}; do if test -f \"$f\"; then items=\"$items $f\"; fi; done; "
+        f"if test -n \"$items\"; then tar -cf - $items; else tar -cf - -T /dev/null; fi"
+    )
     with read_archive(["docker", "exec", app, "sh", "-c", cmd]) as archive:
         return stage_public_images(archive, public)
 

@@ -64,11 +64,11 @@ route {
 		path_regexp (?i)^/(?:[a-z]{2}(?:-[a-z]{2,6})?/)?v[0-9]+/(?:api\.(?:json|ya?ml)|(?:oas|openapi|spec|swagger)(?:\.(?:json|ya?ml))?|api-docs)/?$
 	}
 	respond @unknown_api_spec 404
-	# Public static images are static files from the app image. A request for
-	# a staged image does not need a healthy renderer or writable database.
+	# Public static images and root favicons/brand icons are static files from
+	# the app image (robots.txt stays origin-only for edge canaries).
 	@cached_public_image {
 		method GET HEAD
-		path_regexp ^/images/(?:(?:badges|business|providers|skill-preview)/)?[a-z0-9](?:[a-z0-9-]*|\.[a-z0-9-]+)*\.(png|svg|jpe?g|webp)$
+		path_regexp ^/(?:images/(?:(?:badges|business|providers|skill-preview)/)?[a-z0-9](?:[a-z0-9-]*|\.[a-z0-9-]+)*\.(png|svg|jpe?g|webp)|favicon\.(ico|svg)|logo\.png|og-image\.jpg)$
 		file {
 			root /data/ha-public
 		}
