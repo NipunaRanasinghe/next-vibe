@@ -375,7 +375,7 @@ export const chatModelDefinitions: Record<ChatModelId, ModelDefinition> = {
     parameterCount: 24,
     contextWindow: 128000, // updated: 2026-11-07 from venice-api
     icon: "venice-ai-logo",
-    inputs: ["text", "image"], // updated: 2026-11-07 from venice-api
+    inputs: ["text"], // updated: 2026-12-14 from venice-api (400: At most 0 image(s) may be provided in one prompt)
     outputs: ["text"], // updated: 2026-11-07 from venice-api
     providers: [
       {

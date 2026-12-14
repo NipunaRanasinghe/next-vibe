@@ -207,9 +207,6 @@ const imageVisionModelOptionsIndex: Record<
   [ImageVisionModelId.VENICE_UNCENSORED]: makeImageVisionOption(
     ImageVisionModelId.VENICE_UNCENSORED,
   ),
-  [ImageVisionModelId.VENICE_UNCENSORED_ROLEPLAY]: makeImageVisionOption(
-    ImageVisionModelId.VENICE_UNCENSORED_ROLEPLAY,
-  ),
   [ImageVisionModelId.GEMMA_4_UNCENSORED]: makeImageVisionOption(
     ImageVisionModelId.GEMMA_4_UNCENSORED,
   ),

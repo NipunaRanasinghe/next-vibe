@@ -821,9 +821,7 @@ export function createUncensoredAI(
       return {
         ...restBody,
         messages: modifiedMessages,
-        stream_options: parsedBody.stream
-          ? { include_usage: true }
-          : undefined,
+        stream_options: parsedBody.stream ? { include_usage: true } : undefined,
       };
     };
     const requestPayload = buildRequestPayload();

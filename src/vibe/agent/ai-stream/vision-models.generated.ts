@@ -43,7 +43,6 @@ export enum ImageVisionModelId {
   KIMI_K2_5 = "kimi_k2_5",
   GAB_AI_ARYA = "gab-ai-arya",
   VENICE_UNCENSORED = "venice-uncensored",
-  VENICE_UNCENSORED_ROLEPLAY = "venice-uncensored-roleplay",
   GEMMA_4_UNCENSORED = "gemma-4-uncensored",
   QWEN_3_6_PLUS_UNCENSORED = "qwen-3.6-plus-uncensored",
   MIMO_V2_6_FLASH_ABLITERATED = "mimo-v2.6-flash-abliterated",
