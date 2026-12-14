@@ -1591,9 +1591,33 @@ export class CreditRepository {
   }
 
   /**
-   * Guest free credits spent from the signup IP right before signup count
-   * once against the new account: one usage row, keyed so it never repeats.
-   * Only checked while the account's wallet is young.
+   * Bounded cache of userIds whose immutable pre-signup guest carryover window
+   * has already been settled (either applied via grantKey or confirmed 0).
+   * Prevents every credit check during the 48 h young-wallet window from
+   * re-scanning 24 h of credit_transactions and credit_wallets when carry = 0.
+   */
+  private static readonly signupCarryoverSettled = new Set<string>();
+  private static readonly SIGNUP_CARRYOVER_CACHE_MAX = 4096;
+
+  private static markSignupCarryoverSettled(userId: string): void {
+    if (
+      CreditRepository.signupCarryoverSettled.size >=
+      CreditRepository.SIGNUP_CARRYOVER_CACHE_MAX
+    ) {
+      const oldest = CreditRepository.signupCarryoverSettled
+        .values()
+        .next().value;
+      if (oldest !== undefined) {
+        CreditRepository.signupCarryoverSettled.delete(oldest);
+      }
+    }
+    CreditRepository.signupCarryoverSettled.add(userId);
+  }
+
+  /**
+   * Apply any uncounted guest spend from the signup IP in the 24 h before
+   * signup once against the new account: one usage row, keyed so it never
+   * repeats. Only checked while the account's wallet is young.
    */
   private static async applySignupGuestCarryover(
     pool: CreditPool,
@@ -1607,6 +1631,10 @@ export class CreditRepository {
     }
     const youngForMs = 2 * SIGNUP_GUEST_SPEND_LOOKBACK_HOURS * 3_600_000;
     if (Date.now() - userWallet.createdAt.getTime() > youngForMs) {
+      CreditRepository.signupCarryoverSettled.delete(userId);
+      return;
+    }
+    if (CreditRepository.signupCarryoverSettled.has(userId)) {
       return;
     }
     const grantKey = signupCarryoverGrantKey(userId);
@@ -1616,6 +1644,7 @@ export class CreditRepository {
       .where(sql`${creditTransactions.metadata}->>'grantKey' = ${grantKey}`)
       .limit(1);
     if (done) {
+      CreditRepository.markSignupCarryoverSettled(userId);
       return;
     }
     const poolLeadIds = pool.leadWallets
@@ -1626,7 +1655,14 @@ export class CreditRepository {
     const target = pool.leadWallets.toSorted(
       (a, b) => a.freePeriodStart.getTime() - b.freePeriodStart.getTime(),
     )[0];
-    if (!carryover || carry <= 0 || !target) {
+    if (!carryover) {
+      return;
+    }
+    if (carry <= 0) {
+      CreditRepository.markSignupCarryoverSettled(userId);
+      return;
+    }
+    if (!target) {
       return;
     }
     const now = new Date();
@@ -1675,6 +1711,7 @@ export class CreditRepository {
         },
       })
       .onConflictDoNothing();
+    CreditRepository.markSignupCarryoverSettled(userId);
     logger.debug("Counted guest spend from the signup IP against the account", {
       userId,
       carry,
@@ -3732,9 +3769,14 @@ export class CreditRepository {
       const isFreeTierPool =
         (pool.userWallet?.balance ?? 0) === 0 &&
         pool.leadWallets.every((w) => w.balance === 0);
-      // Model usage (allowPartial) is gated BEFORE generation by gateFreeTierCap; a
-      // post-generation rejection would only hand out the generation for free.
-      // Tools/features are billed up-front here, so gate them in this path.
+      // Model usage (allowPartial) is gated BEFORE generation by gateFreeTierCap,
+      // and pre-reserved media jobs (holdIds) are gated BEFORE generation by
+      // checkMediaBalance -> checkFeatureFreeTierCap + reserveModelRequest; a
+      // post-generation rejection would only hand out the generation for free
+      // (prod 2026-12-13 23:06:59, 1YaqnOi6-eR-fgtY: two parallel sound effects
+      // refused at settlement by newcomer-only after Venice already generated).
+      // Unreserved tools/features are billed up-front here, so gate them below.
+      const settlingPreReserved = Boolean(holdIds && holdIds.length > 0);
       let capIpAddress: string | undefined;
       if (isFreeTierPool && currentLeadId) {
         const [capLead] = await db
@@ -3744,7 +3786,7 @@ export class CreditRepository {
           .limit(1);
         capIpAddress = capLead?.ipAddress ?? undefined;
       }
-      if (isFreeTierPool && !allowPartial) {
+      if (isFreeTierPool && !allowPartial && !settlingPreReserved) {
         const capCheck = await PublicCapRepository.gate(
           {
             leadId: currentLeadId,
