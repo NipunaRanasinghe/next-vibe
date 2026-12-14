@@ -67,6 +67,16 @@ type AccessCheck = (
 type RefSource = "attachment" | "generatedMedia" | "toolResult";
 
 const MEDIA_RESULT_KEYS = new Set(["file", "imageUrl", "videoUrl", "audioUrl"]);
+const TOOL_HELP_NAMES = new Set([
+  "tool-help",
+  "help",
+  "h",
+  "ai-tools",
+  "tools:list",
+  "list",
+  "ls",
+  "vibe_help_tool_GET",
+]);
 
 function resolveToolNames(toolCall: ToolCallMetadata): {
   diagnosticName: string | null;
@@ -145,7 +155,11 @@ function isReadOnlySchemaDiscoveryResult(
   result: WidgetData,
 ): boolean {
   const { effectiveName } = resolveToolNames(toolCall);
-  return effectiveName === "tool-help" && !hasLoadableMediaShape(result);
+  return (
+    effectiveName !== null &&
+    TOOL_HELP_NAMES.has(effectiveName) &&
+    !hasLoadableMediaShape(result)
+  );
 }
 
 /** Every storage reference among the string leaves of a tool result. */
