@@ -682,6 +682,18 @@ describe("model tool arguments", () => {
     ]);
   });
 
+  it("guides the model when input is duplicated as inputinput", () => {
+    const schema = toolInputToJsonSchema(dispatch);
+    const issues = unknownToolFields(
+      schema,
+      { toolName: "rename-thread", inputinput: { title: "Summary" } },
+      "arguments",
+    );
+    expect(issues).toEqual([
+      "Unknown key 'inputinput' in arguments. Expected { toolName: string, input?: object, callbackMode?: wait|detach|wakeUp|endLoop|approve }. Use 'input' (not 'inputinput') for the target tool's fields",
+    ]);
+  });
+
   it("asks the model for a skill ID before dispatching ai-run with a display name or path", async () => {
     const user: JwtPrivatePayloadType = {
       isPublic: false,

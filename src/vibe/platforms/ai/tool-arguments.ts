@@ -249,9 +249,16 @@ export function unknownToolFields(
         hints.push(
           `This tool takes its fields at the top level. To run ${loggedToolName(entry)}, call that tool directly with its own fields, or call ${EXECUTE_TOOL_ALIAS} with this toolName and input`,
         );
-      } else if (path === "input" && key === "input" && isRecord(entry)) {
+      } else if (
+        (path === "input" && key === "input" && isRecord(entry)) ||
+        (key === "inputinput" && isRecord(entry))
+      ) {
         hints.push(
-          "Put the target fields directly inside the first input object",
+          path === "arguments" &&
+            properties &&
+            Object.hasOwn(properties, "input")
+            ? "Use 'input' (not 'inputinput') for the target tool's fields"
+            : "Put the target fields directly inside the first input object",
         );
       } else if (
         key === "toolIds" &&

@@ -215,6 +215,25 @@ export function describeExecuteToolValidationStage(args: ArgsRecord): string {
 export function normalizeExecuteToolArgs(args: ArgsRecord): ArgsRecord {
   let out: ArgsRecord = args;
 
+  // MiniMax occasionally duplicates the envelope's `input` key (`inputinput`,
+  // prod 2026-12-13 TyRjKB_DrpXftADO: { toolName: "rename-thread", inputinput: { title, description } }).
+  // Rename it only when `input` is absent and no unexpected sibling keys exist.
+  if (
+    !Object.hasOwn(out, "input") &&
+    Object.hasOwn(out, "inputinput") &&
+    typeof out["toolName"] === "string" &&
+    Object.keys(out).every(
+      (key) =>
+        key === "toolName" ||
+        key === "inputinput" ||
+        key === "callbackMode" ||
+        key === "instanceId",
+    )
+  ) {
+    const { inputinput: duplicatedInput, ...rest } = out;
+    out = { ...rest, input: duplicatedInput };
+  }
+
   const encodedInput = out["input"];
   if (typeof encodedInput === "string" || Array.isArray(encodedInput)) {
     const decoded = parseWrappedInput(encodedInput);

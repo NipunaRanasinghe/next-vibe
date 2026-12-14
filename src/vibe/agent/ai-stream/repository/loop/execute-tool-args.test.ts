@@ -44,6 +44,47 @@ describe("describeToolArgShape", () => {
 });
 
 describe("normalizeExecuteToolArgs", () => {
+  it("repairs a duplicated inputinput wrapper key when unambiguous", () => {
+    expect(
+      normalizeExecuteToolArgs({
+        toolName: "rename-thread",
+        inputinput: { title: "Title", description: "Summary" },
+      }),
+    ).toEqual({
+      toolName: "rename-thread",
+      input: { title: "Title", description: "Summary" },
+    });
+    expect(
+      normalizeExecuteToolArgs({
+        toolName: "rename-thread",
+        inputinput: '{"title":"Title"}',
+        callbackMode: "endLoop",
+      }),
+    ).toEqual({
+      toolName: "rename-thread",
+      input: { title: "Title" },
+      callbackMode: "endLoop",
+    });
+    const ambiguous = {
+      toolName: "rename-thread",
+      input: { title: "A" },
+      inputinput: { title: "B" },
+    };
+    expect(normalizeExecuteToolArgs(ambiguous)).toEqual({
+      toolName: "rename-thread",
+      input: { title: "A", inputinput: { title: "B" } },
+    });
+    const extraKey = {
+      toolName: "rename-thread",
+      inputinput: { title: "A" },
+      other: true,
+    };
+    expect(normalizeExecuteToolArgs(extraKey)).toEqual({
+      toolName: "rename-thread",
+      input: { inputinput: { title: "A" }, other: true },
+    });
+  });
+
   it("uses the supplied Describe Image query as context without changing it", () => {
     const fileUrl = "https://example.test/fixture.png";
     const query = "  Read the sign exactly.\nKeep the line breaks.";

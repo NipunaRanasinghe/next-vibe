@@ -1177,6 +1177,8 @@ export class StreamLoop implements StreamLoopState {
     // OpenRouter: the garbled-output guard may replace a broken attempt with
     // a retry mid-step; NanoGPT / OpenUncensored: a busy or malformed-tool-call
     // attempt is re-sent once. Either in-band marker arrives as a `raw` part.
+    // UncensoredAI also needs raw chunks so `readRawStreamResponseId` captures
+    // the SSE completion id before an interrupted stream emits an error part.
     const garbledGuardParams =
       modelConfig.apiProvider === ApiProvider.OPENROUTER ||
       modelConfig.apiProvider === ApiProvider.NANO_GPT ||
@@ -1185,7 +1187,9 @@ export class StreamLoop implements StreamLoopState {
             includeRawChunks: true,
             headers: { [GARBLED_REPLACE_HEADER]: "1" },
           }
-        : {};
+        : modelConfig.apiProvider === ApiProvider.UNCENSORED_AI
+          ? { includeRawChunks: true }
+          : {};
     const { headless, relayReceiver } = this.p.toolExecutionContext;
     if (
       modelConfig.apiProvider === ApiProvider.OPENUNCENSORED &&
