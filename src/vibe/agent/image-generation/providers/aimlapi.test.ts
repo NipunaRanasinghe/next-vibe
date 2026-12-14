@@ -161,6 +161,7 @@ describe("generateWithAimlapi", () => {
           400,
         ),
         json({ error: { message } }, 500),
+        json({ error: { message } }, 500),
       ]);
       const params = {
         providerModel: "aimlapi/seedream-5.5-uncensored",
@@ -169,6 +170,7 @@ describe("generateWithAimlapi", () => {
         locale: "en-GLOBAL",
         safetyIdentifier,
         fetchImpl,
+        retryDelayMs: 0,
       } satisfies Parameters<typeof generateWithAimlapi>[0];
       const refusal = await generateWithAimlapi(params);
       expect(refusal).toMatchObject({
@@ -265,6 +267,7 @@ describe("generateWithAimlapi", () => {
         Response.json(body, { status: 400, headers: { "x-request-id": requestId } }),
         json({ ...body, moderation_details: { moderation_stage: "output" } }, 400),
         json(body, 503),
+        json(body, 503),
         json({ ...body, error: { code: "different_code" } }, 400),
       ]);
       const params = {
@@ -274,6 +277,7 @@ describe("generateWithAimlapi", () => {
         logger,
         locale: "en-GLOBAL",
         fetchImpl,
+        retryDelayMs: 0,
       } satisfies Parameters<typeof generateWithAimlapi>[0];
       expect(await generateWithAimlapi(params)).toMatchObject({
         success: true,
@@ -454,6 +458,99 @@ describe("generateWithAimlapi", () => {
     });
     expect(!result.success && result.message).toContain("AIMLAPI_API_KEY");
     expect(calls).toHaveLength(0);
+  });
+
+  test("retries once on transient HTTP 500 and recovers with the generated image", async () => {
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      const { fetchImpl, calls } = scriptedFetch([
+        Response.json(
+          {
+            error: {
+              message:
+                "The provider completed without returning any image output.",
+            },
+          },
+          { status: 500, headers: { "x-request-id": "fixture-job-1" } },
+        ),
+        Response.json(
+          {
+            data: [{ url: "https://files.aimlapi.com/files/recovered.png" }],
+            meta: { usage: { credits_used: 1, usd_spent: 0.067 } },
+          },
+          { status: 200, headers: { "x-request-id": "fixture-job-2" } },
+        ),
+      ]);
+      const result = await generateWithAimlapi({
+        providerModel: "google/gemini-nano-banana-3",
+        prompt: "edit lighting",
+        inputMediaUrl: "data:image/png;base64,AAAA",
+        logger,
+        locale: "en-GLOBAL",
+        safetyIdentifier,
+        fetchImpl,
+        retryDelayMs: 0,
+      });
+      expect(calls).toHaveLength(2);
+      expect(result.success && result.data).toMatchObject({
+        imageUrl: "https://files.aimlapi.com/files/recovered.png",
+        providerJobId: "fixture-job-2",
+        upstreamCostUsd: 0.067,
+      });
+      expect(error).not.toHaveBeenCalled();
+      expect(info).toHaveBeenCalledWith(
+        "[AIMLAPI Images] Recovered after upstream HTTP 5xx",
+        expect.objectContaining({
+          model: "google/gemini-nano-banana-3",
+          previousStatus: 500,
+          previousProviderJobId: "fixture-job-1",
+          providerJobId: "fixture-job-2",
+        }),
+      );
+    } finally {
+      info.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  test("logs both attempts when HTTP 5xx persists on retry", async () => {
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    try {
+      const { fetchImpl, calls } = scriptedFetch([
+        Response.json(
+          { error: { message: "Internal failure 1" } },
+          { status: 500, headers: { "x-request-id": "fixture-fail-1" } },
+        ),
+        Response.json(
+          { error: { message: "Internal failure 2" } },
+          { status: 502, headers: { "x-request-id": "fixture-fail-2" } },
+        ),
+      ]);
+      const result = await generateWithAimlapi({
+        providerModel: "google/gemini-nano-banana-3",
+        prompt: "edit lighting",
+        logger,
+        locale: "en-GLOBAL",
+        safetyIdentifier,
+        fetchImpl,
+        retryDelayMs: 0,
+      });
+      expect(calls).toHaveLength(2);
+      expect(result.success).toBe(false);
+      expect(error).toHaveBeenCalledWith(
+        "[AIMLAPI Images] API error",
+        expect.objectContaining({
+          status: 502,
+          attempts: 2,
+          previousStatus: 500,
+          previousProviderJobId: "fixture-fail-1",
+          providerJobId: "fixture-fail-2",
+        }),
+      );
+    } finally {
+      error.mockRestore();
+    }
   });
 });
 

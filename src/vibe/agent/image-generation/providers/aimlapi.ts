@@ -13,6 +13,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
 import { agentEnv } from "../../env";
+import { pollDelay } from "../../shared/poll-delay";
 import { extractHeaderRequestId } from "../../shared/provider-job-id";
 import { scopedTranslation } from "../i18n";
 
@@ -38,6 +39,7 @@ import { scopedTranslation } from "../i18n";
 const AIMLAPI_IMAGES_URL = "https://api.aimlapi.com/v1/images/generations";
 const AIMLAPI_IMAGE_EDITS_URL = "https://api.aimlapi.com/v1/images/edits";
 const AIMLAPI_SEEDREAM_55 = "aimlapi/seedream-5.5-uncensored";
+const AIMLAPI_5XX_RETRY_DELAY_MS = 1000;
 
 type AimlapiImageFamily = "gemini" | "gptImage" | "sized";
 
@@ -328,6 +330,8 @@ export async function generateWithAimlapi(params: {
   locale: CountryLanguage;
   /** Fixture-aware fetch bound once per generation (see createFixtureFetch). */
   fetchImpl: typeof globalThis.fetch;
+  /** Override backoff before the single HTTP 5xx retry (tests). */
+  retryDelayMs?: number;
 }): Promise<
   ResponseType<{
     imageUrl: string;
@@ -349,6 +353,7 @@ export async function generateWithAimlapi(params: {
     logger,
     locale,
     fetchImpl,
+    retryDelayMs = AIMLAPI_5XX_RETRY_DELAY_MS,
   } = params;
   const { t } = scopedTranslation.scopedT(locale);
 
@@ -364,7 +369,7 @@ export async function generateWithAimlapi(params: {
   }
 
   try {
-    const request = await buildAimlapiImageRequest({
+    let request = await buildAimlapiImageRequest({
       providerModel,
       prompt,
       safetyIdentifier,
@@ -400,148 +405,227 @@ export async function generateWithAimlapi(params: {
     if (seedream) {
       logger.info(OperationalOutcome.AIMLAPI_SEEDREAM_SUBMITTED);
     }
-    const requestStartedAt = performance.now();
-    const response = await fetchImpl(request.url, {
-      method: "POST",
-      headers,
-      body: request.body,
-    });
-    const responseHeadersMs = Math.round(performance.now() - requestStartedAt);
-    const text = await response.text();
-    const firstBodyMs = Math.round(performance.now() - requestStartedAt);
-    let data: AimlapiImageResponse | null = null;
-    try {
-      const parsed = aimlapiImageResponseSchema.safeParse(JSON.parse(text));
-      data = parsed.success ? parsed.data : null;
-    } catch {
-      data = null;
-    }
-    const providerJobId = extractHeaderRequestId(response.headers, [
-      "x-request-id",
-      "request-id",
-    ]);
-    if (providerJobId) {
-      onProviderJobId?.(providerJobId);
-    }
-    const imageUrl = data?.data?.find((item) => item.url)?.url ?? undefined;
-    if (!response.ok || !data || !imageUrl) {
-      const errorMessage = errorTextOf(data, text);
-      const error = data?.error;
-      const moderationStage =
-        data?.moderation_details?.moderation_stage ??
-        (typeof error === "object"
-          ? error?.moderation_details?.moderation_stage
-          : undefined);
-      const inputModeration =
-        response.status === 400 &&
-        typeof error === "object" &&
-        error?.code === "moderation_blocked" &&
-        moderationStage === "input";
-      const refusalKind = inputModeration
-        ? "inputModeration"
-        : data && (response.status === 400 || response.ok)
-          ? AIMLAPI_POLICY_REFUSALS.find(({ pattern }) =>
-              pattern.test(errorMessage.trim()),
-            )?.kind
-          : undefined;
-      if (refusalKind) {
-        const providerRequestId =
-          providerJobId ??
-          /request id(?:\s*:\s*|\s+)([\w-]{1,128})(?:\.|\s|$)/i.exec(
-            errorMessage,
-          )?.[1] ??
-          null;
-        const evidence = {
+
+    let previousStatus: number | undefined;
+    let previousProviderJobId: string | null | undefined;
+    let attempt = 0;
+
+    for (; attempt < 2; attempt++) {
+      if (attempt > 0 && typeof request.body !== "string") {
+        // Multipart FormData may have been consumed by the failed attempt;
+        // rebuild it cleanly before the single retry.
+        const rebuilt = await buildAimlapiImageRequest({
+          providerModel,
+          prompt,
+          safetyIdentifier,
+          aspectRatio,
+          inputMediaUrl,
+          fetchImpl,
+        });
+        if (!rebuilt) {
+          logger.warn("[AIMLAPI Images] Reference image could not be read", {
+            model: providerModel,
+          });
+          return fail({
+            message: t("post.errors.referenceUnavailable"),
+            errorType: ErrorResponseTypes.NOT_FOUND,
+          });
+        }
+        request = rebuilt;
+      }
+
+      const requestStartedAt = performance.now();
+      const response = await fetchImpl(request.url, {
+        method: "POST",
+        headers,
+        body: request.body,
+      });
+      const responseHeadersMs = Math.round(
+        performance.now() - requestStartedAt,
+      );
+      const text = await response.text();
+      const firstBodyMs = Math.round(performance.now() - requestStartedAt);
+      let data: AimlapiImageResponse | null = null;
+      try {
+        const parsed = aimlapiImageResponseSchema.safeParse(JSON.parse(text));
+        data = parsed.success ? parsed.data : null;
+      } catch {
+        data = null;
+      }
+      const providerJobId = extractHeaderRequestId(response.headers, [
+        "x-request-id",
+        "request-id",
+      ]);
+      if (providerJobId) {
+        onProviderJobId?.(providerJobId);
+      }
+      const imageUrl = data?.data?.find((item) => item.url)?.url ?? undefined;
+      if (!response.ok || !data || !imageUrl) {
+        if (
+          !response.ok &&
+          response.status >= 500 &&
+          response.status < 600 &&
+          attempt === 0
+        ) {
+          previousStatus = response.status;
+          previousProviderJobId = providerJobId ?? null;
+          logger.info(
+            "[AIMLAPI Images] Retrying after transient upstream HTTP 5xx",
+            {
+              status: response.status,
+              model: providerModel,
+              size: submittedSize,
+              providerJobId: providerJobId ?? null,
+              hasReference: Boolean(inputMediaUrl),
+            },
+          );
+          await pollDelay(retryDelayMs, response);
+          continue;
+        }
+        const errorMessage = errorTextOf(data, text);
+        const error = data?.error;
+        const moderationStage =
+          data?.moderation_details?.moderation_stage ??
+          (typeof error === "object"
+            ? error?.moderation_details?.moderation_stage
+            : undefined);
+        const inputModeration =
+          response.status === 400 &&
+          typeof error === "object" &&
+          error?.code === "moderation_blocked" &&
+          moderationStage === "input";
+        const refusalKind = inputModeration
+          ? "inputModeration"
+          : data && (response.status === 400 || response.ok)
+            ? AIMLAPI_POLICY_REFUSALS.find(({ pattern }) =>
+                pattern.test(errorMessage.trim()),
+              )?.kind
+            : undefined;
+        if (refusalKind) {
+          const providerRequestId =
+            providerJobId ??
+            /request id(?:\s*:\s*|\s+)([\w-]{1,128})(?:\.|\s|$)/i.exec(
+              errorMessage,
+            )?.[1] ??
+            null;
+          const evidence = {
+            status: response.status,
+            model: providerModel,
+            size: submittedSize,
+            providerJobId,
+            refusalKind,
+            ...(inputModeration && {
+              moderationStage,
+              errorCode: "moderation_blocked",
+            }),
+            providerRequestId,
+            hasReference: Boolean(inputMediaUrl),
+          };
+          if (
+            seedream &&
+            (refusalKind === "usagePolicy" ||
+              refusalKind === "copyrightOutput")
+          ) {
+            logger.info(
+              refusalKind === "copyrightOutput"
+                ? OperationalOutcome.AIMLAPI_SEEDREAM_COPYRIGHT_REFUSED
+                : OperationalOutcome.AIMLAPI_SEEDREAM_USAGE_POLICY_REFUSED,
+            );
+          }
+          if (
+            inputModeration ||
+            refusalKind === "safetySystem" ||
+            response.ok
+          ) {
+            logger.error("[AIMLAPI Images] Provider content refusal", evidence);
+          } else {
+            logger.info(
+              OperationalOutcome.AIMLAPI_IMAGE_POLICY_REFUSED,
+              evidence,
+            );
+          }
+          return success({
+            imageUrl: "",
+            providerJobId: providerRequestId ?? undefined,
+            responseHeadersMs,
+            firstBodyMs,
+            refusal: {
+              kind: "contentPolicy",
+              message: t("post.errors.providerPromptRejected"),
+            },
+          });
+        }
+        if (response.ok && data) {
+          logger.error("[AIMLAPI Images] No image URL in response", {
+            model: providerModel,
+            status: response.status,
+            providerJobId: providerJobId ?? null,
+            error: errorMessage.slice(0, 300),
+          });
+          return fail({
+            message: t("post.errors.noImageUrl"),
+            errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+          });
+        }
+        const detail = `${errorMessage} (HTTP ${String(response.status)})`;
+        // providerJobId is the id AI/ML API support traces a failed job by.
+        // Transient HTTP 500s happen on Nano Banana edits while surrounding
+        // edits succeed; after the single retry above, log both job IDs.
+        logger.error("[AIMLAPI Images] API error", {
           status: response.status,
+          error: detail.slice(0, 300),
           model: providerModel,
           size: submittedSize,
-          providerJobId,
-          refusalKind,
-          ...(inputModeration && {
-            moderationStage,
-            errorCode: "moderation_blocked",
-          }),
-          providerRequestId,
-          hasReference: Boolean(inputMediaUrl),
-        };
-        if (
-          seedream &&
-          (refusalKind === "usagePolicy" || refusalKind === "copyrightOutput")
-        ) {
-          logger.info(
-            refusalKind === "copyrightOutput"
-              ? OperationalOutcome.AIMLAPI_SEEDREAM_COPYRIGHT_REFUSED
-              : OperationalOutcome.AIMLAPI_SEEDREAM_USAGE_POLICY_REFUSED,
-          );
-        }
-        if (inputModeration || refusalKind === "safetySystem" || response.ok) {
-          logger.error("[AIMLAPI Images] Provider content refusal", evidence);
-        } else {
-          logger.info(
-            OperationalOutcome.AIMLAPI_IMAGE_POLICY_REFUSED,
-            evidence,
-          );
-        }
-        return success({
-          imageUrl: "",
-          providerJobId: providerRequestId ?? undefined,
-          responseHeadersMs,
-          firstBodyMs,
-          refusal: {
-            kind: "contentPolicy",
-            message: t("post.errors.providerPromptRejected"),
-          },
-        });
-      }
-      if (response.ok && data) {
-        logger.error("[AIMLAPI Images] No image URL in response", {
-          model: providerModel,
-          status: response.status,
           providerJobId: providerJobId ?? null,
-          error: errorMessage.slice(0, 300),
+          ...(previousStatus !== undefined && {
+            attempts: attempt + 1,
+            previousStatus,
+            previousProviderJobId: previousProviderJobId ?? null,
+          }),
+          hasReference: Boolean(inputMediaUrl),
+          promptLength: prompt.length,
         });
         return fail({
-          message: t("post.errors.noImageUrl"),
+          message: t("post.errors.externalServiceError", { message: detail }),
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
         });
       }
-      const detail = `${errorMessage} (HTTP ${String(response.status)})`;
-      // providerJobId is the id AI/ML API support traces a failed job by.
-      // Prod 2026-12-08 (VmQfwh): two Nano Banana 2.1 edits answered HTTP
-      // 500 "failed to parse response" while edits around them succeeded;
-      // without the id the provider could not be asked which side failed.
-      logger.error("[AIMLAPI Images] API error", {
-        status: response.status,
-        error: detail.slice(0, 300),
-        model: providerModel,
-        size: submittedSize,
+
+      const spent = data.meta?.usage?.usd_spent;
+      const upstreamCostUsd =
+        typeof spent === "number" && Number.isFinite(spent) && spent >= 0
+          ? spent
+          : undefined;
+
+      if (previousStatus !== undefined) {
+        logger.info("[AIMLAPI Images] Recovered after upstream HTTP 5xx", {
+          model: providerModel,
+          size: submittedSize,
+          previousStatus,
+          previousProviderJobId: previousProviderJobId ?? null,
+          providerJobId: providerJobId ?? null,
+          hasReference: Boolean(inputMediaUrl),
+        });
+      }
+      logger.debug("[AIMLAPI Images] Image generated", {
         providerJobId: providerJobId ?? null,
-        hasReference: Boolean(inputMediaUrl),
-        promptLength: prompt.length,
+        upstreamCostUsd: upstreamCostUsd ?? null,
       });
-      return fail({
-        message: t("post.errors.externalServiceError", { message: detail }),
-        errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+      return success({
+        imageUrl,
+        upstreamCostUsd,
+        providerJobId,
+        submittedSize,
+        responseHeadersMs,
+        firstBodyMs,
       });
     }
 
-    const spent = data.meta?.usage?.usd_spent;
-    const upstreamCostUsd =
-      typeof spent === "number" && Number.isFinite(spent) && spent >= 0
-        ? spent
-        : undefined;
-
-    logger.debug("[AIMLAPI Images] Image generated", {
-      providerJobId: providerJobId ?? null,
-      upstreamCostUsd: upstreamCostUsd ?? null,
-    });
-    return success({
-      imageUrl,
-      upstreamCostUsd,
-      providerJobId,
-      submittedSize,
-      responseHeadersMs,
-      firstBodyMs,
+    return fail({
+      message: t("post.errors.externalServiceError", {
+        message: "upstream request did not complete",
+      }),
+      errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
     });
   } catch (error) {
     const errorMessage = parseError(error).message;
