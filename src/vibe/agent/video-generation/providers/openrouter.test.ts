@@ -463,3 +463,53 @@ it("names an external frame the serving model could not download", async () => {
   );
   expect(JSON.stringify(error.mock.calls)).not.toContain("signed=fixture");
 });
+
+it("logs attempt telemetry when OpenRouter video refusal stats stay 404", async () => {
+  const logger = createEndpointLogger(false, "en-US");
+  const error = spyOn(logger, "error").mockImplementation(() => undefined);
+  const fetchFixture = mock(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/videos")) {
+      return Response.json(
+        { id: "gen-vid-fixture-404", status: "pending" },
+        { status: 202, headers: { "x-vibe-fixture-replay": "true" } },
+      );
+    }
+    if (url.includes("/generation?id=")) {
+      return new Response("Not Found", { status: 404 });
+    }
+    return Response.json(
+      {
+        id: "gen-vid-fixture-404",
+        generation_id: "gen-vid-fixture-404",
+        status: "failed",
+        error: { message: "Blocked by content moderation" },
+      },
+      { headers: { "x-vibe-fixture-replay": "true" } },
+    );
+  });
+
+  const result = await generateVideoWithOpenRouter({
+    providerModel: "x-ai/grok-imagine-video",
+    prompt: "Offline fixture",
+    fetchImpl: Object.assign(fetchFixture, { preconnect: fetch.preconnect }),
+    logger,
+    locale: "en-US",
+  });
+
+  expect(result).toMatchObject({
+    success: true,
+    data: { policyRefused: true, providerJobId: "gen-vid-fixture-404" },
+  });
+  expect(error).toHaveBeenCalledWith(
+    "[OpenRouter Video] Refusal cost could not be verified",
+    expect.objectContaining({
+      providerModel: "x-ai/grok-imagine-video",
+      providerJobId: "gen-vid-fixture-404",
+      reason: "stats-not-ready",
+      lastFailure: "HTTP 404",
+      attempts: 5,
+      responseStatuses: [404, 404, 404, 404, 404],
+    }),
+  );
+});

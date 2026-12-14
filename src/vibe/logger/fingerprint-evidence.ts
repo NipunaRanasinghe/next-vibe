@@ -159,6 +159,10 @@ const MODEL_OUTPUT_LOOPED =
   "[AI Stream] Model output looped - repeated text cut";
 const REMOTE_MEDIA_LOAD_FAILED =
   /^\[Describe(?:Image|Video|Audio)\] Remote media could not be loaded$/;
+const OPENROUTER_VIDEO_REFUSAL_COST_UNVERIFIED =
+  "[OpenRouter Video] Refusal cost could not be verified";
+const VIDEO_GEN_START_IMAGE_REQUIRED =
+  "[VideoGen] Model requires a start image";
 const WS_DROPS = new Set([
   "[client] [WS Client] Connection lost",
   "[client] [WS Client] Connection did not recover by the outage deadline",
@@ -267,6 +271,33 @@ function getEvidence(
       evidenceValue(downloadFields.get("status")) ??
       null;
     return [disposition, detail, field("ownPathKind")];
+  }
+
+  if (message === OPENROUTER_VIDEO_REFUSAL_COST_UNVERIFIED) {
+    const providerModel = field("providerModel");
+    const reason = field("reason");
+    const lastFailure = field("lastFailure");
+    if (typeof providerModel !== "string" || typeof reason !== "string") {
+      return undefined;
+    }
+    return [
+      providerModel,
+      reason,
+      typeof lastFailure === "string" ? lastFailure : null,
+    ];
+  }
+
+  if (message === VIDEO_GEN_START_IMAGE_REQUIRED) {
+    const model = field("model");
+    const provider = field("provider");
+    const detail = fields.get("refusalDetail");
+    const reason = isEvidenceRecord(detail)
+      ? evidenceValue(fingerprintFields([detail]).get("reason"))
+      : null;
+    if (typeof model !== "string" || typeof provider !== "string") {
+      return undefined;
+    }
+    return [model, provider, typeof reason === "string" ? reason : null];
   }
 
   if (message === PROVIDER_CONTENT_FILTER) {
@@ -1486,6 +1517,8 @@ export function fingerprintFromEvidence(
     message !== PAYMENT_REVERSAL_UNRECOVERED &&
     message !== MODEL_OUTPUT_LOOPED &&
     !REMOTE_MEDIA_LOAD_FAILED.test(message) &&
+    message !== OPENROUTER_VIDEO_REFUSAL_COST_UNVERIFIED &&
+    message !== VIDEO_GEN_START_IMAGE_REQUIRED &&
     !message.startsWith(DOM_GUARD_PREFIX) &&
     message !== CHAT_ERROR_BUBBLE
   ) {

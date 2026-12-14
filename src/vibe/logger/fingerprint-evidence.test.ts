@@ -1440,3 +1440,63 @@ it("groups DescribeImage/Video/Audio remote media failures by disposition, reaso
   ).not.toBe(a);
   expect(fp("http-failure", "cdn.invalid", 120, undefined, 502)).not.toBe(a);
 });
+
+it("groups OpenRouter video refusal cost verification failures across job ids", () => {
+  const message = "[OpenRouter Video] Refusal cost could not be verified";
+  const fp = (
+    providerModel: string,
+    providerJobId: string,
+    reason: string,
+    lastFailure: string | null,
+  ): string | undefined =>
+    fingerprintFromEvidence("error", null, message, [
+      { providerModel, providerJobId, reason, lastFailure, attempts: 5 },
+    ]);
+  const a = fp(
+    "x-ai/grok-imagine-video",
+    "gen-vid-100-aaa",
+    "stats-not-ready",
+    "HTTP 404",
+  );
+  expect(a).toBeDefined();
+  expect(
+    fp(
+      "x-ai/grok-imagine-video",
+      "gen-vid-200-bbb",
+      "stats-not-ready",
+      "HTTP 404",
+    ),
+  ).toBe(a);
+  expect(
+    fp(
+      "x-ai/grok-imagine-video",
+      "gen-vid-300-ccc",
+      "lookup-failed",
+      "HTTP 502",
+    ),
+  ).not.toBe(a);
+});
+
+it("groups VideoGen missing start image warnings by model, provider and reason", () => {
+  const message = "[VideoGen] Model requires a start image";
+  const fp = (
+    model: string,
+    provider: string,
+    frameRoles: string[] | undefined,
+  ): string | undefined =>
+    fingerprintFromEvidence("warn", null, message, [
+      {
+        model,
+        provider,
+        refusalDetail: {
+          reason: "missing-start-image",
+          stage: "before-provider-request",
+          ...(frameRoles ? { frameRoles } : {}),
+        },
+      },
+    ]);
+  const a = fp("wan-2-6-i2v-flash", "modelslab", undefined);
+  expect(a).toBeDefined();
+  expect(fp("wan-2-6-i2v-flash", "modelslab", ["reference"])).toBe(a);
+  expect(fp("other-i2v-model", "modelslab", undefined)).not.toBe(a);
+});

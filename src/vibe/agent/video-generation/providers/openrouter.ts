@@ -104,6 +104,14 @@ const openRouterVideoStatusResponseSchema: z.ZodType<OpenRouterVideoStatusRespon
 const missingLinkedKey = new Map<string, number>();
 let openRouterAccount: string | undefined;
 const LINKED_KEY_RECHECK_MS = 5 * 60_000;
+/**
+ * OpenRouter writes video refusal /generation stats slightly after the failed
+ * poll settles (prod 2026-12-14 00:37 yvawMYAHqjDy1IlR: all 5 attempts in the
+ * 5 s chat-stop window answered HTTP 404 before stats appeared). ~11 s total.
+ */
+const VIDEO_REFUSAL_COST_RETRY_DELAYS_MS: readonly number[] = [
+  0, 1000, 2000, 3000, 5000,
+];
 
 function requiresLinkedKey(error?: VideoProviderError): boolean {
   if (!error || typeof error !== "object") {
@@ -638,6 +646,7 @@ export async function generateVideoWithOpenRouter(params: {
               fetchImpl,
               production: true,
               apiKey: accountKey,
+              delaysMs: VIDEO_REFUSAL_COST_RETRY_DELAYS_MS,
               sleep: (delay) => pollDelay(delay, statusRes),
             });
             if (cost.kind === "reconciled") {
@@ -650,6 +659,9 @@ export async function generateVideoWithOpenRouter(params: {
                   providerJobId,
                   reason: cost.reason,
                   lastFailure: cost.lastFailure,
+                  attempts: cost.attempts,
+                  elapsedMs: cost.elapsedMs,
+                  responseStatuses: cost.responseStatuses,
                 },
               );
             }
