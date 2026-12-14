@@ -144,14 +144,14 @@ export function describeSupplierAccessRefusal(
     envelopeMessage ??
     (bodyKind === "text" && raw && raw.length <= 512 ? raw : "");
   if (
-    /\b(?:invalid|expired|revoked|missing) api key\b|\bapi key (?:is )?(?:invalid|expired|revoked|missing|not valid)\b/iu.test(
+    /\b(?:invalid|expired|revoked|missing) api key\b|\bapi key (?:is )?(?:invalid|expired|revoked|missing|not valid|not found)\b|\b(?:not authorized|unauthorized)\b/iu.test(
       message,
     )
   ) {
     return { bodyKind, reportedReason: "credential", ...headerEvidence };
   }
   if (
-    /\binsufficient (?:credits|balance)\b|\b(?:credits|balance) (?:are |is )?(?:exhausted|depleted)\b|\b(?:out of|no) credits\b/iu.test(
+    /\binsufficient (?:credits|balance|funds)\b|\b(?:credits|balance|funds) (?:are |is )?(?:exhausted|depleted|too low|empty|zero|below|insufficient)\b|\b(?:out of|no|not enough|low|zero|add|top up|recharge) (?:credits|balance|funds)\b/iu.test(
       message,
     )
   ) {
