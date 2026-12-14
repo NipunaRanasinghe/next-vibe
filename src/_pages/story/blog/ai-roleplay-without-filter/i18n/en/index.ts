@@ -1,8 +1,8 @@
 export const translations = {
   meta: {
-    title: "Uncensored AI Roleplay: No Filter, Try Free Online",
+    title: "Uncensored AI Roleplay: Zero Refusals, Try Free Online",
     description:
-      "Run uncensored AI roleplay in your browser with zero refusals. Compare Venice Role Play, DeepSeek, UncensoredLM and Artemis on memory and price. No account needed.",
+      "Run uncensored AI roleplay in your browser with zero refusals. Compare Venice Role Play, DeepSeek, UncensoredLM and Artemis on memory and price. No sign-up.",
     category: "Guide",
     imageAlt: "{{appName}}: uncensored AI roleplay",
     keywords:

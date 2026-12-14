@@ -40,18 +40,18 @@ export const translations: typeof enTranslations = {
       link: "Bandingkan layanan AI tanpa sensor",
     },
     gpt5: {
-      title: "{{lab}} {{model}} dihentikan. Pakai {{successor}}",
+      title: "{{lab}} {{model}}: Spesifikasi & Chat Gratis via {{successor}}",
       description:
-        "{{lab}} {{model}} sudah tidak tersedia di {{appName}}. Pakai {{successor}}. Untuk chat tanpa sensor, pilih model lain dari daftar.",
+        "Spesifikasi asli {{lab}} {{model}} dan chat gratis dengan {{successor}}, yang kini menjawab semua permintaan {{model}} di {{appName}}. Model tanpa sensor juga tersedia.",
       heading: "Apakah GPT-5 asli masih bisa dipilih?",
       answer:
         "Tidak. GPT-5 sudah dipensiunkan di {{appName}}, jadi chat dan panggilan API yang memakainya dialihkan ke model pengganti di atas. Spesifikasi aslinya tetap ada di halaman ini sebagai rujukan. Untuk chat tanpa sensor, pilih model tanpa sensor di daftar model.",
       link: "Lihat spesifikasi GPT-5 dan penggantinya",
     },
     lustify: {
-      title: "Lustify v8: Gambar Tanpa Sensor dan Tarif per Gambar",
+      title: "Lustify v8 Online: Gambar Tanpa Sensor di Browser",
       description:
-        "Buat gambar tanpa sensor dari teks dengan Lustify v8. Cek tarif per gambar, masukan yang didukung, dan cara membuat potret langsung di browser.",
+        "Jalankan Lustify v8 online tanpa GPU: gambar tanpa sensor dari teks di browser, harga per gambar terlihat dan kredit gratis tiap bulan. Tanpa instalasi.",
       heading: "Masukan apa yang diterima Lustify v8?",
       answer:
         "Jelaskan subjek, pencahayaan, dan komposisi lewat teks. Lustify v8 menghasilkan satu gambar tiap kali diminta. Jika ingin mengubah foto yang sudah ada, pilih model khusus penyuntingan gambar.",

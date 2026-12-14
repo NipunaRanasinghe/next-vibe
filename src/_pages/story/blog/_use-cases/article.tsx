@@ -26,7 +26,7 @@ import {
   USE_CASE_SLUGS,
   type UseCase,
 } from "./catalog";
-import { getUseCaseSummary } from "./copy";
+import { buildUseCaseParams, getUseCaseSummary } from "./copy";
 import { scopedTranslation } from "./i18n";
 import type { UseCasePageData, UseCaseProps } from "./loader";
 
@@ -66,6 +66,7 @@ export function UseCaseArticle({
   const liveChat =
     subject === "coding" || subject === "text" ? primary : undefined;
   const params = {
+    ...buildUseCaseParams(subject, locale),
     model: liveChat?.name ?? subjectModelName(subject),
     modelId: liveChat?.id ?? CHAT_PICKS[subject][0],
   };
@@ -158,6 +159,14 @@ export function UseCaseArticle({
                   label={t(`common.action.${primary.kind}`, {
                     model: primary.name,
                   })}
+                />
+              )}
+              {subject === "assistant" && (
+                <Cta
+                  href={`/${locale}/skills`}
+                  icon={MessageSquare}
+                  label={t("common.browseSkills")}
+                  variant="secondary"
                 />
               )}
               {promptModel !== undefined && (

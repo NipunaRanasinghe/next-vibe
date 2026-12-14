@@ -167,6 +167,13 @@ export const translations: typeof enTranslations = {
     a: "Nie. Každý model beží v prehliadači na počítači aj v mobile, bez inštalácie. GPU je dôležitá iba vtedy, ak chceš model prevádzkovať úplne na vlastnom hardvéri.",
     link: "LLM bez cenzúry online, bez GPU",
   },
+  agents: {
+    q: "Ponúka {{appName}} špecializovaných AI agentov alebo vlastné skilly?",
+    a: "Áno. Zabudované skilly prinášajú hotových špecialistov na kód, písanie bez cenzúry, výskum, roleplay aj analýzu, s vlastným promptom, nástrojmi a voľbou modelu. Môžete si vytvoriť aj vlastný skill a prepínať bežné a necenzurované modely pri každej správe.",
+    skillsLink: "Prehliadať špecializovaných AI agentov a skilly",
+    buildLink: "Vytvoriť vlastný AI skill",
+    guideLink: "Sprievodca: AI asistent bez cenzúry a špecializovaní agenti",
+  },
   cta: {
     title: "Polož vlastnú otázku",
     subtitle:

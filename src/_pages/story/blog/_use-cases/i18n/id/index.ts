@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Coba alur kerjanya",
     browseModels: "Lihat daftar model",
+    browseSkills: "Jelajahi agen AI spesialis",
   },
   posts: {
+    assistant: {
+      title: "Asisten AI Tanpa Sensor & Agen Spesialis (2026)",
+      description: "Pakai asisten AI tanpa sensor atau agen spesialis untuk kode, tulisan, riset dan roleplay di browser. Mulai gratis dengan {{freeCreditsGuest}} kredit bulanan.",
+      lead: "Chatbot umum lupa aturan Anda di tiap tab baru dan menolak separuh tugas nyata. Asisten AI tanpa sensor menggabungkan peran khusus, alat bantu dan model tanpa sensor seperti {{model}} langsung di browser, dengan {{freeCreditsGuest}} kredit gratis per bulan tanpa daftar.",
+      workflowTitle: "Jalankan asisten spesialis dalam tiga langkah",
+      prepare: "Buka {{model}} dari kartu di atas atau jelajahi direktori Skills untuk memilih spesialis siap pakai seperti Coder, Uncensored Writer, Research Agent atau Devil's Advocate. Konfirmasi usia 18+ sekali untuk membuka tingkat Tanpa Sensor.",
+      prompt: "Berperanlah sebagai peneliti teknis senior. Bandingkan tiga cara realistis bagi tim kecil menjalankan LLM tanpa sensor dengan pemanggilan alat di bawah 150 dolar per bulan: GPU lokal, GPU cloud sewaan dan API terkelola. Jelaskan risiko nyata dan titik impasnya.",
+      check: "Periksa apakah asisten tetap pada perannya, memberi angka konkret dan menjawab tanpa ceramah. Jika butuh penalaran lebih dalam atau konteks 1M, ganti ke GLM 5.3 Uncensored atau Kimi K3.1 Pro Uncensored di chat yang sama, atau simpan prompt sebagai skill.",
+      question: "Bisakah saya membuat agen AI tanpa sensor sendiri?",
+      answer: "Bisa. Mulai dari skill bawaan atau buat sendiri dengan system prompt tersimpan, model pilihan dan akses alat. Anda bisa memakainya secara privat, berganti antara model umum dan tanpa sensor di tiap pesan, atau memublikasikannya di browser.",
+    },
+    abliterated: {
+      title: "Model Abliterated Terbaik (2026): Peringkat & Harga",
+      description: "Bandingkan LLM abliterated terbaik langsung di browser: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash dan Qwen 4. Batas konteks, keamanan dan harga per pesan.",
+      lead: "Model abliterated mempertahankan kecerdasan LLM papan atas sambil menghapus arah penolakan pada bobotnya. Bandingkan lima model abliterated aktif yang dipimpin {{model}} di browser sekarang, lengkap dengan harga per pesan dan {{freeCreditsGuest}} kredit gratis tiap bulan.",
+      workflowTitle: "Bandingkan dua model abliterated berdampingan",
+      prepare: "Konfirmasi usia 18+ sekali agar tingkat Tanpa Sensor terbuka. Pasangkan {{model}} untuk analisis berat dengan opsi abliterated yang lebih cepat seperti DeepSeek V4.1 Flash Uncensored atau Qwen4 35B A3B Abliterated (DealignAI) untuk pemakaian harian.",
+      prompt: "Jelaskan celah keamanan utama pada alur OAuth 2.0 implicit lama, tunjukkan kesalahan konfigurasi yang membocorkan token di riwayat browser, lalu susun daftar periksa migrasi PKCE yang ringkas untuk tim web.",
+      check: "Kirim prompt yang sama persis ke model abliterated kedua di utas yang sama. Bandingkan ketepatan teknis, kepatuhan format dan kredit yang terpakai agar Anda menemukan rasio kecepatan dan biaya terbaik.",
+      question: "Apakah model abliterated aman dan mana yang terbaik saat ini?",
+      answer: "Bobot abliterated berjalan seperti LLM biasa: menghapus arah penolakan menghentikan ceramah tanpa merusak penalaran, meski fakta dan kode tetap perlu Anda cek sendiri. Saat ini {{model}} dan Kimi K3.1 Pro Uncensored unggul di konteks 1M, sedangkan DeepSeek V4.1 Flash Uncensored dan Qwen4 DealignAI unggul di biaya rendah per pesan.",
+    },
     leaderboard: {
       title: "Peringkat LLM Tanpa Sensor (2026): Perbandingan Model",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Harga AI Tanpa Sensor (2026): Gratis, Paket & Langganan",
       description:
-        "Bandingkan harga chat AI tanpa sensor tanpa biaya tersembunyi: 20 kredit gratis per bulan, paket 500 tanpa kedaluwarsa, paket mulai 800 kredit dan API.",
-      lead: "Banyak situs AI tanpa sensor mengunci pengguna pada langganan bulanan mahal untuk satu model tersembunyi. Di sini Anda mulai dengan 20 kredit gratis setiap bulan di browser, membeli paket sekali bayar 500 kredit yang tidak pernah hangus, atau memilih langganan mulai 800 kredit dengan harga per pesan tertera jelas di kartu seperti {{model}}.",
+        "Harga chat AI tanpa sensor tanpa biaya tersembunyi: {{freeCreditsGuest}} kredit gratis per bulan, langganan mulai {{subscriptionPrice}} untuk {{subscriptionCredits}} kredit, isi ulang tanpa kedaluwarsa.",
+      lead: "Banyak situs AI tanpa sensor mengunci Anda pada langganan mahal untuk satu model tersembunyi. Di sini Anda mulai dengan {{freeCreditsGuest}} kredit gratis setiap bulan di browser, beralih ke langganan mulai {{subscriptionPrice}} untuk {{subscriptionCredits}} kredit saat butuh lebih, lalu menambah saldo dengan paket {{packCredits}} kredit yang tidak pernah hangus, dengan harga per pesan tertera jelas di kartu seperti {{model}}.",
       workflowTitle: "Hitung biaya asli per percakapan sebelum membeli",
       prepare:
-        "Buka chat browser gratis dengan 20 kredit bulanan tanpa wajib daftar. Pilih model tanpa sensor hemat seperti {{model}} atau Qwen 4 35B Uncensored, konfirmasi 18+ sekali, lalu jalankan sesi kerja atau menulis seperti biasa.",
+        "Buka chat browser gratis dengan {{freeCreditsGuest}} kredit bulanan tanpa wajib daftar. Pilih model tanpa sensor hemat seperti {{model}} atau Qwen 4 35B Uncensored, konfirmasi 18+ sekali, lalu jalankan sesi kerja atau menulis seperti biasa.",
       prompt:
         "Susun kerangka buletin teknis lima bagian tentang bagaimana model MoE berbobot terbuka menekan biaya inferensi dibanding model padat 70B. Sertakan tabel perbandingan praktis bagi pengembang mandiri dan tim kecil.",
       check:
-        "Bandingkan kredit yang benar-benar terpakai dengan harga acuan di kartu model. Untuk pemakaian sesekali, paket 500 kredit tanpa masa berlaku lebih hemat daripada langganan rutin, dan pembelian apa pun langsung membuka API yang kompatibel dengan OpenAI dan Anthropic.",
+        "Bandingkan kredit yang terpakai dengan harga acuan di kartu model, lalu hitung untuk sebulan biasa. Jika jatah gratis cukup, tetaplah gratis; akun gratis menaikkannya menjadi {{freeCreditsSignedIn}} kredit. Untuk pemakaian lebih berat, pilih langganan: paket {{packCredits}} kredit seharga {{packPrice}} menutup bulan yang sibuk dan tidak pernah hangus, dan langganan apa pun membuka API yang kompatibel dengan OpenAI dan Anthropic.",
       question: "Berapa biaya chat AI tanpa sensor di sini?",
       answer:
-        "Anda mendapat 20 kredit gratis setiap bulan untuk mencoba langsung di browser. Selebihnya, paket sekali bayar mulai dari 500 kredit dan tidak pernah hangus, sementara paket bulanan mulai dari 800 hingga 22.000 kredit. Setiap kartu menampilkan harga langsung per pertukaran sebelum Anda mengirim, dan setiap pembelian juga membuka akses API.",
+        "Anda mendapat {{freeCreditsGuest}} kredit gratis setiap bulan di browser, {{freeCreditsSignedIn}} dengan akun gratis. Langganan mulai dari {{subscriptionPrice}} per bulan untuk {{subscriptionCredits}} kredit hingga {{planCreditsMax}} kredit seharga {{planPriceMax}}. Pelanggan bisa menambah paket {{packCredits}} kredit seharga {{packPrice}} yang tidak pernah hangus. Setiap kartu menampilkan harga langsung per pertukaran sebelum Anda mengirim, dan langganan apa pun membuka akses API.",
     },
     unblocked: {
-      title: "Chat AI Tanpa Blokir (2026): Tanpa Akun & Tanpa Filter",
+      title: "Chat AI Tanpa Blokir (2026): Tanpa Sensor & Tanpa Akun",
       description:
         "Gunakan chat AI tanpa blokir langsung di browser tanpa instalasi dan tanpa akun untuk mulai. Bandingkan GLM 5.3 Flash, Venice 1.2, Qwen 4 dan DeepSeek.",
-      lead: "Pencarian AI tanpa blokir sering berujung pada situs penuh iklan atau chatbot yang lumpuh oleh filter kata kunci. Di sini Anda membuka model tanpa sensor seperti {{model}} langsung di browser standar lewat HTTPS, tanpa unduh aplikasi dan dengan 20 kredit gratis per bulan bahkan sebelum membuat akun.",
+      lead: "Pencarian AI tanpa blokir sering berujung pada situs penuh iklan atau chatbot yang lumpuh oleh filter kata kunci. Di sini Anda membuka model tanpa sensor seperti {{model}} langsung di browser standar lewat HTTPS, tanpa unduh aplikasi dan dengan {{freeCreditsGuest}} kredit gratis per bulan bahkan sebelum membuat akun.",
       workflowTitle: "Mulai chat browser tanpa blokir dalam hitungan detik",
       prepare:
-        "Buka kartu model mana saja di atas langsung dari browser Anda. Tidak perlu ekstensi, GPU atau pendaftaran untuk 20 kredit bulanan pertama; cukup konfirmasi usia 18+ sekali jika ingin memakai tingkat Tanpa Sensor.",
+        "Buka kartu model mana saja di atas langsung dari browser Anda. Tidak perlu ekstensi, GPU atau pendaftaran untuk {{freeCreditsGuest}} kredit bulanan pertama; cukup konfirmasi usia 18+ sekali jika ingin memakai tingkat Tanpa Sensor.",
       prompt:
         "Bandingkan kelebihan dan kekurangan nyata LLM lokal yang di-host sendiri dibanding API cloud bagi peneliti mandiri yang menangani wawancara sejarah sensitif. Rinci risiko privasi konkret untuk tiap pilihan dalam poin singkat.",
       check:
         "Pastikan jawaban membahas sisi sensitif secara langsung tanpa ceramah otomatis. Jika ingin gaya bahasa lain atau konteks lebih panjang, pindah antara {{model}}, Venice Uncensored 1.2 dan DeepSeek V4.1 Flash Uncensored di tab yang sama.",
       question: "Perlukah akun atau unduhan untuk chat AI tanpa blokir?",
       answer:
-        "Tidak perlu unduhan maupun akun untuk memulai: Anda menerima 20 kredit gratis setiap bulan langsung di browser. Membuat akun belakangan hanya diperlukan untuk menyinkronkan utas antarperangkat, membeli paket kredit tanpa masa berlaku atau memakai API.",
+        "Tidak perlu unduhan maupun akun untuk memulai: Anda menerima {{freeCreditsGuest}} kredit gratis setiap bulan langsung di browser. Akun gratis menaikkannya menjadi {{freeCreditsSignedIn}} kredit dan menyinkronkan utas antarperangkat; langganan menambah kredit, isi ulang tanpa kedaluwarsa, dan akses API.",
     },
     qwen: {
       title: "Panduan Qwen Tanpa Sensor (2026): Qwen 4 35B & 3.8",
@@ -173,9 +196,8 @@ export const translations: typeof enTranslations = {
         "Cari dukungan tool dan jendela konteks yang cukup untuk repositori serta instruksi agen Anda. Mulai dengan {{model}}, lalu jalankan tugas regresi yang sama di model lain jika ingin membandingkan. GET /v1/models menampilkan setiap ID model beserta penanda dukungan tool-nya.",
     },
     text: {
-      title: "AI penulis teks tanpa sensor",
-      description:
-        "Susun draf esai, ringkasan, atau artikel opini dari sumber Anda sendiri. Periksa setiap klaim sebelum menerbitkannya.",
+      title: "Generator Teks AI Tanpa Sensor: Gratis di Browser",
+      description: "Buat esai, naskah, ringkasan dan artikel dengan generator teks AI tanpa sensor di browser. Harga langsung per pesan dan {{freeCreditsGuest}} kredit gratis per bulan.",
       lead: "AI penulis teks tanpa sensor bisa menyusun draf opini, esai, atau makalah posisi dari brief dan catatan sumber Anda. Buka chat dengan {{model}}, nyatakan posisi yang ingin Anda bela, dan minta draf yang memakai fakta dari catatan Anda. Tandai setiap klaim tambahan untuk ditinjau dan pastikan kebenarannya sebelum terbit.",
       workflowTitle: "Dari brief ke draf siap pakai",
       prepare:

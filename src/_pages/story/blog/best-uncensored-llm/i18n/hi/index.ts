@@ -2,9 +2,8 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "2026 के सबसे अच्छे बिना सेंसर वाले LLM: काम के हिसाब से",
-    description:
-      "कोड लिखना हो, विश्लेषण करना हो या रोलप्ले, अपने काम के लिए बिना सेंसर वाला LLM चुनें। सुझाए गए मॉडल, उनकी कॉन्टेक्स्ट सीमा और प्रति संदेश खर्च देखें।",
+    title: "बेस्ट अनसेंसर्ड LLM (2026): टॉप मॉडल और कीमतें",
+    description: "कोडिंग, तर्क, रोलप्ले और चैट के लिए बेस्ट अनसेंसर्ड LLMs तुलना करें: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash और UncensoredLM। ऑनलाइन फ़्री आज़माएँ।",
     category: "मॉडल गाइड",
     imageAlt: "सबसे अच्छे अनसेंसर्ड LLM, काम के हिसाब से रैंक किए गए",
     keywords:

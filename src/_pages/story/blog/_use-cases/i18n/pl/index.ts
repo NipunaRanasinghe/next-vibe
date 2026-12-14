@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Wypróbuj ten sposób pracy",
     browseModels: "Przeglądaj modele",
+    browseSkills: "Przeglądaj wyspecjalizowanych agentów AI",
   },
   posts: {
+    assistant: {
+      title: "Asystent AI bez cenzury i wyspecjalizowani agenci",
+      description: "Uruchom asystenta AI bez cenzury lub wyspecjalizowanego agenta do kodu, pisania, badań i roleplay w przeglądarce. {{freeCreditsGuest}} darmowych kredytów miesięcznie.",
+      lead: "Zwykły czat zapomina reguły w każdej nowej karcie i odrzuca połowę realnych zadań. Asystent AI bez cenzury łączy jasną rolę, narzędzia i modele bez cenzury takie jak {{model}} w przeglądarce, z {{freeCreditsGuest}} darmowymi kredytami miesięcznie bez zakładania konta.",
+      workflowTitle: "Uruchom wyspecjalizowanego asystenta w trzech krokach",
+      prepare: "Otwórz {{model}} z kart powyżej lub zajrzyj do katalogu Skills po gotowego specjalistę, np. Coder, Uncensored Writer, Research Agent albo Devil's Advocate. Potwierdź raz pełnoletność, aby włączyć poziom Bez cenzury.",
+      prompt: "Działaj jak starszy analityk techniczny. Porównaj trzy realne sposoby, by mały zespół uruchomił LLM bez cenzury z wywoływaniem narzędzi poniżej 150 dolarów miesięcznie: własne GPU, wynajęte GPU w chmurze i hostowane API. Podaj konkretne ryzyka i próg opłacalności.",
+      check: "Sprawdź, czy asystent trzyma się roli, operuje konkretami i odpowiada bez pouczeń. Gdy potrzeba głębszej analizy lub 1M kontekstu, przełącz się na GLM 5.3 Uncensored albo Kimi K3.1 Pro Uncensored w tym samym wątku lub zapisz prompt jako własny skill.",
+      question: "Czy mogę zbudować własnego agenta AI bez cenzury?",
+      answer: "Tak. Zacznij od gotowego skilla albo stwórz własny z zapisanym promptem systemowym, wybranym modelem i dostępem do narzędzi. Możesz używać go prywatnie, zmieniać modele głównego nurtu i bez cenzury w każdej wiadomości lub opublikować go dla innych.",
+    },
+    abliterated: {
+      title: "Najlepsze modele abliterowane (2026): ranking i ceny",
+      description: "Porównaj najlepsze abliterowane LLM w przeglądarce: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash i Qwen 4. Okno kontekstu, bezpieczeństwo i cena za wiadomość.",
+      lead: "Modele abliterowane zachowują moc flagowego LLM, usuwając w wagach sam kierunek odmowy. Porównaj pięć aktywnych modeli abliterowanych z {{model}} na czele prosto w przeglądarce, z cenami za odpowiedź i {{freeCreditsGuest}} darmowymi kredytami miesięcznie.",
+      workflowTitle: "Porównaj dwa modele abliterowane na jednym zadaniu",
+      prepare: "Potwierdź raz pełnoletność, aby odblokować poziom Bez cenzury. Zestaw {{model}} do trudnych analiz z szybszą opcją abliterowaną, taką jak DeepSeek V4.1 Flash Uncensored albo Qwen4 35B A3B Abliterated (DealignAI), na co dzień.",
+      prompt: "Wyjaśnij główne luki starszego przepływu OAuth 2.0 implicit, pokaż typowy błąd konfiguracji ujawniający tokeny w historii przeglądarki i przygotuj zwięzłą listę migracji do PKCE dla zespołu webowego.",
+      check: "Wyślij ten sam prompt do drugiego modelu abliterowanego w tym samym wątku. Porównaj precyzję techniczną, trzymanie się struktury i zużyte kredyty, by wybrać optymalny stosunek szybkości do kosztu.",
+      question: "Czy modele abliterowane są bezpieczne i który prowadzi teraz?",
+      answer: "Wagi abliterowane działają jak każdy standardowy LLM: usunięcie kierunku odmowy eliminuje zbędne pouczanie bez psucia rozumowania, ale fakty i kod nadal weryfikujesz samodzielnie. Dziś {{model}} i Kimi K3.1 Pro Uncensored prowadzą w kontekście 1M, a DeepSeek V4.1 Flash Uncensored i Qwen4 DealignAI wygrywają kosztem za turę.",
+    },
     leaderboard: {
       title: "Ranking LLM bez cenzury (2026): Porównanie modeli",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Ceny AI bez cenzury (2026): Darmowy start, pakiety i plany",
       description:
-        "Porównaj ceny czatów AI bez cenzury bez ukrytych opłat: 20 darmowych kredytów miesięcznie, pakiety 500 bez wygasania, plany od 800 kredytów i API.",
-      lead: "Większość serwisów z AI bez cenzury zamyka użytkowników w drogim abonamencie na jeden ukryty model. Tutaj zaczynasz od 20 darmowych kredytów miesięcznie w przeglądarce, kupujesz jednorazowe pakiety 500 kredytów bez daty ważności albo wybierasz plan od 800 kredytów, z ceną każdej odpowiedzi widoczną na kartach takich jak {{model}}.",
+        "Ceny czatów AI bez cenzury bez ukrytych opłat: {{freeCreditsGuest}} darmowych kredytów miesięcznie, plany od {{subscriptionPrice}} za {{subscriptionCredits}} kredytów i doładowania bez wygasania.",
+      lead: "Większość serwisów z AI bez cenzury zamyka cię w drogim abonamencie na jeden ukryty model. Tutaj zaczynasz od {{freeCreditsGuest}} darmowych kredytów miesięcznie w przeglądarce, przechodzisz na plan od {{subscriptionPrice}} za {{subscriptionCredits}} kredytów, gdy potrzebujesz więcej, i doładowujesz konto pakietami po {{packCredits}} kredytów, które nigdy nie wygasają, a cenę każdej odpowiedzi widzisz na kartach takich jak {{model}}.",
       workflowTitle: "Policz realny koszt rozmowy przed zakupem",
       prepare:
-        "Otwórz darmowy czat w przeglądarce z 20 kredytami miesięcznie bez zakładania konta. Wybierz oszczędny model bez cenzury, np. {{model}} lub Qwen 4 35B Uncensored, potwierdź raz 18+ i przeprowadź typową kilkuturową sesję.",
+        "Otwórz darmowy czat w przeglądarce z {{freeCreditsGuest}} kredytami miesięcznie bez zakładania konta. Wybierz oszczędny model bez cenzury, np. {{model}} lub Qwen 4 35B Uncensored, potwierdź raz 18+ i przeprowadź typową kilkuturową sesję.",
       prompt:
         "Rozpisz pięcioczęściowy newsletter techniczny wyjaśniający, jak modele MoE z otwartymi wagami obniżają koszt inferencji w porównaniu z gęstymi modelami 70B. Dodaj przejrzystą tabelę kompromisów dla niezależnych programistów i małych zespołów.",
       check:
-        "Porównaj faktycznie zużyte kredyty z ceną orientacyjną na karcie modelu. Przy sporadycznym użyciu jednorazowy pakiet 500 kredytów bez wygasania opłaca się bardziej niż stały abonament, a każdy zakup otwiera dostęp do API zgodnego z OpenAI i Anthropic.",
+        "Porównaj zużyte kredyty z ceną orientacyjną na karcie modelu i przelicz to na zwykły miesiąc. Jeśli wystarcza darmowa pula, zostań przy niej; darmowe konto podnosi ją do {{freeCreditsSignedIn}} kredytów. Przy większym użyciu wybierz plan: pakiety po {{packCredits}} kredytów za {{packPrice}} pokryją intensywny miesiąc i nigdy nie wygasają, a każdy plan otwiera API zgodne z OpenAI i Anthropic.",
       question: "Ile kosztuje czat AI bez cenzury na tej platformie?",
       answer:
-        "Co miesiąc dostajesz 20 darmowych kredytów do testów w przeglądarce. Potem jednorazowe pakiety zaczynają się od 500 kredytów i nigdy nie wygasają, a plany miesięczne startują od 800 aż do 22 000 kredytów. Każda karta pokazuje aktualny koszt wymiany przed wysłaniem, a dowolny zakup włącza także API.",
+        "Co miesiąc dostajesz {{freeCreditsGuest}} darmowych kredytów w przeglądarce, a z darmowym kontem {{freeCreditsSignedIn}}. Plany zaczynają się od {{subscriptionPrice}} miesięcznie za {{subscriptionCredits}} kredytów i sięgają {{planCreditsMax}} kredytów za {{planPriceMax}}. Subskrybenci mogą dokupić pakiety po {{packCredits}} kredytów za {{packPrice}}, które nigdy nie wygasają. Każda karta pokazuje aktualny koszt wymiany przed wysłaniem, a każdy plan włącza API.",
     },
     unblocked: {
       title: "Czat AI bez blokad (2026): W przeglądarce i bez konta",
       description:
         "Korzystaj z czatu AI bez blokad prosto w przeglądarce, bez instalacji i bez konta na start. Porównaj GLM 5.3 Flash, Venice 1.2, Qwen 4 i DeepSeek.",
-      lead: "Szukając AI bez blokad, łatwo trafić na strony pełne reklam albo czaty zatrzymywane przez proste filtry słów. Tutaj otwierasz modele bez cenzury takie jak {{model}} prosto w zwykłej przeglądarce po HTTPS, bez pobierania aplikacji i z 20 darmowymi kredytami miesięcznie jeszcze przed założeniem konta.",
+      lead: "Szukając AI bez blokad, łatwo trafić na strony pełne reklam albo czaty zatrzymywane przez proste filtry słów. Tutaj otwierasz modele bez cenzury takie jak {{model}} prosto w zwykłej przeglądarce po HTTPS, bez pobierania aplikacji i z {{freeCreditsGuest}} darmowymi kredytami miesięcznie jeszcze przed założeniem konta.",
       workflowTitle: "Uruchom czat bez blokad w kilka sekund",
       prepare:
-        "Otwórz dowolną kartę modelu powyżej bezpośrednio w przeglądarce. Pierwsze 20 kredytów miesięcznie nie wymaga wtyczek, karty graficznej ani rejestracji; dla poziomu Bez cenzury wystarczy raz potwierdzić pełnoletność.",
+        "Otwórz dowolną kartę modelu powyżej bezpośrednio w przeglądarce. Pierwsze {{freeCreditsGuest}} kredytów miesięcznie nie wymaga wtyczek, karty graficznej ani rejestracji; dla poziomu Bez cenzury wystarczy raz potwierdzić pełnoletność.",
       prompt:
         "Porównaj realne zalety i ograniczenia lokalnych modeli LLM wobec chmurowych API dla niezależnej badaczki pracującej z wrażliwymi wywiadami historycznymi. Wypisz konkretne ryzyka prywatności w zwięzłych punktach.",
       check:
         "Sprawdź, czy odpowiedź podejmuje wrażliwy wątek wprost, bez gotowych pouczeń. Jeśli potrzebujesz innego stylu lub szerszego kontekstu, przełącz się między {{model}}, Venice Uncensored 1.2 i DeepSeek V4.1 Flash Uncensored w tej samej karcie.",
       question: "Czy do czatu AI bez blokad potrzebuję konta albo instalacji?",
       answer:
-        "Na start nie potrzebujesz ani pobierania, ani konta: dostajesz 20 darmowych kredytów miesięcznie w przeglądarce. Konto zakładaj dopiero wtedy, gdy chcesz synchronizować rozmowy między urządzeniami, kupić niewygasające pakiety kredytów lub korzystać z API.",
+        "Na start nie potrzebujesz ani pobierania, ani konta: dostajesz {{freeCreditsGuest}} darmowych kredytów miesięcznie w przeglądarce. Darmowe konto podnosi pulę do {{freeCreditsSignedIn}} kredytów i synchronizuje rozmowy między urządzeniami; plan dodaje więcej kredytów, niewygasające doładowania i dostęp do API.",
     },
     qwen: {
       title: "Qwen bez cenzury (2026): Qwen 4 35B i 3.8 w praktyce",
@@ -173,9 +196,8 @@ export const translations: typeof enTranslations = {
         "Szukaj obsługi narzędzi i kontekstu wystarczającego na twoje repozytorium oraz instrukcje agenta. Zacznij od {{model}}, a jeśli chcesz porównać wyniki, puść to samo zadanie regresyjne na innym modelu. GET /v1/models zwraca ID każdego modelu wraz z flagą obsługi narzędzi.",
     },
     text: {
-      title: "Generator tekstów AI bez cenzury",
-      description:
-        "Napisz szkic eseju, felietonu albo stanowiska na podstawie własnych źródeł. Przed publikacją sprawdź każde twierdzenie.",
+      title: "Generator tekstu AI bez cenzury: za darmo online",
+      description: "Twórz eseje, scenariusze, briefy i artykuły z generatorem tekstu AI bez cenzury w przeglądarce. Ceny za odpowiedź na żywo i {{freeCreditsGuest}} darmowych kredytów.",
       lead: "Generator tekstów AI bez cenzury przygotuje szkic felietonu, eseju albo stanowiska na podstawie twojego briefu i notatek źródłowych. Otwórz czat z {{model}}, podaj tezę, której chcesz bronić, i poproś o tekst oparty wyłącznie na dostarczonych faktach. Każde dodane twierdzenie oznacz do weryfikacji i sprawdź przed publikacją.",
       workflowTitle: "Od briefu do gotowego szkicu",
       prepare:

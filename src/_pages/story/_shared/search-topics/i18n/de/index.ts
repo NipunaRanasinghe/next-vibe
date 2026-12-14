@@ -40,18 +40,18 @@ export const translations: typeof enTranslations = {
       link: "Unzensierte KI-Plattformen vergleichen",
     },
     gpt5: {
-      title: "{{lab}} {{model}} eingestellt. Jetzt {{successor}} nutzen",
+      title: "{{lab}} {{model}}: Daten und Gratis-Chat mit {{successor}}",
       description:
-        "{{lab}} {{model}} ist bei {{appName}} nicht mehr verfügbar. Wechsle zu {{successor}}. Unzensierte Chatmodelle findest du separat in der Modellauswahl.",
+        "Technische Daten von {{lab}} {{model}} und gratis chatten mit {{successor}}, das bei {{appName}} alle {{model}}-Anfragen übernimmt. Unzensierte Modelle gleich daneben.",
       heading: "Kann ich das ursprüngliche GPT-5 noch auswählen?",
       answer:
         "Nein. GPT-5 ist bei {{appName}} ausgemustert: Chats und API-Aufrufe mit GPT-5 laufen über den oben genannten Nachfolger. Die Originaldaten bleiben hier zum Nachschlagen. Unzensierte Modelle findest du in der Modellauswahl.",
       link: "GPT-5 und seinen Nachfolger ansehen",
     },
     lustify: {
-      title: "Lustify v8: Unzensierte Bilder und Preis pro Bild",
+      title: "Lustify v8 online: Unzensierte Bilder direkt im Browser",
       description:
-        "Erzeuge mit Lustify v8 unzensierte Bilder aus Text. Sieh, was ein Bild kostet, welche Eingaben gehen und wie du im Browser ein Porträt erstellst.",
+        "Lustify v8 online ohne eigene GPU: unzensierte Bilder aus Text im Browser, Preis pro Bild sichtbar, Gratis-Credits zum Start. Ohne Installation und Konto.",
       heading: "Welche Eingabe braucht Lustify v8?",
       answer:
         "Beschreibe Motiv, Licht und Bildausschnitt in einem Textprompt. Lustify v8 erzeugt pro Anfrage ein Bild. Wenn du ein vorhandenes Foto bearbeiten willst, wähle ein Bildbearbeitungsmodell.",

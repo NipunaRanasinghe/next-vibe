@@ -38,18 +38,18 @@ export const translations = {
       link: "Compare uncensored AI platforms",
     },
     gpt5: {
-      title: "{{lab}} {{model}} retired. Switch to {{successor}}",
+      title: "{{lab}} {{model}}: Specs and Free Chat via {{successor}}",
       description:
-        "{{lab}} {{model}} is retired on {{appName}}. Use {{successor}} for chat or API calls. For uncensored chat, pick an uncensored model from the list.",
+        "Original {{lab}} {{model}} specs, plus free chat with {{successor}}, which now answers every {{model}} request on {{appName}}. Uncensored models sit one click away.",
       heading: "Can I still choose the original GPT-5?",
       answer:
         "No. GPT-5 is retired on {{appName}}: chats and API calls that name it now run on the successor shown above. This page keeps the original specs for reference. For an uncensored chat, pick an uncensored model in the picker.",
       link: "OpenAI GPT-5 specs and successor",
     },
     lustify: {
-      title: "Lustify v8: Uncensored Image Generator and Price",
+      title: "Lustify v8 Online: Uncensored Images in Your Browser",
       description:
-        "Generate uncensored images from text with Lustify v8. See the price per image, supported inputs and where to start a portrait in your browser.",
+        "Run Lustify v8 online without a GPU: uncensored text-to-image in your browser, priced per image, with free monthly credits to start. No install, no sign-up.",
       heading: "What does Lustify v8 take as input?",
       answer:
         "Start with a text prompt describing the subject, lighting and framing. Lustify v8 generates one image per request. Use an image-editing model if your starting point is an existing photo.",

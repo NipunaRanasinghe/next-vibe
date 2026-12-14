@@ -168,6 +168,13 @@ export const translations: typeof enTranslations = {
     a: "Non. Chaque modèle tourne dans votre navigateur, sur ordinateur ou téléphone, sans installation. Un GPU ne compte que si vous voulez faire tourner un modèle entièrement sur votre propre matériel.",
     link: "LLM sans censure en ligne, sans GPU",
   },
+  agents: {
+    q: "{{appName}} propose-t-il des agents IA spécialisés ou des skills ?",
+    a: "Oui. Les skills intégrés fournissent des spécialistes prêts pour le code, l'écriture sans censure, la recherche, le jeu de rôle et l'analyse, chacun avec son prompt, ses outils et son modèle. Vous pouvez aussi créer votre propre skill et alterner modèles classiques et sans censure à chaque message.",
+    skillsLink: "Parcourir les agents IA spécialisés et skills",
+    buildLink: "Créer votre propre skill IA",
+    guideLink: "Guide : assistant IA sans censure et agents spécialisés",
+  },
   cta: {
     title: "Posez votre propre question",
     subtitle:

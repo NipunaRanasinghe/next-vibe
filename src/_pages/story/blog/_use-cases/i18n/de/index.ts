@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Probier es selbst aus",
     browseModels: "Modelle ansehen",
+    browseSkills: "Spezialisierte KI-Agenten entdecken",
   },
   posts: {
+    assistant: {
+      title: "Unzensierter KI-Assistent & Spezial-Agenten (2026)",
+      description: "Nutze einen unzensierten KI-Assistenten oder Spezial-Agenten für Code, Text, Recherche und Rollenspiel im Browser. Starte mit {{freeCreditsGuest}} Gratis-Credits im Monat.",
+      lead: "Ein Standard-Chatbot vergisst in jedem Tab deine Regeln und blockt bei heiklen Aufgaben ab. Ein unzensierter KI-Assistent verbindet eine klare Rolle, Werkzeuge und unzensierte Modelle wie {{model}} direkt im Browser, mit {{freeCreditsGuest}} Gratis-Credits im Monat ohne Konto zum Start.",
+      workflowTitle: "In drei Schritten zum spezialisierten KI-Assistenten",
+      prepare: "Öffne {{model}} über die Karten oben oder wähle im Skills-Verzeichnis einen fertigen Spezialisten wie Coder, Uncensored Writer, Research Agent oder Devil's Advocate. Bestätige einmal 18+, um die Stufe Unzensiert freizuschalten.",
+      prompt: "Arbeite als erfahrener Technik-Analyst. Vergleiche drei realistische Wege, wie ein kleines Entwicklerteam ein unzensiertes LLM mit Tool-Aufrufen für unter 150 Euro im Monat betreibt: eigene GPU, gemietete Cloud-GPU und gehostete API. Nenne konkrete Fehlerquellen und die Kostengrenze.",
+      check: "Prüfe, ob der Assistent in seiner Rolle bleibt, belastbare Zahlen nennt und ohne Belehrungen antwortet. Für tiefe Analysen oder 1 Mio. Token Kontext wechselst du im selben Chat zu GLM 5.3 Uncensored oder Kimi K3.1 Pro Uncensored oder speicherst den Prompt als eigenen Skill.",
+      question: "Kann ich meinen eigenen spezialisierten KI-Agenten bauen?",
+      answer: "Ja. Starte mit einem eingebauten Skill oder lege deinen eigenen an, mit festem System-Prompt, Modellwahl und Werkzeugen. Du kannst ihn privat nutzen, pro Nachricht zwischen Mainstream- und unzensierten Modellen wechseln oder ihn für andere im Browser veröffentlichen.",
+    },
+    abliterated: {
+      title: "Beste abliterierte Modelle (2026): Vergleich & Preise",
+      description: "Vergleiche die besten abliterierten LLMs direkt im Browser: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash und Qwen 4 mit Kontext, Sicherheit und Live-Preisen.",
+      lead: "Abliterierte Modelle behalten die Stärke großer Basis-LLMs, entfernen aber gezielt die Ablehnungsrichtung in den Gewichten. Vergleiche fünf abliterierte Modelle rund um {{model}} direkt im Browser mit Kontextfenstern, Live-Preisen pro Nachricht und {{freeCreditsGuest}} Gratis-Credits im Monat.",
+      workflowTitle: "Zwei abliterierte Spitzenmodelle direkt vergleichen",
+      prepare: "Bestätige einmal 18+, damit die Stufe Unzensiert offen steht. Kombiniere {{model}} für komplexe Analysen mit einem günstigen abliterierten Modell wie DeepSeek V4.1 Flash Uncensored oder Qwen4 35B A3B Abliterated (DealignAI) für schnelle Alltagsfragen.",
+      prompt: "Erkläre die wichtigsten Sicherheitslücken älterer OAuth-2.0-Implicit-Flows, zeige eine typische Fehlkonfiguration, durch die Access-Tokens im Browser-Verlauf landen, und erstelle eine knappe PKCE-Migrations-Checkliste für ein Web-Team.",
+      check: "Sende denselben Prompt im selben Thread an ein zweites abliteriertes Modell. Vergleiche fachliche Tiefe, Strukturtreue und Credit-Verbrauch, um das beste Verhältnis aus Tempo und Kosten für deine Arbeit zu finden.",
+      question: "Sind abliterierte Modelle sicher und welches ist aktuell am besten?",
+      answer: "Abliterierte Gewichte laufen technisch wie jedes normale LLM: Das Entfernen der Ablehnungsrichtung stoppt unnötige Moralpredigten, ohne die Logik zu beschädigen; Fakten und Code prüfst du wie immer selbst. Aktuell führen {{model}} und Kimi K3.1 Pro Uncensored bei 1M-Kontext-Analyse, während DeepSeek V4.1 Flash Uncensored und Qwen4 DealignAI bei niedrigen Kosten pro Nachricht vorn liegen.",
+    },
     leaderboard: {
       title: "Unzensierte LLMs im Vergleich (2026): Die Top-Modelle",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Preise für unzensierte KI (2026): Gratis, Pakete & Abos",
       description:
-        "Was kostet ein unzensierter KI-Chat ohne Abo-Falle? Vergleiche 20 gratis Monats-Credits, unbefristete 500er-Pakete, Abos ab 800 Credits und Live-Modellpreise.",
-      lead: "Bei vielen unzensierten Chatbots zahlen Nutzer hohe Monatsabos für ein einziges verdecktes Modell. Hier startest du mit 20 gratis Credits pro Monat im Browser, kaufst bei Bedarf unbefristete 500-Credit-Pakete oder wählst ein Abo ab 800 Credits. Den genauen Preis pro Austausch siehst du vor dem Senden, etwa bei {{model}}.",
+        "Was kostet unzensierte KI wirklich? {{freeCreditsGuest}} Gratis-Credits im Monat, Abos ab {{subscriptionPrice}} für {{subscriptionCredits}} Credits, Aufladepakete ohne Verfall und Live-Preise pro Modell.",
+      lead: "Bei vielen unzensierten Chatbots zahlst du ein teures Monatsabo für ein einziges verdecktes Modell. Hier startest du mit {{freeCreditsGuest}} Gratis-Credits pro Monat im Browser, wechselst bei Bedarf in ein Abo ab {{subscriptionPrice}} für {{subscriptionCredits}} Credits und füllst mit {{packCredits}}-Credit-Paketen ohne Verfall auf. Den genauen Preis pro Austausch siehst du vor dem Senden, etwa bei {{model}}.",
       workflowTitle: "Echte Kosten pro Gespräch vorab einschätzen",
       prepare:
-        "Öffne den kostenlosen Browser-Chat mit 20 Monats-Credits ohne Anmeldung. Wähle ein sparsames unzensiertes Modell wie {{model}} oder Qwen 4 35B Uncensored, bestätige einmal 18+ und führe eine typische Arbeits- oder Schreibaufgabe durch.",
+        "Öffne den kostenlosen Browser-Chat mit {{freeCreditsGuest}} Monats-Credits ohne Anmeldung. Wähle ein sparsames unzensiertes Modell wie {{model}} oder Qwen 4 35B Uncensored, bestätige einmal 18+ und führe eine typische Arbeits- oder Schreibaufgabe durch.",
       prompt:
         "Gliedere einen fünfteiligen Technik-Newsletter darüber, wie Open-Weight-MoE-Modelle die Inferenzkosten gegenüber dichten 70B-Modellen senken. Ergänze eine verständliche Vergleichstabelle für Einzelentwickler und kleine Teams.",
       check:
-        "Vergleiche die tatsächlich verbrauchten Credits mit dem Richtpreis auf der Modellkarte. Nutzt du KI nur unregelmäßig, lohnt sich ein unbefristetes 500-Credit-Paket mehr als ein laufendes Abo. Jeder Kauf schaltet zudem die OpenAI- und Anthropic-kompatible API frei.",
+        "Vergleiche die verbrauchten Credits mit dem Richtpreis auf der Modellkarte und rechne auf einen normalen Monat hoch. Reicht das Gratis-Kontingent, bleib gratis; ein kostenloses Konto hebt es auf {{freeCreditsSignedIn}} Credits. Für mehr Nutzung gibt es ein Abo, in dem {{packCredits}}-Credit-Pakete für {{packPrice}} volle Monate abfangen und nie verfallen. Jedes Abo schaltet die OpenAI- und Anthropic-kompatible API frei.",
       question: "Was kostet der unzensierte KI-Chat hier konkret?",
       answer:
-        "Du erhältst jeden Monat 20 gratis Credits zum Testen direkt im Browser. Darüber hinaus gibt es einmalige Credit-Pakete ab 500 Credits ohne Verfallsdatum sowie Monatsabos ab 800 Credits bis hin zu 22.000 Credits. Jede Modellkarte zeigt den Live-Preis pro Austausch vor dem Senden, und jeder Kauf öffnet auch den API-Zugang.",
+        "Im Browser bekommst du jeden Monat {{freeCreditsGuest}} Gratis-Credits, mit kostenlosem Konto {{freeCreditsSignedIn}}. Abos beginnen bei {{subscriptionPrice}} im Monat für {{subscriptionCredits}} Credits und reichen bis {{planCreditsMax}} Credits für {{planPriceMax}}. Abonnenten können {{packCredits}}-Credit-Pakete für {{packPrice}} dazukaufen, die nie verfallen. Jede Modellkarte zeigt den Live-Preis pro Austausch vor dem Senden, und jedes Abo öffnet den API-Zugang.",
     },
     unblocked: {
       title: "KI-Chat ohne Sperren (2026): Direkt im Browser starten",
       description:
         "Nutze unzensierten KI-Chat direkt im Browser ohne Installation und ohne Registrierung zum Start. Vergleiche GLM 5.3 Flash, Venice 1.2, Qwen 4 und DeepSeek.",
-      lead: "Wer nach KI ohne Sperren sucht, stößt meist auf zugemüllte Wrapper oder strenge Wortfilter. Hier öffnest du unzensierte Modelle wie {{model}} direkt im Browser per HTTPS, ohne Download und mit 20 gratis Credits pro Monat zum Testen, bevor du überhaupt ein Konto anlegst.",
+      lead: "Wer nach KI ohne Sperren sucht, stößt meist auf zugemüllte Wrapper oder strenge Wortfilter. Hier öffnest du unzensierte Modelle wie {{model}} direkt im Browser per HTTPS, ohne Download und mit {{freeCreditsGuest}} gratis Credits pro Monat zum Testen, bevor du überhaupt ein Konto anlegst.",
       workflowTitle: "In Sekunden ohne Sperren im Browser chatten",
       prepare:
-        "Öffne eine der Modellkarten oben direkt im Browser. Für deine ersten 20 Monats-Credits brauchst du weder Erweiterung noch GPU oder Konto; für die Stufe Unzensiert bestätigst du einmal, dass du mindestens 18 bist.",
+        "Öffne eine der Modellkarten oben direkt im Browser. Für deine ersten {{freeCreditsGuest}} Monats-Credits brauchst du weder Erweiterung noch GPU oder Konto; für die Stufe Unzensiert bestätigst du einmal, dass du mindestens 18 bist.",
       prompt:
         "Vergleiche die realen Vor- und Nachteile lokal betriebener LLMs gegenüber gehosteten Cloud-APIs für eine allein arbeitende Historikerin mit sensiblen Zeitzeugen-Interviews. Nenne konkrete Datenschutzrisiken pro Ansatz in knappen Stichpunkten.",
       check:
         "Prüfe, ob die Antwort die heiklen Punkte direkt behandelt, statt allgemeine Belehrungen auszugeben. Für einen anderen Stil oder mehr Kontext wechselst du im selben Browser-Tab zwischen {{model}}, Venice Uncensored 1.2 und DeepSeek V4.1 Flash Uncensored.",
       question: "Brauche ich ein Konto oder einen Download für den KI-Chat ohne Sperren?",
       answer:
-        "Weder Download noch Konto sind zum Start nötig: Du bekommst 20 gratis Credits pro Monat direkt im Browser. Ein Konto brauchst du erst, wenn du Chats geräteübergreifend synchronisieren, unbefristete Credit-Pakete kaufen oder die API nutzen willst.",
+        "Weder Download noch Konto sind zum Start nötig: Du bekommst {{freeCreditsGuest}} Gratis-Credits pro Monat direkt im Browser. Ein kostenloses Konto hebt das auf {{freeCreditsSignedIn}} Credits und synchronisiert Chats zwischen Geräten; ein Abo bringt mehr Credits, Aufladepakete ohne Verfall und API-Zugang.",
     },
     qwen: {
       title: "Qwen unzensiert (2026): Qwen 4 35B & 3.8 im Vergleich",
@@ -173,9 +196,8 @@ export const translations: typeof enTranslations = {
         "Tool-Aufrufe sind Pflicht. Das Kontextfenster muss auch den Code und die Anweisungen des Agenten fassen. Fang mit {{model}} an und gib einem zweiten Modell denselben Regressionstest, wenn du vergleichen willst. GET /v1/models liefert die IDs und den jeweiligen Wert für supports_tools.",
     },
     text: {
-      title: "KI-Textgenerator ohne Zensur für Essays und Kommentare",
-      description:
-        "Schreib mit einer unzensierten KI einen Kommentar, einen Essay oder ein Positionspapier. Gib Thema und Belege vor und prüfe jede Behauptung vor der Veröffentlichung.",
+      title: "Unzensierter KI-Textgenerator: Gratis im Browser",
+      description: "Schreibe Essays, Skripte, Briefings und Artikel mit einem unzensierten KI-Textgenerator im Browser. Live-Preise pro Nachricht und {{freeCreditsGuest}} Gratis-Credits.",
       lead: "Ein unzensierter KI-Textgenerator entwirft Kommentare, Essays und Positionspapiere aus deinem Briefing und deinen Quellen. Öffne einen Chat mit {{model}}, formuliere deine These und gib die belegten Fakten dazu. Lass neue Behauptungen kennzeichnen, damit du sie vor der Veröffentlichung gezielt prüfen kannst.",
       workflowTitle: "Vom Briefing zum fertigen Entwurf",
       prepare:

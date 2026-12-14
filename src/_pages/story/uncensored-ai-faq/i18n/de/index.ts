@@ -166,6 +166,13 @@ export const translations: typeof enTranslations = {
     a: "Nein. Jedes Modell läuft im Browser auf Desktop oder Handy, ohne Installation. Eine GPU zählt nur, wenn du ein Modell komplett auf eigener Hardware betreiben willst.",
     link: "Unzensiertes LLM online, ohne GPU",
   },
+  agents: {
+    q: "Gibt es auf {{appName}} spezialisierte KI-Agenten oder eigene Skills?",
+    a: "Ja. Fertige Skills liefern Spezialisten für Code, unzensiertes Schreiben, Recherche, Rollenspiel und Analyse mit eigenem Prompt, Werkzeugen und Modellwahl. Du kannst auch eigene Skills bauen, veröffentlichen und pro Nachricht zwischen Mainstream- und unzensierten Modellen wechseln.",
+    skillsLink: "Spezialisierte KI-Agenten und Skills ansehen",
+    buildLink: "Eigenen KI-Skill bauen",
+    guideLink: "Guide: Unzensierter KI-Assistent und Spezial-Agenten",
+  },
   cta: {
     title: "Stell deine eigene Frage",
     subtitle:

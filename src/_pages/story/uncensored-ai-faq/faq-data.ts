@@ -19,7 +19,7 @@ import { scopedTranslation } from "./i18n";
 
 /** First publication and last content review of the FAQ page. */
 export const FAQ_PUBLISHED_DATE = "2026-11-29";
-export const FAQ_UPDATED_DATE = "2026-12-01";
+export const FAQ_UPDATED_DATE = "2026-12-14";
 
 /** Questions in page order. */
 export const QUESTION_IDS = [
@@ -38,6 +38,7 @@ export const QUESTION_IDS = [
   "legal",
   "nsfw",
   "gpu",
+  "agents",
 ] as const;
 
 export type QuestionId = (typeof QUESTION_IDS)[number];
@@ -59,6 +60,7 @@ export const FAQ_ANCHORS: Record<QuestionId, string> = {
   legal: "legal",
   nsfw: "adult-fiction",
   gpu: "no-gpu",
+  agents: "specialized-ai-agents",
 };
 
 export interface FaqModel {

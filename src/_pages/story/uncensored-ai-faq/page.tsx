@@ -526,6 +526,22 @@ export function TanstackPage(data: UncensoredFaqPageData): JSX.Element {
         return (
           <ReadMore links={post("uncensored-llm-without-gpu", t("gpu.link"))} />
         );
+      case "agents":
+        return (
+          <ReadMore
+            links={[
+              {
+                href: `/${locale}/skills`,
+                label: t("agents.skillsLink"),
+              },
+              {
+                href: `/${locale}/story/build-a-skill`,
+                label: t("agents.buildLink"),
+              },
+              ...post("uncensored-ai-assistant", t("agents.guideLink")),
+            ]}
+          />
+        );
       default: {
         const exhaustive: never = id;
         return exhaustive;

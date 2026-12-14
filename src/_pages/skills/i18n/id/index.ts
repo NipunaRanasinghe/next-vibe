@@ -8,9 +8,8 @@ export const translations: typeof enTranslations = {
     "Spesialis dan karakter siap pakai. Pilih satu lalu chat, atau buat sendiri.",
   createCta: "Buat skill",
   meta: {
-    title: "Skill AI: spesialis dan karakter | {{appName}}",
-    description:
-      "Coder, penulis, peneliti, teman ngobrol, dan karakter tanpa sensor. Tiap skill punya prompt, model, dan tool sendiri. Chat, atau buat milik Anda dan dapat uang.",
+    title: "Agen AI Spesialis & Skill Tanpa Sensor | {{appName}}",
+    description: "Jelajahi agen AI spesialis untuk kode, penulisan, riset, hukum dan roleplay tanpa sensor. Setiap skill membawa prompt dan alat sendiri, mulai gratis.",
     category: "Skill AI",
     imageAlt: "Skill AI di {{appName}}",
     keywords:

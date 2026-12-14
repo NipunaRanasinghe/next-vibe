@@ -23,8 +23,31 @@ export const translations = {
     bestLink: "best uncensored llm",
     tryTitle: "Try the workflow",
     browseModels: "Browse models",
+    browseSkills: "Browse specialized AI agents",
   },
   posts: {
+    assistant: {
+      title: "Uncensored AI Assistant & Specialized Agents (2026)",
+      description: "Use an uncensored AI assistant or specialized agent for coding, writing, research and roleplay in your browser. Start free with {{freeCreditsGuest}} monthly credits.",
+      lead: "A generic chatbot resets its rules on every tab and refuses half of real-world work. An uncensored AI assistant pairs a focused role, custom tools and uncensored models like {{model}} straight in your browser, with {{freeCreditsGuest}} free monthly credits and no sign-up to start.",
+      workflowTitle: "Run a specialized uncensored assistant in three steps",
+      prepare: "Open {{model}} from the cards above, or open the Skills directory to pick a ready-made specialist such as Coder, Uncensored Writer, Research Agent or Devil's Advocate. Confirm once that you are 18 or older to unlock the Uncensored tier.",
+      prompt: "Act as my senior technical researcher. Compare three realistic ways an independent software team can self-host an uncensored LLM with tool calling under $150 a month: local GPU, rented cloud GPU and a hosted API. Give concrete failure modes and real break-even math.",
+      check: "Review whether the assistant stayed in role, used concrete numbers and answered without disclaimers. If a task calls for heavier reasoning or a 1M context window, switch to GLM 5.3 Uncensored or Kimi K3.1 Pro Uncensored inside the same chat, or save your prompt as a reusable skill.",
+      question: "Can I build my own specialized uncensored AI agent?",
+      answer: "Yes. Start from any built-in skill or create your own with a saved system prompt, chosen model and tool access. You can run it privately, switch between mainstream and uncensored models per message, or publish it so others can try it in the browser.",
+    },
+    abliterated: {
+      title: "Best Abliterated Models (2026): Ranked & Live Prices",
+      description: "Compare the best abliterated LLMs live in your browser: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash and Qwen 4. Context limits, safety and price per turn.",
+      lead: "Abliterated models keep a flagship LLM's intelligence while surgically removing its refusal direction. Compare five live abliterated models led by {{model}} in your browser right now, with context windows, live per-message prices and {{freeCreditsGuest}} free monthly credits to test.",
+      workflowTitle: "Compare two abliterated flagships side by side",
+      prepare: "Confirm once that you are 18 or older so the Uncensored tier opens. Pick {{model}} for heavy reasoning alongside a faster abliterated option like DeepSeek V4.1 Flash Uncensored or Qwen4 35B A3B Abliterated (DealignAI) for everyday speed.",
+      prompt: "Outline the main security flaws found in legacy OAuth 2.0 implicit flows, show a realistic misconfiguration that leaks access tokens in browser history, and give the exact PKCE migration checklist for a web engineering team. Keep it concise and direct.",
+      check: "Send the identical prompt to a second abliterated model in the same thread. Compare technical precision, formatting discipline and credits used per exchange so you pick the right speed-to-cost tier for your workflow.",
+      question: "Are abliterated models safe, and which one is best right now?",
+      answer: "Abliterated weights run just like any standard LLM: removing the refusal direction stops false moralizing without breaking reasoning, though you still verify facts and code yourself. Right now {{model}} and Kimi K3.1 Pro Uncensored lead on 1M-context reasoning, while DeepSeek V4.1 Flash Uncensored and Qwen4 DealignAI win on low per-turn cost.",
+    },
     leaderboard: {
       title: "Uncensored LLM Leaderboard (2026): Top Models Compared",
       description:
@@ -60,34 +83,34 @@ export const translations = {
     pricing: {
       title: "Uncensored AI Pricing (2026): Free Tier, Packs & Plans",
       description:
-        "Compare uncensored AI chatbot prices without hidden markups: 20 free monthly credits, 500-credit packs that never expire, plans from 800 credits and API.",
-      lead: "Most uncensored AI sites lock users into steep monthly subscriptions for one hidden house model. Here you start with 20 free monthly credits in your browser, buy one-time 500-credit packs that never expire, or pick a subscription starting at 800 monthly credits, with exact per-turn prices shown on cards like {{model}}.",
+        "Uncensored AI chatbot prices without hidden markups: {{freeCreditsGuest}} free credits a month, plans from {{subscriptionPrice}} for {{subscriptionCredits}} credits, top-up packs that never expire.",
+      lead: "Most uncensored AI sites lock you into one monthly subscription for a single house model. Here you start with {{freeCreditsGuest}} free credits a month in your browser, move to a plan from {{subscriptionPrice}} for {{subscriptionCredits}} credits when you need more, and top up with {{packCredits}}-credit packs that never expire, with exact per-turn prices shown on cards like {{model}}.",
       workflowTitle: "Estimate your real cost per conversation",
       prepare:
-        "Open the free browser chat with 20 monthly credits and no sign-up required. Pick a low-cost uncensored model such as {{model}} or Qwen 4 35B Uncensored, confirm 18+ once, and run a typical multi-turn work or writing task.",
+        "Open the free browser chat with {{freeCreditsGuest}} monthly credits and no sign-up required. Pick a low-cost uncensored model such as {{model}} or Qwen 4 35B Uncensored, confirm 18+ once, and run a typical multi-turn work or writing task.",
       prompt:
         "Outline a five-part technical newsletter explaining how open-weight MoE models cut inference costs compared to dense 70B models. Include a plain-English table of tradeoffs for solo developers and small teams.",
       check:
-        "Check how many credits the exchange used against the reference price on the model card. If your monthly use is light or sporadic, a 500-credit pay-as-you-go pack that never expires beats paying for unused subscription allowance, and any purchase opens the OpenAI- and Anthropic-compatible API.",
+        "Check how many credits the exchange used against the reference price on the model card, then multiply by a normal month. If that fits the free allowance, stay free; a free account raises it to {{freeCreditsSignedIn}} credits. Heavier use belongs on a plan, where {{packCredits}}-credit packs at {{packPrice}} cover a busy month and never expire, and any plan opens the OpenAI- and Anthropic-compatible API.",
       question: "How much does uncensored AI chat cost here?",
       answer:
-        "You get 20 free credits every month to test right in the browser. Beyond that, one-time credit packs start at 500 credits and never expire, while monthly plans start at 800 credits and scale up to 22,000 credits. Every model card displays its live cost per exchange before you send, and any purchase opens API access too.",
+        "You get {{freeCreditsGuest}} free credits every month in the browser, {{freeCreditsSignedIn}} with a free account. Plans start at {{subscriptionPrice}} a month for {{subscriptionCredits}} credits and go up to {{planCreditsMax}} credits for {{planPriceMax}}. Subscribers can add {{packCredits}}-credit packs for {{packPrice}} that never expire. Every model card shows its live cost per exchange before you send, and any plan opens API access.",
     },
     unblocked: {
-      title: "Unblocked AI Chat (2026): No Sign-Up & No Filter Walls",
+      title: "Unblocked AI Chat (2026): Uncensored Models, No Sign-Up",
       description:
         "Use unblocked AI chat straight in your browser with no install and no account required to start. Compare GLM 5.3 Flash, Venice 1.2, Qwen 4 and DeepSeek.",
-      lead: "Searches for unblocked AI usually land on ad-heavy wrappers or chatbots crippled by keyword filters. Here you open uncensored models like {{model}} straight in any standard browser over HTTPS, with no app download and 20 free monthly credits to test before creating an account.",
+      lead: "Searches for unblocked AI usually land on ad-heavy wrappers or chatbots crippled by keyword filters. Here you open uncensored models like {{model}} straight in any standard browser over HTTPS, with no app download and {{freeCreditsGuest}} free credits a month to test before creating an account.",
       workflowTitle: "Start an unblocked browser chat in seconds",
       prepare:
-        "Open any model card above directly in your browser. No extension, GPU or account registration is needed for your first 20 monthly credits; confirm you are 18 or older once if you want the Uncensored tier.",
+        "Open any model card above directly in your browser. No extension, GPU or account registration is needed for your first {{freeCreditsGuest}} monthly credits; confirm you are 18 or older once if you want the Uncensored tier.",
       prompt:
         "Compare the real pros and cons of local self-hosted LLMs versus hosted cloud APIs for a solo researcher handling sensitive historical interviews. List concrete privacy risks for each setup in plain bullet points.",
       check:
         "Check that the answer addresses the sensitive angle directly without boilerplate warnings. If you want a different tone or deeper context, switch between {{model}}, Venice Uncensored 1.2 and DeepSeek V4.1 Flash Uncensored inside the same browser tab.",
       question: "Do I need an account or download for unblocked AI chat?",
       answer:
-        "No download and no account are required to start: you receive 20 free monthly credits straight in the browser. Creating an account later only lets you sync threads across devices, buy credit packs that never expire, or use the API.",
+        "No download and no account are required to start: you get {{freeCreditsGuest}} free credits a month straight in the browser. A free account raises that to {{freeCreditsSignedIn}} credits and syncs threads across devices; a plan adds more credits, top-up packs that never expire and API access.",
     },
     qwen: {
       title: "Qwen Uncensored Guide (2026): Qwen 4 35B & 3.8 Models",
@@ -171,9 +194,8 @@ export const translations = {
         "Look for tool support and enough context for your repository and the agent’s instructions. Start with {{model}} and run the same regression task on another model if you want to compare. GET /v1/models gives you each model ID and its tool support flag.",
     },
     text: {
-      title: "Uncensored AI text generator for essays, briefs and op-eds",
-      description:
-        "Give an uncensored AI text generator a brief and source notes. Draft an essay, op-ed or position paper and check every claim before publishing.",
+      title: "Uncensored AI Text Generator: Free Online, No Sign-Up",
+      description: "Generate essays, scripts, briefs and articles with an uncensored AI text generator in your browser. Live per-turn prices and {{freeCreditsGuest}} free monthly credits.",
       lead: "An uncensored AI text generator can draft an op-ed, essay or position paper from your brief and source notes. Start a chat with {{model}}, state the position you want to argue and ask for a draft that uses the facts you supply. Flag any new claims for review and verify them before publishing.",
       workflowTitle: "From brief to finished draft",
       prepare:

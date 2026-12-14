@@ -8,7 +8,7 @@ export const translations = {
   hub: {
     metaTitle: "Uncensored AI Media Studio: Image, Video, Voice & Music",
     metaDescription:
-      "Create AI images, video clips, music, sound effects, speech and transcripts in one studio. Compare uncensored and mainstream models with pay-per-result credits, no lock-in.",
+      "Create AI images, video clips, music, sound effects, speech and transcripts in one studio. Compare uncensored and mainstream models, priced per result.",
     keywords:
       "AI media studio, uncensored AI image generator, AI video generator, AI music generator, text to speech, speech to text",
     title: "Media Studio",

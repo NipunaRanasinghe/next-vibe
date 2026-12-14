@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "Abliteriert vs. unzensiert: Was Abliteration bei KI ändert",
     description:
-      "Was bedeutet abliteriert bei KI-Modellen? Wie Abliteration Verweigerungen kappt, was an Qualität bleibt und wie du abliterierte Modelle gratis im Browser testest.",
+      "Was heißt abliteriert bei KI? Wie Abliteration Ablehnungen kappt, was an Qualität bleibt und wie du abliterierte Modelle direkt gratis im Browser testest.",
     category: "Modell-Ratgeber",
     imageAlt: "Drei Arten unzensierter KI-Modelle, erklärt",
     keywords:

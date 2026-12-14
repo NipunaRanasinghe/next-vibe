@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Testez la méthode",
     browseModels: "Voir les modèles",
+    browseSkills: "Parcourir les agents IA spécialisés",
   },
   posts: {
+    assistant: {
+      title: "Assistant IA sans censure et agents spécialisés (2026)",
+      description: "Lancez un assistant IA sans censure ou un agent spécialisé pour le code, l'écriture, la recherche et le jeu de rôle. {{freeCreditsGuest}} crédits gratuits par mois.",
+      lead: "Un chatbot générique oublie vos consignes à chaque onglet et refuse la moitié des demandes concrètes. Un assistant IA sans censure réunit un rôle précis, des outils dédiés et des modèles sans censure comme {{model}} dans le navigateur, avec {{freeCreditsGuest}} crédits gratuits par mois sans compte.",
+      workflowTitle: "Démarrer un assistant spécialisé en trois étapes",
+      prepare: "Ouvrez {{model}} ci-dessus ou parcourez le répertoire Skills pour choisir un spécialiste prêt à l'emploi : Coder, Uncensored Writer, Research Agent ou Devil's Advocate. Confirmez une fois avoir 18 ans pour ouvrir le niveau Sans censure.",
+      prompt: "Agis comme chercheur technique senior. Compare trois options réalistes pour qu'une petite équipe héberge un LLM sans censure avec appels d'outils sous 150 euros par mois : GPU local, GPU cloud loué et API hébergée. Donne les risques concrets et le seuil de rentabilité.",
+      check: "Vérifiez que l'assistant garde son rôle, cite des chiffres précis et répond sans morale. Pour un raisonnement plus lourd ou 1M de contexte, passez à GLM 5.3 Uncensored ou Kimi K3.1 Pro Uncensored dans le même fil, ou enregistrez votre prompt en skill.",
+      question: "Puis-je créer mon propre agent IA spécialisé sans censure ?",
+      answer: "Oui. Partez d'un skill existant ou créez le vôtre avec un prompt système enregistré, un modèle choisi et l'accès aux outils. Utilisez-le en privé, changez entre modèles grand public et sans censure à chaque message, ou publiez-le dans le navigateur.",
+    },
+    abliterated: {
+      title: "Meilleurs modèles ablitérés (2026) : classement et prix",
+      description: "Comparez les meilleurs LLM ablitérés en ligne : GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash et Qwen 4. Fenêtre de contexte, sûreté et prix réel par échange.",
+      lead: "Les modèles ablitérés gardent la puissance d'un grand LLM tout en retirant la direction de refus dans ses poids. Comparez cinq modèles ablitérés en direct menés par {{model}} dans votre navigateur, avec prix par message et {{freeCreditsGuest}} crédits gratuits par mois.",
+      workflowTitle: "Comparer deux grands modèles ablitérés côte à côte",
+      prepare: "Confirmez une fois avoir 18 ans pour débloquer le niveau Sans censure. Associez {{model}} pour l'analyse poussée à un modèle ablitéré rapide comme DeepSeek V4.1 Flash Uncensored ou Qwen4 35B A3B Abliterated (DealignAI) au quotidien.",
+      prompt: "Explique les principales failles des anciens flux OAuth 2.0 implicites, montre une mauvaise configuration réaliste qui expose les jetons dans l'historique navigateur, et rédige une check-list claire de migration vers PKCE pour une équipe web.",
+      check: "Renvoyez le même prompt à un second modèle ablitéré dans la même conversation. Comparez la précision technique, le respect du format et les crédits consommés afin de choisir le meilleur équilibre vitesse-coût.",
+      question: "Les modèles ablitérés sont-ils sûrs et lequel domine aujourd'hui ?",
+      answer: "Un modèle ablitéré fonctionne comme tout LLM classique : couper le refus évite les blocages inutiles sans casser le raisonnement, tout en vous laissant vérifier faits et code. Aujourd'hui {{model}} et Kimi K3.1 Pro Uncensored dominent sur 1M de contexte, tandis que DeepSeek V4.1 Flash Uncensored et Qwen4 DealignAI gagnent sur le coût par message.",
+    },
     leaderboard: {
       title: "Classement des LLM sans censure (2026) : Comparatif",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Tarifs IA sans censure (2026) : Gratuit, packs et plans",
       description:
-        "Comparez les prix des chats IA sans censure sans frais cachés : 20 crédits gratuits par mois, packs de 500 sans expiration, forfaits dès 800 crédits et API.",
-      lead: "Beaucoup de sites d'IA sans censure enferment leurs membres dans un abonnement cher pour un seul modèle opaque. Ici vous commencez avec 20 crédits gratuits par mois dans le navigateur, achetez des packs ponctuels de 500 crédits sans date limite ou optez pour un forfait dès 800 crédits, avec le coût par tour visible sur chaque carte comme {{model}}.",
+        "Tarifs des chats IA sans censure, sans frais cachés : {{freeCreditsGuest}} crédits gratuits par mois, forfaits dès {{subscriptionPrice}} pour {{subscriptionCredits}} crédits, recharges sans expiration.",
+      lead: "Beaucoup de sites d'IA sans censure vous enferment dans un abonnement cher pour un seul modèle opaque. Ici vous commencez avec {{freeCreditsGuest}} crédits gratuits par mois dans le navigateur, passez à un forfait dès {{subscriptionPrice}} pour {{subscriptionCredits}} crédits quand il vous en faut plus, et rechargez avec des packs de {{packCredits}} crédits qui n'expirent jamais, avec le coût par tour visible sur chaque carte comme {{model}}.",
       workflowTitle: "Estimer le coût réel d'une session avant de s'engager",
       prepare:
-        "Ouvrez le chat gratuit dans le navigateur avec 20 crédits mensuels sans inscription. Sélectionnez un modèle sans censure économique comme {{model}} ou Qwen 4 35B Uncensored, confirmez 18+ une fois et testez une tâche réelle sur plusieurs échanges.",
+        "Ouvrez le chat gratuit dans le navigateur avec {{freeCreditsGuest}} crédits mensuels sans inscription. Sélectionnez un modèle sans censure économique comme {{model}} ou Qwen 4 35B Uncensored, confirmez 18+ une fois et testez une tâche réelle sur plusieurs échanges.",
       prompt:
         "Structurez une newsletter technique en cinq parties expliquant comment les modèles MoE à poids ouverts réduisent les coûts d'inférence par rapport aux modèles denses 70B. Ajoutez un tableau clair des compromis pour les développeurs solos et les petites équipes.",
       check:
-        "Comparez les crédits réellement utilisés au prix indicatif de la carte. En usage occasionnel, un pack de 500 crédits qui n'expire jamais coûte moins cher qu'un abonnement sous-utilisé, et tout achat ouvre l'API compatible OpenAI et Anthropic.",
+        "Comparez les crédits utilisés au prix indicatif de la carte, puis projetez sur un mois normal. Si l'allocation gratuite suffit, restez en gratuit ; un compte gratuit la porte à {{freeCreditsSignedIn}} crédits. Pour un usage plus intense, prenez un forfait : les packs de {{packCredits}} crédits à {{packPrice}} couvrent un mois chargé sans jamais expirer, et tout forfait ouvre l'API compatible OpenAI et Anthropic.",
       question: "Combien coûte le chat IA sans censure ici ?",
       answer:
-        "Vous disposez de 20 crédits gratuits chaque mois pour tester dans le navigateur. Ensuite, les packs uniques démarrent à 500 crédits et n'expirent jamais, tandis que les abonnements mensuels commencent à 800 crédits jusqu'à 22 000 crédits. Chaque carte affiche son coût réel par échange avant l'envoi, et tout achat ouvre l'accès API.",
+        "Vous recevez {{freeCreditsGuest}} crédits gratuits chaque mois dans le navigateur, {{freeCreditsSignedIn}} avec un compte gratuit. Les forfaits démarrent à {{subscriptionPrice}} par mois pour {{subscriptionCredits}} crédits et montent jusqu'à {{planCreditsMax}} crédits pour {{planPriceMax}}. Les abonnés peuvent ajouter des packs de {{packCredits}} crédits à {{packPrice}} qui n'expirent jamais. Chaque carte affiche son coût réel par échange avant l'envoi, et tout forfait ouvre l'accès API.",
     },
     unblocked: {
-      title: "Chat IA non bloqué (2026) : Sans compte et sans filtre",
+      title: "Chat IA non bloqué (2026) : sans censure, sans compte",
       description:
         "Utilisez un chat IA non bloqué dans le navigateur sans installation ni inscription au départ. Comparez GLM 5.3 Flash, Venice 1.2, Qwen 4 et DeepSeek.",
-      lead: "Les recherches d'IA non bloquée mènent souvent à des clones bourrés de publicités ou bridés par des filtres de mots-clés. Ici vous ouvrez des modèles sans censure comme {{model}} directement dans un navigateur standard en HTTPS, sans rien installer et avec 20 crédits gratuits chaque mois avant même de créer un compte.",
+      lead: "Les recherches d'IA non bloquée mènent souvent à des clones bourrés de publicités ou bridés par des filtres de mots-clés. Ici vous ouvrez des modèles sans censure comme {{model}} directement dans un navigateur standard en HTTPS, sans rien installer et avec {{freeCreditsGuest}} crédits gratuits chaque mois avant même de créer un compte.",
       workflowTitle: "Lancer un chat navigateur sans blocage en quelques secondes",
       prepare:
-        "Ouvrez l'une des cartes modèles ci-dessus dans votre navigateur. Aucune extension, aucun GPU et aucune inscription ne sont requis pour vos 20 premiers crédits mensuels ; confirmez une fois avoir 18 ans pour le niveau Sans censure.",
+        "Ouvrez l'une des cartes modèles ci-dessus dans votre navigateur. Aucune extension, aucun GPU et aucune inscription ne sont requis pour vos {{freeCreditsGuest}} premiers crédits mensuels ; confirmez une fois avoir 18 ans pour le niveau Sans censure.",
       prompt:
         "Comparez les avantages et limites concrets des LLM auto-hébergés en local face aux API cloud pour une chercheuse indépendante traitant des entretiens historiques sensibles. Listez les risques de confidentialité précis en points concis.",
       check:
         "Vérifiez que la réponse traite l'angle sensible franchement, sans mises en garde automatiques. Pour changer de style ou gagner en contexte, passez de {{model}} à Venice Uncensored 1.2 ou DeepSeek V4.1 Flash Uncensored dans le même onglet.",
       question: "Faut-il un compte ou un téléchargement pour ce chat IA non bloqué ?",
       answer:
-        "Aucun téléchargement ni compte n'est nécessaire pour démarrer : vous recevez 20 crédits gratuits par mois directement dans le navigateur. Créer un compte ensuite sert uniquement à synchroniser vos fils entre appareils, acheter des packs sans expiration ou appeler l'API.",
+        "Aucun téléchargement ni compte n'est nécessaire pour démarrer : vous recevez {{freeCreditsGuest}} crédits gratuits par mois directement dans le navigateur. Un compte gratuit porte ce total à {{freeCreditsSignedIn}} crédits et synchronise vos fils entre appareils ; un forfait ajoute des crédits, des recharges sans expiration et l'accès API.",
     },
     qwen: {
       title: "Qwen sans censure (2026) : Qwen 4 35B et 3.8 testés",
@@ -174,9 +197,8 @@ export const translations: typeof enTranslations = {
         "Visez la prise en charge des outils et un contexte assez large pour votre dépôt et les instructions de l'agent. Commencez avec {{model}}, puis refaites le même test de régression sur un autre modèle si vous voulez comparer. GET /v1/models liste chaque identifiant de modèle avec son indicateur de prise en charge des outils.",
     },
     text: {
-      title: "Générateur de texte par IA sans censure",
-      description:
-        "Rédigez une tribune, un essai ou une note à partir de vos sources. Vérifiez les affirmations du brouillon avant publication.",
+      title: "Générateur de texte IA sans censure : gratuit en ligne",
+      description: "Rédigez essais, scripts, synthèses et articles avec un générateur de texte IA sans censure dans le navigateur. Prix par échange et {{freeCreditsGuest}} crédits gratuits.",
       lead: "Un générateur de texte IA sans censure rédige une tribune, un essai ou une note de position à partir de votre brief et de vos sources. Ouvrez une discussion avec {{model}}, posez clairement l'angle à défendre et demandez un brouillon fondé sur les faits que vous fournissez. Signalez toute affirmation ajoutée pour la vérifier avant publication.",
       workflowTitle: "Du brief au brouillon prêt à relire",
       prepare:

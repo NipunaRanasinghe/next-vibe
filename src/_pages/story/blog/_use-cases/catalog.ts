@@ -12,6 +12,8 @@ import {
 } from "next-vibe/agent/video-generation/models";
 
 export const USE_CASE_SUBJECTS = [
+  "assistant",
+  "abliterated",
   "leaderboard",
   "seedream55",
   "pricing",
@@ -29,6 +31,8 @@ export const USE_CASE_SUBJECTS = [
 export type UseCase = (typeof USE_CASE_SUBJECTS)[number];
 
 export const USE_CASE_SLUGS = {
+  assistant: "uncensored-ai-assistant",
+  abliterated: "best-abliterated-models",
   leaderboard: "uncensored-llm-leaderboard",
   seedream55: "seedream-5-5-uncensored",
   pricing: "uncensored-ai-pricing-guide",
@@ -45,6 +49,19 @@ export const USE_CASE_SLUGS = {
 } as const;
 
 export const CHAT_PICKS = {
+  assistant: [
+    ChatModelId.GLM_5_3_FLASH_UNCENSORED,
+    ChatModelId.GLM_5_3_UNCENSORED,
+    ChatModelId.KIMI_K3_1_PRO_UNCENSORED,
+    ChatModelId.VENICE_UNCENSORED,
+  ],
+  abliterated: [
+    ChatModelId.GLM_5_3_UNCENSORED,
+    ChatModelId.KIMI_K3_1_PRO_UNCENSORED,
+    ChatModelId.VENICE_DEEPSEEK_V4_1_FLASH_UNCENSORED,
+    ChatModelId.QWEN4_DEALIGNAI,
+    ChatModelId.QWEN_4_35B_UNCENSORED,
+  ],
   leaderboard: [
     ChatModelId.GLM_5_3_UNCENSORED,
     ChatModelId.KIMI_K3_1_PRO_UNCENSORED,

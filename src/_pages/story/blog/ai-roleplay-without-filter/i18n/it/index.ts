@@ -2,7 +2,7 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Roleplay IA senza censura: senza filtri, prova gratis",
+    title: "Roleplay IA senza censura: zero rifiuti, prova gratis",
     description:
       "Gioco di ruolo IA senza censura né rifiuti nel browser. Confronta Venice Role Play, DeepSeek, UncensoredLM e Artemis su memoria e costo. Senza registrazione.",
     category: "Guida",

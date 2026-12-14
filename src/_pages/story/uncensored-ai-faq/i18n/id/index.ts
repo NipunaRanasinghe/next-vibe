@@ -167,6 +167,13 @@ export const translations: typeof enTranslations = {
     a: "Tidak. Setiap model berjalan di browser Anda, di desktop maupun ponsel, tanpa instalasi. GPU hanya penting kalau Anda ingin menjalankan model sepenuhnya di perangkat sendiri.",
     link: "LLM tanpa sensor online, tanpa GPU",
   },
+  agents: {
+    q: "Apakah {{appName}} punya agen AI spesialis atau skill kustom?",
+    a: "Ya. Skill bawaan menyediakan spesialis siap pakai untuk kode, penulisan tanpa sensor, riset, roleplay dan analisis, masing-masing dengan prompt, alat dan pilihan model sendiri. Anda juga bisa membuat skill sendiri dan berganti antara model umum dan tanpa sensor di tiap pesan.",
+    skillsLink: "Jelajahi agen AI spesialis dan skill",
+    buildLink: "Buat skill AI Anda sendiri",
+    guideLink: "Panduan: asisten AI tanpa sensor dan agen spesialis",
+  },
   cta: {
     title: "Ajukan pertanyaan Anda sendiri",
     subtitle:

@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "Geschichten schreiben mit KI ohne Zensur | {{appName}}",
     description:
-      "Schreib Romane, düstere Geschichten und Szenen für Erwachsene mit unzensierter KI. Vergleich die Preise und sieh, wie viele Seiten jedes Modell auf einmal liest.",
+      "Schreib Romane, düstere Geschichten und Erwachsenenszenen mit unzensierter KI. Vergleiche Preise und sieh, wie viele Seiten jedes Modell auf einmal liest.",
     category: "Schreib-Guide",
     imageAlt: "Eine unzensierte KI schreibt eine düstere Romanszene",
     keywords:

@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Teste na prática",
     browseModels: "Ver modelos",
+    browseSkills: "Explorar agentes de IA especializados",
   },
   posts: {
+    assistant: {
+      title: "Assistente de IA sem censura e agentes especializados",
+      description: "Use um assistente de IA sem censura ou agente especializado para código, escrita, pesquisa e roleplay no navegador. {{freeCreditsGuest}} créditos grátis por mês.",
+      lead: "Um chatbot genérico esquece suas regras a cada aba e recusa metade do trabalho real. Um assistente de IA sem censura une função clara, ferramentas e modelos sem censura como {{model}} direto no navegador, com {{freeCreditsGuest}} créditos grátis por mês sem cadastro.",
+      workflowTitle: "Ative um assistente especializado em três passos",
+      prepare: "Abra {{model}} nos cartões acima ou entre no diretório Skills para escolher um especialista pronto como Coder, Uncensored Writer, Research Agent ou Devil's Advocate. Confirme 18+ uma vez para liberar o nível Sem censura.",
+      prompt: "Atue como pesquisador técnico sênior. Compare três caminhos realistas para um time independente rodar um LLM sem censura com uso de ferramentas por menos de 150 dólares por mês: GPU local, GPU na nuvem e API hospedada. Cite falhas reais e o ponto de equilíbrio.",
+      check: "Confira se o assistente manteve o papel, trouxe números concretos e respondeu sem sermões. Se a tarefa pedir raciocínio mais pesado ou 1M de contexto, mude para GLM 5.3 Uncensored ou Kimi K3.1 Pro Uncensored no mesmo chat ou salve seu prompt como skill.",
+      question: "Posso criar meu próprio agente de IA sem censura?",
+      answer: "Sim. Comece por um skill pronto ou crie o seu com prompt de sistema salvo, modelo escolhido e acesso a ferramentas. Use em modo privado, alterne entre modelos comuns e sem censura em cada mensagem ou publique para outros testarem no navegador.",
+    },
+    abliterated: {
+      title: "Melhores modelos abliterados (2026): ranking e preços",
+      description: "Compare os melhores LLMs abliterados no navegador: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 4. Janela de contexto, segurança e preço real por turno.",
+      lead: "Modelos abliterados preservam a inteligência de um LLM de ponta removendo cirurgicamente a direção de recusa nos pesos. Compare cinco modelos abliterados ativos liderados por {{model}} no navegador, com preços por turno e {{freeCreditsGuest}} créditos grátis por mês.",
+      workflowTitle: "Compare dois modelos abliterados lado a lado",
+      prepare: "Confirme 18+ uma vez para abrir o nível Sem censura. Combine {{model}} para raciocínio pesado com uma opção abliterada mais rápida como DeepSeek V4.1 Flash Uncensored ou Qwen4 35B A3B Abliterated (DealignAI) para o dia a dia.",
+      prompt: "Explique as falhas centrais do antigo fluxo implícito do OAuth 2.0, mostre um erro comum de configuração que expõe tokens no histórico do navegador e escreva uma lista direta de migração para PKCE para uma equipe web.",
+      check: "Reenvie o mesmo prompt para um segundo modelo abliterado na mesma conversa. Compare rigor técnico, respeito ao formato e créditos gastos para escolher o melhor equilíbrio entre velocidade e custo.",
+      question: "Modelos abliterados são seguros e qual é o melhor hoje?",
+      answer: "Pesos abliterados rodam como qualquer LLM padrão: cortar a direção de recusa elimina sermões sem destruir o raciocínio, mas você ainda confere fatos e código. Hoje {{model}} e Kimi K3.1 Pro Uncensored lideram em contexto de 1M, enquanto DeepSeek V4.1 Flash Uncensored e Qwen4 DealignAI vencem no baixo custo por turno.",
+    },
     leaderboard: {
       title: "Ranking de LLMs sem censura (2026): Melhores modelos",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Preços de IA sem censura (2026): Grátis, pacotes e planos",
       description:
-        "Compare preços de chat de IA sem censura sem taxas ocultas: 20 créditos grátis por mês, pacotes de 500 que nunca expiram, planos desde 800 créditos e API.",
-      lead: "Muitos sites de IA sem censura prendem o usuário em assinaturas caras para um único modelo escondido. Aqui você começa com 20 créditos grátis por mês no navegador, compra pacotes avulsos de 500 créditos que nunca expiram ou escolhe um plano a partir de 800 créditos, com o valor por turno visível em cartões como {{model}}.",
+        "Preços de chat de IA sem censura, sem taxas ocultas: {{freeCreditsGuest}} créditos grátis por mês, planos a partir de {{subscriptionPrice}} por {{subscriptionCredits}} créditos e recargas que não expiram.",
+      lead: "Muitos sites de IA sem censura prendem você em uma assinatura cara para um único modelo escondido. Aqui você começa com {{freeCreditsGuest}} créditos grátis por mês no navegador, passa para um plano a partir de {{subscriptionPrice}} por {{subscriptionCredits}} créditos quando precisar de mais e recarrega com pacotes de {{packCredits}} créditos que nunca expiram, vendo o preço exato por turno em cartões como {{model}}.",
       workflowTitle: "Calcule seu custo real por conversa antes de assinar",
       prepare:
-        "Abra o chat gratuito no navegador com 20 créditos mensais e sem cadastro obrigatório. Escolha um modelo sem censura econômico como {{model}} ou Qwen 4 35B Uncensored, confirme 18+ uma vez e faça uma tarefa típica de vários turnos.",
+        "Abra o chat gratuito no navegador com {{freeCreditsGuest}} créditos mensais e sem cadastro obrigatório. Escolha um modelo sem censura econômico como {{model}} ou Qwen 4 35B Uncensored, confirme 18+ uma vez e faça uma tarefa típica de vários turnos.",
       prompt:
         "Monte o roteiro de uma newsletter técnica em cinco edições explicando como modelos MoE de pesos abertos reduzem o custo de inferência frente a modelos densos de 70B. Inclua uma tabela prática de vantagens e limites para devs solo e times pequenos.",
       check:
-        "Compare os créditos consumidos com o preço de referência no cartão do modelo. Para uso pontual, um pacote de 500 créditos sem validade rende mais que mensalidade fixa, e qualquer compra libera a API compatível com OpenAI e Anthropic.",
+        "Compare os créditos consumidos com o preço de referência no cartão do modelo e projete para um mês normal. Se a cota grátis bastar, fique no grátis; uma conta gratuita sobe a cota para {{freeCreditsSignedIn}} créditos. Para uso maior, escolha um plano: pacotes de {{packCredits}} créditos por {{packPrice}} cobrem um mês puxado e nunca expiram, e qualquer plano libera a API compatível com OpenAI e Anthropic.",
       question: "Quanto custa o chat de IA sem censura por aqui?",
       answer:
-        "Você recebe 20 créditos grátis todo mês para testar no navegador. Acima disso, pacotes avulsos começam em 500 créditos e nunca expiram, enquanto planos mensais vão de 800 até 22.000 créditos. Cada cartão mostra o preço ao vivo por troca antes do envio, e qualquer compra abre também o acesso à API.",
+        "Você recebe {{freeCreditsGuest}} créditos grátis todo mês no navegador, {{freeCreditsSignedIn}} com uma conta gratuita. Os planos começam em {{subscriptionPrice}} por mês com {{subscriptionCredits}} créditos e vão até {{planCreditsMax}} créditos por {{planPriceMax}}. Assinantes podem adicionar pacotes de {{packCredits}} créditos por {{packPrice}} que nunca expiram. Cada cartão mostra o preço ao vivo por troca antes do envio, e qualquer plano abre o acesso à API.",
     },
     unblocked: {
-      title: "Chat de IA sem bloqueios (2026): Sem conta e sem filtros",
+      title: "Chat de IA sem bloqueios (2026): sem censura e sem conta",
       description:
         "Use chat de IA sem bloqueios direto no navegador, sem instalar nada e sem criar conta para começar. Compare GLM 5.3 Flash, Venice 1.2, Qwen 4 e DeepSeek.",
-      lead: "Quem busca IA sem bloqueios costuma cair em páginas cheias de anúncios ou chatbots travados por filtros de palavras. Aqui você abre modelos sem censura como {{model}} direto no navegador via HTTPS, sem baixar aplicativo e com 20 créditos grátis por mês antes mesmo de criar conta.",
+      lead: "Quem busca IA sem bloqueios costuma cair em páginas cheias de anúncios ou chatbots travados por filtros de palavras. Aqui você abre modelos sem censura como {{model}} direto no navegador via HTTPS, sem baixar aplicativo e com {{freeCreditsGuest}} créditos grátis por mês antes mesmo de criar conta.",
       workflowTitle: "Comece um chat sem bloqueios em poucos segundos",
       prepare:
-        "Abra qualquer cartão de modelo acima direto no navegador. Não precisa de extensão, GPU nem cadastro para usar seus 20 créditos mensais gratuitos; confirme 18+ uma vez se quiser entrar no nível Sem censura.",
+        "Abra qualquer cartão de modelo acima direto no navegador. Não precisa de extensão, GPU nem cadastro para usar seus {{freeCreditsGuest}} créditos mensais gratuitos; confirme 18+ uma vez se quiser entrar no nível Sem censura.",
       prompt:
         "Compare os prós e contras reais de rodar LLMs locais frente a APIs em nuvem para uma pesquisadora independente que lida com entrevistas históricas sensíveis. Liste riscos concretos de privacidade em tópicos diretos.",
       check:
         "Confira se a resposta encara o tema sensível diretamente, sem sermões prontos. Se quiser outro estilo ou contexto maior, alterne entre {{model}}, Venice Uncensored 1.2 e DeepSeek V4.1 Flash Uncensored na mesma aba.",
       question: "Preciso de conta ou download para o chat de IA sem bloqueios?",
       answer:
-        "Não precisa baixar nada nem criar conta para começar: você ganha 20 créditos grátis por mês direto no navegador. Criar conta depois serve apenas para sincronizar conversas entre aparelhos, comprar pacotes que não expiram ou usar a API.",
+        "Não precisa baixar nada nem criar conta para começar: você ganha {{freeCreditsGuest}} créditos grátis por mês direto no navegador. Uma conta gratuita sobe isso para {{freeCreditsSignedIn}} créditos e sincroniza conversas entre aparelhos; um plano traz mais créditos, recargas que não expiram e acesso à API.",
     },
     qwen: {
       title: "Guia Qwen sem censura (2026): Qwen 4 35B e 3.8",
@@ -173,9 +196,8 @@ export const translations: typeof enTranslations = {
         "Procure suporte a ferramentas e contexto suficiente para o seu repositório e as instruções do agente. Comece com o {{model}} e rode a mesma tarefa de regressão em outro modelo se quiser comparar. GET /v1/models traz o ID de cada modelo e a flag de suporte a ferramentas.",
     },
     text: {
-      title: "Gerador de texto com IA sem censura",
-      description:
-        "Escreva ensaios, pareceres e artigos de opinião a partir das suas fontes. Confira os dados do rascunho antes de publicar.",
+      title: "Gerador de texto IA sem censura: grátis online",
+      description: "Crie ensaios, roteiros, briefings e artigos com um gerador de texto IA sem censura no navegador. Preços ao vivo por turno e {{freeCreditsGuest}} créditos grátis.",
       lead: "Um gerador de texto com IA sem censura rascunha um artigo de opinião, ensaio ou nota de posição a partir do seu briefing e das suas anotações. Abra um chat com o {{model}}, diga qual posição quer defender e peça um rascunho apoiado nos fatos que você enviou. Marque qualquer afirmação nova para revisar e conferir antes de publicar.",
       workflowTitle: "Do briefing ao rascunho pronto para revisar",
       prepare:

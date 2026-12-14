@@ -40,18 +40,18 @@ export const translations: typeof enTranslations = {
       link: "Porównaj platformy AI bez cenzury",
     },
     gpt5: {
-      title: "{{lab}} {{model}} wycofany. Przejdź na {{successor}}",
+      title: "{{lab}} {{model}}: specyfikacja i darmowy czat z {{successor}}",
       description:
-        "{{lab}} {{model}} nie jest już dostępny w {{appName}}. Wybierz {{successor}}. Jeśli chcesz rozmawiać bez cenzury, znajdziesz takie modele na liście.",
+        "Specyfikacja {{lab}} {{model}} i darmowy czat z {{successor}}, który obsługuje teraz każde zapytanie do {{model}} w {{appName}}. Modele bez cenzury tuż obok.",
       heading: "Czy nadal mogę wybrać oryginalny GPT-5?",
       answer:
         "Nie. W {{appName}} GPT-5 jest wycofany, a czaty i wywołania API z tym modelem obsługuje następca wskazany wyżej. Dane oryginału zostają tu do wglądu. Jeśli zależy ci na rozmowie bez cenzury, wybierz taki model na liście.",
       link: "Zobacz dane GPT-5 i jego następcy",
     },
     lustify: {
-      title: "Lustify v8: generowanie obrazów bez cenzury i cena",
+      title: "Lustify v8 online: obrazy bez cenzury w przeglądarce",
       description:
-        "Twórz obrazy bez cenzury z opisu tekstowego w Lustify v8. Sprawdź cenę za obraz, obsługiwane wejścia i zacznij tworzyć portret w przeglądarce.",
+        "Lustify v8 online bez własnego GPU: obrazy bez cenzury z tekstu w przeglądarce, cena za obraz od razu i darmowe kredyty co miesiąc. Bez instalacji.",
       heading: "Co wpisać w Lustify v8?",
       answer:
         "W pole tekstowe wpisz, co ma być na obrazie, jakie ma być światło i kadr. Lustify v8 tworzy jeden obraz na zapytanie. Do zmiany istniejącego zdjęcia wybierz model do edycji obrazów.",

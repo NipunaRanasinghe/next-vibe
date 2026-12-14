@@ -8,9 +8,8 @@ export const translations: typeof enTranslations = {
     "Fertige Spezialisten und Charaktere. Einen wählen und loschatten oder den eigenen bauen.",
   createCta: "Skill erstellen",
   meta: {
-    title: "KI-Skills: Spezialisten und Charaktere | {{appName}}",
-    description:
-      "Coder, Autoren, Rechercheure, Begleiter, unzensierte Charaktere. Jeder Skill hat Prompt, Modell und Tools. Loschatten oder eigenen Skill bauen und verdienen.",
+    title: "Spezialisierte KI-Agenten & Skills | {{appName}}",
+    description: "Entdecke spezialisierte KI-Agenten für Code, Schreiben, Recherche, Recht und unzensiertes Rollenspiel. Jeder Skill bringt Prompt und Tools mit, gratis starten.",
     category: "KI-Skills",
     imageAlt: "KI-Skills auf {{appName}}",
     keywords:

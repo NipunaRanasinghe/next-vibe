@@ -2,9 +2,8 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Meilleurs LLM sans censure en 2026, par usage",
-    description:
-      "Quel LLM sans censure choisir pour coder, analyser, discuter ou faire du jeu de rôle ? Comparez les modèles conseillés, leur contexte et le prix par message.",
+    title: "Meilleur LLM sans censure (2026) : top modèles et prix",
+    description: "Comparez les meilleurs LLM sans censure pour le code, l'analyse, le jeu de rôle et le chat : GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash et UncensoredLM.",
     category: "Guide des modèles",
     imageAlt: "Les meilleurs LLM non censurés, classés par tâche",
     keywords:

@@ -10,7 +10,7 @@ export const translations: typeof enTranslations = {
   hub: {
     metaTitle: "AI Media Studio bez cenzúry: obraz, video, hlas a hudba",
     metaDescription:
-      "Vytváraj AI obrázky, videá, hudbu, zvukové efekty, hlas aj prepisy zvuku v jednom štúdiu. Porovnaj modely bez cenzúry a mainstreamové modely s platbou iba za výsledok.",
+      "Vytváraj AI obrázky, videá, hudbu, zvuky, hlas aj prepisy v jednom štúdiu. Porovnaj modely bez cenzúry a mainstreamové modely s platbou za výsledok.",
     keywords:
       "multimediálne štúdio AI, necenzurovaný generátor obrázkov, generovanie videa pomocou AI, tvorba hudby s AI, prevod textu na reč, prepis reči",
     title: "Media Studio",

@@ -10,7 +10,7 @@ export const translations: typeof enTranslations = {
   hub: {
     metaTitle: "Media Studio AI tanpa sensor: gambar, video, suara, musik",
     metaDescription:
-      "Buat gambar, klip video, musik, efek suara, sulih suara, dan transkrip AI di satu studio. Bandingkan model tanpa sensor dan mainstream, bayar per hasil, tanpa ikatan.",
+      "Buat gambar, video, musik, efek suara, sulih suara, dan transkrip AI di satu studio. Bandingkan model tanpa sensor dan mainstream, bayar per hasil.",
     keywords:
       "media studio AI, generator gambar AI tanpa sensor, generator video AI, generator musik AI, teks ke suara, suara ke teks",
     title: "Media Studio",

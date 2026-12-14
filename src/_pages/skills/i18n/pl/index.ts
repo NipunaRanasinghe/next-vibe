@@ -8,9 +8,8 @@ export const translations: typeof enTranslations = {
     "Gotowi specjaliści i postacie. Wybierz jedną i pisz albo zbuduj własną.",
   createCta: "Utwórz umiejętność",
   meta: {
-    title: "Skille AI: specjaliści i postacie | {{appName}}",
-    description:
-      "Programiści, pisarze, researcherzy, towarzysze i postacie bez cenzury. Każdy skill ma własny prompt, model i narzędzia. Wybierz albo zbuduj własny i zarabiaj.",
+    title: "Wyspecjalizowani agenci AI i skille | {{appName}}",
+    description: "Przeglądaj wyspecjalizowanych agentów AI do kodu, pisania, badań, prawa i roleplay bez cenzury. Każdy skill ma własny prompt i narzędzia, zacznij za darmo.",
     category: "Umiejętności AI",
     imageAlt: "Umiejętności AI na {{appName}}",
     keywords:

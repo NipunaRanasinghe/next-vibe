@@ -25,8 +25,31 @@ export const translations: typeof enTranslations = {
     bestLink: "best uncensored llm",
     tryTitle: "Vyskúšaj tento postup",
     browseModels: "Prehliadať modely",
+    browseSkills: "Prehliadať špecializovaných AI agentov",
   },
   posts: {
+    assistant: {
+      title: "AI asistent bez cenzúry a špecializovaní agenti (2026)",
+      description: "Použite AI asistenta bez cenzúry alebo špecializovaného agenta na kód, texty, výskum a roleplay v prehliadači. {{freeCreditsGuest}} kreditov mesačne zadarmo.",
+      lead: "Bežný chatbot na každej karte zabudne vaše pravidlá a odmietne polovicu reálnej práce. AI asistent bez cenzúry spája jasnú rolu, nástroje a modely bez cenzúry ako {{model}} priamo v prehliadači, s {{freeCreditsGuest}} kreditmi mesačne zadarmo bez účtu.",
+      workflowTitle: "Spustite špecializovaného asistenta v troch krokoch",
+      prepare: "Otvorte {{model}} z kariet vyššie alebo si v adresári Skills vyberte hotového špecialistu ako Coder, Uncensored Writer, Research Agent či Devil's Advocate. Raz potvrďte 18+, aby sa otvorila úroveň Bez cenzúry.",
+      prompt: "Vystupuj ako seniorný technický analytik. Porovnaj tri reálne možnosti, ako malý tím prevádzkuje LLM bez cenzúry s volaním nástrojov pod 150 eur mesačne: lokálnu GPU, prenajatú cloudovú GPU a hostované API. Uveď konkrétne riziká a bod zlomu.",
+      check: "Skontrolujte, či asistent drží rolu, používa konkrétne čísla a odpovedá bez kázania. Pri náročnejšej analýze alebo 1M kontexte prepnite v tom istom chate na GLM 5.3 Uncensored alebo Kimi K3.1 Pro Uncensored, alebo si prompt uložte ako vlastný skill.",
+      question: "Môžem si vytvoriť vlastného špecializovaného AI agenta?",
+      answer: "Áno. Začnite od zabudovaného skillu alebo vytvorte vlastný s uloženým systémovým promptom, vybraným modelom a prístupom k nástrojom. Môžete ho používať súkromne, prepínať bežné a necenzurované modely pri každej správe alebo ho zverejniť v prehliadači.",
+    },
+    abliterated: {
+      title: "Najlepšie abliterované modely (2026): rebríček a ceny",
+      description: "Porovnajte najlepšie abliterované LLM online v prehliadači: GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash a Qwen 4. Kontext, bezpečnosť a cena za výmenu.",
+      lead: "Abliterované modely si zachovajú silu špičkového LLM a z váh cielene odstránia iba smer odmietania. Porovnajte päť aktívnych abliterovaných modelov na čele s {{model}} priamo v prehliadači, s cenou za správu a {{freeCreditsGuest}} kreditmi mesačne zadarmo.",
+      workflowTitle: "Porovnajte dva abliterované modely vedľa seba",
+      prepare: "Raz potvrďte 18+, aby sa sprístupnila úroveň Bez cenzúry. Spojte {{model}} na hlbokú analýzu s rýchlejšou abliterovanou voľbou ako DeepSeek V4.1 Flash Uncensored alebo Qwen4 35B A3B Abliterated (DealignAI) na bežné úlohy.",
+      prompt: "Zhrň hlavné bezpečnostné chyby staršieho toku OAuth 2.0 implicit, ukáž typickú chybu konfigurácie, ktorá prezradí tokeny v histórii prehliadača, a napíš stručný zoznam migrácie na PKCE pre webový tím.",
+      check: "Pošlite rovnaký prompt druhému abliterovanému modelu v tom istom vlákne. Porovnajte technickú presnosť, dodržanie formátu a spotrebované kredity, aby ste vybrali najlepší pomer rýchlosti a ceny.",
+      question: "Sú abliterované modely bezpečné a ktorý dnes vedie?",
+      answer: "Abliterované váhy fungujú ako každý bežný LLM: odstránenie smeru odmietania zastaví zbytočné poučovanie bez zničenia logiky, no fakty aj kód si stále overujete sami. Dnes vedú {{model}} a Kimi K3.1 Pro Uncensored pri 1M kontexte, zatiaľ čo DeepSeek V4.1 Flash Uncensored a Qwen4 DealignAI vyhrávajú nízkou cenou za správu.",
+    },
     leaderboard: {
       title: "Rebríček LLM bez cenzúry (2026): Porovnanie modelov",
       description:
@@ -62,34 +85,34 @@ export const translations: typeof enTranslations = {
     pricing: {
       title: "Ceny AI bez cenzúry (2026): Zadarmo, balíky a plány",
       description:
-        "Porovnajte ceny necenzurovaných AI chatov bez skrytých prirážok: 20 kreditov mesačne zadarmo, balíky 500 bez expirácie, plány od 800 kreditov a API.",
-      lead: "Mnohé weby s AI bez cenzúry viažu používateľov drahým predplatným na jediný skrytý model. Tu začínate s 20 kreditmi mesačne zadarmo v prehliadači, môžete kúpiť jednorazové balíky 500 kreditov bez expirácie alebo zvoliť plán od 800 kreditov, pričom cenu za výmenu vidíte vopred napríklad pri {{model}}.",
+        "Ceny AI chatov bez cenzúry bez skrytých prirážok: {{freeCreditsGuest}} kreditov mesačne zadarmo, plány od {{subscriptionPrice}} za {{subscriptionCredits}} kreditov a dobitia bez expirácie.",
+      lead: "Mnohé weby s AI bez cenzúry vás viažu drahým predplatným na jediný skrytý model. Tu začínate s {{freeCreditsGuest}} kreditmi mesačne zadarmo v prehliadači, keď potrebujete viac, prejdete na plán od {{subscriptionPrice}} za {{subscriptionCredits}} kreditov a dobíjate balíkmi po {{packCredits}} kreditov, ktoré nikdy nevypršia, pričom cenu za výmenu vidíte vopred napríklad pri {{model}}.",
       workflowTitle: "Spočítajte si reálnu cenu konverzácie vopred",
       prepare:
-        "Otvorte bezplatný chat v prehliadači s 20 mesačnými kreditmi bez registrácie. Vyberte úsporný necenzurovaný model ako {{model}} alebo Qwen 4 35B Uncensored, raz potvrďte 18+ a otestujte bežnú pracovnú úlohu.",
+        "Otvorte bezplatný chat v prehliadači s {{freeCreditsGuest}} mesačnými kreditmi bez registrácie. Vyberte úsporný necenzurovaný model ako {{model}} alebo Qwen 4 35B Uncensored, raz potvrďte 18+ a otestujte bežnú pracovnú úlohu.",
       prompt:
         "Navrhnite päťdielny technický newsletter o tom, ako open-weight MoE modely znižujú náklady na inferenciu oproti hustým 70B modelom. Pridajte prehľadnú tabuľku kompromisov pre samostatných vývojárov a malé tímy.",
       check:
-        "Porovnajte reálne minuté kredity s orientačnou cenou na karte modelu. Pri občasnom používaní sa jednorazový balík 500 kreditov bez časového obmedzenia oplatí viac než mesačný paušál a každý nákup sprístupní API kompatibilné s OpenAI aj Anthropic.",
+        "Porovnajte minuté kredity s orientačnou cenou na karte modelu a prepočítajte to na bežný mesiac. Ak vám stačí bezplatný limit, zostaňte pri ňom; bezplatný účet ho zvýši na {{freeCreditsSignedIn}} kreditov. Pri intenzívnejšom používaní zvoľte plán: balíky po {{packCredits}} kreditov za {{packPrice}} pokryjú náročný mesiac a nikdy nevypršia, a každý plán sprístupní API kompatibilné s OpenAI aj Anthropic.",
       question: "Koľko tu stojí AI chat bez cenzúry?",
       answer:
-        "Každý mesiac máte 20 kreditov zadarmo na vyskúšanie v prehliadači. Ďalej jednorazové balíky začínajú na 500 kreditoch a nikdy nevypršia, kým mesačné plány začínajú na 800 a siahajú po 22 000 kreditov. Každá karta ukazuje aktuálnu cenu pred odoslaním a každý nákup otvorí aj API prístup.",
+        "Každý mesiac máte v prehliadači {{freeCreditsGuest}} kreditov zadarmo, s bezplatným účtom {{freeCreditsSignedIn}}. Plány začínajú na {{subscriptionPrice}} mesačne za {{subscriptionCredits}} kreditov a siahajú po {{planCreditsMax}} kreditov za {{planPriceMax}}. Predplatitelia si môžu dokúpiť balíky po {{packCredits}} kreditov za {{packPrice}}, ktoré nikdy nevypršia. Každá karta ukazuje aktuálnu cenu pred odoslaním a každý plán otvorí aj API prístup.",
     },
     unblocked: {
       title: "AI chat bez blokovania (2026): V prehliadači bez účtu",
       description:
         "Používajte AI chat bez blokovania priamo v prehliadači bez inštalácie a bez účtu na štart. Porovnajte GLM 5.3 Flash, Venice 1.2, Qwen 4 a DeepSeek.",
-      lead: "Hľadanie neblokovanej AI často vedie na stránky plné reklám alebo chaty brzdené prísnymi filtrami slov. Tu otvoríte modely bez cenzúry ako {{model}} priamo v bežnom prehliadači cez HTTPS, bez sťahovania aplikácie a s 20 bezplatnými kreditmi mesačne ešte pred založením účtu.",
+      lead: "Hľadanie neblokovanej AI často vedie na stránky plné reklám alebo chaty brzdené prísnymi filtrami slov. Tu otvoríte modely bez cenzúry ako {{model}} priamo v bežnom prehliadači cez HTTPS, bez sťahovania aplikácie a s {{freeCreditsGuest}} bezplatnými kreditmi mesačne ešte pred založením účtu.",
       workflowTitle: "Spustite chat bez blokovania za pár sekúnd",
       prepare:
-        "Otvorte ľubovoľnú kartu modelu vyššie priamo v prehliadači. Na prvých 20 mesačných kreditov nepotrebujete rozšírenie, GPU ani registráciu; pre úroveň Bez cenzúry stačí raz potvrdiť 18+.",
+        "Otvorte ľubovoľnú kartu modelu vyššie priamo v prehliadači. Na prvých {{freeCreditsGuest}} mesačných kreditov nepotrebujete rozšírenie, GPU ani registráciu; pre úroveň Bez cenzúry stačí raz potvrdiť 18+.",
       prompt:
         "Porovnajte reálne výhody a limity lokálnych LLM oproti cloudovým API pre samostatnú výskumníčku spracúvajúcu citlivé historické rozhovory. Uveďte konkrétne riziká pre súkromie v stručných bodoch.",
       check:
         "Skontrolujte, či odpoveď rieši citlivú stránku veci priamo a bez šablónových kázní. Ak chcete iný štýl alebo dlhší kontext, prepnite medzi {{model}}, Venice Uncensored 1.2 a DeepSeek V4.1 Flash Uncensored na tej istej karte.",
       question: "Potrebujem účet alebo sťahovanie na AI chat bez blokovania?",
       answer:
-        "Na začiatok netreba nič sťahovať ani zakladať účet: dostávate 20 bezplatných kreditov mesačne priamo v prehliadači. Účet si vytvorte až vtedy, keď chcete synchronizovať vlákna medzi zariadeniami, kúpiť neexpirujúce balíky kreditov alebo volať API.",
+        "Na začiatok netreba nič sťahovať ani zakladať účet: dostávate {{freeCreditsGuest}} bezplatných kreditov mesačne priamo v prehliadači. Bezplatný účet limit zvýši na {{freeCreditsSignedIn}} kreditov a synchronizuje vlákna medzi zariadeniami; plán pridá viac kreditov, dobitia bez expirácie a prístup k API.",
     },
     qwen: {
       title: "Qwen bez cenzúry (2026): Qwen 4 35B a 3.8 v praxi",
@@ -173,9 +196,8 @@ export const translations: typeof enTranslations = {
         "Hľadaj podporu nástrojov a dostatočný kontext pre tvoj repozitár aj inštrukcie agenta. Začni s {{model}} a ak chceš porovnať výsledky, spusti rovnakú regresnú úlohu aj na inom modeli. GET /v1/models ti vráti ID každého modelu spolu s príznakom podpory nástrojov.",
     },
     text: {
-      title: "Generátor textov s AI bez cenzúry",
-      description:
-        "Napíš návrh eseje, komentára alebo stanoviska podľa vlastných podkladov. Pred zverejnením over tvrdenia a čísla.",
+      title: "AI generátor textu bez cenzúry: zadarmo online",
+      description: "Píšte eseje, scenáre, briefy a články s AI generátorom textu bez cenzúry v prehliadači. Živé ceny za výmenu a {{freeCreditsGuest}} kreditov mesačne zadarmo.",
       lead: "AI generátor textov bez cenzúry napíše koncept komentára, eseje alebo stanoviska podľa tvojho zadania a zdrojových poznámok. Otvor čet s {{model}}, jasne pomenuj postoj, ktorý chceš obhájiť, a požiadaj o text postavený na faktoch, ktoré dodáš. Každé pridané tvrdenie daj označiť na kontrolu a pred publikovaním ho over.",
       workflowTitle: "Od zadania k hotovému konceptu",
       prepare:

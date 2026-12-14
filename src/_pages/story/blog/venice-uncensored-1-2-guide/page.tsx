@@ -363,7 +363,7 @@ export function TanstackPage({
                 t("specs.output"),
                 t("specs.added"),
                 t("specs.weights"),
-                t("specs.inputs"),
+                t("specs.inputs", stats),
               ]}
             />
           </ArticleSection>

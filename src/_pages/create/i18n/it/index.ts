@@ -10,7 +10,7 @@ export const translations: typeof enTranslations = {
   hub: {
     metaTitle: "Studio IA senza censura: immagini, video, voce e musica",
     metaDescription:
-      "Crea immagini IA, video, musica, effetti sonori, voci e trascrizioni in un unico studio. Confronta modelli senza censura e mainstream pagando solo per ogni risultato.",
+      "Crea immagini IA, video, musica, suoni, voci e trascrizioni in un solo studio. Confronta modelli senza censura e mainstream pagando solo per risultato.",
     keywords:
       "studio media IA, generatore di immagini IA senza censura, generatore video IA, generatore di musica IA, sintesi vocale, trascrizione audio",
     title: "Studio media",

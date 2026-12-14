@@ -2,7 +2,7 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "AI roleplay bez cenzúry: bez filtrov, skús zadarmo",
+    title: "AI roleplay bez cenzúry: žiadne odmietnutia, skús zadarmo",
     description:
       "Hraj AI roleplay bez cenzúry a bez odmietnutí v prehliadači. Porovnaj Venice Role Play, DeepSeek, UncensoredLM a Artemis podľa pamäte a ceny. Bez účtu.",
     category: "Návod",

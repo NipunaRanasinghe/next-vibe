@@ -2,9 +2,9 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "Unzensiertes KI-Rollenspiel: Ohne Filter gratis testen",
+    title: "Unzensiertes KI-Rollenspiel ohne Ablehnungen: gratis testen",
     description:
-      "Unzensiertes KI-Rollenspiel direkt im Browser ohne Ablehnungen. Vergleiche Venice Role Play, DeepSeek, UncensoredLM und Artemis nach Kontext und Preis. Ohne Konto.",
+      "Unzensiertes KI-Rollenspiel im Browser ohne Ablehnungen. Vergleiche Venice Role Play, DeepSeek, UncensoredLM und Artemis nach Kontext und Preis. Ohne Konto.",
     category: "Ratgeber",
     imageAlt: "{{appName}}: unzensiertes KI-Rollenspiel",
     keywords:

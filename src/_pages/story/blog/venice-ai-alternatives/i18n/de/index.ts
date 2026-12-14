@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "Venice AI Alternativen (2026): Unzensierter Chat & API",
     description:
-      "Venice AI (18 $/Monat Pro) im Vergleich mit {{appName}} (ab 8 $/Monat), NanoGPT, FreedomGPT und lokalen Tools. Preise, abliterierte Modelle, Datenschutz und API.",
+      "Venice AI (18 $/Monat Pro) vs. {{appName}} (ab 8 $/Monat), NanoGPT, FreedomGPT und lokale Tools. Preise, abliterierte Modelle, Datenschutz und API im Test.",
     category: "Vergleich",
     imageAlt: "Venice AI Alternativen im direkten Vergleich",
     keywords:

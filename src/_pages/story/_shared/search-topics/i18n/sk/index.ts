@@ -40,18 +40,18 @@ export const translations: typeof enTranslations = {
       link: "Porovnať platformy AI bez cenzúry",
     },
     gpt5: {
-      title: "{{lab}} {{model}} skončil. Prejdite na {{successor}}",
+      title: "{{lab}} {{model}}: parametre a chat zadarmo s {{successor}}",
       description:
-        "{{lab}} {{model}} už na {{appName}} nie je k dispozícii. Prejdite na {{successor}}. Ak chcete chatovať bez cenzúry, v ponuke vyberte iný model.",
+        "Pôvodné parametre {{lab}} {{model}} a chat zadarmo s {{successor}}, ktorý na {{appName}} teraz vybavuje každú požiadavku na {{model}}. Modely bez cenzúry hneď vedľa.",
       heading: "Môžem si ešte vybrať pôvodný GPT-5?",
       answer:
         "Nie. Na {{appName}} je GPT-5 vyradený a čety aj volania API s ním spracúva nástupca uvedený vyššie. Pôvodné parametre tu zostávajú pre porovnanie. Na čet bez cenzúry vyberte v zozname model bez cenzúry.",
       link: "Pozrieť parametre GPT-5 a jeho nástupcu",
     },
     lustify: {
-      title: "Lustify v8: obrázky bez cenzúry a cena za obrázok",
+      title: "Lustify v8 online: obrázky bez cenzúry v prehliadači",
       description:
-        "Vytvorte obrázky bez cenzúry z textu pomocou Lustify v8. Overte si cenu za obrázok, podporované vstupy a postup na vytvorenie portrétu v prehliadači.",
+        "Spustite Lustify v8 online bez vlastnej GPU: obrázky bez cenzúry z textu priamo v prehliadači, cena za obrázok vopred a mesačné kredity zadarmo. Bez inštalácie.",
       heading: "Čo Lustify v8 potrebuje na vstupe?",
       answer:
         "Textom opíšte objekt, svetlo a kompozíciu. Lustify v8 vytvorí jeden obrázok na požiadavku. Ak chcete upraviť vlastnú fotografiu, zvoľte model na úpravu obrázkov.",

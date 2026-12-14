@@ -2,7 +2,7 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   title: "KI ohne Zensur: unzensierter KI-Chat im Browser",
-  metaTitle: "Unzensierter KI-Chat Online: Gratis testen | {{appName}}",
+  metaTitle: "Unzensierte KI: Chat gratis ohne Anmeldung | {{appName}}",
   description:
     "Unzensierter KI-Chat direkt im Browser ohne Anmeldung mit Gratis-Credits. Wähle abliterierte Modelle oder UncensoredLM, vergleiche Kosten und starte sofort.",
   keywords:

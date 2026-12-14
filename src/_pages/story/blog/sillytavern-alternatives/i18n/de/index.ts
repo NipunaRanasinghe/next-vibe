@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "SillyTavern Alternativen (2026): Browser & lokales RP",
     description:
-      "Kein Node.js, kein Termux nötig. Vergleiche SillyTavern-Alternativen für unzensiertes KI-Rollenspiel im Browser, auf dem iPhone, mit RisuAI, KoboldCpp und {{appName}}.",
+      "Ohne Node.js oder Termux: Vergleiche SillyTavern-Alternativen für unzensiertes KI-Rollenspiel im Browser, am iPhone, mit RisuAI, KoboldCpp und {{appName}}.",
     category: "Vergleich",
     imageAlt: "SillyTavern Alternativen, gehostet und lokal, im Vergleich",
     keywords:

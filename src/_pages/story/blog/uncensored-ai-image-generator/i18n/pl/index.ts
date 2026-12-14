@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "Generator obrazów AI bez cenzury. Twórz i edytuj",
     description:
-      "Twórz obrazy z opisu albo edytuj własne zdjęcia z AI bez cenzury. Porównaj modele i sprawdź, ile zapłacisz za obraz.",
+      "Twórz obrazy z opisu albo edytuj własne zdjęcia z AI bez cenzury w przeglądarce. Porównaj modele i sprawdź cenę za obraz.",
     category: "Porównanie modeli",
     imageAlt: "{{appName}}: generatory obrazów AI bez cenzury w porównaniu",
     keywords:

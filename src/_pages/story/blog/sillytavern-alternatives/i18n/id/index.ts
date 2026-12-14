@@ -4,7 +4,7 @@ export const translations: typeof enTranslations = {
   meta: {
     title: "Alternatif SillyTavern (2026): Roleplay Browser & Lokal",
     description:
-      "Tanpa pasang Node.js atau Termux. Bandingkan alternatif SillyTavern untuk roleplay AI tanpa sensor di browser dan iPhone, plus RisuAI, KoboldCpp, dan {{appName}}.",
+      "Tanpa Node.js atau Termux: bandingkan alternatif SillyTavern untuk roleplay AI tanpa sensor di browser dan iPhone, plus RisuAI, KoboldCpp, dan {{appName}}.",
     category: "Perbandingan",
     imageAlt: "Perbandingan alternatif SillyTavern, hosted dan lokal",
     keywords:

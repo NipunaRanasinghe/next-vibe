@@ -22,6 +22,8 @@ export type BlogTopic = (typeof BLOG_TOPICS)[number];
 
 /** Section of each post on the blog index. Exhaustive: a new post needs one. */
 export const POST_TOPICS: Record<BlogPostSlug, BlogTopic> = {
+  "uncensored-ai-assistant": "uncensored",
+  "best-abliterated-models": "uncensored",
   "uncensored-llm-leaderboard": "uncensored",
   "seedream-5-5-uncensored": "media",
   "uncensored-ai-pricing-guide": "uncensored",
@@ -131,6 +133,8 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
   uncensored: [
     "best-uncensored-ai",
     "best-uncensored-llm",
+    "best-abliterated-models",
+    "uncensored-ai-assistant",
     "uncensored-llm-leaderboard",
     "unblocked-ai-chat",
     "uncensored-ai-pricing-guide",
@@ -190,9 +194,11 @@ export const HUB_GUIDES: Record<TopicHub, readonly BlogPostSlug[]> = {
     "model-refresh-uncensored-providers",
   ],
   abliterated: [
+    "best-abliterated-models",
     "abliterated-vs-uncensored-models",
     "best-uncensored-llm",
     "uncensored-llm-leaderboard",
+    "uncensored-ai-assistant",
     "qwen-uncensored-model-guide",
     "kimi-k3-uncensored-guide",
     "uncensored-ai-pricing-guide",
@@ -221,6 +227,22 @@ interface RelatedGuideSet {
 
 /** Curated hub + siblings. Posts not listed fall back to their topic. */
 const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
+  "uncensored-ai-assistant": {
+    hub: "uncensored",
+    related: [
+      "best-uncensored-llm",
+      "unblocked-ai-chat",
+      "uncensored-models-for-claude-code",
+    ],
+  },
+  "best-abliterated-models": {
+    hub: "abliterated",
+    related: [
+      "abliterated-vs-uncensored-models",
+      "uncensored-llm-leaderboard",
+      "qwen-uncensored-model-guide",
+    ],
+  },
   "uncensored-llm-leaderboard": {
     hub: "abliterated",
     related: [
@@ -291,7 +313,11 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   },
   "uncensored-ai-text-generator": {
     hub: "uncensored",
-    related: ["uncensored-ai-writer", "ask-uncensored-ai"],
+    related: [
+      "uncensored-ai-writer",
+      "uncensored-ai-assistant",
+      "ask-uncensored-ai",
+    ],
   },
   "venice-uncensored-roleplay": {
     hub: "uncensored",
@@ -332,8 +358,8 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "ask-uncensored-ai": {
     hub: "uncensored",
     related: [
+      "uncensored-ai-assistant",
       "unblocked-ai-chat",
-      "uncensored-models-what-each-is-good-at",
       "free-uncensored-ai",
     ],
   },
@@ -428,8 +454,8 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "abliterated-model-gguf-guide": {
     hub: "abliterated",
     related: [
+      "best-abliterated-models",
       "uncensored-models-in-ollama",
-      "glm-flash-heretic-guide",
       "abliterated-vs-uncensored-models",
     ],
   },
@@ -660,9 +686,9 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "best-uncensored-llm": {
     hub: "uncensored",
     related: [
+      "best-abliterated-models",
+      "uncensored-ai-assistant",
       "uncensored-llm-leaderboard",
-      "qwen-uncensored-model-guide",
-      "kimi-k3-uncensored-guide",
     ],
   },
   "uncensored-ai-writer": {
@@ -740,16 +766,16 @@ const CURATED_RELATED: Partial<Record<BlogPostSlug, RelatedGuideSet>> = {
   "abliterated-vs-uncensored-models": {
     hub: "abliterated",
     related: [
+      "best-abliterated-models",
       "uncensored-llm-leaderboard",
-      "qwen-uncensored-model-guide",
       "best-uncensored-llm",
     ],
   },
   "uncensored-models-what-each-is-good-at": {
     hub: "uncensored",
     related: [
-      "uncensored-llm-leaderboard",
-      "kimi-k3-uncensored-guide",
+      "best-abliterated-models",
+      "uncensored-ai-assistant",
       "best-uncensored-llm",
     ],
   },

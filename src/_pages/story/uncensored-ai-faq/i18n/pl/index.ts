@@ -166,6 +166,13 @@ export const translations: typeof enTranslations = {
     a: "Nie. Każdy model działa w przeglądarce na komputerze albo telefonie, bez instalacji. GPU ma znaczenie tylko wtedy, gdy chcesz uruchomić model w całości na własnym sprzęcie.",
     link: "LLM bez cenzury online, bez GPU",
   },
+  agents: {
+    q: "Czy {{appName}} ma wyspecjalizowanych agentów AI lub własne skille?",
+    a: "Tak. Wbudowane skille dają gotowych specjalistów do kodu, pisania bez cenzury, badań, roleplay i analizy, z własnym promptem, narzędziami i wyborem modelu. Możesz też stworzyć i opublikować własny skill oraz zmieniać modele głównego nurtu i bez cenzury w każdej wiadomości.",
+    skillsLink: "Przeglądaj wyspecjalizowanych agentów AI i skille",
+    buildLink: "Zbuduj własny skill AI",
+    guideLink: "Poradnik: asystent AI bez cenzury i wyspecjalizowani agenci",
+  },
   cta: {
     title: "Zadaj własne pytanie",
     subtitle:

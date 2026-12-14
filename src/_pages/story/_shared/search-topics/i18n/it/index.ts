@@ -40,18 +40,18 @@ export const translations: typeof enTranslations = {
       link: "Confronta le piattaforme AI senza censura",
     },
     gpt5: {
-      title: "{{lab}} {{model}} ritirato: passa a {{successor}}",
+      title: "{{lab}} {{model}}: scheda tecnica e chat gratis con {{successor}}",
       description:
-        "{{lab}} {{model}} non è più disponibile su {{appName}}. Passa a {{successor}}. Per chattare senza censura, scegli un altro modello dal menu.",
+        "Scheda originale di {{lab}} {{model}} e chat gratis con {{successor}}, che ora risponde a ogni richiesta {{model}} su {{appName}}. Modelli senza censura a un clic.",
       heading: "Posso ancora scegliere il GPT-5 originale?",
       answer:
         "No. Su {{appName}} GPT-5 è stato ritirato: chat e chiamate API che lo richiedono passano al successore indicato sopra. Qui restano le specifiche originali come riferimento. Per una chat senza censura, scegli un modello senza censura dall’elenco.",
       link: "Consulta la scheda di GPT-5 e del successore",
     },
     lustify: {
-      title: "Lustify v8: immagini senza censura e costo per immagine",
+      title: "Lustify v8 online: immagini senza censura nel browser",
       description:
-        "Genera immagini senza censura da testo con Lustify v8. Verifica il prezzo per immagine, gli input supportati e come creare un ritratto nel browser.",
+        "Lustify v8 online senza GPU: immagini senza censura da testo nel browser, prezzo per immagine in vista e crediti gratis ogni mese. Niente da installare.",
       heading: "Cosa serve a Lustify v8 per creare un’immagine?",
       answer:
         "Descrivi a parole il soggetto, la luce e l’inquadratura. Lustify v8 genera un’immagine per richiesta. Per partire da una foto esistente, scegli un modello di fotoritocco.",

@@ -2,7 +2,7 @@ import type { translations as enTranslations } from "../en";
 
 export const translations: typeof enTranslations = {
   meta: {
-    title: "अनसेंसर्ड AI रोलप्ले: बिना फ़िल्टर ब्राउज़र में फ्री शुरू करें",
+    title: "अनसेंसर्ड AI रोलप्ले: बिना इनकार, ब्राउज़र में फ्री आज़माएँ",
     description:
       "बिना किसी इनकार के ब्राउज़र में अनसेंसर्ड AI रोलप्ले। Venice Role Play, DeepSeek, UncensoredLM और Artemis की मेमोरी व कीमत देखें। बिना अकाउंट शुरू करें।",
     category: "गाइड",

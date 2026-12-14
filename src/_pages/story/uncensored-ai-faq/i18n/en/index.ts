@@ -164,6 +164,13 @@ export const translations = {
     a: "No. Every model runs in your browser on desktop or phone, with no install. A GPU only matters if you want to run a model entirely on your own hardware.",
     link: "Uncensored LLM online, no GPU",
   },
+  agents: {
+    q: "Does {{appName}} have specialized AI agents or custom skills?",
+    a: "Yes. Built-in skills give you ready-made specialists for coding, uncensored writing, research, roleplay and analysis, each with its own prompt, tools and model choice. You can also build and publish your own skill and switch between mainstream and uncensored models per message.",
+    skillsLink: "Browse specialized AI agents and skills",
+    buildLink: "Build your own AI skill",
+    guideLink: "Uncensored AI assistant and specialized agents guide",
+  },
   cta: {
     title: "Ask your own question",
     subtitle:

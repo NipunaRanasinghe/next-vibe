@@ -10,7 +10,7 @@ export const translations: typeof enTranslations = {
   hub: {
     metaTitle: "Studio AI bez cenzury: obrazy, wideo, głos i muzyka",
     metaDescription:
-      "Twórz obrazy AI, wideo, muzykę, efekty dźwiękowe, lektora i transkrypcje w jednym studiu. Porównuj modele bez cenzury i mainstreamowe, płacąc tylko za gotowy wynik.",
+      "Twórz obrazy AI, wideo, muzykę, dźwięki, lektora i transkrypcje w jednym studiu. Porównuj modele bez cenzury i mainstreamowe, płacąc za każdy wynik.",
     keywords:
       "studio mediów AI, nieocenzurowany generator obrazów AI, generator wideo AI, generator muzyki AI, tekst na mowę, mowa na tekst",
     title: "Studio mediów",

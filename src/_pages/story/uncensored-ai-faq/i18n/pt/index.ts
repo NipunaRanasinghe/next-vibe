@@ -169,6 +169,13 @@ export const translations: typeof enTranslations = {
     a: "Não. Todo modelo roda no navegador, no computador ou no celular, sem instalar nada. GPU só importa se você quiser rodar um modelo inteiramente no seu próprio hardware.",
     link: "LLM sem censura online, sem GPU",
   },
+  agents: {
+    q: "A {{appName}} tem agentes de IA especializados ou skills próprios?",
+    a: "Sim. Os skills prontos entregam especialistas para código, escrita sem censura, pesquisa, roleplay e análise, cada um com prompt, ferramentas e escolha de modelo. Você também pode criar e publicar seu próprio skill e alternar entre modelos comuns e sem censura em cada mensagem.",
+    skillsLink: "Explorar agentes de IA especializados e skills",
+    buildLink: "Criar seu próprio skill de IA",
+    guideLink: "Guia: assistente de IA sem censura e agentes especializados",
+  },
   cta: {
     title: "Faça a sua própria pergunta",
     subtitle:

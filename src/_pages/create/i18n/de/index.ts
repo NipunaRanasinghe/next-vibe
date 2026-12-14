@@ -10,7 +10,7 @@ export const translations: typeof enTranslations = {
   hub: {
     metaTitle: "Unzensiertes KI-Medienstudio: Bild, Video, Stimme, Musik",
     metaDescription:
-      "Erstelle KI-Bilder, Videos, Musik, Soundeffekte, Sprache und Transkripte in einem Studio. Unzensierte und Mainstream-Modelle direkt vergleichen, Abrechnung pro Ergebnis.",
+      "Erstelle KI-Bilder, Videos, Musik, Soundeffekte, Sprache und Transkripte in einem Studio. Unzensierte und Mainstream-Modelle vergleichen, pro Ergebnis.",
     keywords:
       "KI-Medienstudio, unzensierter KI-Bildgenerator, KI-Videogenerator, KI-Musikgenerator, Text zu Sprache, Sprache zu Text",
     title: "Medienstudio",

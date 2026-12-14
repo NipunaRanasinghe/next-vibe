@@ -1,8 +1,7 @@
 export const translations = {
   meta: {
-    title: "Venice Uncensored 1.2 Guide: IDs and Limits | {{appName}}",
-    description:
-      "Venice Uncensored 1.2 explained: the right model ID for chat or API, what it does well, where it stops, and when the Role Play variant is the better pick.",
+    title: "Venice Uncensored 1.2: Online Chat, API ID & Price",
+    description: "Try Venice Uncensored 1.2 online without refusals: exact chat and API model IDs, live price per turn, limits and when Venice Role Play fits better.",
     category: "Model Guide",
     imageAlt:
       "Venice Uncensored 1.2 and Venice Role Play Uncensored, model IDs side by side",
