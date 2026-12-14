@@ -216,7 +216,9 @@ export class DescribeImageRepository {
         return rejectPdfInImageTool("describe-image", locale, logger);
       }
       const sniffedImageType = downloaded?.ok
-        ? sniffImageMediaType(downloaded.data)
+        ? sniffImageMediaType(
+            Buffer.from(downloaded.data.subarray(0, 12)).toString("base64"),
+          )
         : null;
       if (
         downloaded?.ok &&

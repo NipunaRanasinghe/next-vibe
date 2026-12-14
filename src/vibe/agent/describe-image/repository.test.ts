@@ -322,8 +322,8 @@ it("rejects a downloaded HTML webpage before calling any vision model", async ()
   );
   spyOn(fixtureDownload, "downloadVisionMedia").mockResolvedValue({
     ok: true,
-    data: Buffer.from("<!doctype html><html><body>Page</body></html>").toString(
-      "base64",
+    data: new Uint8Array(
+      Buffer.from("<!doctype html><html><body>Page</body></html>"),
     ),
     mediaType: "text/html",
     evidence: {
