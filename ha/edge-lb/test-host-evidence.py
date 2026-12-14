@@ -677,6 +677,17 @@ class Evidence(unittest.TestCase):
             ),
         )
 
+        timed_out = {
+            **client_disconnected,
+            "error": "writing: write tcp 172.18.0.2:443->198.51.100.25:17959: write: connection timed out",
+        }
+        timeout_receipt = host.runtime_diagnostic_receipt(
+            "caddy", json.dumps(timed_out), domain
+        )
+        self.assertEqual(timeout_receipt[0], "warn")
+        self.assertEqual(timeout_receipt[1], "Caddy incomplete response (timeout)")
+        self.assertNotIn("198.51.100.25", json.dumps(timeout_receipt))
+
         delayed_close = {
             "level": "error",
             "logger": "http.handlers.reverse_proxy",

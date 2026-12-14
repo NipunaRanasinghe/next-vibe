@@ -607,16 +607,17 @@ def runtime_diagnostic_receipt(role, line, domain):
             detail = next(
                 (
                     label
-                    for label in (
-                        "broken pipe",
-                        "stream closed",
-                        "connection reset by peer",
-                        "context canceled",
-                        "client disconnected",
-                        "timeout",
-                        "eof",
+                    for marker, label in (
+                        ("broken pipe", "broken pipe"),
+                        ("stream closed", "stream closed"),
+                        ("connection reset by peer", "connection reset by peer"),
+                        ("context canceled", "context canceled"),
+                        ("client disconnected", "client disconnected"),
+                        ("timed out", "timeout"),
+                        ("timeout", "timeout"),
+                        ("eof", "eof"),
                     )
-                    if label in error
+                    if marker in error
                 ),
                 "unspecified",
             )
