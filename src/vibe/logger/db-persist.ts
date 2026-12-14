@@ -17,7 +17,10 @@ import {
 import { openErrorSpool, type PendingLog } from "./error-spool";
 import { fingerprintFromEvidence } from "./fingerprint-evidence";
 import { fingerprintFromSource } from "./fingerprint-identity";
-import { formatHostCpuStealWarningMessage } from "./host-cpu-steal";
+import {
+  formatHostCpuStealWarningMessage,
+  isHostCpuStealVendorWarning,
+} from "./host-cpu-steal";
 import { httpRefusalFingerprint } from "./http-refusal";
 import { REFUSAL_DETAIL_LOG_KEY } from "./refusal-detail";
 import {
@@ -657,6 +660,11 @@ async function upsertErrorLog(
           target: errorLogs.fingerprint,
           set: {
             occurrences: sql`${errorLogs.occurrences} + ${row.occurrences}`,
+            ...(isHostCpuStealVendorWarning(row.message)
+              ? {
+                  message: sql`CASE WHEN excluded.created_at >= ${errorLogs.createdAt} THEN excluded.message ELSE ${errorLogs.message} END`,
+                }
+              : {}),
             stackTrace: sql`CASE WHEN excluded.created_at >= ${errorLogs.createdAt} THEN excluded.stack_trace ELSE ${errorLogs.stackTrace} END`,
             metadata: sql`CASE WHEN excluded.created_at >= ${errorLogs.createdAt} THEN excluded.metadata ELSE ${errorLogs.metadata} END`,
             resolved: sql`CASE WHEN excluded.created_at >= ${errorLogs.createdAt} THEN false ELSE ${errorLogs.resolved} END`,

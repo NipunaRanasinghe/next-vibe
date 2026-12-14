@@ -5,6 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import type { SQL } from "drizzle-orm";
 import { mkdtempSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ import {
   FOREIGN_SOURCE_FINGERPRINT_IGNORE_KEYS,
 } from "./error-monitor/client-log/fingerprint-keys";
 import { fingerprintFromEvidence } from "./fingerprint-evidence";
+import { HOST_CPU_STEAL_VENDOR_WARNING } from "./host-cpu-steal";
 import { describeHttpCaller, httpRefusalMetadata } from "./http-refusal";
 import {
   logSecurityRejection,
@@ -36,6 +38,7 @@ interface UpsertedRow {
   occurrences: number;
   message: string;
   metadata: LoggerMetadata[];
+  updatesMessageOnConflict?: boolean;
 }
 
 // Every isolated test process has a private durable outbox, including its cursor.
@@ -62,12 +65,12 @@ let lastAlias: string | undefined;
 function captureErrorLogRow(
   row: UpsertedRow | { key: string; value: string },
 ): {
-  onConflictDoUpdate: () => {
+  onConflictDoUpdate: (config?: { set?: { message?: SQL } }) => {
     returning: () => Promise<{ fingerprint: string }[]>;
   };
 } {
   return {
-    onConflictDoUpdate: () => ({
+    onConflictDoUpdate: (config?: { set?: { message?: SQL } }) => ({
       returning: (): Promise<{ fingerprint: string }[]> => {
         if ("key" in row) {
           const seq = Number(row.value);
@@ -81,7 +84,10 @@ function captureErrorLogRow(
           lastAlias = row.fingerprint;
           return Promise.resolve([]);
         }
-        upserts.push(row);
+        upserts.push({
+          ...row,
+          updatesMessageOnConflict: Boolean(config?.set?.message),
+        });
         return Promise.resolve([{ fingerprint: row.fingerprint }]);
       },
     }),
@@ -1353,5 +1359,31 @@ describe("fingerprintFromEvidence", () => {
     );
     expect(bodyLossA).toBeDefined();
     expect(bodyLossB).toBe(bodyLossA);
+  });
+
+  it("refreshes the stored message on conflict for host CPU steal warnings only", async () => {
+    const plainMessage = "plain non-steal message";
+    persistErrorLog("warn", plainMessage, undefined, [], "en-GLOBAL");
+    persistErrorLog(
+      "warn",
+      HOST_CPU_STEAL_VENDOR_WARNING,
+      {
+        vendor: "ExampleHost",
+        box: "node-1",
+        dayUtc: "2026-12-14",
+        stallHostCpuStealPct: 67,
+        lagMs: 109,
+      },
+      [],
+      "en-GLOBAL",
+    );
+    await settle(100);
+
+    const plainRow = upserts.find((row) => row.message === plainMessage);
+    const stealRow = upserts.find((row) =>
+      row.message.includes("ExampleHost (node-1): 67% steal, 109 ms lag"),
+    );
+    expect(plainRow?.updatesMessageOnConflict).toBe(false);
+    expect(stealRow?.updatesMessageOnConflict).toBe(true);
   });
 });
