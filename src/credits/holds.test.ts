@@ -528,7 +528,7 @@ describe("per-request credit holds", () => {
     const freeHolds: string[] = [];
     const capGate = vi.spyOn(PublicCapRepository, "gate").mockResolvedValue(
       fail({
-        message: "Daily free-tier allowance reached",
+        message: creditsT("errors.insufficientCredits", { cost: 1.7 }),
         errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
       }),
     );

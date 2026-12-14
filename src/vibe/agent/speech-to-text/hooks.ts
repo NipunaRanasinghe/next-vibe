@@ -878,17 +878,20 @@ export function useEdenAISpeech({
       // synchronously inside the tap handler (we awaited getUserMedia above).
       // A suspended analyser reads pure silence (RMS 0), which would make VAD
       // cut the recording into tiny chunks forever.
-      let audioContextResumeFailed = false;
-      if (audioContext.state === "suspended") {
-        await audioContext.resume().catch((err: Error): void => {
-          audioContextResumeFailed = true;
-          logger.warn("STT: AudioContext resume failed", {
-            error: err.message,
-            state: audioContext.state,
-            vadDisabled: true,
-          });
-        });
-      }
+      const audioContextResumeFailed =
+        audioContext.state === "suspended"
+          ? await audioContext
+              .resume()
+              .then((): boolean => false)
+              .catch((err: Error): boolean => {
+                logger.warn("STT: AudioContext resume failed", {
+                  error: err.message,
+                  state: audioContext.state,
+                  vadDisabled: true,
+                });
+                return true;
+              })
+          : false;
       const vadAvailable = audioContext.state === "running";
       if (!vadAvailable && !audioContextResumeFailed) {
         logger.warn("STT: AudioContext not running - silence detection off", {
