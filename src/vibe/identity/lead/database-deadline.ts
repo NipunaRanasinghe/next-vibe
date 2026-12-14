@@ -419,12 +419,15 @@ export function withLeadDatabaseDeadline<T>(
       // Leave time for a specific server error to reach us before the client
       // deadline. Only integers enter SQL. The idle limit also cleans up an
       // open transaction if the server cannot see the client disconnect.
+      // Anonymous guest-lead rows do not require synchronous disk fsync on
+      // commit; SET LOCAL avoids 503s when host CPU steal stalls WAL fsync
+      // while keeping the row immediately visible to all subsequent queries.
       const remainingMs = Math.max(1, Math.floor(deadline - performance.now()));
       const statementMs = Math.max(1, remainingMs - 50);
       const lockMs = Math.max(1, statementMs - 50);
       setPhase("begin");
       await client.query(
-        `BEGIN; SET LOCAL statement_timeout = ${statementMs}; SET LOCAL lock_timeout = ${lockMs}; SET LOCAL idle_in_transaction_session_timeout = ${remainingMs}`,
+        `BEGIN; SET LOCAL synchronous_commit = off; SET LOCAL statement_timeout = ${statementMs}; SET LOCAL lock_timeout = ${lockMs}; SET LOCAL idle_in_transaction_session_timeout = ${remainingMs}`,
       );
       let activeStep: LeadDatabasePhase = "provision";
       const setStep = (step: LeadProvisionStep): void => {

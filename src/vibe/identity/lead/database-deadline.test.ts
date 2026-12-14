@@ -590,4 +590,35 @@ describe("guest lead database deadline (local Postgres)", () => {
       await pool.end();
     }
   });
+
+  it("sets synchronous_commit locally off only inside the guest lead provisioning transaction", async () => {
+    const pool = new Pool({ connectionString, max: 1 });
+    try {
+      const before = await pool.query<{ synchronous_commit: string }>(
+        "SHOW synchronous_commit",
+      );
+      const inside = await withLeadDatabaseDeadline(
+        pool,
+        performance.now() + 1500,
+        async (db) => {
+          const res = await db.execute(sql`SHOW synchronous_commit`);
+          const first = res.rows[0];
+          return first &&
+            "synchronous_commit" in first &&
+            typeof first["synchronous_commit"] === "string"
+            ? first["synchronous_commit"]
+            : null;
+        },
+      );
+      const after = await pool.query<{ synchronous_commit: string }>(
+        "SHOW synchronous_commit",
+      );
+      expect(inside).toBe("off");
+      expect(after.rows[0]?.synchronous_commit).toBe(
+        before.rows[0]?.synchronous_commit,
+      );
+    } finally {
+      await pool.end();
+    }
+  });
 });
