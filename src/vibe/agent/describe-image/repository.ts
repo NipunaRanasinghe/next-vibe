@@ -28,7 +28,10 @@ import {
   type OpenUncensoredCharge,
   takeOpenUncensoredCharge,
 } from "../ai-stream/providers/openuncensored";
-import { isPdfMedia } from "../ai-stream/repository/context/image-media-type";
+import {
+  isPdfMedia,
+  sniffImageMediaType,
+} from "../ai-stream/repository/context/image-media-type";
 import { ProviderFactory } from "../ai-stream/repository/core/infra";
 import { ModalityResolver } from "../ai-stream/repository/core/modality-resolver";
 import { describeWithVisionFallback } from "../ai-stream/repository/handlers/vision-describe";
@@ -212,6 +215,28 @@ export class DescribeImageRepository {
       if (downloaded?.ok && isPdfMedia(downloaded.mediaType, downloaded.data)) {
         return rejectPdfInImageTool("describe-image", locale, logger);
       }
+      const sniffedImageType = downloaded?.ok
+        ? sniffImageMediaType(downloaded.data)
+        : null;
+      if (
+        downloaded?.ok &&
+        !sniffedImageType &&
+        !downloaded.mediaType?.startsWith("image/")
+      ) {
+        logger.warn("[DescribeImage] Remote media could not be loaded", {
+          mediaDownload: {
+            ...downloaded.evidence,
+            disposition: "policy-refusal",
+            policyReason: "URL returned non-image content",
+          },
+          ...describeOwnMediaPath(remoteUrl),
+        });
+        const { t: tAgent } = agentScopedTranslation.scopedT(locale);
+        return fail({
+          message: tAgent("media.remoteImageMissing"),
+          errorType: ErrorResponseTypes.VALIDATION_ERROR,
+        });
+      }
       const mediaData = inlineFile?.base64 ?? downloaded?.data;
       if (!mediaData) {
         return fail({
@@ -223,7 +248,7 @@ export class DescribeImageRepository {
         inlineFile?.mimeType ??
         (downloaded?.mediaType?.startsWith("image/")
           ? downloaded.mediaType
-          : mimeFromUrl(data.fileUrl));
+          : (sniffedImageType ?? mimeFromUrl(data.fileUrl)));
       const wireBilling: {
         charge?: OpenUncensoredCharge;
         deduction?: Awaited<
