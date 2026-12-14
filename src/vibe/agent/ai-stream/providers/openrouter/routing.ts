@@ -13,7 +13,67 @@ import "server-only";
 import type { JSONValue } from "ai";
 import { parseJsonData } from "next-vibe/core/utils/json";
 
+import { ROUTE_STALL_HOLD_MS } from "../route-stall-breaker";
 import type { ClientPromptCache } from "../shared/prompt-cache";
+
+/**
+ * OpenRouter model hosts that repeatedly drop streams with HTTP 502 before
+ * recovering on another host (x-ai/grok-4.7 on Google -> Amazon Bedrock / xAI).
+ * Kept with `allow_fallbacks: true` and skipped when a caller pins `order`/`only`.
+ */
+const DEFAULT_IGNORED_OPENROUTER_HOSTS: Readonly<
+  Record<string, readonly string[]>
+> = {
+  "x-ai/grok-4.7": ["Google"],
+};
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __vibeOpenRouterHostStalls: Map<string, number> | undefined;
+}
+
+const openRouterHostStalls: Map<string, number> =
+  (globalThis.__vibeOpenRouterHostStalls ??= new Map<string, number>());
+
+function openRouterHostKey(model: string, host: string): string {
+  return `${model}\u0000${host}`;
+}
+
+/** Remember an OpenRouter host that interrupted or failed a stream for `model`. */
+export function recordOpenRouterHostStall(
+  model: string,
+  host: string,
+  now: number = Date.now(),
+): void {
+  if (!model || !host) {
+    return;
+  }
+  openRouterHostStalls.set(openRouterHostKey(model, host), now);
+}
+
+/** OpenRouter hosts currently skipped for `model` (defaults + active stalls). */
+export function ignoredOpenRouterHosts(
+  model: string,
+  now: number = Date.now(),
+): string[] {
+  const hosts = new Set<string>(DEFAULT_IGNORED_OPENROUTER_HOSTS[model] ?? []);
+  const prefix = `${model}\u0000`;
+  for (const [key, stalledAt] of openRouterHostStalls) {
+    if (now - stalledAt >= ROUTE_STALL_HOLD_MS) {
+      openRouterHostStalls.delete(key);
+      continue;
+    }
+    if (key.startsWith(prefix)) {
+      hosts.add(key.slice(prefix.length));
+    }
+  }
+  return [...hosts];
+}
+
+/** Test helper: forget recorded dynamic OpenRouter host stalls. */
+export function clearOpenRouterHostStalls(): void {
+  openRouterHostStalls.clear();
+}
 
 export interface JsonRecord {
   [key: string]: JSONValue;
@@ -56,6 +116,20 @@ export function applyPriceRouting(body: JsonRecord): void {
   }
   if (provider["allow_fallbacks"] === undefined) {
     provider["allow_fallbacks"] = true;
+  }
+  if (!pinned && typeof body["model"] === "string") {
+    const skipped = ignoredOpenRouterHosts(body["model"]);
+    if (skipped.length > 0) {
+      const ignore = Array.isArray(provider["ignore"])
+        ? provider["ignore"].filter((v): v is string => typeof v === "string")
+        : [];
+      for (const host of skipped) {
+        if (!ignore.includes(host)) {
+          ignore.push(host);
+        }
+      }
+      provider["ignore"] = ignore;
+    }
   }
   body["provider"] = provider;
 }

@@ -11,6 +11,7 @@ import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { createEndpointLogger } from "next-vibe/logger/server";
 import { describe, expect, it } from "bun:test";
 
+import { ROUTE_STALL_HOLD_MS } from "../route-stall-breaker";
 import {
   type FetchFn,
   fetchWithGarbledGuard,
@@ -18,7 +19,13 @@ import {
   garbledRetryMarkerSchema,
   INITIAL_HOLD_CHARS,
 } from "./garbled-guard";
-import { applyPriceRouting, type JsonRecord } from "./routing";
+import {
+  applyPriceRouting,
+  clearOpenRouterHostStalls,
+  ignoredOpenRouterHosts,
+  type JsonRecord,
+  recordOpenRouterHostStall,
+} from "./routing";
 
 const logger = createEndpointLogger(false, defaultLocale);
 const encoder = new TextEncoder();
@@ -158,6 +165,7 @@ describe("price routing", () => {
   });
   it("keeps a pinned provider order", () => {
     const body: JsonRecord = {
+      model: "x-ai/grok-4.7",
       messages: [],
       provider: { order: ["deepinfra"], allow_fallbacks: false },
     };
@@ -166,6 +174,40 @@ describe("price routing", () => {
       order: ["deepinfra"],
       allow_fallbacks: false,
     });
+  });
+
+  it("routes x-ai/grok-4.7 past Google and holds dynamically stalled hosts for the stall window", () => {
+    clearOpenRouterHostStalls();
+    const grok: JsonRecord = { model: "x-ai/grok-4.7", messages: [] };
+    applyPriceRouting(grok);
+    expect(grok["provider"]).toEqual({
+      sort: "price",
+      allow_fallbacks: true,
+      ignore: ["Google"],
+    });
+
+    const now = Date.now();
+    recordOpenRouterHostStall("deepseek/deepseek-v4.1-flash-1017", "FlakyHost", now);
+    expect(
+      ignoredOpenRouterHosts("deepseek/deepseek-v4.1-flash-1017", now + 1000),
+    ).toEqual(["FlakyHost"]);
+    const deepseek: JsonRecord = {
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      messages: [],
+    };
+    applyPriceRouting(deepseek);
+    expect(deepseek["provider"]).toEqual({
+      sort: "price",
+      allow_fallbacks: true,
+      ignore: ["FlakyHost"],
+    });
+    expect(
+      ignoredOpenRouterHosts(
+        "deepseek/deepseek-v4.1-flash-1017",
+        now + ROUTE_STALL_HOLD_MS + 1,
+      ),
+    ).toEqual([]);
+    clearOpenRouterHostStalls();
   });
 });
 

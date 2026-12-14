@@ -33,6 +33,7 @@ import {
   isChatCompletionBody,
   isJsonRecord,
   type JsonRecord,
+  recordOpenRouterHostStall,
   withIgnoredProvider,
 } from "../../providers/openrouter/routing";
 import { createOpenUncensored } from "../../providers/openuncensored";
@@ -244,15 +245,23 @@ export class ProviderFactory {
                   replaceVisible: replaceAfterRelease,
                   signal: options?.signal,
                   routesPastHost: allowFallback,
-                  resend: (failedHost) =>
-                    fetchWithGarbledGuard(
+                  resend: (failedHost) => {
+                    if (
+                      failedHost !== null &&
+                      allowFallback &&
+                      typeof parsed["model"] === "string"
+                    ) {
+                      recordOpenRouterHostStall(parsed["model"], failedHost);
+                    }
+                    return fetchWithGarbledGuard(
                       url,
                       init,
                       failedHost !== null && allowFallback
                         ? withIgnoredProvider(parsed, failedHost)
                         : parsed,
                       guardOptions,
-                    ),
+                    );
+                  },
                 },
               });
             }
