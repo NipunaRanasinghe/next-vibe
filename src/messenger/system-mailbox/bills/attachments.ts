@@ -180,6 +180,8 @@ export async function readSupplierMail(
   const message = await simpleParser(raw, {
     skipHtmlToText: true,
     skipTextToHtml: true,
+    keepCidLinks: true,
+    skipImageLinks: true,
   });
   const sender =
     message.from?.value.length === 1

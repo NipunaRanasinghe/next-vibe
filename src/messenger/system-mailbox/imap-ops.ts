@@ -442,8 +442,13 @@ async function parseFull(
   // linkify TLD regex) costs ~80 ms of sync evaluation; loading it statically
   // put that on the event loop of every process importing this module.
   const { simpleParser } = await import("mailparser");
-  // textAsHtml is never read; skipping it skips linkify over the whole text.
-  const parsed = await simpleParser(item.raw, { skipTextToHtml: true });
+  // textAsHtml and inlined cid: data-URI images are never read; skipping both
+  // avoids linkify and updateImageLinks base64-inlining on the event loop.
+  const parsed = await simpleParser(item.raw, {
+    skipTextToHtml: true,
+    keepCidLinks: true,
+    skipImageLinks: true,
+  });
   const text = mailBodyText(parsed);
   const replyTo = (parsed.replyTo ?? parsed.from)?.value;
   return {
@@ -918,7 +923,12 @@ export async function parseMailHeaderInfo(
 ): Promise<MailHeaderInfo> {
   // Lazy: mailparser's module graph is heavy (see parseFull).
   const { simpleParser } = await import("mailparser");
-  const parsed = await simpleParser(raw, { skipTextToHtml: true });
+  const parsed = await simpleParser(raw, {
+    skipTextToHtml: true,
+    skipHtmlToText: true,
+    keepCidLinks: true,
+    skipImageLinks: true,
+  });
   const from = parsed.from ? [parsed.from] : [];
   const recipients = [parsed.to ?? [], parsed.cc ?? []].flat();
   return {
