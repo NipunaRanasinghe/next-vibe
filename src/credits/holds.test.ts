@@ -17,6 +17,10 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { ChatModelId } from "next-vibe/agent/ai-stream/models";
 import { WEB_SEARCH_ALIAS } from "next-vibe/agent/web-search/constants";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
+import {
+  ErrorResponseTypes,
+  fail,
+} from "next-vibe/core/route/response.schema";
 import { db } from "next-vibe/database";
 import { userLeadLinks } from "next-vibe/identity/lead/db";
 import { createEndpointLogger } from "next-vibe/logger/server";
@@ -25,7 +29,7 @@ import {
   deleteTestUser,
   type TestUser,
 } from "next-vibe/tooling/testing/testing-suite/test-users";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   creditHolds,
@@ -35,6 +39,7 @@ import {
 } from "./db";
 import { CreditFeature, CreditTransactionType } from "./enum";
 import { scopedTranslation as creditsScopedTranslation } from "./i18n";
+import { PublicCapRepository } from "./public-cap/repository";
 import { type CreditHoldGrant, CreditRepository } from "./repository";
 
 const logger = createEndpointLogger(false, defaultLocale);
@@ -509,5 +514,86 @@ describe("per-request credit holds", () => {
       expect(await debitedFor(memoryCharge.data.messageId)).toBe(memoryCost);
     }
     expect(await liveHolds(memoryHolds)).toBe(0);
+  });
+
+  it("settles a pre-reserved free-tier feature debit without re-gating the daily cap", async () => {
+    const created = await createTestUser(
+      `credit-holds-free-settle-${stamp}@example.com`,
+    );
+    expect(created.success).toBe(true);
+    if (!created.success) {
+      return;
+    }
+    const freeOnly = created.data;
+    const freeHolds: string[] = [];
+    const capGate = vi.spyOn(PublicCapRepository, "gate").mockResolvedValue(
+      fail({
+        message: "Daily free-tier allowance reached",
+        errorType: ErrorResponseTypes.PAYMENT_REQUIRED,
+      }),
+    );
+    try {
+      const featureCost = 1.7;
+      const reserved = await CreditRepository.reserveModelRequest(
+        {
+          user: freeOnly.user,
+          desired: featureCost,
+          minimum: featureCost,
+        },
+        logger,
+        creditsT,
+        defaultLocale,
+      );
+      expect(reserved.success).toBe(true);
+      if (!reserved.success || !reserved.data.holdId) {
+        return;
+      }
+      freeHolds.push(reserved.data.holdId);
+
+      // An unreserved up-front feature call is still gated by PublicCapRepository.
+      const unreserved = await CreditRepository.deductCreditsForFeature(
+        freeOnly.user,
+        featureCost,
+        "generate_sound_effect",
+        logger,
+        creditsT,
+        defaultLocale,
+      );
+      expect(unreserved).toMatchObject({
+        success: false,
+        errorType: { errorCode: 402 },
+      });
+      expect(capGate).toHaveBeenCalledTimes(1);
+
+      // Settling the pre-reserved hold bypasses the pre-generation cap gate
+      // and collects the exact reserved amount from the free pool.
+      capGate.mockClear();
+      const settled = await CreditRepository.deductCreditsForFeature(
+        freeOnly.user,
+        featureCost,
+        "generate_sound_effect",
+        logger,
+        creditsT,
+        defaultLocale,
+        undefined,
+        undefined,
+        [reserved.data.holdId],
+      );
+      expect(capGate).not.toHaveBeenCalled();
+      expect(settled).toMatchObject({
+        success: true,
+        data: { deducted: featureCost },
+      });
+      if (settled.success && settled.data.messageId) {
+        expect(await debitedFor(settled.data.messageId)).toBe(featureCost);
+      }
+      expect(await liveHolds([reserved.data.holdId])).toBe(0);
+    } finally {
+      capGate.mockRestore();
+      if (freeHolds.length > 0) {
+        await CreditRepository.releaseCreditHolds(freeHolds, logger);
+      }
+      await deleteTestUser(freeOnly.user.id);
+    }
   });
 });
