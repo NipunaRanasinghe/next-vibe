@@ -46,6 +46,7 @@ import {
   recordProviderAccountHold,
   recordProviderFamilyHold,
   recordRouteStall,
+  ROUTE_STALL_HOLD_MS,
 } from "./route-stall-breaker";
 import { logProviderRequest } from "./shared/debug-file-logger";
 import { fileToolRepetitionPrompt } from "./shared/file-tool-repetition";
@@ -930,6 +931,36 @@ export function createNanoGPT(
         const retryDelayMs = rateLimited
           ? nanoGptRetryDelayMs(response.headers)
           : NaN;
+        const willRetry = nanoGptRetriesStatus(
+          response.status,
+          response.headers,
+          upstreamError.isHtmlPage,
+          upstreamErrorCode === "upstream_rate_limited",
+        );
+        if (
+          rateLimited &&
+          !willRetry &&
+          (upstreamErrorCode === "model_overloaded" ||
+            upstreamErrorCode === "upstream_rate_limited")
+        ) {
+          const holdMs =
+            Number.isFinite(retryDelayMs) && retryDelayMs > 0
+              ? Math.min(Math.max(retryDelayMs, 60_000), ROUTE_STALL_HOLD_MS)
+              : ROUTE_STALL_HOLD_MS;
+          const record = recordRouteStall(ApiProvider.NANO_GPT, requestModel, {
+            kind: "upstream-overloaded",
+            providerRequestId: response.headers.get("x-request-id"),
+            attemptElapsedMs,
+            holdMs,
+          });
+          logger.info("[NanoGPT] Upstream overloaded: route held for new turns", {
+            model: requestModel,
+            upstreamErrorCode,
+            retryDelayMs: Number.isFinite(retryDelayMs) ? retryDelayMs : null,
+            holdMs: record.holdMs,
+            stalls: record.stalls,
+          });
+        }
         holdOrLogFailure(
           {
             summary: {
@@ -993,12 +1024,7 @@ export function createNanoGPT(
               }),
             },
           },
-          nanoGptRetriesStatus(
-            response.status,
-            response.headers,
-            upstreamError.isHtmlPage,
-            upstreamErrorCode === "upstream_rate_limited",
-          ),
+          willRetry,
           init?.signal,
         );
         return upstreamErrorResponse(response, upstreamError);

@@ -240,6 +240,7 @@ it("resets NanoGPT cost evidence without counting the standalone receipt announc
 
 describe("NanoGPT upstream errors", () => {
   it.each([null, "0"])("repeats an explicit upstream 429 only with a retry time (%s)", async (retryAfter) => {
+    clearRouteStalls();
     const reporter = createEndpointLogger(false, "en-US");
     const error = spyOn(reporter, "error").mockImplementation(() => undefined);
     const request = mock(async () => completion()).mockImplementationOnce(async () =>
@@ -278,9 +279,16 @@ describe("NanoGPT upstream errors", () => {
         recovered: retryAfter !== null,
       }),
     );
+    expect(
+      isRouteStalled({
+        apiProvider: ApiProvider.NANO_GPT,
+        providerModel: "upstream-rate-limit-fixture",
+      }),
+    ).toBe(retryAfter === null);
   });
 
   it("records the model overload code and preserves the vendor's retry window", async () => {
+    clearRouteStalls();
     const reporter = createEndpointLogger(false, "en-US");
     const error = spyOn(reporter, "error").mockImplementation(() => undefined);
     const request = mock(async () =>
@@ -321,6 +329,13 @@ describe("NanoGPT upstream errors", () => {
         rateLimitEvidence: expect.objectContaining({ retryDelayMs: 60_000 }),
       }),
     );
+    const route = {
+      apiProvider: ApiProvider.NANO_GPT,
+      providerModel: "deepseek/deepseek-v4.1-flash-uncensored",
+    };
+    const now = Date.now();
+    expect(isRouteStalled(route, now)).toBe(true);
+    expect(isRouteStalled(route, now + 60_001)).toBe(false);
   });
 
   it.each([
@@ -329,6 +344,7 @@ describe("NanoGPT upstream errors", () => {
   ])(
     "surfaces the quota window for %s and lets a fresh request proceed",
     async (modelId, retryAfter) => {
+      clearRouteStalls();
       const reporter = createEndpointLogger(false, "en-US");
       const error = spyOn(reporter, "error").mockImplementation(
         () => undefined,

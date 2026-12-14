@@ -66,15 +66,23 @@ export interface RouteStallEvidence {
     // A flat-rate plan route (Gab Plus, `quotaFirst`) answered an error
     // status other than a bad request: plan credits used up, its daily
     // request limit, an outage. Its plan cannot serve new turns for now.
-    | "plan-route-refused";
+    | "plan-route-refused"
+    // An unretried explicit overload/rate-limit refusal for one model route
+    // (NanoGPT 429 `model_overloaded` with Retry-After >= 60s or
+    // `upstream_rate_limited` with no Retry-After): move multi-route models
+    // onto their alternative route during the vendor-stated window.
+    | "upstream-overloaded";
   readonly providerRequestId?: string | null;
   readonly attemptElapsedMs?: number;
   readonly lastEventAgeMs?: number | null;
+  /** Optional vendor-stated hold duration (defaults to ROUTE_STALL_HOLD_MS). */
+  readonly holdMs?: number;
 }
 
 interface RouteStallRecord {
   readonly stalledAt: number;
   readonly stalls: number;
+  readonly holdMs: number;
   readonly evidence: RouteStallEvidence;
 }
 
@@ -99,12 +107,17 @@ export function recordRouteStall(
 ): RouteStallRecord {
   const key = routeKey(apiProvider, providerModel);
   const previous = stalls.get(key);
+  const holdMs =
+    evidence.holdMs !== undefined && evidence.holdMs > 0
+      ? evidence.holdMs
+      : ROUTE_STALL_HOLD_MS;
   const record: RouteStallRecord = {
     stalledAt: now,
     stalls:
-      previous && now - previous.stalledAt < ROUTE_STALL_HOLD_MS
+      previous && now - previous.stalledAt < previous.holdMs
         ? previous.stalls + 1
         : 1,
+    holdMs,
     evidence,
   };
   stalls.set(key, record);
@@ -342,7 +355,7 @@ export function isRouteStalled(
   if (!record) {
     return false;
   }
-  if (now - record.stalledAt >= ROUTE_STALL_HOLD_MS) {
+  if (now - record.stalledAt >= record.holdMs) {
     stalls.delete(key);
     return false;
   }
