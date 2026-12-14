@@ -16,6 +16,10 @@ import {
 import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { UserRepository } from "next-vibe/identity/user/repository";
+import {
+  markHttpRefusalReported,
+  withHttpFailureSource,
+} from "next-vibe/logger/security-event";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
 import type { ToolExecutionContext } from "../../../../core/execution-context";
@@ -389,12 +393,22 @@ export async function createUserMessageWithAttachments(params: {
         declaredTypePresent: unsupported.type.length > 0,
       },
     });
-    return fail({
-      message: t("route.errors.fileTypeNotAllowed", {
-        fileType: unsupported.type,
+    const refusal = withHttpFailureSource(
+      logger,
+      fail({
+        message: t("route.errors.fileTypeNotAllowed", {
+          fileType: unsupported.type,
+        }),
+        errorType: ErrorResponseTypes.VALIDATION_ERROR,
       }),
-      errorType: ErrorResponseTypes.VALIDATION_ERROR,
-    });
+      "handler-result",
+      "unsupported-attachment-mime-type",
+      { mimeType: unsupported.type },
+    );
+    // The error log above carries the full refusal evidence on this requestId;
+    // avoid emitting a second generic HTTP 400 warning row for the same upload.
+    markHttpRefusalReported(refusal);
+    return refusal;
   }
 
   const authorName = isIncognito

@@ -55,6 +55,19 @@ describe("chat composer drafts", () => {
     expect(reopened.getState().attachments).toEqual([file]);
   });
 
+  it("drops attachments whose declared MIME type is outside the server allowlist", async () => {
+    const persistence = createPersistence();
+    const store = createChatInputStore(persistence);
+    store.getState().openDraft("thread", logger);
+    const png = new File(["png"], "photo.png", { type: "image/png" });
+    const ico = new File(["ico"], "favicon.ico", { type: "image/x-icon" });
+    const html = new File(["<p>x</p>"], "page.html", { type: "text/html" });
+    store.getState().setAttachments([png, ico, html]);
+    await Bun.sleep(0);
+    expect(store.getState().attachments).toEqual([png]);
+    expect(persistence.files.get("thread")).toEqual([png]);
+  });
+
   it("loads text independently of attachment storage and keeps thread drafts isolated", async () => {
     const persistence = createPersistence();
     const delayedText = Promise.withResolvers<string>();

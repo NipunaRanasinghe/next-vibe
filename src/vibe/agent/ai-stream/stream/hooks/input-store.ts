@@ -10,6 +10,7 @@ import type { TextareaRefObject } from "next-vibe/ui/components/textarea";
 import { createRef, type RefObject } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 
+import { isAllowedFileType } from "../../../chat/incognito/file-utils";
 import { ImageQuality, ImageSize } from "../../../image-generation/enum";
 import { MusicDuration } from "../../../music-generation/enum";
 import {
@@ -239,10 +240,15 @@ export function createChatInputStore(
       },
       setAttachments(attachments) {
         if (active) {
-          const value =
+          const rawValue =
             typeof attachments === "function"
               ? attachments(get().attachments)
               : attachments;
+          // Reject files with a declared MIME type outside the server allowlist
+          // (e.g. pasted image/x-icon or dropped text/html) before submit.
+          const value = rawValue.filter(
+            (file) => !file.type || isAllowedFileType(file.type),
+          );
           active.attachments = { value };
           persistAttachments(active.key, value);
           show(active);

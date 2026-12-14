@@ -3,7 +3,13 @@ import { DefaultFolderId } from "next-vibe/core/execution-context";
 import { defaultLocale } from "next-vibe/core/i18n/core/config";
 import { ErrorResponseTypes } from "next-vibe/core/route/response.schema";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
+import {
+  hasReportedHttpRefusal,
+  httpFailureSource,
+  setHttpSecurityContext,
+} from "next-vibe/logger/security-event";
 import { createEndpointLogger } from "next-vibe/logger/server";
+import { NextRequest } from "next-vibe/ui/lib/request";
 
 import { ChatMessageRole } from "../../../chat/enum";
 import { scopedTranslation } from "../../stream/i18n";
@@ -19,6 +25,11 @@ test.each([DefaultFolderId.PRIVATE, DefaultFolderId.INCOGNITO])(
   "rejects an unsupported attachment before reading bytes in %s",
   async (rootFolderId) => {
     const logger = createEndpointLogger(false, defaultLocale);
+    const httpRequest = new NextRequest(
+      "https://example.test/api/en-US/vibe/agent/ai-stream/stream",
+      { method: "POST" },
+    );
+    setHttpSecurityContext(logger, httpRequest.headers, undefined, httpRequest);
     const error = spyOn(logger, "error").mockImplementation(() => undefined);
     const valid = new File(["int total = 1;"], "fixture.c", { type: "text/x-c" });
     const invalid = new File(["<p>saved sample</p>"], "fixture.html", {
@@ -52,6 +63,14 @@ test.each([DefaultFolderId.PRIVATE, DefaultFolderId.INCOGNITO])(
       errorType: ErrorResponseTypes.VALIDATION_ERROR,
       message: t("route.errors.fileTypeNotAllowed", { fileType: invalid.type }),
     });
+    if (!result.success) {
+      expect(hasReportedHttpRefusal(result)).toBe(true);
+      expect(httpFailureSource(result)).toMatchObject({
+        stage: "handler-result",
+        denialCode: "unsupported-attachment-mime-type",
+        evidence: { mimeType: invalid.type },
+      });
+    }
     expect(validRead).not.toHaveBeenCalled();
     expect(invalidRead).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(
