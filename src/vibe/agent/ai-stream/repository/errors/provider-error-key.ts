@@ -78,7 +78,7 @@ const WORKER_RESOURCE_LIMIT_PATTERN =
   /\bWORKER_RESOURCE_LIMIT\b|\bworker exceeded (?:its )?resource limits\b/i;
 
 const MEDIA_ROUTE_UNAVAILABLE_PATTERN =
-  /\bno available route\b.{0,100}\bsupports non-text media input\b/i;
+  /\bno available route\b.{0,100}\bsupports non-text media input\b|\bat most 0 image\(s\) may be provided\b/i;
 
 const REQUEST_TOO_LARGE_PATTERN =
   /\bHTTP 413\b|\b(?:request (?:entity|body)|request payload|payload|content) too large\b|\b413[ :] *request too large\b/i;

@@ -163,6 +163,11 @@ describe("providerErrorTranslationKey", () => {
       ),
     ).toBe("mediaCompatibility.providerMediaUnsupported");
     expect(
+      providerErrorTranslationKey(
+        'Bad Request HTTP 400 {"error":"At most 0 image(s) may be provided in one prompt. (parameter=image)"}',
+      ),
+    ).toBe("mediaCompatibility.providerMediaUnsupported");
+    expect(
       providerErrorTranslationKey("Request contains non-text media input"),
     ).toBeNull();
   });

@@ -163,6 +163,10 @@ const OPENROUTER_VIDEO_REFUSAL_COST_UNVERIFIED =
   "[OpenRouter Video] Refusal cost could not be verified";
 const VIDEO_GEN_START_IMAGE_REQUIRED =
   "[VideoGen] Model requires a start image";
+const UNCENSORED_AI_INTERRUPTED_FLAT_ESTIMATE =
+  "[AI Stream] UncensoredAI interrupted stream did not report cost - billing flat estimate";
+const CONTEXT_OVERFLOW_BREAKDOWN =
+  "[AI Stream] Context overflow: prompt size breakdown";
 const WS_DROPS = new Set([
   "[client] [WS Client] Connection lost",
   "[client] [WS Client] Connection did not recover by the outage deadline",
@@ -298,6 +302,43 @@ function getEvidence(
       return undefined;
     }
     return [model, provider, typeof reason === "string" ? reason : null];
+  }
+
+  if (message === UNCENSORED_AI_INTERRUPTED_FLAT_ESTIMATE) {
+    const apiProvider = field("apiProvider");
+    const providerModel = field("providerModel");
+    const evidence = field("upstreamCostEvidence");
+    const emptyStep = field("emptyStep");
+    if (
+      typeof apiProvider !== "string" ||
+      typeof providerModel !== "string" ||
+      typeof emptyStep !== "boolean"
+    ) {
+      return undefined;
+    }
+    return [
+      apiProvider,
+      providerModel,
+      typeof evidence === "string" ? evidence : null,
+      emptyStep,
+    ];
+  }
+
+  if (message === CONTEXT_OVERFLOW_BREAKDOWN) {
+    const apiProvider = field("apiProvider");
+    const providerModel = field("providerModel");
+    const detail = fields.get("streamFailureEvidence");
+    const forwardedOutput = isEvidenceRecord(detail)
+      ? evidenceValue(fingerprintFields([detail]).get("forwardedOutput"))
+      : null;
+    if (typeof apiProvider !== "string" || typeof providerModel !== "string") {
+      return undefined;
+    }
+    return [
+      apiProvider,
+      providerModel,
+      typeof forwardedOutput === "boolean" ? forwardedOutput : null,
+    ];
   }
 
   if (message === PROVIDER_CONTENT_FILTER) {
@@ -1519,6 +1560,8 @@ export function fingerprintFromEvidence(
     !REMOTE_MEDIA_LOAD_FAILED.test(message) &&
     message !== OPENROUTER_VIDEO_REFUSAL_COST_UNVERIFIED &&
     message !== VIDEO_GEN_START_IMAGE_REQUIRED &&
+    message !== UNCENSORED_AI_INTERRUPTED_FLAT_ESTIMATE &&
+    message !== CONTEXT_OVERFLOW_BREAKDOWN &&
     !message.startsWith(DOM_GUARD_PREFIX) &&
     message !== CHAT_ERROR_BUBBLE
   ) {

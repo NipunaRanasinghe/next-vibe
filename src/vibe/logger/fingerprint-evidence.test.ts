@@ -1500,3 +1500,50 @@ it("groups VideoGen missing start image warnings by model, provider and reason",
   expect(fp("wan-2-6-i2v-flash", "modelslab", ["reference"])).toBe(a);
   expect(fp("other-i2v-model", "modelslab", undefined)).not.toBe(a);
 });
+
+it("groups UncensoredAI interrupted flat-estimate warnings across trace receipts", () => {
+  const message =
+    "[AI Stream] UncensoredAI interrupted stream did not report cost - billing flat estimate";
+  const fp = (
+    proxyRequestId: string,
+    edgeRayId: string,
+    emptyStep: boolean,
+  ): string | undefined =>
+    fingerprintFromEvidence("warn", null, message, [
+      {
+        apiProvider: "uncensored-ai",
+        providerModel: "uncensored-lm",
+        upstreamCostEvidence: "stream-error-output-estimated",
+        emptyStep,
+        proxyRequestId,
+        edgeRayId,
+      },
+    ]);
+  const a = fp("req-1", "ray-1-AMS", false);
+  expect(a).toBeDefined();
+  expect(fp("req-2", "ray-2-DUS", false)).toBe(a);
+  expect(fp("req-3", "ray-3-DUS", true)).not.toBe(a);
+});
+
+it("groups context overflow prompt size breakdowns by route and output phase", () => {
+  const message = "[AI Stream] Context overflow: prompt size breakdown";
+  const fp = (
+    apiProvider: string,
+    providerModel: string,
+    totalChars: number,
+    forwardedOutput: boolean,
+  ): string | undefined =>
+    fingerprintFromEvidence("error", null, message, [
+      {
+        apiProvider,
+        providerModel,
+        totalChars,
+        streamFailureEvidence: { forwardedOutput },
+      },
+    ]);
+  const a = fp("uncensored-ai", "uncensored-lm", 71181, false);
+  expect(a).toBeDefined();
+  expect(fp("uncensored-ai", "uncensored-lm", 95000, false)).toBe(a);
+  expect(fp("uncensored-ai", "uncensored-lm", 71181, true)).not.toBe(a);
+  expect(fp("nano-gpt", "z-ai/glm-5.3-uncensored", 71181, false)).not.toBe(a);
+});
