@@ -272,6 +272,62 @@ describe("NanoGPT paused model family", () => {
       }),
     );
   });
+
+  it("fails over the same chat turn when NanoGPT answers 429 model_overloaded", async () => {
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const nanoRoute = route(ApiProvider.NANO_GPT);
+    const next = createNanoGPT(
+      logger,
+      fetchOf(() => sseCompletion("Answer after overload failover.")),
+    );
+    providerFactory.mockReturnValue(next);
+    const served: ApiProvider[] = [];
+    const overloaded = (): Response =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "model_overloaded",
+            message: "Model is temporarily overloaded. Please try again after 60 seconds.",
+          },
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "retry-after": "60",
+          },
+        },
+      );
+
+    const model = withRouteRefusalFailover(
+      createNanoGPT(logger, fetchOf(overloaded)).chat(nanoRoute.providerModel),
+      nanoRoute,
+      {
+        user,
+        logger,
+        toolExecutionContext: rootlessToolExecutionContext(),
+        threadId: null,
+        source: "chat",
+      },
+      (option) => {
+        served.push(option.apiProvider);
+      },
+    );
+    const result = streamText({ model, prompt: "Offline fixture" });
+    expect(await result.text).toBe("Answer after overload failover.");
+    expect(served).toEqual([ApiProvider.GAB_AI]);
+    expect(error).toHaveBeenCalledWith(
+      "[Route failover] Provider overloaded on route",
+      expect.objectContaining({
+        kind: "upstream-overloaded",
+        source: "chat",
+        apiProvider: ApiProvider.NANO_GPT,
+        recovered: true,
+        ending: "recovered",
+      }),
+    );
+  });
 });
 
 function compactionContext(logger: ReturnType<typeof createEndpointLogger>): ToolExecutionContextImpl {

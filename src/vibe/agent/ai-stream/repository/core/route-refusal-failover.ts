@@ -158,6 +158,13 @@ export function logRouteRefusalOutcome(
     );
     return;
   }
+  if (outcome.kind === "upstream-overloaded") {
+    context.logger.error(
+      "[Route failover] Provider overloaded on route",
+      metadata,
+    );
+    return;
+  }
   context.logger.info(
     "[Route failover] Content-policy refusal outcome",
     metadata,

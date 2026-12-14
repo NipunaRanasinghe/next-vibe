@@ -405,4 +405,37 @@ describe("GLM 5.3 Uncensored route failover on an evidenced stall", () => {
     ).toBe(true);
     clearRouteStalls();
   });
+
+  it("escalates repeated upstream-overloaded holds within the stall window to the full hold", () => {
+    clearRouteStalls();
+    const route = {
+      apiProvider: ApiProvider.NANO_GPT,
+      providerModel: "xiaomi/mimo-v2.6-flash-abliterated",
+    };
+    const t0 = 1_000_000;
+    const first = recordRouteStall(
+      route.apiProvider,
+      route.providerModel,
+      { kind: "upstream-overloaded", holdMs: 60_000 },
+      t0,
+    );
+    expect(first.holdMs).toBe(60_000);
+    expect(isRouteStalled(route, t0 + 30_000)).toBe(true);
+    expect(isRouteStalled(route, t0 + 60_001)).toBe(false);
+
+    // Re-probe immediately hits overload again: escalate to ROUTE_STALL_HOLD_MS.
+    const second = recordRouteStall(
+      route.apiProvider,
+      route.providerModel,
+      { kind: "upstream-overloaded", holdMs: 60_000 },
+      t0 + 65_000,
+    );
+    expect(second.stalls).toBe(2);
+    expect(second.holdMs).toBe(ROUTE_STALL_HOLD_MS);
+    expect(isRouteStalled(route, t0 + 65_000 + 120_000)).toBe(true);
+    expect(isRouteStalled(route, t0 + 65_000 + ROUTE_STALL_HOLD_MS + 1)).toBe(
+      false,
+    );
+    clearRouteStalls();
+  });
 });

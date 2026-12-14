@@ -45,8 +45,17 @@ const familyRestrictionErrorSchema = z.object({
   }),
 });
 
+const overloadedErrorSchema = z.object({
+  error: z.object({
+    code: z.enum(["model_overloaded", "upstream_rate_limited"]),
+  }),
+});
+
 /** Why a route refused a request before any output. */
-export type RouteRefusalKind = "content-policy" | "model-family-restricted";
+export type RouteRefusalKind =
+  | "content-policy"
+  | "model-family-restricted"
+  | "upstream-overloaded";
 
 /** A provider's pause of one model family for our account. */
 export interface ModelFamilyRestriction {
@@ -107,6 +116,16 @@ export function classifyRouteRefusal(
     parseModelFamilyRestriction(403, error.responseBody)
   ) {
     return "model-family-restricted";
+  }
+  if (error.statusCode === 429) {
+    try {
+      return overloadedErrorSchema.safeParse(JSON.parse(error.responseBody))
+        .success
+        ? "upstream-overloaded"
+        : null;
+    } catch {
+      return null;
+    }
   }
   if (error.statusCode !== 400) {
     return null;

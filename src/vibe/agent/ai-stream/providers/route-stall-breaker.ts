@@ -107,14 +107,22 @@ export function recordRouteStall(
 ): RouteStallRecord {
   const key = routeKey(apiProvider, providerModel);
   const previous = stalls.get(key);
-  const holdMs =
+  const requestedHoldMs =
     evidence.holdMs !== undefined && evidence.holdMs > 0
       ? evidence.holdMs
       : ROUTE_STALL_HOLD_MS;
+  const repeatedOverload =
+    evidence.kind === "upstream-overloaded" &&
+    previous?.evidence.kind === "upstream-overloaded" &&
+    now - previous.stalledAt < ROUTE_STALL_HOLD_MS;
+  const holdMs = repeatedOverload
+    ? Math.max(requestedHoldMs, ROUTE_STALL_HOLD_MS)
+    : requestedHoldMs;
   const record: RouteStallRecord = {
     stalledAt: now,
     stalls:
-      previous && now - previous.stalledAt < previous.holdMs
+      previous &&
+      (now - previous.stalledAt < previous.holdMs || repeatedOverload)
         ? previous.stalls + 1
         : 1,
     holdMs,
@@ -356,7 +364,9 @@ export function isRouteStalled(
     return false;
   }
   if (now - record.stalledAt >= record.holdMs) {
-    stalls.delete(key);
+    if (now - record.stalledAt >= Math.max(record.holdMs, ROUTE_STALL_HOLD_MS)) {
+      stalls.delete(key);
+    }
     return false;
   }
   return true;
