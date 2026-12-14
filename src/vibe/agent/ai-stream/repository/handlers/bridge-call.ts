@@ -38,7 +38,11 @@ import {
   type OpenUncensoredCharge,
   takeOpenUncensoredCharge,
 } from "../../providers/openuncensored";
-import { activeProviderAccountHold } from "../../providers/route-stall-breaker";
+import {
+  activeProviderAccountHold,
+  isRouteStalled,
+  recordRouteStall,
+} from "../../providers/route-stall-breaker";
 import {
   type AudioVisionModelId,
   filterAudioVisionModels,
@@ -57,6 +61,7 @@ import {
   type MessageVariant,
   ModalityResolver,
 } from "../core/modality-resolver";
+import { isProviderTermsRefusalText } from "../errors/provider-error-key";
 import { readCacheUsage, TokenAccumulator } from "../loop/token-accumulator";
 import { addBridgeProviderTime } from "./bridge-provider-time";
 import {
@@ -542,6 +547,19 @@ async function attemptBridgeModel(params: {
           failureClass: "content-refusal",
         };
       }
+      // OpenRouter 403 Terms of Service refusal for a model family: hold the
+      // route so subsequent bridge calls go straight to the fallback instead of
+      // repeating a deterministic 403.
+      if (
+        apiError?.statusCode === 403 &&
+        (isProviderTermsRefusalText(parsedAttemptErr.message) ||
+          isProviderTermsRefusalText(apiError.responseBody ?? null))
+      ) {
+        recordRouteStall(model.apiProvider, model.providerModel, {
+          kind: "provider-terms-refused",
+          providerRequestId: record.upstreamRequestId ?? null,
+        });
+      }
       attempts.push({
         ...record,
         stage:
@@ -591,6 +609,13 @@ type BridgeFallbackResolver = (
  * model keeps it. The default is often stored as a favorite/skill value, so
  * the system default counts as "not chosen" wherever it comes from.
  */
+function preferUnstalledPool<T extends BridgeModelOption>(
+  pool: readonly T[],
+): readonly T[] {
+  const unstalled = pool.filter((candidate) => !isRouteStalled(candidate));
+  return unstalled.length > 0 ? unstalled : pool;
+}
+
 export function resolveVideoBridgeModel(
   bridgeContext: BridgeContext,
   user: JwtPayloadType,
@@ -601,8 +626,24 @@ export function resolveVideoBridgeModel(
     user,
     availability,
   );
+  if (!resolved) {
+    return resolved;
+  }
+  if (isRouteStalled(resolved)) {
+    return (
+      pickBridgeFallback({
+        pool: preferUnstalledPool(
+          filterVideoVisionModels(null, user, availability),
+        ),
+        priority: VIDEO_VISION_FALLBACK_MODEL_IDS,
+        contentRefusalPriority: VIDEO_CONTENT_REFUSAL_FALLBACK_IDS,
+        tried: [resolved],
+        refused: [],
+        failureClass: "provider-error",
+      }) ?? resolved
+    );
+  }
   if (
-    !resolved ||
     bridgeContext.chatModelContent !== ContentLevel.UNCENSORED ||
     resolved.content !== ContentLevel.MAINSTREAM ||
     resolved.id !==
@@ -616,7 +657,9 @@ export function resolveVideoBridgeModel(
   }
   return (
     pickBridgeFallback({
-      pool: filterVideoVisionModels(null, user, availability),
+      pool: preferUnstalledPool(
+        filterVideoVisionModels(null, user, availability),
+      ),
       priority: VIDEO_VISION_FALLBACK_MODEL_IDS,
       contentRefusalPriority: VIDEO_CONTENT_REFUSAL_FALLBACK_IDS,
       tried: [],
@@ -634,7 +677,9 @@ function bridgeFallbackResolver(
   return (state) => {
     if (modality === "video") {
       return pickBridgeFallback({
-        pool: filterVideoVisionModels(null, user, availability),
+        pool: preferUnstalledPool(
+          filterVideoVisionModels(null, user, availability),
+        ),
         priority: VIDEO_VISION_FALLBACK_MODEL_IDS,
         contentRefusalPriority: VIDEO_CONTENT_REFUSAL_FALLBACK_IDS,
         ...state,
@@ -642,14 +687,18 @@ function bridgeFallbackResolver(
     }
     if (modality === "audio") {
       return pickBridgeFallback({
-        pool: filterAudioVisionModels(null, user, availability),
+        pool: preferUnstalledPool(
+          filterAudioVisionModels(null, user, availability),
+        ),
         priority: AUDIO_VISION_FALLBACK_MODEL_IDS,
         contentRefusalPriority: AUDIO_CONTENT_REFUSAL_FALLBACK_IDS,
         ...state,
       });
     }
     return pickBridgeFallback({
-      pool: filterImageVisionModels(null, user, availability),
+      pool: preferUnstalledPool(
+        filterImageVisionModels(null, user, availability),
+      ),
       priority: IMAGE_VISION_FALLBACK_MODEL_IDS,
       contentRefusalPriority: IMAGE_CONTENT_REFUSAL_FALLBACK_IDS,
       ...state,
@@ -750,6 +799,25 @@ export async function runBridgeChain(params: {
       reasons.push(`${current.id}: provider account held (${hold.reason})`);
       current = next;
       continue;
+    }
+    if (!hold && isRouteStalled(current)) {
+      const stalledFallback = resolveFallback({
+        tried,
+        refused,
+        failureClass: "provider-error",
+      });
+      if (stalledFallback) {
+        logger.info("[GapFill] Skipping stalled bridge route", {
+          bridgeType,
+          modality,
+          stalledModelId: current.id,
+          stalledProvider: current.apiProvider,
+          fallbackModelId: stalledFallback.id,
+        });
+        reasons.push(`${current.id}: route stalled`);
+        current = stalledFallback;
+        continue;
+      }
     }
     const attemptsBefore = attempts.length;
     const outcome = await params.attempt(current, attempts);

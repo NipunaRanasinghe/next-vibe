@@ -48,6 +48,7 @@ import {
   getBestVideoVisionModel,
   ImageVisionModelId,
   imageVisionModelOptions,
+  VideoVisionModelId,
   videoVisionModelOptions,
   videoVisionModelSelectionSchema,
 } from "./vision-models";
@@ -288,15 +289,27 @@ describe("Gab Arya video attachments", () => {
 describe("Gemini 3.5 Flash Lite video route", () => {
   // Prod 2026-12-10: describe_video on the NanoGPT route answered 400 "No
   // available route for this model supports video input." and only the
-  // fallback model produced the description.
-  it("the default video bridge skips the NanoGPT route that refuses video", () => {
-    const vision = getBestVideoVisionModel(
+  // fallback model produced the description. OpenRouter subsequently refused
+  // Gemini video requests with 403 provider ToS, so the default video bridge
+  // moved to GLM 5.3 Flash while explicit Gemini selections still skip NanoGPT.
+  it("the default video bridge starts on GLM 5.3 Flash and Gemini skips the NanoGPT route", () => {
+    const defaultVision = getBestVideoVisionModel(
       DEFAULT_VIDEO_VISION_MODEL_SELECTION,
       publicUser,
       directOnly,
     );
-    expect(String(vision?.id)).toBe(ChatModelId.GEMINI_3_5_FLASH_LITE);
-    expect(vision?.apiProvider).toBe(ApiProvider.OPENROUTER);
+    expect(String(defaultVision?.id)).toBe(ChatModelId.GLM_5_3_FLASH);
+
+    const geminiVision = getBestVideoVisionModel(
+      {
+        ...DEFAULT_VIDEO_VISION_MODEL_SELECTION,
+        manualModelId: VideoVisionModelId.GEMINI_3_5_FLASH_LITE,
+      },
+      publicUser,
+      directOnly,
+    );
+    expect(String(geminiVision?.id)).toBe(ChatModelId.GEMINI_3_5_FLASH_LITE);
+    expect(geminiVision?.apiProvider).toBe(ApiProvider.OPENROUTER);
     expect(
       videoVisionModelOptions.some(
         (option) =>

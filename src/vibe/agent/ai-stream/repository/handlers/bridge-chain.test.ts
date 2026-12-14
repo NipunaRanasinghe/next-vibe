@@ -8,11 +8,12 @@ import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 
 import { getEnvAvailability } from "../../../env-availability";
+import { ContentLevel, ModelSelectionType } from "../../../skills/enum";
 import {
   clearRouteStalls,
   recordProviderAccountHold,
+  recordRouteStall,
 } from "../../providers/route-stall-breaker";
-import { ContentLevel } from "../../../skills/enum";
 import { VideoVisionModelId, videoVisionModelOptions } from "../../vision-models";
 import {
   type BridgeAttemptOutcome,
@@ -526,11 +527,12 @@ describe("resolveVideoBridgeModel", () => {
     roles: [UserPermissionRole.CUSTOMER],
   };
 
-  test("an uncensored chat starts its video bridge on GLM instead of the refusing default (prod kz4O5L)", async () => {
+  test("default video bridge starts on GLM across content levels and skips ToS-stalled legacy favorites", async () => {
+    clearRouteStalls();
     const availability = { ...(await getEnvAvailability()), openRouter: true };
     const noChoice = { skill: null, favorite: null };
     expect(resolveVideoBridgeModel(noChoice, user, availability)?.id).toBe(
-      gemini.id,
+      glm.id,
     );
     expect(
       resolveVideoBridgeModel(
@@ -538,14 +540,14 @@ describe("resolveVideoBridgeModel", () => {
         user,
         availability,
       )?.id,
-    ).toBe(gemini.id);
+    ).toBe(glm.id);
     expect(
       resolveVideoBridgeModel(
         { ...noChoice, chatModelContent: ContentLevel.OPEN },
         user,
         availability,
       )?.id,
-    ).toBe(gemini.id);
+    ).toBe(glm.id);
     expect(
       resolveVideoBridgeModel(
         { ...noChoice, chatModelContent: ContentLevel.UNCENSORED },
@@ -553,6 +555,37 @@ describe("resolveVideoBridgeModel", () => {
         availability,
       )?.id,
     ).toBe(glm.id);
+
+    recordRouteStall(gemini.apiProvider, gemini.providerModel, {
+      kind: "provider-terms-refused",
+    });
+    try {
+      expect(
+        resolveVideoBridgeModel(
+          {
+            skill: null,
+            favorite: {
+              skillId: "default",
+              voiceModelSelection: null,
+              sttModelSelection: null,
+              imageVisionModelSelection: null,
+              videoVisionModelSelection: {
+                selectionType: ModelSelectionType.MANUAL,
+                manualModelId: VideoVisionModelId.GEMINI_3_5_FLASH_LITE,
+              },
+              audioVisionModelSelection: null,
+              imageGenModelSelection: null,
+              musicGenModelSelection: null,
+              videoGenModelSelection: null,
+            },
+          },
+          user,
+          availability,
+        )?.id,
+      ).toBe(glm.id);
+    } finally {
+      clearRouteStalls();
+    }
   });
 });
 
@@ -585,6 +618,38 @@ describe("runBridgeChain during a provider account hold", () => {
       expect(info).toHaveBeenCalledWith(
         OperationalOutcome.PROVIDER_ACCOUNT_HOLD_REFUSAL,
         expect.objectContaining({ source: "bridge-chain", skippedModelId: gemini.id, fallbackModelId: mimo.id, holdReason: "spend-cap" }),
+      );
+    } finally {
+      clearRouteStalls();
+    }
+  });
+
+  test("a ToS-stalled route is skipped straight to fallback without another attempt or warning", async () => {
+    clearRouteStalls();
+    recordRouteStall(gemini.apiProvider, gemini.providerModel, {
+      kind: "provider-terms-refused",
+    });
+    try {
+      const { logger, info, warn, error } = loggerSpies();
+      const attempted: string[] = [];
+      const chain = await runBridgeChain({
+        ...base,
+        logger,
+        model: gemini,
+        resolveFallback: ({ tried }) => (tried.some((m) => m.id === glm.id) ? null : glm),
+        attempt: async (m, attempts) => {
+          attempted.push(m.id);
+          attempts.push({ modelId: m.id, apiProvider: m.apiProvider, attempt: 1, stage: "ok", durationMs: 5, deadlineMs: 150_000 });
+          return okOutcome();
+        },
+      });
+      expect(chain.kind === "ok" && chain.model.id).toBe(glm.id);
+      expect(attempted).toEqual([glm.id]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(info).toHaveBeenCalledWith(
+        "[GapFill] Skipping stalled bridge route",
+        expect.objectContaining({ stalledModelId: gemini.id, fallbackModelId: glm.id }),
       );
     } finally {
       clearRouteStalls();

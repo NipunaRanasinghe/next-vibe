@@ -663,9 +663,7 @@ const videoVisionManualModelSelectionSchema = z
     // Older skills and favorites can still contain the former Arya option.
     manualModelId: z.preprocess(
       (id: string) =>
-        id === GAB_AI_ARYA_MODEL_ID
-          ? VideoVisionModelId.GEMINI_3_5_FLASH_LITE
-          : id,
+        id === GAB_AI_ARYA_MODEL_ID ? VideoVisionModelId.GLM_5_3_FLASH : id,
       z.enum(VideoVisionModelId),
     ),
   })

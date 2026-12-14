@@ -56,7 +56,10 @@ export const DEFAULT_IMAGE_VISION_MODEL_SELECTION: ImageVisionModelSelection = {
  */
 export const DEFAULT_VIDEO_VISION_MODEL_SELECTION: VideoVisionModelSelection = {
   selectionType: ModelSelectionType.MANUAL,
-  manualModelId: VideoVisionModelId.GEMINI_3_5_FLASH_LITE,
+  // Gemini 3.5 Flash Lite has no video route on NanoGPT and OpenRouter answers
+  // its Google requests with 403 (provider ToS), so every video bridge failed
+  // once before falling back. GLM 5.3 Flash serves video directly on our routes.
+  manualModelId: VideoVisionModelId.GLM_5_3_FLASH,
   sortBy: ModelSortField.INTELLIGENCE,
   sortDirection: ModelSortDirection.DESC,
   sortBy2: ModelSortField.PRICE,
@@ -95,10 +98,13 @@ export const IMAGE_VISION_FALLBACK_MODEL_IDS: readonly ImageVisionModelId[] = [
   ImageVisionModelId.GEMINI_3_5_FLASH_LITE,
 ];
 
+// OpenRouter answers Gemini video requests with 403 (provider ToS) for our
+// account (3.5 Flash Lite and 3.8 Flash), so keep the video fallback list on
+// working multimodal routes.
 export const VIDEO_VISION_FALLBACK_MODEL_IDS: readonly VideoVisionModelId[] = [
+  VideoVisionModelId.GLM_5_3_FLASH,
   VideoVisionModelId.QWEN_3_8_FLASH,
-  VideoVisionModelId.GEMINI_3_5_FLASH_LITE,
-  VideoVisionModelId.GEMINI_3_8_FLASH,
+  VideoVisionModelId.MINIMAX_M3_1_FLASH,
 ];
 
 // OpenRouter answers Gemini audio requests with 403 (provider ToS) for our
