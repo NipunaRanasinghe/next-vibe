@@ -75,6 +75,82 @@ export function clearOpenRouterHostStalls(): void {
   openRouterHostStalls.clear();
 }
 
+const MIN_OPENROUTER_AFFORDABLE_TOKENS = 1024;
+const OPENROUTER_AFFORDABLE_TOKENS_PATTERN =
+  /You requested up to (\d+) tokens, but can only afford (\d+)/i;
+
+export interface OpenRouterAffordableFit {
+  readonly body: JsonRecord;
+  readonly requestedTokens: number;
+  readonly affordableTokens: number;
+  readonly previousMaxTokens: number;
+  readonly nextMaxTokens: number;
+}
+
+/**
+ * Parse OpenRouter's 402 credit-reservation error ("This request requires more
+ * credits, or fewer max_tokens. You requested up to 889413 tokens, but can only
+ * afford 593838.") and return a copy of `body` fitted inside the provider's
+ * stated affordable budget (with a 5% margin for concurrent balance ticks).
+ * Returns null when the remaining budget is too small to serve a reply.
+ */
+export function fitOpenRouterAffordableMaxTokens(
+  body: JsonRecord,
+  errorText: string,
+): OpenRouterAffordableFit | null {
+  const match = OPENROUTER_AFFORDABLE_TOKENS_PATTERN.exec(errorText);
+  if (!match) {
+    return null;
+  }
+  const requestedTokens = Number(match[1]);
+  const affordableTokens = Number(match[2]);
+  if (
+    !Number.isFinite(requestedTokens) ||
+    !Number.isFinite(affordableTokens) ||
+    affordableTokens < MIN_OPENROUTER_AFFORDABLE_TOKENS ||
+    affordableTokens >= requestedTokens
+  ) {
+    return null;
+  }
+  const maxTokensVal = body["max_tokens"];
+  const maxCompletionVal = body["max_completion_tokens"];
+  const previousMaxTokens =
+    typeof maxTokensVal === "number"
+      ? maxTokensVal
+      : typeof maxCompletionVal === "number"
+        ? maxCompletionVal
+        : requestedTokens;
+  const deficit = requestedTokens - affordableTokens;
+  const rawFit = Math.min(affordableTokens, previousMaxTokens - deficit);
+  const nextMaxTokens = Math.floor(rawFit * 0.95);
+  if (
+    nextMaxTokens < MIN_OPENROUTER_AFFORDABLE_TOKENS ||
+    nextMaxTokens >= previousMaxTokens
+  ) {
+    return null;
+  }
+  const nextBody: JsonRecord = { ...body };
+  if (typeof maxTokensVal === "number") {
+    nextBody["max_tokens"] = nextMaxTokens;
+  }
+  if (typeof maxCompletionVal === "number") {
+    nextBody["max_completion_tokens"] = nextMaxTokens;
+  }
+  if (
+    typeof maxTokensVal !== "number" &&
+    typeof maxCompletionVal !== "number"
+  ) {
+    nextBody["max_tokens"] = nextMaxTokens;
+  }
+  return {
+    body: nextBody,
+    requestedTokens,
+    affordableTokens,
+    previousMaxTokens,
+    nextMaxTokens,
+  };
+}
+
 export interface JsonRecord {
   [key: string]: JSONValue;
 }

@@ -42,6 +42,7 @@ import {
   type GarbledVerdict,
 } from "./garbled-detector";
 import {
+  fitOpenRouterAffordableMaxTokens,
   isChatCompletionBody,
   isJsonArray,
   isJsonRecord,
@@ -101,7 +102,12 @@ const chunkSchema = z
   .object({
     provider: z.string().optional(),
     usage: z.looseObject({}).nullish(),
-    error: z.looseObject({}).optional(),
+    error: z
+      .object({
+        message: z.string().optional(),
+      })
+      .loose()
+      .optional(),
     choices: z
       .array(
         z
@@ -139,6 +145,8 @@ interface ChunkInfo {
   readonly toolCall: boolean;
   /** finish_reason / usage / error / [DONE]: release everything held. */
   readonly terminal: boolean;
+  /** In-band error message when the chunk is an upstream error frame. */
+  readonly errorMessage: string | undefined;
 }
 
 const EMPTY_INFO: ChunkInfo = {
@@ -147,6 +155,7 @@ const EMPTY_INFO: ChunkInfo = {
   reasoning: "",
   toolCall: false,
   terminal: false,
+  errorMessage: undefined,
 };
 
 function parseJsonChunk(data: string): z.infer<typeof chunkSchema> | undefined {
@@ -193,6 +202,7 @@ export function parseSseEvent(raw: string): ChunkInfo {
         (choice?.finish_reason ?? null) !== null ||
         (chunk.usage ?? null) !== null ||
         chunk.error !== undefined,
+      errorMessage: chunk.error?.message ?? info.errorMessage,
     };
   }
   return info;
@@ -336,13 +346,14 @@ async function* retryEvents(
   detector: GarbledOutputDetector,
   opts: GarbledGuardOptions,
   model: string,
+  failurePrefix = "Retry after garbled output failed",
 ): AsyncGenerator<string> {
   if (!response.ok || !response.body) {
     const detail = await response.text().catch(() => "");
     yield sseData({
       error: {
         code: response.status,
-        message: `Retry after garbled output failed: ${detail.slice(0, 500)}`,
+        message: `${failurePrefix}: ${detail.slice(0, 500)}`,
       },
     });
     return;
@@ -475,6 +486,45 @@ async function* guardStream(
       const raw = next.value;
       const info = parseSseEvent(raw);
       host = info.provider ?? host;
+      if (
+        info.errorMessage !== undefined &&
+        !textForwarded &&
+        !toolCallForwarded &&
+        !terminalForwarded
+      ) {
+        const fitted = fitOpenRouterAffordableMaxTokens(
+          body,
+          info.errorMessage,
+        );
+        if (fitted) {
+          opts.logger.info(
+            "[OpenRouter] Retrying with provider-stated affordable max_tokens",
+            {
+              model,
+              requestedTokens: fitted.requestedTokens,
+              affordableTokens: fitted.affordableTokens,
+              previousMaxTokens: fitted.previousMaxTokens,
+              nextMaxTokens: fitted.nextMaxTokens,
+              stage: "sse-error",
+            },
+          );
+          attempt.abort();
+          held = [];
+          const retry = await opts.fetchImpl(url, {
+            ...init,
+            body: opts.serialize(fitted.body),
+          });
+          onRetryBody?.(retry.body);
+          yield* retryEvents(
+            retry,
+            new GarbledOutputDetector(prompt),
+            opts,
+            model,
+            "Retry with affordable max_tokens failed",
+          );
+          return;
+        }
+      }
       if (!monitoring) {
         textForwarded ||= info.text !== "" || info.reasoning !== "";
         toolCallForwarded ||= info.toolCall;
@@ -597,18 +647,51 @@ export async function fetchWithGarbledGuard(
   if (!isChatCompletionBody(body)) {
     return opts.fetchImpl(url, { ...init, body: opts.serialize(body) });
   }
-  const attempt = linkedAbort(init?.signal);
-  const first = await opts.fetchImpl(url, {
+  let activeBody = body;
+  let attempt = linkedAbort(init?.signal);
+  let first = await opts.fetchImpl(url, {
     ...init,
-    body: opts.serialize(body),
+    body: opts.serialize(activeBody),
     signal: attempt.signal,
   });
+  if (first.status === 402) {
+    const errorText = await first.text();
+    const fitted = fitOpenRouterAffordableMaxTokens(activeBody, errorText);
+    if (fitted) {
+      const model =
+        typeof activeBody["model"] === "string" ? activeBody["model"] : "";
+      opts.logger.info(
+        "[OpenRouter] Retrying with provider-stated affordable max_tokens",
+        {
+          model,
+          requestedTokens: fitted.requestedTokens,
+          affordableTokens: fitted.affordableTokens,
+          previousMaxTokens: fitted.previousMaxTokens,
+          nextMaxTokens: fitted.nextMaxTokens,
+          stage: "http-402",
+        },
+      );
+      activeBody = fitted.body;
+      attempt = linkedAbort(init?.signal);
+      first = await opts.fetchImpl(url, {
+        ...init,
+        body: opts.serialize(activeBody),
+        signal: attempt.signal,
+      });
+    } else {
+      return new Response(errorText, {
+        status: first.status,
+        statusText: first.statusText,
+        headers: first.headers,
+      });
+    }
+  }
   if (!first.ok || !first.body) {
     return first;
   }
 
-  if (body["stream"] !== true) {
-    return guardJson(first, url, init, body, opts);
+  if (activeBody["stream"] !== true) {
+    return guardJson(first, url, init, activeBody, opts);
   }
 
   let observer: ReturnType<typeof forwardWireObserver> | undefined;
@@ -617,7 +700,7 @@ export async function fetchWithGarbledGuard(
     attempt,
     url,
     init,
-    body,
+    activeBody,
     opts,
     (next) => {
       observer?.setSource(next);

@@ -22,6 +22,7 @@ import {
 import {
   applyPriceRouting,
   clearOpenRouterHostStalls,
+  fitOpenRouterAffordableMaxTokens,
   ignoredOpenRouterHosts,
   type JsonRecord,
   recordOpenRouterHostStall,
@@ -401,5 +402,145 @@ describe("garbled guard through the real OpenRouter provider", () => {
     });
     const usage = await result.usage;
     expect(usage.outputTokens).toBe(5);
+  });
+});
+
+describe("OpenRouter affordable max_tokens retry", () => {
+  it("fits max_tokens inside the provider-stated affordable budget and rejects tiny budgets", () => {
+    const body: JsonRecord = {
+      model: "moonshotai/kimi-k3",
+      max_tokens: 943718,
+      messages: [{ role: "user", content: "hi" }],
+    };
+    const fitted = fitOpenRouterAffordableMaxTokens(
+      body,
+      "This request requires more credits, or fewer max_tokens. You requested up to 889413 tokens, but can only afford 593838.",
+    );
+    expect(fitted).not.toBeNull();
+    expect(fitted?.nextMaxTokens).toBe(Math.floor(593838 * 0.95));
+    expect(fitted?.body["max_tokens"]).toBe(Math.floor(593838 * 0.95));
+
+    expect(
+      fitOpenRouterAffordableMaxTokens(
+        body,
+        "This request requires more credits, or fewer max_tokens. You requested up to 889413 tokens, but can only afford 500.",
+      ),
+    ).toBeNull();
+  });
+
+  it("retries once on HTTP 402 with the affordable max_tokens and streams the recovery", async () => {
+    const fetchImpl = fakeFetch([
+      () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 402,
+              message:
+                "This request requires more credits, or fewer max_tokens. You requested up to 889413 tokens, but can only afford 593838.",
+            },
+          }),
+          { status: 402, headers: { "content-type": "application/json" } },
+        ),
+      () =>
+        sse([
+          chunk("GoodHost", { content: "Recovered cleanly." }),
+          finish("GoodHost"),
+        ]),
+    ]);
+    const response = await fetchWithGarbledGuard(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { method: "POST" },
+      {
+        model: "moonshotai/kimi-k3",
+        stream: true,
+        max_tokens: 943718,
+        messages: [{ role: "user", content: "hi" }],
+      },
+      {
+        fetchImpl,
+        logger,
+        serialize: (b) => JSON.stringify(b),
+        replaceAfterRelease: false,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(fetchImpl.bodies).toHaveLength(2);
+    expect(fetchImpl.bodies[1]?.["max_tokens"]).toBe(Math.floor(593838 * 0.95));
+    expect(await response.text()).toContain("Recovered cleanly.");
+  });
+
+  it("retries once on an in-band SSE 402 error frame before any output", async () => {
+    const fetchImpl = fakeFetch([
+      () =>
+        sse([
+          `data: ${JSON.stringify({
+            error: {
+              code: 402,
+              message:
+                "This request requires more credits, or fewer max_tokens. You requested up to 889413 tokens, but can only afford 593838.",
+            },
+          })}\n\n`,
+        ]),
+      () =>
+        sse([
+          chunk("GoodHost", { content: "Recovered from SSE 402." }),
+          finish("GoodHost"),
+        ]),
+    ]);
+    const response = await fetchWithGarbledGuard(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { method: "POST" },
+      {
+        model: "moonshotai/kimi-k3",
+        stream: true,
+        max_tokens: 943718,
+        messages: [{ role: "user", content: "hi" }],
+      },
+      {
+        fetchImpl,
+        logger,
+        serialize: (b) => JSON.stringify(b),
+        replaceAfterRelease: false,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Recovered from SSE 402.");
+    expect(fetchImpl.bodies).toHaveLength(2);
+    expect(fetchImpl.bodies[1]?.["max_tokens"]).toBe(Math.floor(593838 * 0.95));
+  });
+
+  it("passes through HTTP 402 unchanged when the affordable budget is too small", async () => {
+    const fetchImpl = fakeFetch([
+      () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 402,
+              message:
+                "This request requires more credits, or fewer max_tokens. You requested up to 889413 tokens, but can only afford 256.",
+            },
+          }),
+          { status: 402, headers: { "content-type": "application/json" } },
+        ),
+    ]);
+    const response = await fetchWithGarbledGuard(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { method: "POST" },
+      {
+        model: "moonshotai/kimi-k3",
+        stream: true,
+        max_tokens: 943718,
+        messages: [{ role: "user", content: "hi" }],
+      },
+      {
+        fetchImpl,
+        logger,
+        serialize: (b) => JSON.stringify(b),
+        replaceAfterRelease: false,
+      },
+    );
+    expect(fetchImpl.bodies).toHaveLength(1);
+    expect(response.status).toBe(402);
+    expect(await response.text()).toContain("can only afford 256");
   });
 });
