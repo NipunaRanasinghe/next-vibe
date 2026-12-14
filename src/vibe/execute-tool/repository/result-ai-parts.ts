@@ -16,7 +16,11 @@ import type { ContentBlock } from "../../core/route/response.schema";
 /** A tool-result part in the shape the AI SDK expects. */
 type AiPart =
   | { type: "text"; text: string }
-  | { type: "image-data"; data: string; mediaType: string };
+  | {
+      type: "file";
+      data: { type: "data"; data: string };
+      mediaType: string;
+    };
 
 export type AiToolResult =
   | { type: "content"; value: AiPart[] }
@@ -25,7 +29,7 @@ export type AiToolResult =
 /**
  * Convert mixed content blocks (text + images) to ToolResultOutput
  * `{ type: "content", value: [...] }` so the AI SDK sends image parts as
- * structured image-data (image tokens) instead of serializing the
+ * structured file data (image tokens) instead of serializing the
  * ContentResponse as raw JSON text — which counts base64 as millions of text
  * tokens and causes context overflow.
  *
@@ -40,8 +44,8 @@ export function toAiToolResult(content: ContentBlock[]): AiToolResult {
       parts.push({ type: "text", text: b.text });
     } else if (b.type === "image") {
       parts.push({
-        type: "image-data",
-        data: b.data,
+        type: "file",
+        data: { type: "data", data: b.data },
         mediaType: b.mimeType,
       });
     }

@@ -138,6 +138,25 @@ export function toolResultCarriesMedia(
   );
 }
 
+type ShapedToolResultContentPart =
+  | { type: "text"; text: string }
+  | {
+      type: "file";
+      data: { type: "data"; data: string };
+      mediaType: string;
+    };
+
+function toToolResultImagePart(
+  data: string,
+  mediaType: string,
+): ShapedToolResultContentPart {
+  return {
+    type: "file",
+    data: { type: "data", data },
+    mediaType,
+  };
+}
+
 type ShapedToolResultOutput =
   | {
       type: "json";
@@ -145,23 +164,24 @@ type ShapedToolResultOutput =
     }
   | {
       type: "content";
-      value: Array<
-        | { type: "text"; text: string }
-        | { type: "image-data"; data: string; mediaType: string }
-      >;
+      value: ShapedToolResultContentPart[];
     };
 
 const toolJson = z.json();
-const liveMediaParts = z.array(
-  z.discriminatedUnion("type", [
-    z.object({
-      type: z.literal("image-data"),
-      data: z.string(),
-      mediaType: z.string(),
-    }),
-    z.object({ type: z.literal("text"), text: z.string() }),
-  ]),
-);
+const storedContentPartSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({
+    type: z.literal("file"),
+    data: z.object({ type: z.literal("data"), data: z.string() }),
+    mediaType: z.string(),
+  }),
+  z.object({
+    type: z.literal("image-data"),
+    data: z.string(),
+    mediaType: z.string(),
+  }),
+]);
+const liveMediaParts = z.array(storedContentPartSchema);
 
 function isResultRecord(
   value: WidgetData,
@@ -220,7 +240,9 @@ export async function liveExecuteToolOutput(
     if (
       (content &&
         content.success &&
-        content.data.some((part) => part.type === "image-data")) ||
+        content.data.some(
+          (part) => part.type === "file" || part.type === "image-data",
+        )) ||
       (typeof file === "string" && file.startsWith("data:image/"))
     ) {
       // Pass only the selected payload. External URLs never need downloading
@@ -289,15 +311,6 @@ const contentBlockSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-const storedContentPartSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("text"), text: z.string() }),
-  z.object({
-    type: z.literal("image-data"),
-    data: z.string(),
-    mediaType: z.string(),
-  }),
-]);
-
 const MEDIA_TOOL_NAMES: ReadonlySet<string> = new Set([
   IMAGE_GEN_ALIAS,
   VIDEO_GEN_TOOL_NAME,
@@ -328,20 +341,18 @@ export async function buildToolResultOutput(
       return parsed.success ? [parsed.data] : [];
     });
     const modelSupportsImages = toolResultCarriesMedia(modelConfig, "image");
-    const contentParts: Array<
-      | { type: "text"; text: string }
-      | { type: "image-data"; data: string; mediaType: string }
-    > = [];
+    const contentParts: ShapedToolResultContentPart[] = [];
 
     for (const block of blocks) {
       if (block.type === "text") {
         contentParts.push({ type: "text", text: block.text });
       } else if (block.type === "image" && modelSupportsImages) {
-        contentParts.push({
-          type: "image-data",
-          data: block.data,
-          mediaType: resolveImageMediaType(block.data, block.mimeType),
-        });
+        contentParts.push(
+          toToolResultImagePart(
+            block.data,
+            resolveImageMediaType(block.data, block.mimeType),
+          ),
+        );
       } else if (block.type === "image_url") {
         if (isCurrentTurn && modelSupportsImages) {
           // Current turn: fetch base64 on-demand so the model can see the image
@@ -351,11 +362,12 @@ export async function buildToolResultOutput(
             fetchImpl,
           );
           if (base64) {
-            contentParts.push({
-              type: "image-data",
-              data: base64,
-              mediaType: resolveImageMediaType(base64, block.mimeType),
-            });
+            contentParts.push(
+              toToolResultImagePart(
+                base64,
+                resolveImageMediaType(base64, block.mimeType),
+              ),
+            );
           } else {
             logger.error("[MessageConverter] Failed to fetch image_url block", {
               url: block.url,
@@ -389,7 +401,9 @@ export async function buildToolResultOutput(
 
   // Detect a stored ToolResultOutput `{ type: "content", value: [...] }` written
   // by executor.ts when running on the AI platform. Pass it through directly so
-  // image-data parts remain as structured content instead of being re-wrapped as JSON text.
+  // file/image parts remain as structured content instead of being re-wrapped as JSON text.
+  // Upgrade legacy stored `image-data` parts to AI SDK v6 `file` parts so old
+  // thread history does not emit AISDK_DEP_TOOL_RESULT_IMAGE_DATA.
   if (
     result &&
     typeof result === "object" &&
@@ -400,17 +414,26 @@ export async function buildToolResultOutput(
     Array.isArray(result.value)
   ) {
     const modelSupportsImages = toolResultCarriesMedia(modelConfig, "image");
-    const parts = result.value.flatMap((raw) => {
+    const parts: ShapedToolResultContentPart[] = [];
+    for (const raw of result.value) {
       const parsed = storedContentPartSchema.safeParse(raw);
-      return parsed.success ? [parsed.data] : [];
-    });
-    const filtered = parts.filter(
-      (p) => p.type !== "image-data" || modelSupportsImages,
-    );
-    if (filtered.length > 0) {
+      if (!parsed.success) {
+        continue;
+      }
+      if (parsed.data.type === "text") {
+        parts.push(parsed.data);
+      } else if (modelSupportsImages) {
+        parts.push(
+          parsed.data.type === "image-data"
+            ? toToolResultImagePart(parsed.data.data, parsed.data.mediaType)
+            : parsed.data,
+        );
+      }
+    }
+    if (parts.length > 0) {
       return {
         type: "content",
-        value: filtered,
+        value: parts,
       };
     }
     return { type: "json", value: { status: "screenshot_taken" } };
@@ -548,10 +571,9 @@ export async function buildToolResultOutput(
             base64Data,
             mediaResult.mediaType ?? inlineMediaType,
           );
-          const contentParts: Array<
-            | { type: "text"; text: string }
-            | { type: "image-data"; data: string; mediaType: string }
-          > = [{ type: "image-data", data: base64Data, mediaType: mimeType }];
+          const contentParts: ShapedToolResultContentPart[] = [
+            toToolResultImagePart(base64Data, mimeType),
+          ];
           // Also surface the canonical URL as text. A vision model sees the
           // pixels but, asked to report the imageUrl, would otherwise have no
           // URL string to cite and tends to hallucinate one (e.g. a sandbox:

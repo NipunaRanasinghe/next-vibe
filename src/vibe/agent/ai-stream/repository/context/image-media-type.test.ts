@@ -5,6 +5,8 @@
 
 import { describe, expect, it } from "bun:test";
 
+import { toAiToolResult } from "../../../../execute-tool/repository/result-ai-parts";
+import { ApiProvider } from "../../../models/models";
 import { ChatModelId } from "../../models-definitions";
 import {
   isPdfMedia,
@@ -94,8 +96,13 @@ describe("buildToolResultOutput: generated image media type", () => {
     const { buildToolResultOutput } = await import("./tool-output");
     const { getChatModelById } = await import("../../models");
     const { createEndpointLogger } = await import("next-vibe/logger/server");
-    const visionModel = getChatModelById(ChatModelId.CLAUDE_SONNET_4_6);
-    expect(visionModel?.inputs.some((input) => input === "image")).toBe(true);
+    const baseVisionModel = getChatModelById(ChatModelId.CLAUDE_SONNET_4_6);
+    expect(baseVisionModel?.inputs.some((input) => input === "image")).toBe(
+      true,
+    );
+    const visionModel = baseVisionModel
+      ? { ...baseVisionModel, apiProvider: ApiProvider.OPENROUTER }
+      : undefined;
 
     const output = await buildToolResultOutput(
       createEndpointLogger(false, "en-GLOBAL"),
@@ -108,11 +115,48 @@ describe("buildToolResultOutput: generated image media type", () => {
     expect(output.type).toBe("content");
     const imagePart =
       output.type === "content"
-        ? output.value.find((p) => p.type === "image-data")
+        ? output.value.find((p) => p.type === "file")
         : undefined;
-    expect(imagePart?.type === "image-data" && imagePart.mediaType).toBe(
-      "image/jpeg",
+    expect(imagePart).toEqual({
+      type: "file",
+      data: { type: "data", data: JPEG },
+      mediaType: "image/jpeg",
+    });
+
+    const aiToolResult = toAiToolResult([
+      { type: "image", data: JPEG, mimeType: "image/jpeg" },
+    ]);
+    expect(aiToolResult).toEqual({
+      type: "content",
+      value: [
+        {
+          type: "file",
+          data: { type: "data", data: JPEG },
+          mediaType: "image/jpeg",
+        },
+      ],
+    });
+
+    const upgradedLegacy = await buildToolResultOutput(
+      createEndpointLogger(false, "en-GLOBAL"),
+      {
+        type: "content",
+        value: [{ type: "image-data", data: JPEG, mediaType: "image/jpeg" }],
+      },
+      "browser-take-screenshot",
+      visionModel,
+      true,
     );
+    expect(upgradedLegacy).toEqual({
+      type: "content",
+      value: [
+        {
+          type: "file",
+          data: { type: "data", data: JPEG },
+          mediaType: "image/jpeg",
+        },
+      ],
+    });
   });
 });
 

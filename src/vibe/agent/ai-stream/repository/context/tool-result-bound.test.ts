@@ -41,7 +41,11 @@ describe("boundToolResultForModel", () => {
         type: "content",
         value: [
           { type: "text", text: "a".repeat(800) },
-          { type: "image-data", data: "AAAA", mediaType: "image/png" },
+          {
+            type: "file",
+            data: { type: "data", data: "AAAA" },
+            mediaType: "image/png",
+          },
           { type: "text", text: "b".repeat(800) },
         ],
       },
@@ -51,8 +55,8 @@ describe("boundToolResultForModel", () => {
       expect.unreachable("Expected a content result");
     }
     expect(bounded.value[1]).toEqual({
-      type: "image-data",
-      data: "AAAA",
+      type: "file",
+      data: { type: "data", data: "AAAA" },
       mediaType: "image/png",
     });
     const last = bounded.value[2];

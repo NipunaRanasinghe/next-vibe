@@ -205,6 +205,7 @@ export function estimateModelMessageTokens(msgs: ModelMessage[]): number {
           for (const entry of output.value) {
             const entryType: string = entry.type;
             if (
+              entryType === "file" ||
               entryType === "file-data" ||
               entryType === "media" ||
               entryType === "image-data"
