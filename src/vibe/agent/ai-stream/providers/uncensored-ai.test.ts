@@ -19,6 +19,10 @@ import {
   type UpstreamBilledModel,
 } from "../repository/loop/token-accumulator";
 import {
+  activeProviderAccountHold,
+  clearRouteStalls,
+} from "./route-stall-breaker";
+import {
   CONCURRENCY_RETRY,
   createUncensoredAI,
   nextConcurrencyRetryDelayMs,
@@ -204,38 +208,50 @@ it("preserves a validation rejection even when its body mentions concurrency", a
   expect(warn).not.toHaveBeenCalled();
 });
 
-it("surfaces an upstream API credit refusal without retrying the request", async () => {
-  const { model, send, warn } = modelWith(
-    Response.json(
-      {
-        error: {
-          type: "invalid_request_error",
-          message: "Insufficient API credits. Please purchase more credits.",
+it("surfaces an upstream API credit refusal without retrying the request and holds the provider account", async () => {
+  clearRouteStalls();
+  try {
+    const { model, send, warn } = modelWith(
+      Response.json(
+        {
+          error: {
+            type: "invalid_request_error",
+            message: "Insufficient API credits. Please purchase more credits.",
+          },
         },
-      },
-      { status: 400 },
-    ),
-  );
-  const result = streamText({
-    model,
-    prompt: "offline fixture",
-    onError: () => undefined,
-  });
-  let upstream: APICallError | undefined;
-  for await (const part of result.fullStream) {
-    if (part.type === "error" && APICallError.isInstance(part.error)) {
-      upstream = part.error;
+        { status: 400 },
+      ),
+    );
+    const result = streamText({
+      model,
+      prompt: "offline fixture",
+      onError: () => undefined,
+    });
+    let upstream: APICallError | undefined;
+    for await (const part of result.fullStream) {
+      if (part.type === "error" && APICallError.isInstance(part.error)) {
+        upstream = part.error;
+      }
     }
-  }
 
-  expect(upstream?.statusCode).toBe(400);
-  expect(providerErrorTranslationKey(upstream?.responseBody ?? null)).toBe(
-    "errors.providerCreditsUnavailable",
-  );
-  expect(isTransientErrorText(upstream?.responseBody ?? "")).toBe(false);
-  expect(providerErrorTranslationKey("Insufficient credits")).toBeNull();
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(warn).not.toHaveBeenCalled();
+    expect(upstream?.statusCode).toBe(400);
+    expect(providerErrorTranslationKey(upstream?.responseBody ?? null)).toBe(
+      "errors.providerCreditsUnavailable",
+    );
+    expect(isTransientErrorText(upstream?.responseBody ?? "")).toBe(false);
+    expect(providerErrorTranslationKey("Insufficient credits")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "[UncensoredAI] Our provider account refused requests: provider held",
+      expect.objectContaining({
+        provider: "UncensoredAI",
+        holdReason: "insufficient-balance",
+        status: 400,
+      }),
+    );
+  } finally {
+    clearRouteStalls();
+  }
 });
 
 it("preserves text carried on an upstream delta with a nonstandard role", async () => {
@@ -1094,5 +1110,70 @@ describe("Uncensored.ai billing and usage accounting", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a provider account hold on Insufficient API credits and replays held refusals without calling upstream", async () => {
+    clearRouteStalls();
+    const logger = createEndpointLogger(false, "en-US");
+    const warn = spyOn(logger, "warn").mockImplementation(() => undefined);
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const fetchMock = mock(async () =>
+      Response.json(
+        {
+          error: {
+            message: "Insufficient API credits. Please purchase more credits.",
+            type: "invalid_request_error",
+            code: "api_error",
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    try {
+      const provider = createUncensoredAI(
+        logger,
+        Object.assign(fetchMock, { preconnect: fetch.preconnect }),
+        flatModel,
+      );
+      await expect(
+        generateText({
+          model: provider.chat("uncensored-lm"),
+          prompt: "First turn",
+        }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(
+        activeProviderAccountHold(ApiProvider.UNCENSORED_AI)?.reason,
+      ).toBe("insufficient-balance");
+      expect(warn).toHaveBeenCalledWith(
+        "[UncensoredAI] Our provider account refused requests: provider held",
+        expect.objectContaining({
+          provider: "UncensoredAI",
+          holdReason: "insufficient-balance",
+          status: 400,
+        }),
+      );
+
+      // Second request during hold replays the refusal locally without hitting upstream.
+      await expect(
+        generateText({
+          model: provider.chat("uncensored-lm"),
+          prompt: "Second turn during hold",
+        }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(info).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          provider: "UncensoredAI",
+          source: "provider-request",
+          holdReason: "insufficient-balance",
+        }),
+      );
+    } finally {
+      warn.mockRestore();
+      info.mockRestore();
+      clearRouteStalls();
+    }
   });
 });

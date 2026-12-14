@@ -17,6 +17,7 @@ import {
   OpenAICompatibleChatLanguageModel,
 } from "@ai-sdk/openai-compatible";
 import { APICallError } from "@ai-sdk/provider";
+import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger } from "next-vibe/logger/types";
 import { z } from "zod";
 
@@ -29,6 +30,12 @@ import {
   type ModelOptionBase,
 } from "../../models/models";
 import { readCacheUsage } from "../repository/loop/token-accumulator";
+import {
+  activeProviderAccountHold,
+  PROVIDER_BALANCE_REPROBE_MS,
+  providerAccountHoldRetryAfterSeconds,
+  recordProviderAccountHold,
+} from "./route-stall-breaker";
 import { logProviderRequest } from "./shared/debug-file-logger";
 import { indexPromptTools } from "./shared/prompt-tool-call-parser";
 import {
@@ -101,6 +108,21 @@ const upstreamConcurrencyError = z.object({
     message: z.string().regex(/^concurrent request limit reached\b/i),
   }),
 });
+
+const INSUFFICIENT_CREDITS_PATTERN =
+  /\binsufficient api credits\b|please purchase more credits/i;
+
+function isInsufficientCreditsRefusal(errorText: string): boolean {
+  try {
+    const parsed = providerErrorEnvelope.safeParse(JSON.parse(errorText));
+    if (parsed.success) {
+      return INSUFFICIENT_CREDITS_PATTERN.test(parsed.data.error.message);
+    }
+  } catch {
+    // Non-JSON error body: fall through to plain text check below.
+  }
+  return INSUFFICIENT_CREDITS_PATTERN.test(errorText);
+}
 
 /** This proxy wraps its upstream admission refusal in an HTTP 400. */
 async function isWrappedConcurrencyRefusal(
@@ -854,13 +876,94 @@ export function createUncensoredAI(
       }
     };
 
+    // Our account balance at UncensoredAI is exhausted right now: replay the
+    // recorded refusal without hammering the upstream until the reprobe window
+    // expires (matches NanoGPT's provider account hold).
+    const accountHold = activeProviderAccountHold(ApiProvider.UNCENSORED_AI);
+    if (accountHold) {
+      const retryAfterSeconds =
+        providerAccountHoldRetryAfterSeconds(accountHold);
+      logger.info(OperationalOutcome.PROVIDER_ACCOUNT_HOLD_REFUSAL, {
+        provider: "UncensoredAI",
+        source: "provider-request",
+        model: parsedBody.model,
+        holdReason: accountHold.reason,
+        retryAfterSeconds,
+      });
+      return new Response(accountHold.refusal.body, {
+        status: accountHold.refusal.status,
+        statusText: accountHold.refusal.statusText,
+        headers: {
+          "content-type": accountHold.refusal.contentType,
+          "retry-after": String(retryAfterSeconds),
+        },
+      });
+    }
+
     // Make the actual request to uncensored AI API
     let response = await fetchImpl(input, modifiedInit);
     recordTraceHeaders(response);
 
-    if (!response.ok && response.status === 400) {
+    if (!response.ok && (response.status === 400 || response.status === 402)) {
       const errorText = await response.text();
-      const fittedMaxTokens = parseContextOutputRoom(errorText);
+      if (isInsufficientCreditsRefusal(errorText)) {
+        const { hold, opened } = recordProviderAccountHold(
+          ApiProvider.UNCENSORED_AI,
+          {
+            reason: "insufficient-balance",
+            until: Date.now() + PROVIDER_BALANCE_REPROBE_MS,
+            refusal: {
+              status: response.status,
+              statusText: response.statusText,
+              body: errorText,
+              contentType:
+                response.headers.get("content-type") ?? "application/json",
+            },
+          },
+        );
+        const accountEvidence = {
+          provider: "UncensoredAI",
+          holdReason: hold.reason,
+          status: response.status,
+          model: parsedBody.model,
+          providerRequestId:
+            response.headers.get("sb-request-id") ??
+            response.headers.get("x-request-id"),
+          retryAfterSeconds: providerAccountHoldRetryAfterSeconds(hold),
+        };
+        if (opened) {
+          logger.warn(
+            "[UncensoredAI] Our provider account refused requests: provider held",
+            accountEvidence,
+          );
+          void import("@/analytics/api-reliability/provider-cap-alert/repository")
+            .then(({ ProviderCapAlertRepository }) =>
+              ProviderCapAlertRepository.notifyExhausted(
+                ApiProvider.UNCENSORED_AI,
+                logger,
+                new Date(),
+                hold.reason,
+              ),
+            )
+            .catch((error: Error) => {
+              logger.error("[UncensoredAI] Provider hold alert failed", {
+                error: error.message,
+              });
+            });
+        } else {
+          logger.info(OperationalOutcome.PROVIDER_ACCOUNT_HOLD_REFUSAL, {
+            source: "provider-response",
+            ...accountEvidence,
+          });
+        }
+        return new Response(errorText, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      }
+      const fittedMaxTokens =
+        response.status === 400 ? parseContextOutputRoom(errorText) : null;
       const currentMaxTokens = parsedBody.max_tokens;
       if (
         fittedMaxTokens !== null &&
