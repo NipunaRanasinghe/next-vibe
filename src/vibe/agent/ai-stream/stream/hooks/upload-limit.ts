@@ -27,10 +27,23 @@ interface UploadSizeInput {
   content?: string | null;
 }
 
+function isIncludedInIncognitoHistory(msg: ChatMessage): boolean {
+  return (
+    msg.role !== ChatMessageRole.ERROR &&
+    msg.metadata?.isLocalOnly !== true &&
+    msg.metadata?.isOptimistic !== true
+  );
+}
+
 /**
  * Walk the active incognito branch (oldest first), drop client-only error or
  * optimistic bubbles, and trim to the last successful compacting message so
  * the client wire payload matches the server's own context window.
+ *
+ * Pending tool confirmations hang as TOOL children of the assistant message
+ * passed as `parentMessageId`: include any waiting-for-confirmation TOOL
+ * descendants under `parentMessageId` so `ToolConfirmationHandler` finds them
+ * in `messageHistory` (prod 2026-12-14 00:22, `856XuK8XNDOucsoK`).
  */
 export function selectIncognitoBranchHistory(
   threadMessages: readonly ChatMessage[],
@@ -55,20 +68,62 @@ export function selectIncognitoBranchHistory(
   }
 
   branch.reverse();
-  const filtered = branch.filter(
-    (msg) =>
-      msg.role !== ChatMessageRole.ERROR &&
-      msg.metadata?.isLocalOnly !== true &&
-      msg.metadata?.isOptimistic !== true,
-  );
+  const filtered = branch.filter(isIncludedInIncognitoHistory);
   const lastSuccessfulCompactingIdx = filtered.findLastIndex(
     (msg) =>
       msg.metadata?.isCompacting === true &&
       msg.metadata.compactingFailed !== true,
   );
-  return lastSuccessfulCompactingIdx >= 0
-    ? filtered.slice(lastSuccessfulCompactingIdx)
-    : filtered;
+  const selected =
+    lastSuccessfulCompactingIdx >= 0
+      ? filtered.slice(lastSuccessfulCompactingIdx)
+      : filtered;
+
+  const selectedIds = new Set(selected.map((msg) => msg.id));
+  const pendingTools: ChatMessage[] = [];
+  for (const msg of threadMessages) {
+    if (
+      selectedIds.has(msg.id) ||
+      msg.role !== ChatMessageRole.TOOL ||
+      msg.metadata?.toolCall?.waitingForConfirmation !== true ||
+      !isIncludedInIncognitoHistory(msg)
+    ) {
+      continue;
+    }
+    // Walk up through TOOL ancestors to confirm this pending call belongs to
+    // the active `parentMessageId` turn (never pull in another branch).
+    const chain: ChatMessage[] = [];
+    const seen = new Set<string>();
+    let cursor: ChatMessage | undefined = msg;
+    let attachesToParent = false;
+    while (cursor && !seen.has(cursor.id)) {
+      seen.add(cursor.id);
+      chain.push(cursor);
+      if (cursor.parentId === parentMessageId) {
+        attachesToParent = true;
+        break;
+      }
+      const next: ChatMessage | undefined = cursor.parentId
+        ? messageMap.get(cursor.parentId)
+        : undefined;
+      if (!next || next.role !== ChatMessageRole.TOOL) {
+        break;
+      }
+      cursor = next;
+    }
+    if (!attachesToParent) {
+      continue;
+    }
+    chain.reverse();
+    for (const node of chain) {
+      if (!selectedIds.has(node.id) && isIncludedInIncognitoHistory(node)) {
+        selectedIds.add(node.id);
+        pendingTools.push(node);
+      }
+    }
+  }
+
+  return pendingTools.length > 0 ? [...selected, ...pendingTools] : selected;
 }
 
 /**

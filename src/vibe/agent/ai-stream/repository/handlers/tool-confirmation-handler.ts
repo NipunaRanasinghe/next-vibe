@@ -118,6 +118,11 @@ class ToolConfirmationHandler {
       logger.error("[Tool Confirmation] Message not found", {
         messageId: toolConfirmation.messageId,
         isIncognito,
+        hasMessageHistory: Array.isArray(messageHistory),
+        historyCount: messageHistory?.length ?? 0,
+        historyToolCount:
+          messageHistory?.filter((msg) => msg.role === ChatMessageRole.TOOL)
+            .length ?? 0,
       });
       return fail({
         message: t("post.toolConfirmation.errors.messageNotFound"),

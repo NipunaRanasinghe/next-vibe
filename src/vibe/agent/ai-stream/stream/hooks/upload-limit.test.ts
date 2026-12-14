@@ -213,6 +213,102 @@ describe("stream upload size guard", () => {
     ]);
   });
 
+  it("includes pending confirmation tool descendants under the active assistant parent without leaking other branches", () => {
+    const userMsg: ChatMessage = {
+      ...historyMessage,
+      id: "u1",
+      parentId: null,
+      role: ChatMessageRole.USER,
+    };
+    const otherAssistant: ChatMessage = {
+      ...historyMessage,
+      id: "a-old",
+      parentId: "u1",
+      role: ChatMessageRole.ASSISTANT,
+    };
+    const otherPendingTool: ChatMessage = {
+      ...historyMessage,
+      id: "t-old-pending",
+      parentId: "a-old",
+      role: ChatMessageRole.TOOL,
+      metadata: {
+        toolCall: {
+          toolCallId: "tc-old",
+          toolName: "generate_image",
+          args: {},
+          waitingForConfirmation: true,
+        },
+      },
+    };
+    const assistantMsg: ChatMessage = {
+      ...historyMessage,
+      id: "a1",
+      parentId: "u1",
+      role: ChatMessageRole.ASSISTANT,
+    };
+    const settledTool: ChatMessage = {
+      ...historyMessage,
+      id: "t-settled",
+      parentId: "a1",
+      role: ChatMessageRole.TOOL,
+      metadata: {
+        toolCall: {
+          toolCallId: "tc-settled",
+          toolName: "fetch_url_content",
+          args: {},
+          waitingForConfirmation: false,
+        },
+      },
+    };
+    const pendingTool1: ChatMessage = {
+      ...historyMessage,
+      id: "t-pending-1",
+      parentId: "a1",
+      role: ChatMessageRole.TOOL,
+      metadata: {
+        toolCall: {
+          toolCallId: "tc-1",
+          toolName: "generate_image",
+          args: {},
+          waitingForConfirmation: true,
+        },
+      },
+    };
+    const pendingTool2: ChatMessage = {
+      ...historyMessage,
+      id: "t-pending-2",
+      parentId: "t-pending-1",
+      role: ChatMessageRole.TOOL,
+      metadata: {
+        toolCall: {
+          toolCallId: "tc-2",
+          toolName: "generate_video",
+          args: {},
+          waitingForConfirmation: true,
+        },
+      },
+    };
+
+    const selected = selectIncognitoBranchHistory(
+      [
+        userMsg,
+        otherAssistant,
+        otherPendingTool,
+        assistantMsg,
+        settledTool,
+        pendingTool1,
+        pendingTool2,
+      ],
+      "a1",
+    );
+    expect(selected.map((msg) => msg.id)).toEqual([
+      "u1",
+      "a1",
+      "t-pending-1",
+      "t-pending-2",
+    ]);
+  });
+
   it("strips older inline incognito attachment data to fit the body limit without mutating stored messages", () => {
     const cachedDescMsg: ChatMessage = {
       ...historyMessage,
