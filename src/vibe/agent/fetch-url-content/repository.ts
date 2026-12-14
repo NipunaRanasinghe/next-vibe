@@ -1284,10 +1284,12 @@ class FetchUrlService {
   }
 
   /**
-   * The direct lane runs only when both scraper lanes ran and failed at the
-   * supplier: no lane verified a site status or a site-side network failure,
-   * the caller's input was fine, and the host did not just refuse us (that
-   * answer stays the site's refusal).
+   * The direct lane runs when Scrappey failed at the supplier without a
+   * verified site status or site-side network failure — either after both
+   * scraper lanes failed, or immediately after a supplier access/account
+   * refusal (401/402/403/429 at proxy-status, where retrying the second
+   * Scrappey lane cannot help) — provided the caller's input was fine and the
+   * host did not just refuse us (that answer stays the site's refusal).
    */
   private directLaneEligible(
     url: string,
@@ -1295,11 +1297,22 @@ class FetchUrlService {
   ): boolean {
     const attempts = result.scraperAttempts ?? [];
     const modes = new Set(attempts.map((attempt) => attempt.mode));
+    const supplierAccessRefusal =
+      attempts.length > 0 &&
+      attempts.every(
+        (attempt) =>
+          attempt.failureStage === "proxy-status" &&
+          (attempt.upstreamStatus === 401 ||
+            attempt.upstreamStatus === 402 ||
+            attempt.upstreamStatus === 403 ||
+            attempt.upstreamStatus === 429) &&
+          attempt.targetStatusCode === undefined,
+      );
     return (
       !result.isCallerError &&
       result.urlRejection === undefined &&
-      modes.has("browser") &&
-      modes.has("request") &&
+      ((modes.has("browser") && modes.has("request")) ||
+        supplierAccessRefusal) &&
       attempts.every(
         (attempt) =>
           !attempt.ok &&

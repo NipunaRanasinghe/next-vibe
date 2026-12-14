@@ -167,11 +167,20 @@ describe("Scrappey proxy failures", () => {
   it.each(accessFixtures)("retains bounded access evidence from a Scrappey 403 $bodyKind response ($reportedReason)", async (fixture) => {
     const service = FetchUrlContentRepository.getFetchUrlService();
     const list = spyOn(getStorageAdapter(), "listFilesByThread").mockResolvedValue([]);
-    let attempts = 0;
-    const upstream = proxyResponse(() => {
-      attempts += 1;
-      return new Response(fixture.body, { status: 403, headers: fixture.headers });
-    });
+    let scrappeyAttempts = 0;
+    const upstream: typeof fetch = Object.assign(
+      async (input: RequestInfo | URL) => {
+        const target = String(input);
+        if (target.startsWith("https://publisher.scrappey.com/")) {
+          scrappeyAttempts += 1;
+          return new Response(fixture.body, { status: 403, headers: fixture.headers });
+        }
+        return new Response("User-agent: *\nDisallow: /\n", {
+          headers: { "content-type": "text/plain" },
+        });
+      },
+      { preconnect: fetch.preconnect },
+    );
     try {
       const result = await service.fetchUrl(
         `https://example.test/${crypto.randomUUID()}`,
@@ -182,6 +191,7 @@ describe("Scrappey proxy failures", () => {
         failureStage: "proxy-status",
         upstreamStatus: 403,
         isCallerError: false,
+        directLane: expect.objectContaining({ outcome: "robots-disallowed" }),
         scraperAttempts: [expect.objectContaining({
           providerStepEvidence: expect.objectContaining({
             supplierAccessRefusal: {
@@ -194,10 +204,100 @@ describe("Scrappey proxy failures", () => {
           }),
         })],
       });
-      expect(attempts).toBe(1);
+      expect(scrappeyAttempts).toBe(1);
       expect(JSON.stringify(result)).not.toContain("private-fixture");
     } finally {
       list.mockRestore();
+    }
+  });
+
+  it("recovers via the direct lane when Scrappey returns a supplier HTTP 403 without retrying the second Scrappey lane", async () => {
+    const apiKey = agentEnv.SCRAPPEY_API_KEY;
+    agentEnv.SCRAPPEY_API_KEY = "local-proxy-fixture";
+    const service = FetchUrlContentRepository.getFetchUrlService();
+    const fetchUrl = service.fetchUrl.bind(service);
+    const origin = `https://direct-403-${crypto.randomUUID()}.test`;
+    const url = `${origin}/article`;
+    const calls: string[] = [];
+    const fixture: typeof fetch = Object.assign(
+      async (input: RequestInfo | URL) => {
+        const target = String(input);
+        if (target.startsWith("https://publisher.scrappey.com/")) {
+          calls.push("scrappey");
+          return new Response(
+            "You do not have enough balance to process this request on your Scrappey account.",
+            { status: 403, headers: { "content-type": "text/html" } },
+          );
+        }
+        if (target === `${origin}/robots.txt`) {
+          calls.push("robots");
+          return new Response("User-agent: *\nAllow: /\n", {
+            headers: { "content-type": "text/plain" },
+          });
+        }
+        calls.push("direct");
+        return new Response("<main><p>Recovered directly after supplier 403</p></main>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      },
+      { preconnect: fetch.preconnect },
+    );
+    const scrape = spyOn(service, "fetchUrl").mockImplementation((target) =>
+      fetchUrl(target, fixture),
+    );
+    const list = spyOn(getStorageAdapter(), "listFilesByThread").mockResolvedValue([]);
+    const upload = spyOn(getStorageAdapter(), "uploadFile").mockImplementation(() =>
+      Promise.reject(new Error("Fixture cache disabled")),
+    );
+    const logger = createEndpointLogger(false, "en-US");
+    const error = spyOn(logger, "error").mockImplementation(() => undefined);
+    const info = spyOn(logger, "info").mockImplementation(() => undefined);
+    const { t } = scopedTranslation.scopedT("en-US");
+    const context = rootlessToolExecutionContext();
+    context.callerToolCallId = "direct-recovery-403";
+    try {
+      const result = await FetchUrlContentRepository.fetchUrl(
+        url,
+        undefined,
+        logger,
+        t,
+        context,
+      );
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          statusCode: 200,
+          content: "Recovered directly after supplier 403",
+        },
+      });
+      expect(calls).toEqual(["scrappey", "robots", "direct"]);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(
+        "Fetch URL error",
+        expect.objectContaining({
+          provider: "scrappey",
+          recovered: true,
+          recoveredBy: "direct",
+          failureStage: "proxy-status",
+          upstreamStatus: 403,
+        }),
+      );
+      expect(info).toHaveBeenCalledWith(
+        OperationalOutcome.FETCH_DIRECT,
+        expect.objectContaining({
+          directLane: expect.objectContaining({
+            outcome: "recovered",
+            status: 200,
+          }),
+        }),
+      );
+    } finally {
+      error.mockRestore();
+      info.mockRestore();
+      list.mockRestore();
+      upload.mockRestore();
+      scrape.mockRestore();
+      agentEnv.SCRAPPEY_API_KEY = apiKey;
     }
   });
 
