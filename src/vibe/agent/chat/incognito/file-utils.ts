@@ -60,19 +60,49 @@ export function isAllowedFileType(mimeType: string): boolean {
   return ALLOWED_MIME_TYPES.some((allowed) => allowed === mediaType);
 }
 
+const BASE64_CHUNK_BYTES = 0x8000;
+
+/**
+ * Encode raw bytes to base64 without FileReader (some mobile browsers /
+ * restricted WebViews omit global FileReader, throwing ReferenceError).
+ */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK_BYTES) {
+    const chunk = bytes.subarray(offset, offset + BASE64_CHUNK_BYTES);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
 /**
  * Convert a File (or a re-encoded Blob) to a base64 string
  */
 export async function fileToBase64(file: Blob): Promise<string> {
+  if (typeof FileReader !== "function") {
+    return bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => {
       const result = reader.result;
-      const base64 =
-        typeof result === "string" ? (result.split(",")[1] ?? "") : "";
-      resolve(base64);
+      if (typeof result !== "string") {
+        reject(new Error("FileReader returned no data URL"));
+        return;
+      }
+      const delimiter = result.indexOf(",");
+      if (delimiter === -1) {
+        reject(new Error("FileReader returned a malformed data URL"));
+        return;
+      }
+      resolve(result.slice(delimiter + 1));
     });
-    reader.addEventListener("error", () => reject(reader.error));
+    reader.addEventListener("error", () =>
+      reject(reader.error ?? new Error("FileReader failed to read attachment")),
+    );
+    reader.addEventListener("abort", () =>
+      reject(new DOMException("Attachment read aborted", "AbortError")),
+    );
     reader.readAsDataURL(file);
   });
 }

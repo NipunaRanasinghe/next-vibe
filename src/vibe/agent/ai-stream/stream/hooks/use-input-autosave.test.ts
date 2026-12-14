@@ -11,6 +11,7 @@ import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import type { EndpointLogger, LoggerMetadata } from "next-vibe/logger/types";
 import { largeStorage } from "next-vibe/ui/lib/storage";
 
+import { fileToBase64 } from "../../../chat/incognito/file-utils";
 import {
   loadDraftAttachments,
   saveDraftAttachments,
@@ -122,6 +123,23 @@ describe("draft attachment autosave", () => {
     const saved = await loadDraftAttachments(key, logger);
     expect(saved.map((file) => file.name)).toEqual(["previous.txt"]);
     expect(logInfo).toHaveBeenCalledTimes(1);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it("falls back to Blob.arrayBuffer when FileReader is unavailable", async () => {
+    Reflect.deleteProperty(globalThis, "FileReader");
+    const payload = new Uint8Array([0, 1, 2, 127, 128, 255]);
+    const file = new File([payload], "photo.png", { type: "image/png" });
+
+    expect(await fileToBase64(file)).toBe("AAECf4D/");
+
+    await saveDraftAttachments(key, [file], logger);
+    const saved = await loadDraftAttachments(key, logger);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.name).toBe("photo.png");
+    expect(
+      new Uint8Array(await (saved[0]?.arrayBuffer() ?? new ArrayBuffer(0))),
+    ).toEqual(payload);
     expect(logError).not.toHaveBeenCalled();
   });
 });

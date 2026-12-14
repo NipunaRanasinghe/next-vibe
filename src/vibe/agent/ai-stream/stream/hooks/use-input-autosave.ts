@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import type { DefaultFolderId } from "../../../../core/execution-context";
 import { NEW_MESSAGE_ID } from "../../../chat/enum";
+import { fileToBase64 } from "../../../chat/incognito/file-utils";
 import { isBackingFileGone } from "./attachment-readability";
 
 /**
@@ -111,35 +112,6 @@ interface SerializableFile {
   size: number;
   lastModified: number;
   data: string; // base64 encoded
-}
-
-/**
- * Convert File to base64 string
- */
-async function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const result = reader.result;
-      if (typeof result !== "string") {
-        reject(new Error("FileReader returned no data URL"));
-        return;
-      }
-      const delimiter = result.indexOf(",");
-      if (delimiter === -1) {
-        reject(new Error("FileReader returned a malformed data URL"));
-        return;
-      }
-      resolve(result.slice(delimiter + 1));
-    });
-    reader.addEventListener("error", () =>
-      reject(reader.error ?? new Error("FileReader failed to read attachment")),
-    );
-    reader.addEventListener("abort", () =>
-      reject(new DOMException("Attachment read aborted", "AbortError")),
-    );
-    reader.readAsDataURL(file);
-  });
 }
 
 /**
