@@ -243,6 +243,11 @@ describe("providerErrorTranslationKey", () => {
       ),
     ).toBe("errors.modelUnavailable");
     expect(providerErrorTranslationKey("Access denied", 200)).toBeNull();
+    expect(
+      providerErrorTranslationKey(
+        "This request needs a temporary authorization of 267 credits. Your balance is 796 credits, but other running requests have reserved credits. Wait for those requests to finish, then retry. Only actual usage is billed.",
+      ),
+    ).toBe("errors.providerBusy");
   });
 
   it("uses the status of an upstream attempt when its text is generic", () => {

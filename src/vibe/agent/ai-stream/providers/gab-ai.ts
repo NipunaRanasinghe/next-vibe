@@ -24,6 +24,7 @@ import type { EndpointLogger } from "next-vibe/logger/types";
 
 import { agentEnv } from "../../env";
 import { ApiProvider } from "../../models/models";
+import { pollDelay } from "../../shared/poll-delay";
 import { recordRouteStall } from "./route-stall-breaker";
 import { logProviderRequest } from "./shared/debug-file-logger";
 import { createPromptEngineeredProvider } from "./shared/openai-compatible-provider";
@@ -34,6 +35,10 @@ import {
 } from "./shared/upstream-error";
 
 const GAB_AI_BASE_URL = "https://gab.ai/v1";
+const GAB_RESERVATION_RETRY_DELAY_MS = 2500;
+const GAB_RESERVATION_OVERLOAD_HOLD_MS = 60_000;
+const GAB_TEMP_AUTH_CONTENTION_PATTERN =
+  /other running requests have reserved credits|temporary authorization of \d+ credits/i;
 
 /** Gab's own models: no native tool calls, prompt-engineered instead. */
 const PROMPT_ENGINEERED_MODELS: ReadonlySet<string> = new Set(["arya"]);
@@ -55,6 +60,7 @@ export function createGabAI(
   // Explicit fetch — the fixture engine binds record/replay per execution
   // chain (createFixtureFetch); plain live fetch otherwise. Never global.
   fetchImpl: typeof globalThis.fetch,
+  options?: { readonly reservationRetryDelayMs?: number },
 ): {
   chat: (modelId: string) => LanguageModelV4;
   /**
@@ -87,6 +93,9 @@ export function createGabAI(
     waitForUsage: false, // fixed-cost model
   });
 
+  const reservationRetryDelayMs =
+    options?.reservationRetryDelayMs ?? GAB_RESERVATION_RETRY_DELAY_MS;
+
   const createFetch =
     (
       requestModel: string,
@@ -95,18 +104,81 @@ export function createGabAI(
       if (typeof init?.body === "string") {
         logProviderRequest("gab-ai", init.body);
       }
-      const response = await fetchImpl(input, init);
+      let response = await fetchImpl(input, init);
+      let previousContentionStatus: number | undefined;
       if (!response.ok) {
+        let rawBody = await response.text();
+        let isReservationContention =
+          GAB_TEMP_AUTH_CONTENTION_PATTERN.test(rawBody);
+        if (isReservationContention && !init?.signal?.aborted) {
+          previousContentionStatus = response.status;
+          logger.info(
+            "[GabAI] Retrying after concurrent credit reservation contention",
+            {
+              model: requestModel,
+              status: response.status,
+              providerRequestId: response.headers.get("x-request-id"),
+            },
+          );
+          await pollDelay(
+            reservationRetryDelayMs,
+            response,
+            init?.signal ?? undefined,
+          );
+          if (!init?.signal?.aborted) {
+            response = await fetchImpl(input, init);
+            if (response.ok) {
+              logger.info(
+                "[GabAI] Recovered after concurrent credit reservation contention",
+                {
+                  model: requestModel,
+                  previousStatus: previousContentionStatus,
+                  providerRequestId: response.headers.get("x-request-id"),
+                },
+              );
+              return withBufferedToolCalls(response, {
+                provider: "GabAI",
+                providerModel: requestModel,
+                logger,
+                onUpstreamStall: (evidence) => {
+                  const record = recordRouteStall(
+                    ApiProvider.GAB_AI,
+                    requestModel,
+                    evidence,
+                  );
+                  logger.info(
+                    "[GabAI] Upstream stall: route held for new turns",
+                    {
+                      model: requestModel,
+                      ...evidence,
+                      stallsInHold: record.stalls,
+                    },
+                  );
+                },
+              });
+            }
+            rawBody = await response.text();
+            isReservationContention =
+              GAB_TEMP_AUTH_CONTENTION_PATTERN.test(rawBody);
+          }
+        }
         const upstreamError = summarizeUpstreamError(
           "GabAI",
           response.status,
           response.headers,
-          await response.text(),
+          rawBody,
         );
-        // Plan exhausted (402), rate limit (429: 10,000 requests a day on
-        // Plus), outage (5xx), revoked key: new turns take the model's next
-        // route while the hold runs. A 400 refuses this request only.
-        if (response.status !== 400) {
+        // Transient in-flight credit reservation contention holds briefly
+        // (escalating to the full hold if it repeats); real plan exhaustion,
+        // daily limits, or outages hold for the full stall window. A 400
+        // refuses this request only.
+        if (isReservationContention) {
+          recordRouteStall(ApiProvider.GAB_AI, requestModel, {
+            kind: "upstream-overloaded",
+            providerRequestId: response.headers.get("x-request-id"),
+            holdMs: GAB_RESERVATION_OVERLOAD_HOLD_MS,
+          });
+        } else if (response.status !== 400) {
           recordRouteStall(ApiProvider.GAB_AI, requestModel, {
             kind: "plan-route-refused",
             providerRequestId: response.headers.get("x-request-id"),
@@ -121,6 +193,10 @@ export function createGabAI(
           providerRequestId: response.headers.get("x-request-id"),
           retryAfter: response.headers.get("retry-after"),
           model: requestModel,
+          ...(previousContentionStatus !== undefined && {
+            attempts: 2,
+            previousStatus: previousContentionStatus,
+          }),
         });
         return upstreamErrorResponse(response, upstreamError);
       }

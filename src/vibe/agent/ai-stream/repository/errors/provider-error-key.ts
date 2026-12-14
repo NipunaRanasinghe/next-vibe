@@ -33,7 +33,7 @@ export function isProviderTermsRefusalText(text: string | null): boolean {
 }
 
 const BUSY_PATTERN =
-  /\b(429|502|503|504|529)\b|overloaded|rate.?limit|temporarily unavailable|service unavailable|timed? ?out|provider_unavailable|\bupstream_unavailable\b|try again (later|after)/i;
+  /\b(429|502|503|504|529)\b|overloaded|rate.?limit|temporarily unavailable|service unavailable|timed? ?out|provider_unavailable|\bupstream_unavailable\b|try again (later|after)|other running requests have reserved credits|temporary authorization of \d+ credits/i;
 
 export function explicitUpstreamHttpStatus(
   text: string | null,
