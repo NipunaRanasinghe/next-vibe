@@ -645,6 +645,62 @@ class Evidence(unittest.TestCase):
         for private in ("private-section", "identifier", "secret"):
             self.assertNotIn(private, json.dumps(receipt))
 
+        client_disconnected = {
+            **wav_client,
+            "error": "writing: client disconnected",
+            "request": {
+                "remote_ip": "198.51.100.25",
+                "proto": "HTTP/2.0",
+                "method": "GET",
+                "host": domain,
+                "uri": "/en-US/story",
+                "headers": {},
+            },
+        }
+        dc_receipt = host.runtime_diagnostic_receipt(
+            "caddy", json.dumps(client_disconnected), domain
+        )
+        self.assertEqual(
+            dc_receipt,
+            (
+                "warn",
+                "Caddy incomplete response (client disconnected)",
+                {
+                    "responsePhase": "writing",
+                    "targetClass": "peer-loopback",
+                    "httpProtocol": "HTTP/2.0",
+                    "edgeHop": "public-edge",
+                    "requestClass": "page",
+                    "pageSection": "story",
+                },
+                None,
+            ),
+        )
+
+        delayed_close = {
+            "level": "error",
+            "logger": "http.handlers.reverse_proxy",
+            "msg": "failed to closed connections after delay",
+            "error": "write tcp 127.0.0.1:19381->127.0.0.1:37018: write: broken pipe",
+            "delay": 600,
+        }
+        delayed_receipt = host.runtime_diagnostic_receipt(
+            "caddy", json.dumps(delayed_close), domain
+        )
+        self.assertEqual(
+            delayed_receipt,
+            (
+                "error",
+                "Caddy delayed stream close",
+                {
+                    "streamCloseDelaySeconds": "600",
+                    "streamCloseError": "broken-pipe",
+                },
+                None,
+            ),
+        )
+        self.assertNotIn("37018", json.dumps(delayed_receipt))
+
     def test_collected_postgres_errors_reach_spool_and_redacted_archive(self):
         proc = MagicMock()
         proc.stderr = io.StringIO(

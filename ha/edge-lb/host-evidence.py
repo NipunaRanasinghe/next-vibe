@@ -215,6 +215,7 @@ PG_CAUSES = (
 )
 CADDY_MESSAGES = {
     "aborting with incomplete response": "incomplete response",
+    "failed to closed connections after delay": "delayed stream close",
     "challenge failed": "certificate challenge failed",
     "validating authorization": "certificate authorization failed",
     "could not get certificate from issuer": "certificate issuance failed",
@@ -572,6 +573,23 @@ def runtime_diagnostic_receipt(role, line, domain):
             error = event.get("error")
             if isinstance(error, str) and "no port" in error.lower():
                 details["altSvcCause"] = "no-advertised-port"
+        elif message == "failed to closed connections after delay":
+            delay = event.get("delay")
+            if type(delay) is int and 0 <= delay <= 86400:
+                details["streamCloseDelaySeconds"] = str(delay)
+            error = event.get("error")
+            if isinstance(error, str):
+                lower = error.lower()
+                for marker, label in (
+                    ("broken pipe", "broken-pipe"),
+                    ("connection reset by peer", "connection-reset"),
+                    ("use of closed network connection", "closed-connection"),
+                    ("timeout", "timeout"),
+                    ("eof", "eof"),
+                ):
+                    if marker in lower:
+                        details["streamCloseError"] = label
+                        break
         elif message == "HTTP request failed; retrying":
             details = acme_http_retry_details(event)
         elif message == "deactivating authorization":
@@ -594,6 +612,7 @@ def runtime_diagnostic_receipt(role, line, domain):
                         "stream closed",
                         "connection reset by peer",
                         "context canceled",
+                        "client disconnected",
                         "timeout",
                         "eof",
                     )
