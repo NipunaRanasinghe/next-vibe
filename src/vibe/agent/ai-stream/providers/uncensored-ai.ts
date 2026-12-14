@@ -328,6 +328,35 @@ function readUncensoredTraceHeader(value: string | null): string | null {
   return value && /^[a-zA-Z0-9_.:-]{1,128}$/.test(value) ? value : null;
 }
 
+/**
+ * Parse Parasail's explicit context-fit 400:
+ * "This model's maximum context length is 65536 tokens. However, you requested
+ * 16384 output tokens and your prompt contains at least 49153 input tokens..."
+ * Returns the remaining output token room when the prompt itself fits inside
+ * the context window (never an arbitrary cap — uses 100% of remaining room).
+ */
+function parseContextOutputRoom(body: string): number | null {
+  const match =
+    /maximum context length is (\d+) tokens\.\s*However,\s*you requested (\d+) output tokens and your prompt contains at least (\d+) input tokens/i.exec(
+      body,
+    );
+  if (!match) {
+    return null;
+  }
+  const maxContext = Number(match[1]);
+  const requestedOutput = Number(match[2]);
+  const inputTokens = Number(match[3]);
+  if (
+    !Number.isFinite(maxContext) ||
+    !Number.isFinite(requestedOutput) ||
+    !Number.isFinite(inputTokens)
+  ) {
+    return null;
+  }
+  const remaining = maxContext - inputTokens;
+  return remaining >= 1 && remaining < requestedOutput ? remaining : null;
+}
+
 const uncensoredAiCalls = new AsyncLocalStorage<UncensoredAiCallCapture>();
 
 const uncensoredAiCostExtractor: MetadataExtractor = {
@@ -758,26 +787,25 @@ export function createUncensoredAI(
       parsedBody.tool_choice !== "none" &&
       Boolean(parsedBody.tools && parsedBody.tools.length > 0);
 
-    let bodyString: string;
+    const buildRequestPayload = (): {
+      messages: OpenAIMessage[];
+      stream_options: { include_usage: boolean } | undefined;
+      max_tokens?: number;
+    } => {
+      if (USE_NATIVE_TOOLS) {
+        // Native mode: pass tools directly, only convert developer→system messages
+        const { messages, ...restBody } = parsedBody;
+        let modifiedMessages = convertDeveloperToSystemMessages(messages);
+        modifiedMessages = normalizeMessageContent(modifiedMessages);
 
-    if (USE_NATIVE_TOOLS) {
-      // Native mode: pass tools directly, only convert developer→system messages
-      const { messages, ...restBody } = parsedBody;
-      let modifiedMessages = convertDeveloperToSystemMessages(messages);
-      modifiedMessages = normalizeMessageContent(modifiedMessages);
-
-      bodyString = JSON.stringify(
-        {
+        return {
           ...restBody,
           messages: modifiedMessages,
           stream_options: parsedBody.stream
             ? { include_usage: true }
             : undefined,
-        },
-        null,
-        2,
-      );
-    } else {
+        };
+      }
       // Prompt engineering mode: strip tools, inject instructions into system
       // prompt only when tool calls are allowed (tool_choice !== "none").
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -790,18 +818,16 @@ export function createUncensoredAI(
       }
       modifiedMessages = normalizeMessageContent(modifiedMessages);
 
-      bodyString = JSON.stringify(
-        {
-          ...restBody,
-          messages: modifiedMessages,
-          stream_options: parsedBody.stream
-            ? { include_usage: true }
-            : undefined,
-        },
-        null,
-        2,
-      );
-    }
+      return {
+        ...restBody,
+        messages: modifiedMessages,
+        stream_options: parsedBody.stream
+          ? { include_usage: true }
+          : undefined,
+      };
+    };
+    const requestPayload = buildRequestPayload();
+    const bodyString = JSON.stringify(requestPayload, null, 2);
 
     // Debug: log the full request payload
     // eslint-disable-next-line i18next/no-literal-string
@@ -819,15 +845,54 @@ export function createUncensoredAI(
     // Read per-call capture before any await so concurrent calls stay isolated.
     const costCapture = uncensoredAiCalls.getStore();
 
+    const recordTraceHeaders = (res: Response): void => {
+      if (costCapture) {
+        costCapture.proxyRequestId =
+          readUncensoredTraceHeader(res.headers.get("sb-request-id")) ??
+          readUncensoredTraceHeader(res.headers.get("x-request-id"));
+        costCapture.edgeRayId = readUncensoredTraceHeader(
+          res.headers.get("cf-ray"),
+        );
+      }
+    };
+
     // Make the actual request to uncensored AI API
-    const response = await fetchImpl(input, modifiedInit);
-    if (costCapture) {
-      costCapture.proxyRequestId =
-        readUncensoredTraceHeader(response.headers.get("sb-request-id")) ??
-        readUncensoredTraceHeader(response.headers.get("x-request-id"));
-      costCapture.edgeRayId = readUncensoredTraceHeader(
-        response.headers.get("cf-ray"),
-      );
+    let response = await fetchImpl(input, modifiedInit);
+    recordTraceHeaders(response);
+
+    if (!response.ok && response.status === 400) {
+      const errorText = await response.text();
+      const fittedMaxTokens = parseContextOutputRoom(errorText);
+      const currentMaxTokens = parsedBody.max_tokens;
+      if (
+        fittedMaxTokens !== null &&
+        (currentMaxTokens === undefined || fittedMaxTokens < currentMaxTokens)
+      ) {
+        logger.info(
+          "[UncensoredAI] Retrying with remaining context output room",
+          {
+            model: parsedBody.model,
+            previousMaxTokens: parsedBody.max_tokens ?? null,
+            fittedMaxTokens,
+          },
+        );
+        const fittedBody = JSON.stringify(
+          {
+            ...requestPayload,
+            max_tokens: fittedMaxTokens,
+          },
+          null,
+          2,
+        );
+        response = await fetchImpl(input, { ...init, body: fittedBody });
+        recordTraceHeaders(response);
+      } else {
+        response = new Response(errorText, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      }
     }
 
     if (!response.ok) {

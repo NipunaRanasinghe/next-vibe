@@ -1020,4 +1020,79 @@ describe("Uncensored.ai billing and usage accounting", () => {
     expect(upstream.proxyRequestId).toBe("fixture-proxy-req-1");
     expect(upstream.edgeRayId).toBe("1234567890abcdef-AMS");
   });
+
+  it("retries once with exact remaining output room when default max_tokens overflows Parasail context", async () => {
+    const logger = createEndpointLogger(false, "en-US");
+    const seenMaxTokens: Array<number | undefined> = [];
+    const fetchMock = mock(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const match =
+        typeof init?.body === "string"
+          ? /"max_tokens"\s*:\s*(\d+)/.exec(init.body)
+          : null;
+      seenMaxTokens.push(match ? Number(match[1]) : undefined);
+      if (seenMaxTokens.length === 1) {
+        return Response.json(
+          {
+            error: {
+              message:
+                "Parasail API error: 400 - {\"error\":{\"message\":\"This model's maximum context length is 65536 tokens. However, you requested 16384 output tokens and your prompt contains at least 49153 input tokens, for a total of at least 65537 tokens.\"}}",
+              type: "invalid_request_error",
+              code: "api_error",
+            },
+          },
+          { status: 400 },
+        );
+      }
+      return Response.json({
+        id: "chatcmpl-fitted",
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: "Fitted reply" },
+            finish_reason: "stop",
+          },
+        ],
+        usage: { prompt_tokens: 49153, completion_tokens: 12, cost: 0.05 },
+      });
+    });
+    const provider = createUncensoredAI(
+      logger,
+      Object.assign(fetchMock, { preconnect: fetch.preconnect }),
+      flatModel,
+    );
+    const result = await generateText({
+      model: provider.chat("uncensored-lm"),
+      prompt: "Long prompt fixture",
+      maxOutputTokens: 16384,
+    });
+    expect(result.text).toBe("Fitted reply");
+    expect(seenMaxTokens).toEqual([16384, 16383]);
+  });
+
+  it("does not retry when the prompt alone exceeds the model context window", async () => {
+    const logger = createEndpointLogger(false, "en-US");
+    const fetchMock = mock(async () =>
+      Response.json(
+        {
+          error: {
+            message:
+              "This model's maximum context length is 65536 tokens. However, you requested 16384 output tokens and your prompt contains at least 66000 input tokens, for a total of at least 82384 tokens.",
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    const provider = createUncensoredAI(
+      logger,
+      Object.assign(fetchMock, { preconnect: fetch.preconnect }),
+      flatModel,
+    );
+    await expect(
+      generateText({
+        model: provider.chat("uncensored-lm"),
+        prompt: "Oversized prompt fixture",
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
