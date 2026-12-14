@@ -294,14 +294,7 @@ function parseJson(text: string): JSONValue | undefined {
   }
 }
 
-function jsonFailureToken(text: string, offset: number): string | null {
-  if (offset < 0 || offset > text.length) {
-    return null;
-  }
-  const token = text[offset];
-  if (token === undefined) {
-    return "end";
-  }
+function classifyJsonToken(token: string): string {
   if ('[]{}:,"'.includes(token)) {
     return token;
   }
@@ -311,10 +304,37 @@ function jsonFailureToken(text: string, offset: number): string | null {
   if (token === "'") {
     return "single-quote";
   }
+  if (token === "`") {
+    return "backtick";
+  }
   if (/[A-Za-z_$]/.test(token)) {
     return "letter";
   }
   return /[0-9]/.test(token) ? "digit" : "other";
+}
+
+function jsonFailureToken(
+  text: string,
+  offset: number,
+  parserMessage = "",
+): string | null {
+  if (offset >= 0 && offset <= text.length) {
+    const token = text[offset];
+    if (token === undefined) {
+      return "end";
+    }
+    return classifyJsonToken(token);
+  }
+  // Bun's JSON.parse omits a numeric position and quotes the offending single
+  // character ("Unrecognized token '''" / "Unexpected token '.'"). Map it to a
+  // bounded syntax class without retaining model text.
+  if (/single quotes/i.test(parserMessage)) {
+    return "single-quote";
+  }
+  const quoted =
+    /(?:Unrecognized|Unexpected) token '([\s\S])'/.exec(parserMessage)?.[1] ??
+    /(?:Unrecognized|Unexpected) token "([\s\S])"/.exec(parserMessage)?.[1];
+  return quoted === undefined ? null : classifyJsonToken(quoted);
 }
 
 const BARE_WORDS = [
@@ -516,7 +536,9 @@ export function tryParseToolCallsJson(
           ? "unterminated-string"
           : /unexpected end|end of (data|input)/i.test(message)
             ? "unexpected-end"
-            : /expected|unexpected/i.test(message)
+            : /expected|unexpected|unrecognized token|single quotes/i.test(
+                  message,
+                )
               ? "unexpected-token"
               : "other",
         parserErrorOffset: position >= 0 ? position : null,
@@ -528,7 +550,7 @@ export function tryParseToolCallsJson(
           // Bun's parser can name an expected delimiter without an offset.
           // Do not save an unexpected token, identifier or error excerpt.
           expectedDelimiter: /Expected '(]|}|,|:)'/.exec(message)?.[1] ?? null,
-          tokenAtOffset: jsonFailureToken(repaired, position),
+          tokenAtOffset: jsonFailureToken(repaired, position, message),
           bareWordAtOffset: bareWordAtOffset(repaired, position, message),
           unrecognizedToken: /unrecognized token/i.test(message),
         },

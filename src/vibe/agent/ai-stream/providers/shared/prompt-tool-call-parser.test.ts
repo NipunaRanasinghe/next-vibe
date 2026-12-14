@@ -283,6 +283,39 @@ describe("rejected tool-call JSON evidence", () => {
     expect(evidence?.bareWordAtOffset).toBe("identifier");
     expect(JSON.stringify(evidence)).not.toContain("secretValue");
   });
+
+  it("classifies Bun unrecognized-token and single-quote failures without a numeric offset", () => {
+    const backtickError = mock(() => undefined);
+    expect(
+      tryParseToolCallsJson("`hello`", { ...logger, error: backtickError }),
+    ).toBeNull();
+    expect(backtickError).toHaveBeenCalledWith(
+      "Failed to parse tool calls JSON",
+      expect.objectContaining({
+        parserFailureKind: "unexpected-token",
+        parserRepairEvidence: expect.objectContaining({
+          tokenAtOffset: "backtick",
+          unrecognizedToken: true,
+        }),
+      }),
+    );
+    expect(JSON.stringify(backtickError.mock.calls)).not.toContain("hello");
+
+    const quoteError = mock(() => undefined);
+    expect(
+      tryParseToolCallsJson("'hello'", { ...logger, error: quoteError }),
+    ).toBeNull();
+    expect(quoteError).toHaveBeenCalledWith(
+      "Failed to parse tool calls JSON",
+      expect.objectContaining({
+        parserFailureKind: "unexpected-token",
+        parserRepairEvidence: expect.objectContaining({
+          tokenAtOffset: "single-quote",
+        }),
+      }),
+    );
+    expect(JSON.stringify(quoteError.mock.calls)).not.toContain("hello");
+  });
 });
 
 describe("prompt tool-call false positives", () => {
