@@ -82,9 +82,10 @@ export async function resolveMediaReference(
   locale: CountryLanguage,
   onFailure?: (reason: string) => void,
 ): Promise<string | null> {
-  if (url.startsWith("data:")) {
-    if (BASE64_DATA_URI.test(url)) {
-      return url;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("data:")) {
+    if (BASE64_DATA_URI.test(trimmed)) {
+      return trimmed;
     }
     onFailure?.("invalid-data-uri");
     return null;
@@ -93,12 +94,12 @@ export async function resolveMediaReference(
   // prefixed with our origin by the model) names a stored attachment, not a
   // fetchable URL: swap in the attachment's real file URL. Only the caller's
   // own uploads resolve; anything else falls through unchanged.
-  const uploadPath = cortexUploadPath(url);
+  const uploadPath = cortexUploadPath(trimmed);
   if (uploadPath && !user.isPublic) {
     const { resolveUploadAttachmentUrl } =
       await import("../cortex/mounts/uploads");
     const attachmentUrl = await resolveUploadAttachmentUrl(user.id, uploadPath);
-    if (attachmentUrl && attachmentUrl !== url) {
+    if (attachmentUrl && attachmentUrl !== trimmed) {
       logger.info("[Media] Resolved Cortex upload path to its stored file", {
         uploadPath,
       });
@@ -111,7 +112,7 @@ export async function resolveMediaReference(
       );
     }
   }
-  const ref = parseStorageFileRef(url);
+  const ref = parseStorageFileRef(trimmed);
   if (ref) {
     const file = await ChatFileRepository.getFile(
       ref,
@@ -131,8 +132,8 @@ export async function resolveMediaReference(
         : file.contentType;
     return `data:${mimeType};base64,${file.buffer.toString("base64")}`;
   }
-  if (url.startsWith("https://") || url.startsWith("http://")) {
-    return url;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
   }
   onFailure?.(
     uploadPath ? "unresolved-cortex-upload" : "unsupported-reference",

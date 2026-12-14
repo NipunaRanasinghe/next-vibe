@@ -398,15 +398,24 @@ describe("resolveMediaReference (own thread files)", () => {
       // The file route's own permission check runs for THIS user.
       expect(caller).toBe(user);
 
-      // Same file under our origin or a legacy route resolves the same way.
+      // Same file under our origin or a legacy route resolves the same way,
+      // even with accidental leading/trailing whitespace.
       expect(
         await resolveMediaReference(
-          `https://unbottled.ai/api/de-DE/agent/chat/threads/files/${threadId}/${fileId}.png`,
+          `  https://unbottled.ai/api/de-DE/agent/chat/threads/files/${threadId}/${fileId}.png  `,
           user,
           logger,
           "en-GLOBAL",
         ),
       ).toBe(resolved);
+      expect(
+        await resolveMediaReference(
+          "  https://example.test/photo.png  ",
+          user,
+          logger,
+          "en-GLOBAL",
+        ),
+      ).toBe("https://example.test/photo.png");
 
       // A file the caller may not read (empty buffer) resolves to null, never
       // to the URL a provider could not fetch anyway.

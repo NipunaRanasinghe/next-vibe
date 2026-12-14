@@ -18,7 +18,11 @@ import type { JSX } from "react";
 import { useWatch } from "react-hook-form";
 
 import { scopedTranslation } from "../i18n";
-import { ImageModeSwitch, SourceImageInput } from "./image-modes";
+import {
+  ImageModeSwitch,
+  isValidStudioMediaReference,
+  SourceImageInput,
+} from "./image-modes";
 import { StudioForm } from "./studio-form";
 import type { StudioModel } from "./studio-types";
 
@@ -44,7 +48,7 @@ export function StudioUpscale({
       model={upscaler}
       onModel={() => undefined}
       cost={upscaleCredits(scale)}
-      ready={!!source}
+      ready={isValidStudioMediaReference(source)}
       showModelPicker={false}
       leading={<ImageModeSwitch mode="upscale" />}
       submitLabel={t("submitUpscale")}

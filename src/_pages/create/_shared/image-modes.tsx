@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveMediaSrc } from "next-vibe/agent/chat/storage/media-src";
+import { isStorageUrl } from "next-vibe/agent/chat/storage/storage-url";
 import { parseUrl } from "next-vibe/core/utils/parse-url";
 import { recordExternalImageFallback } from "next-vibe/logger/client-context";
 import { Div } from "next-vibe/ui/components/div";
@@ -15,6 +16,7 @@ import { Nav } from "next-vibe/ui/components/nav";
 import { Span } from "next-vibe/ui/components/span";
 import { P } from "next-vibe/ui/components/typography";
 import { getElementById } from "next-vibe/ui/lib/dom";
+import { cn } from "next-vibe/unified-ui/_shared/cn";
 import {
   useWidgetIsSubmitting,
   useWidgetLocale,
@@ -65,6 +67,8 @@ export function ImageModeSwitch({ mode }: { mode: ImageMode }): JSX.Element {
 const THREAD_FILES_PATH_MARKER = "/vibe/agent/chat/threads/files/";
 const PREVIEW_IMAGE_EXT_RE =
   /\.(?:png|jpe?g|webp|gif|avif|svg|bmp|ico|tiff?)$/i;
+const BASE64_DATA_URI_RE =
+  /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[^;,]+)*;base64,./i;
 export const SOURCE_IMAGE_PREVIEW_DEBOUNCE_MS = 400;
 
 function hasCompleteThreadFilePath(pathname: string): boolean {
@@ -117,6 +121,32 @@ export function resolvePreviewImageSrc(
   return resolved;
 }
 
+/**
+ * True when a Studio reference/source URL matches what `resolveMediaReference`
+ * accepts (complete `http(s)://` URL with a valid host, a complete own storage
+ * file path, or a base64 `data:` URI). Blocks bare filenames, partial typing,
+ * local paths, or `blob:` URLs before they 404 server-side (prod 2026-12-14
+ * `CsKjh5AD2MItyu03`).
+ */
+export function isValidStudioMediaReference(
+  value: string | undefined,
+): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (BASE64_DATA_URI_RE.test(trimmed)) {
+    return true;
+  }
+  if (isStorageUrl(trimmed)) {
+    return resolvePreviewImageSrc(trimmed) !== undefined;
+  }
+  if (trimmed.startsWith("/")) {
+    return false;
+  }
+  return resolvePreviewImageSrc(trimmed) !== undefined;
+}
+
 /** Link field for the picture to edit or upscale, with a preview once set. */
 export function SourceImageInput({
   label,
@@ -140,6 +170,8 @@ export function SourceImageInput({
     null,
   );
   const candidateSrc = resolvePreviewImageSrc(value);
+  const invalidReference =
+    Boolean(value?.trim()) && !isValidStudioMediaReference(value);
   const [debouncedSrc, setDebouncedSrc] = useState<string | undefined>(
     () => candidateSrc,
   );
@@ -185,12 +217,16 @@ export function SourceImageInput({
         onChangeText={(text) => onChange(text.trim() || undefined)}
         required
         disabled={!!submitting}
+        aria-invalid={invalidReference || undefined}
         aria-describedby={hintId}
         className="min-h-11"
       />
       <P
         id={hintId}
-        className="m-0 text-xs leading-relaxed text-muted-foreground"
+        className={cn(
+          "m-0 text-xs leading-relaxed",
+          invalidReference ? "text-destructive" : "text-muted-foreground",
+        )}
       >
         {t("sourceHint")}
       </P>

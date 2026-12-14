@@ -52,7 +52,11 @@ import { useWatch } from "react-hook-form";
 
 import { scopedTranslation } from "../i18n";
 import type { ImageMode } from "./create-kinds";
-import { ImageModeSwitch, SourceImageInput } from "./image-modes";
+import {
+  ImageModeSwitch,
+  isValidStudioMediaReference,
+  SourceImageInput,
+} from "./image-modes";
 import { StudioDefaultsControl } from "./studio-defaults";
 import { StudioForm, StudioSelect } from "./studio-form";
 import {
@@ -72,16 +76,22 @@ function ReferenceInput({
   value,
   onChange,
   requiredHint,
+  invalidHint,
 }: {
   label: string;
   value?: string;
   onChange: (url: string) => void;
   /** Shown while empty when the model cannot run without this image */
   requiredHint?: string;
+  /** Shown when a non-empty URL does not match a supported reference format */
+  invalidHint?: string;
 }): JSX.Element {
   const id = useId();
   const hintId = useId();
-  const showHint = !!requiredHint && !value?.trim();
+  const trimmed = value?.trim() ?? "";
+  const isInvalid = trimmed.length > 0 && !isValidStudioMediaReference(trimmed);
+  const showRequiredHint = !!requiredHint && !trimmed;
+  const showInvalidHint = isInvalid && !!invalidHint;
   return (
     <Div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
@@ -90,12 +100,17 @@ function ReferenceInput({
         type="url"
         placeholder="https://"
         value={value ?? ""}
-        onChangeText={onChange}
+        onChangeText={(text) => onChange(text.trim())}
         required={!!requiredHint}
-        aria-describedby={showHint ? hintId : undefined}
+        aria-invalid={isInvalid || undefined}
+        aria-describedby={showInvalidHint || showRequiredHint ? hintId : undefined}
         className="min-h-11"
       />
-      {showHint ? (
+      {showInvalidHint ? (
+        <P id={hintId} className="text-sm text-destructive">
+          {invalidHint}
+        </P>
+      ) : showRequiredHint ? (
         <P id={hintId} className="text-sm text-muted-foreground">
           {requiredHint}
         </P>
@@ -194,7 +209,9 @@ export function StudioImage({
         !!prompt.trim() &&
         // The counter under the prompt turns red; the model refuses longer.
         prompt.length <= getImagePromptLimit(id, Boolean(ref)) &&
-        (mode === "edit" || model?.requiresImage ? !!ref : true)
+        (mode === "edit" || model?.requiresImage
+          ? isValidStudioMediaReference(ref)
+          : !ref?.trim() || isValidStudioMediaReference(ref))
       }
       leading={<ImageModeSwitch mode={mode} />}
       submitLabel={mode === "edit" ? t("submitEdit") : undefined}
@@ -268,6 +285,7 @@ export function StudioImage({
           onChange={(url) =>
             form?.setValue("inputMediaUrl", url || undefined, dirty)
           }
+          invalidHint={t("sourceHint")}
         />
       )}
       <Div className="grid gap-4 sm:grid-cols-2">
@@ -453,7 +471,13 @@ export function StudioVideo({
         !!quote &&
         !!prompt.trim() &&
         prompt.length <= getVideoPromptLimit(id) &&
-        (!model?.requiresImage || !!frames?.some((f) => f.role === "first"))
+        (!model?.requiresImage ||
+          Boolean(
+            frames?.some(
+              (f) => f.role === "first" && isValidStudioMediaReference(f.url),
+            ),
+          )) &&
+        (!frames || frames.every((f) => isValidStudioMediaReference(f.url)))
       }
       onModel={(value) => {
         const next = matchEnumValue(Object.values(VideoGenModelId), value);
@@ -505,6 +529,7 @@ export function StudioVideo({
           value={frames?.find((f) => f.role === "first")?.url}
           onChange={(url) => updateFrame("first", url)}
           requiredHint={t("startImageRequired")}
+          invalidHint={t("sourceHint")}
         />
       ) : null}
       <Div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -559,6 +584,7 @@ export function StudioVideo({
                 label={t("reference")}
                 value={frames?.find((f) => f.role === "first")?.url}
                 onChange={(url) => updateFrame("first", url)}
+                invalidHint={t("sourceHint")}
               />
             )}
             {lastFrame && (
@@ -566,6 +592,7 @@ export function StudioVideo({
                 label={t("lastFrame")}
                 value={frames?.find((f) => f.role === "last")?.url}
                 onChange={(url) => updateFrame("last", url)}
+                invalidHint={t("sourceHint")}
               />
             )}
             {negativePrompt && (

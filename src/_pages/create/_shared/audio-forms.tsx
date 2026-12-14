@@ -37,6 +37,7 @@ import { type JSX, useEffect, useId, useState } from "react";
 import { useWatch } from "react-hook-form";
 
 import { scopedTranslation } from "../i18n";
+import { isValidStudioMediaReference } from "./image-modes";
 import { StudioForm, StudioSelect } from "./studio-form";
 import {
   findStudioModel,
@@ -96,7 +97,11 @@ export function StudioMusic({
       models={models}
       model={model}
       cost={model?.rate}
-      ready={!!prompt.trim() && prompt.length <= getMusicPromptLimit(id)}
+      ready={
+        !!prompt.trim() &&
+        prompt.length <= getMusicPromptLimit(id) &&
+        (!ref?.trim() || isValidStudioMediaReference(ref))
+      }
       onModel={(value) => {
         const next = matchEnumValue(Object.values(MusicGenModelId), value);
         if (!next) {
@@ -151,7 +156,7 @@ export function StudioMusic({
             placeholder="https://"
             value={ref ?? ""}
             onChangeText={(v) =>
-              form?.setValue("inputMediaUrl", v || undefined, dirty)
+              form?.setValue("inputMediaUrl", v.trim() || undefined, dirty)
             }
           />
         </Div>
