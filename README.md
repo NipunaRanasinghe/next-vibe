@@ -11,6 +11,7 @@ One folder per feature. `definition.ts` defines the contract, `route.ts` wires i
 [![React](https://img.shields.io/badge/React-19-blue)](https://react.dev/)
 [![techfreaque/next-vibe MCP server](https://glama.ai/mcp/servers/techfreaque/next-vibe/badges/score.svg)](https://glama.ai/mcp/servers/techfreaque/next-vibe)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+[![Emerging in Awesome AI Agents](https://img.shields.io/badge/Emerging_in-Awesome_AI_Agents-0969da)](https://github.com/NipunaRanasinghe/awesome-ai-agents/blob/main/EMERGING.md)
 
 > **The spiritual successor to WordPress - for the AI era.** Fork it, own it, build your platform. No vendor lock-in. No black box. You own every line.
 
