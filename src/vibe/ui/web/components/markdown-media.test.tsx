@@ -1,3 +1,5 @@
+/// <reference path="../../../unified-ui/hooks/jsdom.d.ts" />
+
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -112,5 +114,108 @@ describe("Markdown media", () => {
     );
     expect(html).toContain("Generated preview");
     expect(html).not.toContain("<img");
+  });
+
+  it("records a visible markdown fallback for cross-origin URLs mimicking our storage path, but not same-origin storage URLs (prod L2oIwuaIcj__qxJj)", async () => {
+    const { JSDOM } = await import("jsdom");
+    const { act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { hasVisibleMarkdownImageFallback } = await import(
+      "../../../logger/client-context"
+    );
+
+    const dom = new JSDOM("<!doctype html><body><div id='root'></div></body>", {
+      url: "https://example.org/es-ES/threads/incognito/new",
+    });
+    const globals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      HTMLImageElement: dom.window.HTMLImageElement,
+      HTMLSpanElement: dom.window.HTMLSpanElement,
+      Node: dom.window.Node,
+      Event: dom.window.Event,
+      getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+      IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const names = Object.keys(globals);
+    const saved = names.map((name) =>
+      Object.getOwnPropertyDescriptor(globalThis, name),
+    );
+    Object.assign(globalThis, globals);
+
+    const protoRect = dom.window.HTMLElement.prototype.getClientRects;
+    dom.window.HTMLElement.prototype.getClientRects = (): DOMRectList => {
+      const rect: DOMRect = {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 20,
+        top: 0,
+        right: 100,
+        bottom: 20,
+        left: 0,
+        toJSON: (): Record<string, number> => ({}),
+      };
+      return {
+        length: 1,
+        item: (index: number): DOMRect | null => (index === 0 ? rect : null),
+        [Symbol.iterator]: function* (): ArrayIterator<DOMRect> {
+          yield rect;
+        },
+      };
+    };
+
+    try {
+      const thread = "7d3c1e6a-1b2f-4c55-9a0e-2f4b8c1d9e70";
+      const filePath = `/api/en-GLOBAL/vibe/agent/chat/threads/files/${thread}/preview.png`;
+
+      const extContainer = dom.window.document.createElement("div");
+      dom.window.document.body.append(extContainer);
+      const extRoot = createRoot(extContainer);
+      await act(async () => {
+        extRoot.render(
+          <Markdown content={`![Hallucinated](https://example.com${filePath})`} />,
+        );
+      });
+      const extImg = extContainer.querySelector("img");
+      expect(extImg).not.toBeNull();
+      const extErr = new dom.window.Event("error");
+      await act(async () => {
+        extImg?.dispatchEvent(extErr);
+      });
+      expect(hasVisibleMarkdownImageFallback(extErr)).toBe(true);
+      await act(async () => {
+        extRoot.unmount();
+      });
+
+      const localContainer = dom.window.document.createElement("div");
+      dom.window.document.body.append(localContainer);
+      const localRoot = createRoot(localContainer);
+      await act(async () => {
+        localRoot.render(<Markdown content={`![Own](${filePath})`} />);
+      });
+      const localImg = localContainer.querySelector("img");
+      expect(localImg).not.toBeNull();
+      const localErr = new dom.window.Event("error");
+      await act(async () => {
+        localImg?.dispatchEvent(localErr);
+      });
+      expect(hasVisibleMarkdownImageFallback(localErr)).toBe(false);
+      await act(async () => {
+        localRoot.unmount();
+      });
+    } finally {
+      dom.window.HTMLElement.prototype.getClientRects = protoRect;
+      for (const [index, name] of names.entries()) {
+        const descriptor = saved[index];
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor);
+        } else {
+          Reflect.deleteProperty(globalThis, name);
+        }
+      }
+      dom.window.close();
+    }
   });
 });

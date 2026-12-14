@@ -793,7 +793,8 @@ const MarkdownImage = memo(function MarkdownImage({
   const reportedInvalidSrc = useRef<string | null>(null);
 
   const trimmedSrc = src?.trim() ?? "";
-  const storageRef = trimmedSrc.startsWith("/")
+  const isLocalStorageUrl = trimmedSrc.startsWith("/") && isStorageUrl(trimmedSrc);
+  const storageRef = isLocalStorageUrl
     ? parseStorageFileRef(trimmedSrc)
     : null;
   const invalidStorageThreadLength =
@@ -902,7 +903,10 @@ const MarkdownImage = memo(function MarkdownImage({
   const handleImageError = (
     event: React.SyntheticEvent<HTMLImageElement>,
   ): void => {
-    if (!isStorageUrl(trimmedSrc)) {
+    // Only same-origin storage URLs are our own files; cross-origin URLs that
+    // mimic our storage path (e.g. a model writing https://example.com/api/.../files/...,
+    // prod L2oIwuaIcj__qxJj) are external failures handled by the fallback placeholder.
+    if (!isLocalStorageUrl) {
       if (pendingFallback.current?.src !== trimmedSrc) {
         pendingFallback.current = { src: trimmedSrc, failures: [] };
       }
