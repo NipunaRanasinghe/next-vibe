@@ -829,6 +829,71 @@ export function isHostInjectedOpaqueScriptError(
   );
 }
 
+const GOOGLE_TRANSLATE_SCRIPT_ORIGINS: ReadonlySet<string> = new Set([
+  "https://translate.google.com",
+  "https://translate.googleapis.com",
+]);
+
+function areAllGoogleTranslateOrigins(origins: string): boolean {
+  const parts = origins
+    .split(",")
+    .map((entry) => entry.trim().replace(/\/+$/, ""))
+    .filter((entry) => entry.length > 0);
+  return (
+    parts.length > 0 &&
+    parts.every((entry) => GOOGLE_TRANSLATE_SCRIPT_ORIGINS.has(entry))
+  );
+}
+
+/**
+ * Google Translate injects `<script src="https://translate.google.com/...">`
+ * and `<script src="https://translate.googleapis.com/...">` without
+ * `crossorigin`, plus `<font style="vertical-align: inherit">` wrappers.
+ * When those injected scripts throw, browsers mute them to `"Script error."`
+ * (prod `dakEG_-nzvpXye-m`). Match only when every cross-origin script on the
+ * page is Google Translate, zero same-origin non-CORS scripts or iframes exist,
+ * no DOM script is executing, and Google Translate DOM markers are present.
+ */
+export function isGoogleTranslateOpaqueScriptError(
+  params: Omit<
+    Parameters<typeof isIosBraveOpaqueScriptError>[0],
+    "opaqueDiag"
+  > & {
+    opaqueDiag:
+      | (NonNullable<
+          Parameters<typeof isIosBraveOpaqueScriptError>[0]["opaqueDiag"]
+        > & {
+          sameOriginScriptsWithoutCors: number;
+        })
+      | null;
+    translatedClass: boolean;
+    fontWrapperCount: number;
+    extensionMarkers: string;
+  },
+): boolean {
+  return (
+    params.isTrusted &&
+    !params.hasErrorObject &&
+    params.message === "Script error." &&
+    !params.filename &&
+    params.lineno === 0 &&
+    params.colno === 0 &&
+    params.errorSource === "opaque-cross-origin" &&
+    params.opaqueDiag !== null &&
+    params.opaqueDiag.sameOriginScriptsWithoutCors === 0 &&
+    params.opaqueDiag.crossOriginIframes === "" &&
+    !params.opaqueDiag.isEmbeddedDocument &&
+    params.executingScript === null &&
+    areAllGoogleTranslateOrigins(params.opaqueDiag.crossOriginScripts) &&
+    areAllGoogleTranslateOrigins(
+      params.opaqueDiag.crossOriginScriptsWithoutCors,
+    ) &&
+    (params.translatedClass ||
+      params.fontWrapperCount > 0 ||
+      params.extensionMarkers.includes("googleTranslateFrame"))
+  );
+}
+
 /** Metadata fields + tagged message prefix for an attributed error. */
 function sourceReport(
   prefix: string,
@@ -992,7 +1057,8 @@ export function isPagehideCancelledResource(details: {
     details.responseStatus === 0 ||
     (details.responseStatus === null &&
       (details.resourceTimingPhase === "no-request-start" ||
-        details.resourceTimingPhase === "unavailable"))
+        details.resourceTimingPhase === "unavailable" ||
+        details.resourceTimingPhase === "cross-origin-timing-hidden"))
   );
 }
 
@@ -1068,10 +1134,11 @@ export function isForeignProxyRateLimitedResource(details: {
 
 /**
  * Browser extensions and ad blockers (e.g. Adblock 360 injecting
- * `filtering.adblock360.com/config/...` into `<head>`) insert foreign
- * cross-origin `<script>` elements that our app never creates. Count their
- * failed loads separately while keeping every same-origin, React-rendered, or
- * application-bundle script failure at warning level.
+ * `filtering.adblock360.com/config/...` into `<head>`, or an extension
+ * injecting `<link rel="stylesheet" href="chrome-extension://...">`, prod
+ * `1rX3uRnia1rh14_t`) insert foreign elements that our app never creates.
+ * Count their failed loads separately while keeping every same-origin,
+ * React-rendered, application-bundle, or HTTP(S) `<link>` failure at warning.
  */
 export function isForeignCrossOriginScriptResource(details: {
   tag: string;
@@ -1081,11 +1148,12 @@ export function isForeignCrossOriginScriptResource(details: {
   resourceExtensionOrigin: string | null;
 }): boolean {
   return (
-    details.tag === "script" &&
     !details.applicationBundle &&
     details.foreignElement &&
-    (details.resourceOrigin === "cross-origin" ||
-      details.resourceExtensionOrigin !== null)
+    ((details.tag === "script" &&
+      (details.resourceOrigin === "cross-origin" ||
+        details.resourceExtensionOrigin !== null)) ||
+      (details.tag === "link" && details.resourceExtensionOrigin !== null))
   );
 }
 
@@ -2246,6 +2314,23 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
     logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
       source: "window.onerror",
       extensionFailureKind: "host-injected-opaque-script",
+      opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
+      pageOccurrence: foreignPage?.pageOccurrence ?? null,
+    });
+    return;
+  }
+  if (
+    opaqueDom &&
+    isGoogleTranslateOpaqueScriptError({
+      ...opaqueEvidence,
+      translatedClass: opaqueDom.translatedClass,
+      fontWrapperCount: opaqueDom.fontWrapperCount,
+      extensionMarkers: opaqueDom.extensionMarkers,
+    })
+  ) {
+    logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
+      source: "window.onerror",
+      extensionFailureKind: "google-translate-opaque-script",
       opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
       pageOccurrence: foreignPage?.pageOccurrence ?? null,
     });

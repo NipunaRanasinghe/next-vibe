@@ -16,6 +16,7 @@ import {
   isForeignCrossOriginScriptResource,
   isForeignProxyRateLimitedResource,
   isForeignSourcelessImage,
+  isGoogleTranslateOpaqueScriptError,
   isHandledExternalImagePreviewFallback,
   isHiddenAbortedEdgeImage,
   isHiddenDecodedExternalImageFallback,
@@ -266,6 +267,92 @@ describe("isIosBraveOpaqueScriptError", () => {
     expect(
       isHostInjectedOpaqueScriptError({ ...vivo, opaqueScriptTiming: null }),
     ).toBe(false);
+  });
+
+  it("counts opaque Script errors from Google Translate injected scripts only when no other cross-origin scripts exist (prod dakEG_-nzvpXye-m)", () => {
+    const gtBase = {
+      ...iosBraveOpaqueSample,
+      opaqueDiag: {
+        ...baseOpaqueDiag,
+        crossOriginScripts:
+          "https://translate.google.com, https://translate.googleapis.com",
+        crossOriginScriptsWithoutCors:
+          "https://translate.google.com, https://translate.googleapis.com",
+        sameOriginScriptsWithoutCors: 0,
+        opaqueErrorHint: "cross-origin-script-without-cors" as const,
+      },
+      translatedClass: false,
+      fontWrapperCount: 142,
+      extensionMarkers: "fontWrappers",
+    };
+    expect(isGoogleTranslateOpaqueScriptError(gtBase)).toBe(true);
+    expect(
+      isGoogleTranslateOpaqueScriptError({
+        ...gtBase,
+        fontWrapperCount: 0,
+        extensionMarkers: "",
+      }),
+    ).toBe(false);
+    expect(
+      isGoogleTranslateOpaqueScriptError({
+        ...gtBase,
+        opaqueDiag: {
+          ...gtBase.opaqueDiag,
+          crossOriginScripts:
+            "https://translate.google.com, https://cdn.example.com",
+          crossOriginScriptsWithoutCors:
+            "https://translate.google.com, https://cdn.example.com",
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isGoogleTranslateOpaqueScriptError({
+        ...gtBase,
+        opaqueDiag: {
+          ...gtBase.opaqueDiag,
+          sameOriginScriptsWithoutCors: 1,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("counts foreign extension-injected <link> stylesheets and cross-origin pagehide cancellations (prod 1rX3uRnia1rh14_t, sA2x55jKgq-JrI2y)", () => {
+    expect(
+      isForeignCrossOriginScriptResource({
+        tag: "link",
+        applicationBundle: false,
+        foreignElement: true,
+        resourceOrigin: "cross-origin",
+        resourceExtensionOrigin: "chrome-extension://abcdefghijklmnop",
+      }),
+    ).toBe(true);
+    // Keep non-extension cross-origin <link> (e.g. external stylesheets) and
+    // our own React-rendered <link> at warning level.
+    expect(
+      isForeignCrossOriginScriptResource({
+        tag: "link",
+        applicationBundle: false,
+        foreignElement: true,
+        resourceOrigin: "cross-origin",
+        resourceExtensionOrigin: null,
+      }),
+    ).toBe(false);
+    expect(
+      isForeignCrossOriginScriptResource({
+        tag: "link",
+        applicationBundle: false,
+        foreignElement: false,
+        resourceOrigin: "cross-origin",
+        resourceExtensionOrigin: "chrome-extension://abcdefghijklmnop",
+      }),
+    ).toBe(false);
+    expect(
+      isPagehideCancelledResource({
+        responseSource: null,
+        responseStatus: null,
+        resourceTimingPhase: "cross-origin-timing-hidden",
+      }),
+    ).toBe(true);
   });
 
   it("keeps other browsers, cross-origin scripts, executing scripts, and untrusted or non-muted events as errors", () => {

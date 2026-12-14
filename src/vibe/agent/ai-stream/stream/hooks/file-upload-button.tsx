@@ -21,12 +21,8 @@ import {
   PopoverTrigger,
 } from "next-vibe/ui/components/popover";
 import { Span } from "next-vibe/ui/components/span";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "next-vibe/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "next-vibe/ui/components/tooltip";
+import { toast } from "next-vibe/ui/hooks/use-toast";
 import type { JSX } from "react";
 import { memo, useRef, useState } from "react";
 
@@ -45,7 +41,7 @@ interface FileUploadButtonProps {
 }
 
 const DEFAULT_ACCEPT =
-  "image/*,audio/*,video/*,application/pdf,text/*,.doc,.docx,.xls,.xlsx";
+  "image/jpeg,image/png,image/gif,image/webp,image/svg+xml,audio/*,video/*,application/pdf,text/*,.doc,.docx,.xls,.xlsx";
 
 export const FileUploadButton = memo(function FileUploadButton({
   disabled,
@@ -78,8 +74,12 @@ export const FileUploadButton = memo(function FileUploadButton({
     }
 
     if (invalidFiles.length > 0) {
-      // eslint-disable-next-line no-alert
-      alert(`File type not allowed: ${invalidFiles.join(", ")}`);
+      toast({
+        description: t("route.errors.fileTypeNotAllowed", {
+          fileType: invalidFiles.join(", "),
+        }),
+        variant: "destructive",
+      });
     }
 
     if (validFiles.length > 0) {
