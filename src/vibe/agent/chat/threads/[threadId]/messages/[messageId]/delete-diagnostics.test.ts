@@ -165,6 +165,7 @@ it("distinguishes a missing thread from a missing message during delete", async 
           threadStreamingState: ThreadStreamingState.IDLE,
           threadHasStreamingRun: false,
           threadUpdatedAgeMs: expect.any(Number),
+          reportedPageBuildId: null,
         },
       },
     ],

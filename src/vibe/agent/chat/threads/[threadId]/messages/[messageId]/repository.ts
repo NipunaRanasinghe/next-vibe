@@ -19,6 +19,10 @@ import { db } from "next-vibe/database";
 import type { JwtPayloadType } from "next-vibe/identity/auth/types";
 import { OperationalOutcome } from "next-vibe/logger/operational-outcomes";
 import {
+  PAGE_BUILD_HEADER_NAME,
+  readPageBuildId,
+} from "next-vibe/logger/page-build-header";
+import {
   markHttpRefusalReported,
   withHttpFailureSource,
 } from "next-vibe/logger/security-event";
@@ -287,6 +291,7 @@ export class MessageRepository {
     t: MessageByIdT,
     logger: EndpointLogger,
     locale: CountryLanguage,
+    request?: Pick<Request, "headers">,
   ): Promise<ResponseType<MessageDeleteResponseOutput>> {
     try {
       const actor = user.isPublic ? "guest" : "authenticated";
@@ -360,6 +365,9 @@ export class MessageRepository {
           threadStreamingState: thread.streamingState,
           threadHasStreamingRun: thread.streamingRunId !== null,
           threadUpdatedAgeMs: Date.now() - thread.updatedAt.getTime(),
+          reportedPageBuildId: readPageBuildId(
+            request?.headers.get(PAGE_BUILD_HEADER_NAME) ?? null,
+          ),
         };
         if (elsewhere === undefined && thread.streamingRunId !== null) {
           // The reply is still running and its rows land as it writes them

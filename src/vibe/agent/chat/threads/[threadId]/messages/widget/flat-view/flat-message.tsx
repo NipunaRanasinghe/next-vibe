@@ -24,6 +24,7 @@ import {
 import { formatPostNumber } from "@/_pages/chat/lib/utils/post-numbers";
 
 import { getChatModelById } from "../../../../../../ai-stream/models";
+import { isClientOnly } from "../../../../../../ai-stream/stream/hooks/send-parent";
 import { useSkill } from "../../../../../../skills/[id]/hooks";
 import type { ChatMessage } from "../../../../../db";
 import { ChatMessageRole } from "../../../../../enum";
@@ -33,6 +34,7 @@ import {
   getVoteStatus,
 } from "../../[messageId]/vote/utils";
 import { loadMessageAttachments } from "../../hooks/load-message-attachments";
+import { removeMessage } from "../../hooks/update-messages";
 import type { CollapseStateStore } from "../../hooks/use-collapse-state";
 import { useMessageEditorStore } from "../../hooks/use-message-editor-store";
 import { scopedTranslation } from "../../i18n";
@@ -121,6 +123,10 @@ export const FlatMessage = memo(function FlatMessage({
   const { t } = scopedTranslation.scopedT(locale);
 
   const handleDelete = (): void => {
+    if (isClientOnly(message) && rootFolderId) {
+      removeMessage(message.threadId, rootFolderId, logger, message.id);
+      return;
+    }
     void (async (): Promise<void> => {
       const messageIdDefs = await import("../../[messageId]/definition");
       navigate(messageIdDefs.default.DELETE, {

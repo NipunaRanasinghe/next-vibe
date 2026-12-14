@@ -36,7 +36,14 @@ export const { GET, PATCH, DELETE, tools } = endpointsHandler({
 
   [Methods.DELETE]: {
     email: undefined,
-    handler: ({ urlPathParams, user, t, logger, locale }) =>
-      MessageRepository.deleteMessage(urlPathParams, user, t, logger, locale),
+    handler: ({ urlPathParams, user, t, logger, locale, request }) =>
+      MessageRepository.deleteMessage(
+        urlPathParams,
+        user,
+        t,
+        logger,
+        locale,
+        request,
+      ),
   },
 });
