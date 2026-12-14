@@ -32,9 +32,10 @@ import { sanitizeRoutePath } from "./request-diagnostics";
 // miss could not be matched to a build (prod 2026-11-26 10:06 Firefox row).
 const NEXT_BUNDLE_PATH =
   /^\/_next\/static\/(?:chunks|css|media)\/[A-Za-z0-9_./~%()[\]@-]+\.(?:js|css|woff2?|ttf|otf)$/;
-// Keep the same shipped badge names that the edge can record on a 5xx.
+// Keep shipped public badge filenames (no user data) so every directory badge
+// stays identifiable instead of collapsing into /images/badges/:id.
 const PUBLIC_BADGE_PATH =
-  /^\/images\/badges\/(?:(?:dang|postmake|toolpilot)-(?:dark|light)\.png|(?:aitoolscapital|bestekitools)-(?:dark|light)\.svg|opensourcealternatives\.svg|whatsthebigdata\.jpg)$/;
+  /^\/images\/badges\/[a-z0-9-]+\.(?:png|svg|jpg|jpeg|webp)$/;
 // Resource error events have no request ID. A tab can retain an entry for
 // the same script long after its first successful load.
 const RECENT_RESOURCE_END_MS = 60_000;
@@ -85,11 +86,12 @@ export function scriptLocationEvidence(
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     const protocol = url.protocol;
-    const nonHttpScheme = /^(?:blob|data|chrome-extension|moz-extension|safari-extension|safari-web-extension):$/.test(
-      protocol,
-    )
-      ? protocol.slice(0, -1)
-      : "other";
+    const nonHttpScheme =
+      /^(?:blob|data|chrome-extension|moz-extension|safari-extension|safari-web-extension):$/.test(
+        protocol,
+      )
+        ? protocol.slice(0, -1)
+        : "other";
     return {
       kind: "non-http",
       origin: null,

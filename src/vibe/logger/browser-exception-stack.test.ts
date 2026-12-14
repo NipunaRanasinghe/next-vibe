@@ -298,6 +298,7 @@ describe("isTranslatedPageHydrationMismatch", () => {
   it("matches in-place page translators without class or font wrappers", () => {
     expect(isTranslatedPageHydrationMismatch({ errorMessage: msg, translatedClass: false, fontWrapperCount: 0, extensionMarkers: "msTranslator" })).toBe(true);
     expect(isTranslatedPageHydrationMismatch({ errorMessage: msg, translatedClass: false, fontWrapperCount: 0, extensionMarkers: "grammarly,yandexTranslate" })).toBe(true);
+    expect(isTranslatedPageHydrationMismatch({ errorMessage: msg, translatedClass: false, fontWrapperCount: 0, extensionMarkers: "quarkTranslate" })).toBe(true);
     expect(isTranslatedPageHydrationMismatch({ errorMessage: msg, translatedClass: false, fontWrapperCount: 0, extensionMarkers: "grammarly,darkReader" })).toBe(false);
     // Yandex Browser's built-in translator: no marker, only <html lang> rewritten.
     const plain = { errorMessage: msg, translatedClass: false, fontWrapperCount: 0, extensionMarkers: "" };

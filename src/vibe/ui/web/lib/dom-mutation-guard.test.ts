@@ -463,6 +463,25 @@ it("keeps uncertain summary details and repairs a verified replacement across ob
       changedSibling,
       later,
     ]);
+
+    // Quark browser inline translator wraps text in <font class="quark-translated-font">
+    // without Google's vertical-align inline style (prod Uk6qBgQkmsD16PeC).
+    const quarkLink = document.createElement("a");
+    const quarkOriginal = document.createTextNode("Sign up");
+    const quarkFont = document.createElement("font");
+    quarkFont.id = "target_xmkfk4r0h_164";
+    quarkFont.className =
+      "quark-translated-font quark-translated-inline-font notranslate";
+    quarkFont.textContent = "注册";
+    quarkLink.append(quarkOriginal);
+    document.body.append(quarkLink);
+    quarkLink.replaceChild(quarkFont, quarkOriginal);
+    await Promise.resolve();
+    expect(getDomEnvironmentHints().extensionMarkers).toContain(
+      "quarkTranslate",
+    );
+    quarkLink.removeChild(quarkOriginal);
+    expect([...quarkLink.childNodes]).toEqual([]);
   } finally {
     stop();
     dom.window.close();

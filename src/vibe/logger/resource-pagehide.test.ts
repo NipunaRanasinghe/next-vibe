@@ -18,6 +18,7 @@ import {
   isForeignSourcelessImage,
   isHandledExternalImagePreviewFallback,
   isHiddenAbortedEdgeImage,
+  isHiddenDecodedExternalImageFallback,
   isHiddenUnansweredSameOriginImage,
   isHostInjectedOpaqueScriptError,
   isIosBraveOpaqueScriptError,
@@ -29,6 +30,7 @@ import {
   isClientOperationalOutcome,
   OperationalOutcome,
 } from "./operational-outcomes";
+import { describeUrl } from "./resource-diagnostics";
 
 it("distinguishes extension, application, native, and repeating frames", () => {
   expect(browserStackEvidence([
@@ -749,6 +751,78 @@ describe("external image preview fallback attribution", () => {
         hasVisibleFallback: false,
       }),
     ).toBe(false);
+  });
+
+  it("recognizes a hidden tab external image fallback only when the swapped copy decoded (prod 3A6zoOu_8NZ8t4sE)", () => {
+    const base = {
+      completed: true,
+      visibilityAtFailure: "hidden" as const,
+      visibilityAtRecheck: "hidden" as const,
+      imageConnected: true,
+      imageSourceChanged: true,
+      imageDecoded: true,
+      externalImageFallback: "fallback-without-layout-box",
+    };
+    expect(isHiddenDecodedExternalImageFallback(base)).toBe(true);
+    expect(
+      isHiddenDecodedExternalImageFallback({
+        ...base,
+        visibilityAtFailure: "visible",
+      }),
+    ).toBe(false);
+    expect(
+      isHiddenDecodedExternalImageFallback({
+        ...base,
+        visibilityAtRecheck: "visible",
+      }),
+    ).toBe(false);
+    expect(
+      isHiddenDecodedExternalImageFallback({ ...base, imageDecoded: false }),
+    ).toBe(false);
+    expect(
+      isHiddenDecodedExternalImageFallback({
+        ...base,
+        imageSourceChanged: false,
+      }),
+    ).toBe(false);
+    expect(
+      isHiddenDecodedExternalImageFallback({
+        ...base,
+        externalImageFallback: "not-recorded",
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps shipped public badge filenames identifiable instead of collapsing them to :id (prod W02o2NYy06N3aZDj)", () => {
+    const dom = new JSDOM("<!doctype html><body></body>", {
+      url: "https://example.com/en-GLOBAL/story",
+    });
+    const originalWindow = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
+    Object.defineProperty(globalThis, "window", {
+      value: dom.window,
+      configurable: true,
+    });
+    try {
+      expect(describeUrl("/images/badges/devhub.svg")).toBe(
+        "/images/badges/devhub.svg",
+      );
+      expect(describeUrl("/images/badges/anotherdirectory-light.svg")).toBe(
+        "/images/badges/anotherdirectory-light.svg",
+      );
+      expect(describeUrl("/images/badges/launchnest-dark.svg")).toBe(
+        "/images/badges/launchnest-dark.svg",
+      );
+    } finally {
+      if (originalWindow) {
+        Object.defineProperty(globalThis, "window", originalWindow);
+      } else {
+        Reflect.deleteProperty(globalThis, "window");
+      }
+      dom.window.close();
+    }
   });
 });
 

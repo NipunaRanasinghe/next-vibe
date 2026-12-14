@@ -85,7 +85,12 @@ export function FeaturedOnBadgeImage({
       setFallenBack((current) => ({ ...current, [variant]: true }));
     };
 
-  const lightSrc = fallenBack.light ? (fallbackFor("light") ?? img) : img;
+  // Keep the hotlinked light URL in SSR HTML so directory badge verifiers see
+  // it, then switch the hidden light variant to the local copy once mounted in
+  // dark mode (symmetric to useDarkCopy below).
+  const useLightCopy =
+    fallenBack.light || (Boolean(imgDark) && isMounted && theme === "dark");
+  const lightSrc = useLightCopy ? (fallbackFor("light") ?? img) : img;
   // Keep the local dark copy available for first paint. Its hotlink is needed
   // only after the browser resolves the theme and displays the dark badge.
   const useDarkCopy = fallenBack.dark || !isMounted || theme !== "dark";
@@ -100,7 +105,9 @@ export function FeaturedOnBadgeImage({
         width={width}
         height={height}
         unoptimized
-        onErrorEvent={fallbackImg ? onFailure("light") : undefined}
+        onErrorEvent={
+          fallbackImg && lightSrc === img ? onFailure("light") : undefined
+        }
         className={`${className} ${imgDark ? "block dark:hidden" : "block"}`}
       />
       {darkSrc ? (

@@ -53,6 +53,7 @@ const EXTENSION_MARKERS: readonly (readonly [string, string])[] = [
   ],
   ["deepl", "deepl-input-controller, [data-deepl-translated]"],
   ["yandexTranslate", "[data-yandex-translate], .yt-wrapper"],
+  ["quarkTranslate", ".quark-translated-font, .quark-translated-inline-font"],
   ["grammarly", "grammarly-desktop-integration, [data-gr-ext-installed]"],
   ["languageTool", "lt-toolbar, [data-lt-installed]"],
   ["darkReader", "[data-darkreader-mode], [data-darkreader-scheme]"],
@@ -65,7 +66,9 @@ function isTranslatorFont(node: Node | undefined): node is Element {
   return (
     node instanceof HTMLElement &&
     node.localName === "font" &&
-    node.style.verticalAlign === "inherit"
+    (node.style.verticalAlign === "inherit" ||
+      node.classList.contains("quark-translated-font") ||
+      node.classList.contains("quark-translated-inline-font"))
   );
 }
 

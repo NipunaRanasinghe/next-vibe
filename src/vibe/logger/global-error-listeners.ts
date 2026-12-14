@@ -668,6 +668,7 @@ const PAGE_TRANSLATOR_MARKERS: readonly string[] = [
   "msTranslator",
   "yandexTranslate",
   "immersiveTranslate",
+  "quarkTranslate",
 ];
 
 /**
@@ -1198,6 +1199,34 @@ export function isRetryableUnansweredSameOriginMedia(details: {
   );
 }
 
+/**
+ * On a hidden document (e.g. mobile in-app WebView background tab, prod
+ * 3A6zoOu_8NZ8t4sE), a cross-origin badge fallback swapped onto the same
+ * `<img>` can load and decode cleanly (`complete && naturalWidth > 0`) while
+ * the hidden wrapper has zero layout boxes (`fallback-without-layout-box`).
+ * Require all four proofs so visible collapsed fallbacks and undecoded swaps
+ * keep warning.
+ */
+export function isHiddenDecodedExternalImageFallback(params: {
+  completed: boolean;
+  visibilityAtFailure: DocumentVisibilityState | null;
+  visibilityAtRecheck: DocumentVisibilityState | null;
+  imageConnected: boolean;
+  imageSourceChanged: boolean;
+  imageDecoded: boolean;
+  externalImageFallback: string;
+}): boolean {
+  return (
+    params.completed &&
+    params.visibilityAtFailure === "hidden" &&
+    params.visibilityAtRecheck === "hidden" &&
+    params.imageConnected &&
+    params.imageSourceChanged &&
+    params.imageDecoded &&
+    params.externalImageFallback === "fallback-without-layout-box"
+  );
+}
+
 /** A public badge received edge headers but the browser could not load its body. */
 export function isRetryableEdgeBadgeBody(details: {
   tag: string;
@@ -1714,13 +1743,26 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
           logger.info(OperationalOutcome.MARKDOWN_IMAGE_FALLBACK);
           return;
         }
+        const hiddenDecodedExternalFallback =
+          image !== null &&
+          isHiddenDecodedExternalImageFallback({
+            completed,
+            visibilityAtFailure,
+            visibilityAtRecheck: getVisibilityState(),
+            imageConnected: image.isConnected,
+            imageSourceChanged: (image.currentSrc || image.src) !== src,
+            imageDecoded: image.complete && image.naturalWidth > 0,
+            externalImageFallback: describeExternalImageFallback(event, src),
+          });
         if (
           event.isTrusted &&
           image &&
           isHandledExternalImagePreviewFallback({
             resource,
             responseStatus: details.responseStatus,
-            hasVisibleFallback: hasVisibleExternalImageFallback(event, src),
+            hasVisibleFallback:
+              hasVisibleExternalImageFallback(event, src) ||
+              hiddenDecodedExternalFallback,
           })
         ) {
           logger.info(OperationalOutcome.EXTERNAL_IMAGE_PREVIEW_FALLBACK);
