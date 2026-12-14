@@ -894,6 +894,49 @@ export function isGoogleTranslateOpaqueScriptError(
   );
 }
 
+const MQQ_INJECTED_ORIGIN = /^https:\/\/[a-z0-9.-]+\.qq\.com$/i;
+
+/**
+ * QQ Mobile Browser (`MQQBrowser/...`) injects classic cross-origin helper
+ * scripts from `*.qq.com` (e.g. `https://bak.res.qq.com/`, prod
+ * `dakEG_-nzvpXye-m` at `02:57:49 UTC`) without `crossorigin`. When
+ * `document.currentScript` directly identifies that `*.qq.com` script as the
+ * executing source of a muted `"Script error."` on MQQBrowser, count it as a
+ * browser-injected exception while keeping every other origin at error level.
+ */
+export function isMqqBrowserInjectedOpaqueScriptError(
+  params: Omit<
+    Parameters<typeof isIosBraveOpaqueScriptError>[0],
+    "opaqueDiag"
+  > & {
+    opaqueDiag:
+      | (NonNullable<
+          Parameters<typeof isIosBraveOpaqueScriptError>[0]["opaqueDiag"]
+        > & {
+          sameOriginScriptsWithoutCors: number;
+        })
+      | null;
+    userAgent: string;
+  },
+): boolean {
+  const origin = params.executingScript?.origin?.replace(/\/+$/, "") ?? "";
+  return (
+    params.isTrusted &&
+    !params.hasErrorObject &&
+    params.message === "Script error." &&
+    !params.filename &&
+    params.lineno === 0 &&
+    params.colno === 0 &&
+    params.errorSource === "opaque-cross-origin" &&
+    /\bMQQBrowser\//i.test(params.userAgent) &&
+    params.opaqueDiag !== null &&
+    params.opaqueDiag.sameOriginScriptsWithoutCors === 0 &&
+    params.executingScript?.kind === "cross-origin" &&
+    params.executingScript.cors === "unset" &&
+    MQQ_INJECTED_ORIGIN.test(origin)
+  );
+}
+
 /** Metadata fields + tagged message prefix for an attributed error. */
 function sourceReport(
   prefix: string,
@@ -2331,6 +2374,20 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
     logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
       source: "window.onerror",
       extensionFailureKind: "google-translate-opaque-script",
+      opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
+      pageOccurrence: foreignPage?.pageOccurrence ?? null,
+    });
+    return;
+  }
+  if (
+    isMqqBrowserInjectedOpaqueScriptError({
+      ...opaqueEvidence,
+      userAgent: getUserAgent(),
+    })
+  ) {
+    logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
+      source: "window.onerror",
+      extensionFailureKind: "mqqbrowser-injected-opaque-script",
       opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
       pageOccurrence: foreignPage?.pageOccurrence ?? null,
     });

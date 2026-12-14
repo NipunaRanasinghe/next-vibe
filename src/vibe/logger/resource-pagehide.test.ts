@@ -23,6 +23,7 @@ import {
   isHiddenUnansweredSameOriginImage,
   isHostInjectedOpaqueScriptError,
   isIosBraveOpaqueScriptError,
+  isMqqBrowserInjectedOpaqueScriptError,
   isPagehideCancelledResource,
   isRecoveredSameOriginEdgeImage,
   isRetryableEdgeBadgeBody,
@@ -312,6 +313,49 @@ describe("isIosBraveOpaqueScriptError", () => {
           ...gtBase.opaqueDiag,
           sameOriginScriptsWithoutCors: 1,
         },
+      }),
+    ).toBe(false);
+  });
+
+  it("counts MQQBrowser-injected qq.com executing scripts causing muted Script errors (prod dakEG_-nzvpXye-m)", () => {
+    const mqqBase = {
+      ...iosBraveOpaqueSample,
+      userAgent:
+        "Mozilla/5.0 (Linux; U; Android 14; zh-cn) AppleWebKit/537.36 Chrome/121.0.6167.71 MQQBrowser/20.8 Mobile Safari/537.36",
+      opaqueDiag: {
+        ...baseOpaqueDiag,
+        crossOriginScripts: "https://bak.res.qq.com",
+        crossOriginScriptsWithoutCors: "https://bak.res.qq.com",
+        sameOriginScriptsWithoutCors: 0,
+        opaqueErrorHint: "cross-origin-script-without-cors" as const,
+      },
+      executingScript: {
+        kind: "cross-origin" as const,
+        origin: "https://bak.res.qq.com",
+        applicationAsset: null,
+        cors: "unset" as const,
+      },
+    };
+    expect(isMqqBrowserInjectedOpaqueScriptError(mqqBase)).toBe(true);
+    expect(
+      isMqqBrowserInjectedOpaqueScriptError({
+        ...mqqBase,
+        userAgent: "Mozilla/5.0 Chrome/158.0.0.0 Safari/537.36",
+      }),
+    ).toBe(false);
+    expect(
+      isMqqBrowserInjectedOpaqueScriptError({
+        ...mqqBase,
+        executingScript: {
+          ...mqqBase.executingScript,
+          origin: "https://cdn.example.com",
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isMqqBrowserInjectedOpaqueScriptError({
+        ...mqqBase,
+        executingScript: null,
       }),
     ).toBe(false);
   });
