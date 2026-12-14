@@ -894,7 +894,9 @@ export function createUncensoredAI(
         status: accountHold.refusal.status,
         statusText: accountHold.refusal.statusText,
         headers: {
-          "content-type": accountHold.refusal.contentType,
+          ...(accountHold.refusal.contentType
+            ? { "content-type": accountHold.refusal.contentType }
+            : {}),
           "retry-after": String(retryAfterSeconds),
         },
       });

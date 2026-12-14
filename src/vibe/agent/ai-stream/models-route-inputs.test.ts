@@ -27,6 +27,7 @@ import { createMessagesEmitter } from "../chat/threads/[threadId]/messages/emitt
 import * as agentAvailability from "../env-availability";
 import type { AgentEnvAvailability } from "../env-availability";
 import { ApiProvider } from "../models/models";
+import { ModelSelectionType } from "../skills/enum";
 import {
   DEFAULT_IMAGE_VISION_MODEL_SELECTION,
   DEFAULT_VIDEO_VISION_MODEL_SELECTION,
@@ -303,6 +304,7 @@ describe("Gemini 3.5 Flash Lite video route", () => {
     const geminiVision = getBestVideoVisionModel(
       {
         ...DEFAULT_VIDEO_VISION_MODEL_SELECTION,
+        selectionType: ModelSelectionType.MANUAL,
         manualModelId: VideoVisionModelId.GEMINI_3_5_FLASH_LITE,
       },
       publicUser,
