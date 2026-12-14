@@ -19,6 +19,19 @@ export function isHostCpuStealVendorWarning(message: string): boolean {
   );
 }
 
+function isPlainMeta(
+  value: LoggerMetadata | undefined,
+): value is Record<string, LoggerMetadata> {
+  return (
+    value !== null &&
+    value !== undefined &&
+    typeof value === "object" &&
+    !(value instanceof Error) &&
+    !(value instanceof Date) &&
+    !Array.isArray(value)
+  );
+}
+
 /**
  * Enrich the stored host-CPU-steal warning message with the configured hosting
  * vendor, box label, and measured steal/lag evidence from metadata so each row
@@ -28,35 +41,42 @@ export function isHostCpuStealVendorWarning(message: string): boolean {
 export function formatHostCpuStealWarningMessage(
   message: string,
   meta: LoggerMetadata | undefined,
+  extraMeta: readonly LoggerMetadata[] = [],
 ): string {
-  if (
-    message !== HOST_CPU_STEAL_VENDOR_WARNING ||
-    meta === null ||
-    meta === undefined ||
-    typeof meta !== "object" ||
-    meta instanceof Error ||
-    meta instanceof Date ||
-    Array.isArray(meta)
-  ) {
+  if (message !== HOST_CPU_STEAL_VENDOR_WARNING) {
+    return message;
+  }
+  const candidates = [meta, ...extraMeta].filter(isPlainMeta);
+  const evidence = candidates.find(
+    (entry) =>
+      "vendor" in entry ||
+      "box" in entry ||
+      "stallHostCpuStealPct" in entry ||
+      "windowHostCpuStealPct" in entry ||
+      "lagMs" in entry,
+  );
+  if (!evidence) {
     return message;
   }
   const vendor =
-    "vendor" in meta && typeof meta["vendor"] === "string"
-      ? meta["vendor"].trim()
+    "vendor" in evidence && typeof evidence["vendor"] === "string"
+      ? evidence["vendor"].trim()
       : "";
   const box =
-    "box" in meta && typeof meta["box"] === "string" ? meta["box"].trim() : "";
+    "box" in evidence && typeof evidence["box"] === "string"
+      ? evidence["box"].trim()
+      : "";
   const stealPct =
-    "stallHostCpuStealPct" in meta &&
-    typeof meta["stallHostCpuStealPct"] === "number"
-      ? meta["stallHostCpuStealPct"]
-      : "windowHostCpuStealPct" in meta &&
-          typeof meta["windowHostCpuStealPct"] === "number"
-        ? meta["windowHostCpuStealPct"]
+    "stallHostCpuStealPct" in evidence &&
+    typeof evidence["stallHostCpuStealPct"] === "number"
+      ? evidence["stallHostCpuStealPct"]
+      : "windowHostCpuStealPct" in evidence &&
+          typeof evidence["windowHostCpuStealPct"] === "number"
+        ? evidence["windowHostCpuStealPct"]
         : undefined;
   const lagMs =
-    "lagMs" in meta && typeof meta["lagMs"] === "number"
-      ? meta["lagMs"]
+    "lagMs" in evidence && typeof evidence["lagMs"] === "number"
+      ? evidence["lagMs"]
       : undefined;
 
   const vendorLabel =

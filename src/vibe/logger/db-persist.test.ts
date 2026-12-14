@@ -1364,17 +1364,21 @@ describe("fingerprintFromEvidence", () => {
   it("refreshes the stored message on conflict for host CPU steal warnings only", async () => {
     const plainMessage = "plain non-steal message";
     persistErrorLog("warn", plainMessage, undefined, [], "en-GLOBAL");
+    // logger.warn passes structured metadata in extraMeta with error=undefined.
     persistErrorLog(
       "warn",
       HOST_CPU_STEAL_VENDOR_WARNING,
-      {
-        vendor: "ExampleHost",
-        box: "node-1",
-        dayUtc: "2026-12-14",
-        stallHostCpuStealPct: 67,
-        lagMs: 109,
-      },
-      [],
+      undefined,
+      [
+        {
+          vendor: "ExampleHost",
+          box: "node-1",
+          dayUtc: "2026-12-14",
+          stallHostCpuStealPct: 67,
+          lagMs: 109,
+        },
+        { node: "node-1-container" },
+      ],
       "en-GLOBAL",
     );
     await settle(100);

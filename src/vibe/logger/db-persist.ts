@@ -511,7 +511,11 @@ function buildRow(
   options: PersistErrorLogOptions | undefined,
 ): PendingRow {
   const errorType = extractErrorType(error) ?? options?.errorType ?? null;
-  const enrichedMessage = formatHostCpuStealWarningMessage(message, error);
+  const enrichedMessage = formatHostCpuStealWarningMessage(
+    message,
+    error,
+    extraMeta,
+  );
   const truncatedMessage = extractMessage(enrichedMessage, error);
 
   // Collect all metadata: include the error object itself when it's a plain
