@@ -1272,6 +1272,23 @@ export async function middleware(
         // the non-cacheable 401 refusal and edge refusal guard intact.
         return refuseExternalAttachmentFetcher("google-user-triggered");
       }
+      if (
+        attachment &&
+        userAgentProduct(userAgent) === "Dalvik" &&
+        leadIdCheck === LeadIdCheckResult.MISSING &&
+        authHeader === null &&
+        !request.headers.has("cookie") &&
+        referer === null &&
+        origin === null &&
+        fetchSite === null &&
+        fetchMode === null &&
+        fetchDestination === null
+      ) {
+        // Android's native Dalvik HTTP client (MediaPlayer, DownloadManager,
+        // app preview fetchers) cannot hold web session or lead cookies and
+        // sends no browser fetch metadata (prod 2026-12-14 01:22, j0n461orP0hAqWSU).
+        return refuseExternalAttachmentFetcher("android-dalvik");
+      }
       const telemetryEndpoint = getVisitorTelemetryEndpoint(
         request.method,
         path,

@@ -1128,6 +1128,45 @@ it("counts a link-preview bot opening a private thread file link instead of warn
   expect(JSON.stringify(info.mock.calls)).not.toContain("example-file");
 });
 
+it("counts cookie-less Android Dalvik attachment fetches instead of warning", async () => {
+  const logger = serverLogger.createEndpointLogger(false, defaultLocale);
+  const warn = mock<EndpointLogger["warn"]>();
+  const info = mock<EndpointLogger["info"]>();
+  spyOn(serverLogger, "createEndpointLogger").mockReturnValue({
+    ...logger,
+    warn,
+    info,
+  });
+  const dalvik = request(
+    `/api/${defaultLocale}/vibe/agent/chat/threads/files/example-token/example-file.mp4`,
+  );
+  dalvik.headers.delete("cookie");
+  dalvik.headers.set(
+    "user-agent",
+    "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/UQ1A.240105.004)",
+  );
+  dalvik.headers.set("x-forwarded-for", "192.0.2.62");
+  const refused = await middleware(dalvik, options);
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get("cache-control")).toBe("private, no-store");
+  expect(
+    info.mock.calls.filter(
+      ([message]) =>
+        message === OperationalOutcome.EXTERNAL_FETCHER_ATTACHMENT_REFUSED,
+    ),
+  ).toEqual([
+    [
+      OperationalOutcome.EXTERNAL_FETCHER_ATTACHMENT_REFUSED,
+      expect.objectContaining({ method: "GET", fetcher: "android-dalvik" }),
+    ],
+  ]);
+  expect(
+    warn.mock.calls.filter(
+      ([message]) => message === "API identity rejected in middleware",
+    ),
+  ).toEqual([]);
+});
+
 it("limits public fallback to anonymous read-only documents and keeps real DB errors visible", async () => {
   const report = captureErrors();
   const create = spyOn(leadOps, "createAnonymousLead");
