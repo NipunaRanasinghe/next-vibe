@@ -11,6 +11,7 @@ import {
 } from "./client-context";
 import {
   browserStackEvidence,
+  isAndroidWebViewAssetLoaderOpaqueScriptError,
   isBraveWalletInjectionException,
   isCrawlerSkippedImageResource,
   isForeignCrossOriginScriptResource,
@@ -27,6 +28,7 @@ import {
   isPagehideCancelledResource,
   isRecoveredSameOriginEdgeImage,
   isRetryableEdgeBadgeBody,
+  shouldLogResourceFailureAsInfo,
 } from "./global-error-listeners";
 import {
   isClientOperationalOutcome,
@@ -877,6 +879,46 @@ describe("external image preview fallback attribution", () => {
     ).toBe(false);
     expect(
       isHandledExternalImagePreviewFallback({
+        resource: "/track",
+        resourceSourceKind: "absolute",
+        responseStatus: null,
+        hasVisibleFallback: true,
+      }),
+    ).toBe(true);
+    expect(
+      isHandledExternalImagePreviewFallback({
+        resource: "/track",
+        resourceSourceKind: "root-relative",
+        responseStatus: null,
+        hasVisibleFallback: true,
+      }),
+    ).toBe(false);
+    expect(
+      isHandledExternalImagePreviewFallback({
+        resource: "/track",
+        resourceSourceKind: "absolute",
+        responseStatus: 500,
+        hasVisibleFallback: true,
+      }),
+    ).toBe(false);
+    expect(
+      isHandledExternalImagePreviewFallback({
+        resource: "/images/badges/example.svg",
+        resourceSourceKind: "absolute",
+        responseStatus: null,
+        hasVisibleFallback: true,
+      }),
+    ).toBe(false);
+    expect(
+      isHandledExternalImagePreviewFallback({
+        resource: "/api/en-GLOBAL/vibe/agent/chat/threads/files/:token/:id",
+        resourceSourceKind: "absolute",
+        responseStatus: 0,
+        hasVisibleFallback: true,
+      }),
+    ).toBe(false);
+    expect(
+      isHandledExternalImagePreviewFallback({
         resource: "/api/en-GLOBAL/vibe/agent/chat/threads/files/:token/:id",
         responseStatus: 404,
         hasVisibleFallback: false,
@@ -889,6 +931,7 @@ describe("external image preview fallback attribution", () => {
       completed: true,
       visibilityAtFailure: "hidden" as const,
       visibilityAtRecheck: "hidden" as const,
+      imageHadLayoutBox: false,
       imageConnected: true,
       imageSourceChanged: true,
       imageDecoded: true,
@@ -898,13 +941,19 @@ describe("external image preview fallback attribution", () => {
     expect(
       isHiddenDecodedExternalImageFallback({
         ...base,
-        visibilityAtFailure: "visible",
+        visibilityAtRecheck: "visible",
+      }),
+    ).toBe(true);
+    expect(
+      isHiddenDecodedExternalImageFallback({
+        ...base,
+        imageHadLayoutBox: true,
       }),
     ).toBe(false);
     expect(
       isHiddenDecodedExternalImageFallback({
         ...base,
-        visibilityAtRecheck: "visible",
+        visibilityAtFailure: "visible",
       }),
     ).toBe(false);
     expect(
@@ -920,6 +969,97 @@ describe("external image preview fallback attribution", () => {
       isHiddenDecodedExternalImageFallback({
         ...base,
         externalImageFallback: "not-recorded",
+      }),
+    ).toBe(false);
+  });
+
+  it("counts Android WebViewAssetLoader opaque script errors when document.currentScript proves the origin (prod dakEG_-nzvpXye-m)", () => {
+    const webViewOpaque = {
+      isTrusted: true,
+      hasErrorObject: false,
+      message: "Script error.",
+      filename: "",
+      lineno: 0,
+      colno: 0,
+      errorSource: "opaque-cross-origin",
+      executingScript: {
+        kind: "cross-origin",
+        cors: "unset",
+        origin: "https://appassets.androidplatform.net/",
+        applicationAsset: null,
+      },
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 16; Model Build/XYZ; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.0.0 Mobile Safari/537.36",
+    };
+    expect(isAndroidWebViewAssetLoaderOpaqueScriptError(webViewOpaque)).toBe(
+      true,
+    );
+    expect(
+      isAndroidWebViewAssetLoaderOpaqueScriptError({
+        ...webViewOpaque,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36",
+      }),
+    ).toBe(false);
+    expect(
+      isAndroidWebViewAssetLoaderOpaqueScriptError({
+        ...webViewOpaque,
+        executingScript: {
+          ...webViewOpaque.executingScript,
+          origin: "https://cdn.example.com/",
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isAndroidWebViewAssetLoaderOpaqueScriptError({
+        ...webViewOpaque,
+        executingScript: {
+          ...webViewOpaque.executingScript,
+          applicationAsset: "/_next/static/chunks/app.js",
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("logs hidden-tab badge pagehide aborts at info without downgrading visible badge retries (prod HS_w2b5NhUmnSmV8)", () => {
+    expect(
+      shouldLogResourceFailureAsInfo({
+        observedRecovery: true,
+        retryableBadgeBody: true,
+        completed: false,
+        hiddenAbortedEdgeImage: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldLogResourceFailureAsInfo({
+        observedRecovery: true,
+        retryableBadgeBody: true,
+        completed: true,
+        hiddenAbortedEdgeImage: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldLogResourceFailureAsInfo({
+        observedRecovery: true,
+        retryableBadgeBody: true,
+        completed: true,
+        hiddenAbortedEdgeImage: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldLogResourceFailureAsInfo({
+        observedRecovery: true,
+        retryableBadgeBody: false,
+        completed: true,
+        hiddenAbortedEdgeImage: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldLogResourceFailureAsInfo({
+        observedRecovery: false,
+        retryableBadgeBody: false,
+        completed: false,
+        hiddenAbortedEdgeImage: true,
       }),
     ).toBe(false);
   });

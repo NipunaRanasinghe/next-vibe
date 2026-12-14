@@ -895,6 +895,8 @@ export function isGoogleTranslateOpaqueScriptError(
 }
 
 const MQQ_INJECTED_ORIGIN = /^https:\/\/[a-z0-9.-]+\.qq\.com$/i;
+const ANDROID_WEBVIEW_ASSET_LOADER_ORIGIN =
+  "https://appassets.androidplatform.net";
 
 /**
  * QQ Mobile Browser (`MQQBrowser/...`) injects classic cross-origin helper
@@ -934,6 +936,50 @@ export function isMqqBrowserInjectedOpaqueScriptError(
     params.executingScript?.kind === "cross-origin" &&
     params.executingScript.cors === "unset" &&
     MQQ_INJECTED_ORIGIN.test(origin)
+  );
+}
+
+/**
+ * AndroidX WebViewAssetLoader serves local host-app APK assets on the reserved
+ * `https://appassets.androidplatform.net` origin. Host apps on Android WebView
+ * (`; wv)`) inject classic no-CORS helper scripts from that origin (prod
+ * `dakEG_-nzvpXye-m` at `03:49:50 UTC`); our site never loads scripts from
+ * `appassets.androidplatform.net`. When `document.currentScript` directly
+ * identifies that cross-origin script as the executing source of a muted
+ * `"Script error."` on an Android WebView, count it as a host-injected
+ * exception while keeping every other origin at error level.
+ */
+export function isAndroidWebViewAssetLoaderOpaqueScriptError(params: {
+  isTrusted: boolean;
+  hasErrorObject: boolean;
+  message: string;
+  filename: string;
+  lineno: number;
+  colno: number;
+  errorSource: string;
+  executingScript: {
+    kind: string;
+    cors: string;
+    origin: string | null;
+    applicationAsset: string | null;
+  } | null;
+  userAgent: string;
+}): boolean {
+  const origin = params.executingScript?.origin?.replace(/\/+$/, "") ?? "";
+  return (
+    params.isTrusted &&
+    !params.hasErrorObject &&
+    params.message === "Script error." &&
+    !params.filename &&
+    params.lineno === 0 &&
+    params.colno === 0 &&
+    params.errorSource === "opaque-cross-origin" &&
+    /\bAndroid\b/i.test(params.userAgent) &&
+    /;\s*wv\)/i.test(params.userAgent) &&
+    params.executingScript?.kind === "cross-origin" &&
+    params.executingScript.cors === "unset" &&
+    params.executingScript.applicationAsset === null &&
+    origin === ANDROID_WEBVIEW_ASSET_LOADER_ORIGIN
   );
 }
 
@@ -1113,13 +1159,25 @@ export function isPagehideCancelledResource(details: {
  */
 export function isHandledExternalImagePreviewFallback(details: {
   resource: string | null;
+  resourceSourceKind?: string | null;
   responseStatus: number | null;
   hasVisibleFallback: boolean;
 }): boolean {
+  if (!details.hasVisibleFallback || details.resource === null) {
+    return false;
+  }
+  if (!details.resource.startsWith("/") || details.responseStatus === 404) {
+    return true;
+  }
+  // A user can paste a full same-origin page URL (e.g. `https://example.com/track`)
+  // into a Studio media-URL preview input. The component renders its visible
+  // alert fallback; keep API/storage/static asset paths and 5xx at warn level.
   return (
-    details.hasVisibleFallback &&
-    details.resource !== null &&
-    (!details.resource.startsWith("/") || details.responseStatus === 404)
+    details.resourceSourceKind === "absolute" &&
+    !details.resource.startsWith("/api/") &&
+    !details.resource.startsWith("/images/") &&
+    !details.resource.startsWith("/_next/") &&
+    (details.responseStatus === null || details.responseStatus < 500)
   );
 }
 
@@ -1322,6 +1380,7 @@ export function isHiddenDecodedExternalImageFallback(params: {
   completed: boolean;
   visibilityAtFailure: DocumentVisibilityState | null;
   visibilityAtRecheck: DocumentVisibilityState | null;
+  imageHadLayoutBox: boolean;
   imageConnected: boolean;
   imageSourceChanged: boolean;
   imageDecoded: boolean;
@@ -1330,7 +1389,7 @@ export function isHiddenDecodedExternalImageFallback(params: {
   return (
     params.completed &&
     params.visibilityAtFailure === "hidden" &&
-    params.visibilityAtRecheck === "hidden" &&
+    !params.imageHadLayoutBox &&
     params.imageConnected &&
     params.imageSourceChanged &&
     params.imageDecoded &&
@@ -1365,6 +1424,26 @@ export function isRetryableEdgeBadgeBody(details: {
     !details.foreignElement &&
     details.imageUsesSrcset === false &&
     details.visibilityAtFailure !== null
+  );
+}
+
+/**
+ * Decide whether an observed resource failure should log at `info` instead of
+ * `warn`. Visible public-badge retries keep warning so edge body drops remain
+ * observable; a hidden tab torn down by `pagehide` before ever becoming visible
+ * (`!completed && hiddenAbortedEdgeImage`, prod `HS_w2b5NhUmnSmV8`) matches
+ * every other hidden-tab edge image abort and logs at `info`.
+ */
+export function shouldLogResourceFailureAsInfo(params: {
+  observedRecovery: boolean;
+  retryableBadgeBody: boolean;
+  completed: boolean;
+  hiddenAbortedEdgeImage: boolean;
+}): boolean {
+  return (
+    params.observedRecovery &&
+    (!params.retryableBadgeBody ||
+      (!params.completed && params.hiddenAbortedEdgeImage))
   );
 }
 
@@ -1860,6 +1939,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
             completed,
             visibilityAtFailure,
             visibilityAtRecheck: getVisibilityState(),
+            imageHadLayoutBox: details.imageHadLayoutBox === true,
             imageConnected: image.isConnected,
             imageSourceChanged: (image.currentSrc || image.src) !== src,
             imageDecoded: image.complete && image.naturalWidth > 0,
@@ -1870,6 +1950,7 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
           image &&
           isHandledExternalImagePreviewFallback({
             resource,
+            resourceSourceKind: details.resourceSourceKind,
             responseStatus: details.responseStatus,
             hasVisibleFallback:
               hasVisibleExternalImageFallback(event, src) ||
@@ -1931,10 +2012,14 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
               responseMediaType: details.responseMediaType,
               resourceFailureKind: details.resourceFailureKind,
             }));
-        const log =
-          observedRecovery && !retryableBadgeBody
-            ? logger.info.bind(logger)
-            : logger.warn.bind(logger);
+        const log = shouldLogResourceFailureAsInfo({
+          observedRecovery,
+          retryableBadgeBody,
+          completed,
+          hiddenAbortedEdgeImage,
+        })
+          ? logger.info.bind(logger)
+          : logger.warn.bind(logger);
         const webpackPagehide =
           !completed &&
           applicationBundle &&
@@ -2388,6 +2473,20 @@ function handleWindowError(logger: EndpointLogger, event: Event): void {
     logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
       source: "window.onerror",
       extensionFailureKind: "mqqbrowser-injected-opaque-script",
+      opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
+      pageOccurrence: foreignPage?.pageOccurrence ?? null,
+    });
+    return;
+  }
+  if (
+    isAndroidWebViewAssetLoaderOpaqueScriptError({
+      ...opaqueEvidence,
+      userAgent: getUserAgent(),
+    })
+  ) {
+    logger.info(OperationalOutcome.EXTENSION_EXCEPTION, {
+      source: "window.onerror",
+      extensionFailureKind: "android-webview-asset-loader-opaque-script",
       opaqueErrorHint: opaqueDiag?.opaqueErrorHint ?? null,
       pageOccurrence: foreignPage?.pageOccurrence ?? null,
     });
