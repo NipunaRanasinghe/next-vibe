@@ -3744,6 +3744,169 @@ describe("request id propagation", () => {
     }
   });
 
+  it("counts a keepalive web vitals 200 with echoed requestId and declared length when WebKit throws SyntaxError on truncated JSON (prod LX8qW_ATghWJ4lTK)", async () => {
+    const { callApi } = await import("./call-api");
+    const { OperationalOutcome } =
+      await import("../../logger/operational-outcomes");
+    const { shouldRetryPreRequestFormMutation } =
+      await import("./use-api-mutation-form");
+    const imageGenDef = (
+      await import("../../agent/image-generation/definition")
+    ).default;
+
+    // Credit-bearing form mutations must not auto-retry on Chromium's
+    // `no-request-start` timing (prod kFmo4rJKgq-5Ab6F + CVtGwyRWoYs89gaw).
+    expect(shouldRetryPreRequestFormMutation(imageGenDef.POST)).toBe(false);
+    expect(shouldRetryPreRequestFormMutation({ credits: 2 })).toBe(false);
+    expect(shouldRetryPreRequestFormMutation({ credits: 0 })).toBe(true);
+    expect(shouldRetryPreRequestFormMutation(signupDefinition.POST)).toBe(true);
+
+    const originalIsBrowser = platform.isBrowser;
+    const documentDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "document",
+    );
+    const windowDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "window",
+    );
+    const fakeDocument = new EventTarget();
+    Object.defineProperty(fakeDocument, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    const fakeWindow = Object.assign(new EventTarget(), {
+      location: {
+        origin: "https://example.com",
+        pathname: "/en-GLOBAL/threads/incognito/new",
+        href: "https://example.com/en-GLOBAL/threads/incognito/new",
+      },
+    });
+    platform.isBrowser = true;
+    Object.defineProperty(globalThis, "document", {
+      value: fakeDocument,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, "window", {
+      value: fakeWindow,
+      configurable: true,
+    });
+    const makeTruncatedJsonResponse = (headers: Record<string, string>): Response => {
+      const response = new Response("", { status: 200, headers });
+      response.json = (): Promise<never> =>
+        Promise.reject(
+          new SyntaxError("The string did not match the expected pattern."),
+        );
+      return response;
+    };
+    try {
+      const admittedRows: LogRow[] = [];
+      const admitted = await callApi<CreateApiEndpointAny>(
+        webVitalsDefinition.POST,
+        recordingLogger(admittedRows),
+        {
+          isPublic: true,
+          leadId: "00000000-0000-4000-8000-000000000002",
+          roles: [],
+        },
+        "en-GLOBAL",
+        webVitalsDefinition.POST.examples.requests?.default,
+        undefined,
+        (id) => {
+          queuedResponses.push(
+            makeTruncatedJsonResponse({
+              "content-type": "application/json",
+              "content-length": "38",
+              [REQUEST_ID_HEADER_NAME]: id,
+            }),
+          );
+        },
+      );
+      expect(admitted.success).toBe(false);
+      expect(admittedRows.filter((row) => row.level === "error")).toHaveLength(
+        0,
+      );
+      expect(admittedRows).toContainEqual(
+        expect.objectContaining({
+          level: "info",
+          message: OperationalOutcome.HTTP_WRITE_ADMITTED_RESPONSE_LOST,
+        }),
+      );
+
+      // Without a declared positive Content-Length, keep logging as an error.
+      const zeroLenRows: LogRow[] = [];
+      await callApi<CreateApiEndpointAny>(
+        webVitalsDefinition.POST,
+        recordingLogger(zeroLenRows),
+        {
+          isPublic: true,
+          leadId: "00000000-0000-4000-8000-000000000002",
+          roles: [],
+        },
+        "en-GLOBAL",
+        webVitalsDefinition.POST.examples.requests?.default,
+        undefined,
+        (id) => {
+          queuedResponses.push(
+            makeTruncatedJsonResponse({
+              "content-type": "application/json",
+              "content-length": "0",
+              [REQUEST_ID_HEADER_NAME]: id,
+            }),
+          );
+        },
+      );
+      expect(zeroLenRows).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "Endpoint call failed: analytics/web-vitals/POST",
+        }),
+      );
+
+      // Without an echoed matching requestId, keep logging as an error.
+      const unattributedRows: LogRow[] = [];
+      await callApi<CreateApiEndpointAny>(
+        webVitalsDefinition.POST,
+        recordingLogger(unattributedRows),
+        {
+          isPublic: true,
+          leadId: "00000000-0000-4000-8000-000000000002",
+          roles: [],
+        },
+        "en-GLOBAL",
+        webVitalsDefinition.POST.examples.requests?.default,
+        undefined,
+        () => {
+          queuedResponses.push(
+            makeTruncatedJsonResponse({
+              "content-type": "application/json",
+              "content-length": "38",
+            }),
+          );
+        },
+      );
+      expect(unattributedRows).toContainEqual(
+        expect.objectContaining({
+          level: "error",
+          message: "Endpoint call failed: analytics/web-vitals/POST",
+        }),
+      );
+    } finally {
+      queuedResponses.length = 0;
+      platform.isBrowser = originalIsBrowser;
+      if (documentDescriptor) {
+        Object.defineProperty(globalThis, "document", documentDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+      if (windowDescriptor) {
+        Object.defineProperty(globalThis, "window", windowDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, "window");
+      }
+    }
+  });
+
   it("notifies onTransportFailureReported when callApi logs a canonical 5xx Endpoint call failed error (prod FSXtwp72UB1zSOoB)", async () => {
     const { callApi } = await import("./call-api");
     const rows: LogRow[] = [];

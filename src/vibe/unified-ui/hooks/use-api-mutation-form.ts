@@ -71,6 +71,23 @@ type ApiFormKeyOptions<TEndpoint extends CreateApiEndpointAny> =
       | undefined;
   };
 
+/**
+ * Credit-charging endpoints (e.g. image/video/music generation) must never be
+ * auto-retried on Chromium's `no-request-start` ResourceTiming signal: when a
+ * slow network drops a long-running POST before response headers arrive,
+ * Chromium zeroes `requestStart` even though the server already received the
+ * request and ran the provider job (prod kFmo4rJKgq-5Ab6F + CVtGwyRWoYs89gaw:
+ * 117 s client drop after 36.4 s of ModelsLab polling, retried into HTTP 402).
+ */
+export function shouldRetryPreRequestFormMutation(
+  endpoint: Pick<CreateApiEndpointAny, "credits" | "dynamicCredits">,
+): boolean {
+  return !(
+    (endpoint.credits !== undefined && endpoint.credits > 0) ||
+    endpoint.dynamicCredits !== undefined
+  );
+}
+
 const formDataRecordSchema = z.record(z.string(), WidgetDataSchema);
 
 export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
@@ -496,11 +513,14 @@ export function useApiForm<TEndpoint extends CreateApiEndpointAny>(
               call.requestId = id;
             },
             // A submit the browser never started sending (ResourceTiming:
-            // no request start) reached nobody, so sending it again is safe:
-            // at once when visible and online, else on the return (prod
-            // MC8EMYt1, kFmo4rJK, H--Lb9H3: signups cut while the tab hid,
-            // on a stalled link, and offline).
-            retryPreRequestTransport: true,
+            // no request start) reached nobody, so sending it again is safe
+            // for non-credit forms: at once when visible and online, else on
+            // the return (prod MC8EMYt1, H--Lb9H3: signups cut while the tab
+            // hid, on a stalled link, and offline). Credit-bearing endpoints
+            // are excluded because Chromium also zeroes `requestStart` on a
+            // long-running POST dropped after reaching the server.
+            retryPreRequestTransport:
+              shouldRetryPreRequestFormMutation(endpoint),
           });
 
           if (!result.success) {

@@ -2040,13 +2040,22 @@ export async function callApi<TEndpoint extends CreateApiEndpointAny>(
       };
       diag.lostResponseAdmitted = outcome === "confirmed";
     }
+    const truncatedKeepaliveTelemetryJson =
+      isTelemetryBeacon &&
+      diag.keepalive === true &&
+      diag.thrown?.name === "SyntaxError" &&
+      typeof diag.bodyReadEvidence?.["declaredLengthBytes"] === "number" &&
+      diag.bodyReadEvidence["declaredLengthBytes"] > 0;
     // A telemetry beacon whose 2xx headers came back from our app (its own
     // request id echoed) was stored; only the body read broke (prod
     // nkHEF5Wk 2026-12-10: iOS delivered the 200 from S2 after an 18 s
-    // suspension, then "Load failed" on the 38-byte body).
+    // suspension, then "Load failed" on the 38-byte body; prod
+    // LX8qW_ATghWJ4lTK 2026-12-13: iOS Safari Brave delivered HTTP 200 with
+    // echoed requestId and 38 declared bytes on a keepalive web-vitals POST,
+    // then threw SyntaxError reading the truncated keepalive body).
     if (
       isTelemetryBeacon &&
-      interruptedResponse &&
+      (interruptedResponse || truncatedKeepaliveTelemetryJson) &&
       diag.phase === "response-body" &&
       diag.status !== undefined &&
       diag.status >= 200 &&
