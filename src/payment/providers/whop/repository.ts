@@ -28,8 +28,13 @@ import { db } from "next-vibe/database";
 import { users } from "next-vibe/identity/user/db";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { platformCatalogSku } from "@/products/catalog/platform-sku";
 import { productsRepository } from "@/products/repository-client";
 
+import {
+  ensureWhopOfferAccountingMappings,
+  whopMerchantId,
+} from "../../accounting/whop-offer-mappings";
 import { ensureCheckoutTransaction } from "../../checkout/transaction";
 import {
   CheckoutMode,
@@ -210,6 +215,24 @@ export class WhopProvider implements PaymentProvider {
         return fail({
           message: t("errors.checkoutFailed", { error: accountId.message }),
           errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
+        });
+      }
+      // Every live Whop variant (including dynamic multi-quantity credit packs)
+      // needs active accounting offer mappings across all shop currencies before
+      // the webhook lands. Never block checkout on a best-effort mapping sync.
+      const credentials = getWhopCredentials();
+      const productSku = platformCatalogSku(params.productId, params.interval);
+      try {
+        await ensureWhopOfferAccountingMappings({
+          merchantId: whopMerchantId(credentials.environment, accountId.data),
+          offers: [{ offerId: variant.data.variantId, productSku }],
+          logger,
+        });
+      } catch (mappingError) {
+        logger.warn("Whop accounting offer mapping sync failed during checkout", {
+          offerId: variant.data.variantId,
+          productSku,
+          error: parseError(mappingError).message,
         });
       }
       const metadata: Record<string, string> = {

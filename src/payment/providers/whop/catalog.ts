@@ -24,6 +24,10 @@ import {
   productsRepository,
   SUBSCRIPTION_TIER_PRODUCT_IDS,
 } from "../../../products/repository-client";
+import {
+  type LiveWhopOfferRef,
+  parseWhopVariantSku,
+} from "../../accounting/whop-offer-mappings";
 import { decimalToMinor, minorToDecimal } from "../../money";
 import type { PaymentInterval } from "../types";
 import {
@@ -316,6 +320,35 @@ export interface EnsuredWhopVariant {
   purchaseUrl: string | null;
   /** existing = found, created = made now, missing = dry run */
   status: "existing" | "created" | "missing";
+}
+
+/**
+ * List every live non-archived shop variant in the Whop catalog (including
+ * on-demand multi-quantity credit packs) with its canonical `catalog_products`
+ * SKU so accounting offer mappings cover every live plan.
+ */
+export async function listLiveWhopCatalogOffers(): Promise<
+  WhopResult<{ accountId: string; offers: LiveWhopOfferRef[] }>
+> {
+  const catalog = await loadCatalog();
+  if (!catalog.ok) {
+    return catalog;
+  }
+  const offers: LiveWhopOfferRef[] = [];
+  for (const variant of catalog.data.variants.values()) {
+    const productSku = parseWhopVariantSku({
+      metadata: variant.metadata,
+      billingType: variant.billing_type,
+      billingPeriod: variant.billing_period,
+    });
+    if (productSku) {
+      offers.push({ offerId: variant.id, productSku });
+    }
+  }
+  return {
+    ok: true,
+    data: { accountId: catalog.data.accountId, offers },
+  };
 }
 
 /** Read the existing fixed-price variants without provisioning provider objects. */

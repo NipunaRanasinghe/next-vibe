@@ -16,9 +16,19 @@ import {
 } from "next-vibe/core/route/response.schema";
 import type { EndpointLogger } from "next-vibe/logger/types";
 
+import { platformCatalogSku } from "@/products/catalog/platform-sku";
+
+import {
+  backfillWhopOfferCurrencies,
+  ensureWhopOfferAccountingMappings,
+  whopMerchantId,
+} from "../accounting/whop-offer-mappings";
 import { minorToDecimal } from "../money";
 import { getWhopAccountId } from "../providers/whop/api";
-import { ensureAllWhopVariants } from "../providers/whop/catalog";
+import {
+  ensureAllWhopVariants,
+  listLiveWhopCatalogOffers,
+} from "../providers/whop/catalog";
 import { getWhopCredentials } from "../providers/whop/config";
 import type {
   WhopCatalogSyncRequestOutput,
@@ -57,6 +67,25 @@ export class WhopCatalogRepository {
         message: t("errors.syncFailed", { error: result.message }),
         errorType: ErrorResponseTypes.EXTERNAL_SERVICE_ERROR,
       });
+    }
+    if (!dryRun) {
+      const merchantId = whopMerchantId(credentials.environment, accountId.data);
+      const liveCatalog = await listLiveWhopCatalogOffers();
+      const offers = [
+        ...result.data
+          .filter((row) => row.variantId.length > 0)
+          .map((row) => ({
+            offerId: row.variantId,
+            productSku: platformCatalogSku(row.productId, row.interval),
+          })),
+        ...(liveCatalog.ok ? liveCatalog.data.offers : []),
+      ];
+      await ensureWhopOfferAccountingMappings({
+        merchantId,
+        offers,
+        logger,
+      });
+      await backfillWhopOfferCurrencies({ merchantId, logger });
     }
     const variants = result.data.map((row) => ({
       key: row.key,
