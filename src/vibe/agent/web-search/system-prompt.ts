@@ -5,6 +5,7 @@ import { coreClientEnv as envClient } from "next-vibe/core/env-client";
 import { VibeMode } from "next-vibe/env/env-util";
 import { UserPermissionRole } from "next-vibe/identity/roles/enum";
 
+import { promptToolFilter } from "../ai-stream/system-prompt/tool-availability";
 import type { SystemPromptFragment } from "../ai-stream/system-prompt/types";
 import { DESCRIBE_IMAGE_ALIAS } from "../describe-image/constants";
 import { FETCH_URL_SHORT_ALIAS } from "../fetch-url-content/constants";
@@ -37,14 +38,29 @@ export const webFragment: SystemPromptFragment = {
       }
     }
 
+    // Name only tools this skill/favorite/folder may call: a skill without
+    // describe_image followed this line and was refused (see tool-availability).
+    const mayCall = await promptToolFilter(params);
+    const toolLines = [
+      mayCall(WEB_SEARCH_ALIAS)
+        ? `- \`${WEB_SEARCH_ALIAS}\` takes \`{"query":"search terms"}\`.`
+        : null,
+      mayCall(FETCH_URL_SHORT_ALIAS)
+        ? `- \`${FETCH_URL_SHORT_ALIAS}\` takes a public HTTP or HTTPS URL, such as \`{"url":"https://example.com/article"}\`. The optional \`query\` filters that page after fetching. On a confirmed 401, 403 or 404, use a different public link or source.`
+        : null,
+      `- For a chat attachment, use the attachment in the conversation.${
+        mayCall(DESCRIBE_IMAGE_ALIAS)
+          ? ` To inspect an attached image, pass its file reference to \`${DESCRIBE_IMAGE_ALIAS}\`.`
+          : ""
+      }`,
+    ].filter((line): line is string => line !== null);
+
     const lines: string[] = [];
 
     lines.push(`## Web
 
 Use these target arguments inside \`input\` when calling \`execute-tool\`:
-- \`${WEB_SEARCH_ALIAS}\` takes \`{"query":"search terms"}\`.
-- \`${FETCH_URL_SHORT_ALIAS}\` takes a public HTTP or HTTPS URL, such as \`{"url":"https://example.com/article"}\`. The optional \`query\` filters that page after fetching. On a confirmed 401, 403 or 404, use a different public link or source.
-- For a chat attachment, use the attachment in the conversation. To inspect an attached image, pass its file reference to \`${DESCRIBE_IMAGE_ALIAS}\` when available.`);
+${toolLines.join("\n")}`);
 
     if (hasBrowser) {
       lines.push(`

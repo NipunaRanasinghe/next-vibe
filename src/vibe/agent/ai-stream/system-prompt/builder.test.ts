@@ -99,6 +99,30 @@ describe("system prompt tool availability", () => {
     expect(trailingSystemMessage).toContain("rename-thread");
   });
 
+  it("names only tools the skill whitelist lets the model call", async () => {
+    // Prod 2026-12-11: skills without describe_image followed the media and
+    // web sections and were refused by the execute-tool permission cascade.
+    const toolExecutionContext = rootlessToolExecutionContext();
+    toolExecutionContext.availableToolsOverride = [
+      { toolId: "web-search", requiresConfirmation: false },
+    ];
+    const { systemPrompt } = await buildSystemPrompt({
+      ...params,
+      toolExecutionContext,
+    });
+
+    expect(systemPrompt).toContain('{"query":"search terms"}');
+    expect(systemPrompt).toContain(
+      "For a chat attachment, use the attachment in the conversation.",
+    );
+    expect(systemPrompt).not.toContain("describe_image");
+    expect(systemPrompt).not.toContain('{"url":"https://example.com/article"}');
+    expect(systemPrompt).not.toContain("generate_image");
+    expect(systemPrompt).not.toContain("generate_video");
+    expect(systemPrompt).not.toContain("`text-to-speech`");
+    expect(systemPrompt).toContain("- Images: generate natively in your response");
+  });
+
   it("keeps unsupported dispatch modes out of the guest rename prompt", async () => {
     const { systemPrompt, trailingSystemMessage } = await buildSystemPrompt(params);
 

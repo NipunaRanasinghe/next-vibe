@@ -41,6 +41,7 @@ import { SOUND_EFFECT_ALIAS } from "../../sound-effects/constants";
 import { TEXT_TO_SPEECH_ALIAS } from "../../text-to-speech/constants";
 import { VIDEO_CONCAT_ALIAS } from "../../video-concat/constants";
 import { FEATURED_MODELS } from "../models";
+import { promptToolFilter } from "./tool-availability";
 import type { SystemPromptFragment } from "./types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -109,6 +110,8 @@ function buildMediaLine(opts: {
   genModelName: string | null;
   isSameAsChatModel: boolean;
   extraDetail?: string;
+  /** Whether this context's tool cascade lets the model call the tool. */
+  toolCallable: boolean;
 }): string | null {
   const {
     label,
@@ -118,9 +121,17 @@ function buildMediaLine(opts: {
     genModelName,
     isSameAsChatModel,
     extraDetail,
+    toolCallable,
   } = opts;
   const hasNative = nativeOutputs.includes(modality);
   const detail = extraDetail ? ` ${extraDetail}` : "";
+
+  if (!toolCallable) {
+    // Never name a tool the preflight would refuse; native output still works.
+    return hasNative || isSameAsChatModel
+      ? `- ${label}: generate natively in your response`
+      : null;
+  }
 
   if (isSameAsChatModel) {
     return `- \`${toolAlias}\` — ${label} (native, no tool needed)${detail}`;
@@ -429,11 +440,14 @@ export const mediaCapabilitiesFragment: SystemPromptFragment = {
         : null;
     }
 
+    // Name only tools this skill/favorite/folder may call (see tool-availability).
+    const mayCall = await promptToolFilter(params);
     const genLines = mc
       ? [
           buildMediaLine({
             label: "Images",
             toolAlias: "generate_image",
+            toolCallable: mayCall("generate_image"),
             modality: "image",
             nativeOutputs: mc.nativeOutputs,
             genModelName: mc.imageGenModelName,
@@ -452,6 +466,7 @@ export const mediaCapabilitiesFragment: SystemPromptFragment = {
           buildMediaLine({
             label: "Music/audio",
             toolAlias: MUSIC_GEN_ALIAS,
+            toolCallable: mayCall(MUSIC_GEN_ALIAS),
             modality: "audio",
             nativeOutputs: mc.nativeOutputs,
             genModelName: mc.musicGenModelName,
@@ -461,6 +476,7 @@ export const mediaCapabilitiesFragment: SystemPromptFragment = {
           buildMediaLine({
             label: "Video",
             toolAlias: "generate_video",
+            toolCallable: mayCall("generate_video"),
             modality: "video",
             nativeOutputs: mc.nativeOutputs,
             genModelName: mc.videoGenModelName,
@@ -476,21 +492,60 @@ export const mediaCapabilitiesFragment: SystemPromptFragment = {
         ].filter((line): line is string => line !== null)
       : [];
 
-    const inputLines = [
-      `- \`${DESCRIBE_IMAGE_ALIAS}\` takes \`{"fileUrl":"<image address>"}\` in \`input\`. Use \`context\` for what to inspect. This tool uses the session's configured vision model. Copy the exact attachment path or direct HTTP(S) image URL. If you have only a web page link, find the actual image URL or ask for an upload. For a PDF attachment, use its extracted text in the conversation. To inspect its layout or a scan, ask for a page image.`,
-      `- \`${DESCRIBE_VIDEO_ALIAS}\` — analyse/describe a video`,
-      `- \`${DESCRIBE_AUDIO_ALIAS}\` listens to an audio file and reports what is heard plus sound problems (muffled, clipping, noise, artifacts). Send \`{"fileUrl":"<exact audioUrl>"}\` in \`input\`. Check text-to-speech clips with it before joining them.`,
-      `- \`${TEXT_TO_SPEECH_ALIAS}\` converts text to spoken audio. Send \`{"text":"what to say"}\` in \`input\`.`,
-      `- \`${UPSCALE_IMAGE_ALIAS}\` upscales an image 2x or 4x without changing it, or to an exact size. Send \`{"inputMediaUrl":"<exact imageUrl or image URL>","scale":2}\` in \`input\`, or \`"targetWidth":1080,"targetHeight":1920\` instead of \`scale\` (optional \`"format":"webp"\`). Image edits (an inputMediaUrl on generate_image) come back at about 1 megapixel; use this for a bigger exact size.`,
-      `- \`${IMAGE_CROP_ALIAS}\` crops and resizes an image without AI (free). Send \`{"inputMediaUrl":"<exact imageUrl>","aspectRatio":"9:16"}\` in \`input\`; optional \`x\`, \`y\`, \`cropWidth\`, \`cropHeight\` (a box in source pixels), \`targetWidth\`, \`targetHeight\`, \`fit\` ("crop" | "pad" | "stretch").`,
-      `- \`${IMAGE_CONCAT_ALIAS}\` combines 2-12 of the user's images into one, side by side, stacked or as a grid (free, no AI). Send \`{"imageUrls":["<exact imageUrl 1>","<exact imageUrl 2>"],"layout":"horizontal"}\` in \`input\` ("vertical", "grid"; optional \`gap\`, \`background\`). The result works as one inputMediaUrl for an edit with several references.`,
-      `- \`${SOUND_EFFECT_ALIAS}\` makes a short sound effect (rain, footsteps, an explosion, a UI click), not music or speech. Send \`{"prompt":"what it sounds like","durationSeconds":5}\` in \`input\`.`,
-      `- \`${AUDIO_CONCAT_ALIAS}\` joins 2-50 of the user's MP3 clips into one file, in order (free). Send \`{"audioUrls":["<exact audioUrl 1>","<exact audioUrl 2>"]}\` in \`input\`. Use it after splitting a long text-to-speech job into parts.`,
-      `- \`${IMAGE_AUDIO_VIDEO_ALIAS}\` turns one image plus one audio file into an MP4 (the image stays on screen for the whole audio; no video model, free). Send \`{"imageUrl":"<exact imageUrl>","audioUrl":"<exact audioUrl>"}\` in \`input\`.`,
-      `- \`${VIDEO_CONCAT_ALIAS}\` joins 2-20 of the user's video clips into one MP4, in order (free). Send \`{"videoUrls":["<exact videoUrl 1>","<exact videoUrl 2>"]}\` in \`input\`.`,
+    const inputTools: Array<[toolAlias: string, line: string]> = [
+      [
+        DESCRIBE_IMAGE_ALIAS,
+        `- \`${DESCRIBE_IMAGE_ALIAS}\` takes \`{"fileUrl":"<image address>"}\` in \`input\`. Use \`context\` for what to inspect. This tool uses the session's configured vision model. Copy the exact attachment path or direct HTTP(S) image URL. If you have only a web page link, find the actual image URL or ask for an upload. For a PDF attachment, use its extracted text in the conversation. To inspect its layout or a scan, ask for a page image.`,
+      ],
+      [
+        DESCRIBE_VIDEO_ALIAS,
+        `- \`${DESCRIBE_VIDEO_ALIAS}\` — analyse/describe a video`,
+      ],
+      [
+        DESCRIBE_AUDIO_ALIAS,
+        `- \`${DESCRIBE_AUDIO_ALIAS}\` listens to an audio file and reports what is heard plus sound problems (muffled, clipping, noise, artifacts). Send \`{"fileUrl":"<exact audioUrl>"}\` in \`input\`. Check text-to-speech clips with it before joining them.`,
+      ],
+      [
+        TEXT_TO_SPEECH_ALIAS,
+        `- \`${TEXT_TO_SPEECH_ALIAS}\` converts text to spoken audio. Send \`{"text":"what to say"}\` in \`input\`.`,
+      ],
+      [
+        UPSCALE_IMAGE_ALIAS,
+        `- \`${UPSCALE_IMAGE_ALIAS}\` upscales an image 2x or 4x without changing it, or to an exact size. Send \`{"inputMediaUrl":"<exact imageUrl or image URL>","scale":2}\` in \`input\`, or \`"targetWidth":1080,"targetHeight":1920\` instead of \`scale\` (optional \`"format":"webp"\`). Image edits (an inputMediaUrl on generate_image) come back at about 1 megapixel; use this for a bigger exact size.`,
+      ],
+      [
+        IMAGE_CROP_ALIAS,
+        `- \`${IMAGE_CROP_ALIAS}\` crops and resizes an image without AI (free). Send \`{"inputMediaUrl":"<exact imageUrl>","aspectRatio":"9:16"}\` in \`input\`; optional \`x\`, \`y\`, \`cropWidth\`, \`cropHeight\` (a box in source pixels), \`targetWidth\`, \`targetHeight\`, \`fit\` ("crop" | "pad" | "stretch").`,
+      ],
+      [
+        IMAGE_CONCAT_ALIAS,
+        `- \`${IMAGE_CONCAT_ALIAS}\` combines 2-12 of the user's images into one, side by side, stacked or as a grid (free, no AI). Send \`{"imageUrls":["<exact imageUrl 1>","<exact imageUrl 2>"],"layout":"horizontal"}\` in \`input\` ("vertical", "grid"; optional \`gap\`, \`background\`). The result works as one inputMediaUrl for an edit with several references.`,
+      ],
+      [
+        SOUND_EFFECT_ALIAS,
+        `- \`${SOUND_EFFECT_ALIAS}\` makes a short sound effect (rain, footsteps, an explosion, a UI click), not music or speech. Send \`{"prompt":"what it sounds like","durationSeconds":5}\` in \`input\`.`,
+      ],
+      [
+        AUDIO_CONCAT_ALIAS,
+        `- \`${AUDIO_CONCAT_ALIAS}\` joins 2-50 of the user's MP3 clips into one file, in order (free). Send \`{"audioUrls":["<exact audioUrl 1>","<exact audioUrl 2>"]}\` in \`input\`. Use it after splitting a long text-to-speech job into parts.`,
+      ],
+      [
+        IMAGE_AUDIO_VIDEO_ALIAS,
+        `- \`${IMAGE_AUDIO_VIDEO_ALIAS}\` turns one image plus one audio file into an MP4 (the image stays on screen for the whole audio; no video model, free). Send \`{"imageUrl":"<exact imageUrl>","audioUrl":"<exact audioUrl>"}\` in \`input\`.`,
+      ],
+      [
+        VIDEO_CONCAT_ALIAS,
+        `- \`${VIDEO_CONCAT_ALIAS}\` joins 2-20 of the user's video clips into one MP4, in order (free). Send \`{"videoUrls":["<exact videoUrl 1>","<exact videoUrl 2>"]}\` in \`input\`.`,
+      ],
     ];
 
+    const inputLines = inputTools
+      .filter(([toolAlias]) => mayCall(toolAlias))
+      .map(([, line]) => line);
     const allLines = [...genLines, ...inputLines];
+    if (allLines.length === 0) {
+      return null;
+    }
     return `## Media tools (use \`tool-help\` for schema before calling)
 ${allLines.join("\n")}
 
